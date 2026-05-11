@@ -1,0 +1,519 @@
+import { useState, useRef, useCallback, useEffect } from "react";
+import * as SliderPrimitive from "@radix-ui/react-slider";
+import ReactCrop, { Crop, PixelCrop } from "react-image-crop";
+import "react-image-crop/dist/ReactCrop.css";
+import { removeBackground } from "@imgly/background-removal";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Loader2, RotateCcw, Scissors, Palette, Move } from "lucide-react";
+
+type ImageItem = {
+  id: string;
+  file: File;
+  preview: string;
+};
+
+interface ImageEditorProps {
+  image: ImageItem | null;
+  open: boolean;
+  onClose: () => void;
+  onApply: (updated: ImageItem) => void;
+}
+
+const DEFAULT_BRIGHTNESS = 100;
+const DEFAULT_CONTRAST   = 100;
+const DEFAULT_SATURATION = 100;
+const DEFAULT_VIGNETTE   = 0;
+const DEFAULT_ROTATION   = 0;
+
+const FILL_PRESETS = [
+  { color: "#ffffff", label: "White" },
+  { color: "#f5f0eb", label: "Warm white" },
+  { color: "#e8e8e8", label: "Light gray" },
+  { color: "#f0ebe3", label: "Soft beige" },
+  { color: "#1a1a1a", label: "Black" },
+];
+
+const CHECKERBOARD = {
+  backgroundImage: [
+    "linear-gradient(45deg, #bbb 25%, transparent 25%)",
+    "linear-gradient(-45deg, #bbb 25%, transparent 25%)",
+    "linear-gradient(45deg, transparent 75%, #bbb 75%)",
+    "linear-gradient(-45deg, transparent 75%, #bbb 75%)",
+  ].join(", "),
+  backgroundSize: "10px 10px",
+  backgroundPosition: "0 0, 0 5px, 5px -5px, -5px 0px",
+  backgroundColor: "#e8e8e8",
+};
+
+const GradientSlider = ({
+  value, min, max, step = 1, gradient, onChange,
+}: {
+  value: number; min: number; max: number; step?: number;
+  gradient: string; onChange: (v: number) => void;
+}) => (
+  <SliderPrimitive.Root
+    min={min} max={max} step={step} value={[value]}
+    onValueChange={([v]) => onChange(v)}
+    className="relative flex w-full touch-none select-none items-center"
+  >
+    <SliderPrimitive.Track
+      className="relative h-2.5 w-full grow rounded-full overflow-hidden"
+      style={{ background: gradient }}
+    >
+      <SliderPrimitive.Range className="absolute h-full opacity-0" />
+    </SliderPrimitive.Track>
+    <SliderPrimitive.Thumb
+      className="block h-4 w-4 rounded-full bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#19747E] focus-visible:ring-offset-2"
+      style={{ boxShadow: "0 1px 4px rgba(0,0,0,0.45), 0 0 0 2px rgba(255,255,255,0.9)" }}
+    />
+  </SliderPrimitive.Root>
+);
+
+const SLIDERS = [
+  { key: "brightness" as const, label: "Brightness", min: 50,  max: 150, step: 1,   unit: "%", gradient: "linear-gradient(to right, #000000, #ffffff)" },
+  { key: "contrast"   as const, label: "Contrast",   min: 50,  max: 150, step: 1,   unit: "%", gradient: "linear-gradient(to right, #7a7a7a, #111111)" },
+  { key: "saturation" as const, label: "Saturation", min: 0,   max: 200, step: 1,   unit: "%", gradient: "linear-gradient(to right, #9a9a9a, #c0522a)" },
+  { key: "vignette"   as const, label: "Vignette",   min: 0,   max: 100, step: 1,   unit: "%", gradient: "linear-gradient(to right, #e8e8e8, #111111)" },
+  { key: "rotation"   as const, label: "Rotate",     min: -180, max: 180, step: 1,  unit: "Â°", gradient: "linear-gradient(to right, #b8c8f0, #e8e8e8, #f0c8b8)" },
+];
+
+const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [crop, setCrop]                   = useState<Crop>();
+  const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
+  const [brightness, setBrightness]       = useState(DEFAULT_BRIGHTNESS);
+  const [contrast,   setContrast]         = useState(DEFAULT_CONTRAST);
+  const [saturation, setSaturation]       = useState(DEFAULT_SATURATION);
+  const [vignette,   setVignette]         = useState(DEFAULT_VIGNETTE);
+  const [rotation,   setRotation]         = useState(DEFAULT_ROTATION);
+  const [isApplying, setIsApplying]       = useState(false);
+  const [bgRemoving, setBgRemoving]       = useState(false);
+  const [bgProgress, setBgProgress]       = useState("");
+  const [bgError,    setBgError]          = useState("");
+  const [workingPreview,  setWorkingPreview]  = useState("");
+  const [hasTransparency, setHasTransparency] = useState(false);
+  const [bgFill,       setBgFill]         = useState<string | null>(null);
+  const [customColor,  setCustomColor]    = useState("#ffffff");
+  const [offsetX,      setOffsetX]        = useState(0);
+  const [offsetY,      setOffsetY]        = useState(0);
+  const [repositionMode, setRepositionMode] = useState(false);
+  const isDragging = useRef(false);
+  const dragStart  = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
+
+  const setters = { brightness: setBrightness, contrast: setContrast, saturation: setSaturation, vignette: setVignette, rotation: setRotation };
+  const values  = { brightness, contrast, saturation, vignette, rotation };
+
+  useEffect(() => {
+    if (image) {
+      setWorkingPreview(image.preview);
+      setHasTransparency(false);
+      setBgFill(null);
+      setBgError("");
+      setOffsetX(0);
+      setOffsetY(0);
+      setRotation(DEFAULT_ROTATION);
+      setRepositionMode(false);
+    }
+  }, [image?.id]);
+
+  const onImageLoad = useCallback(() => {
+    setCrop(undefined);
+    setCompletedCrop(undefined);
+  }, []);
+
+  const handleReset = () => {
+    setBrightness(DEFAULT_BRIGHTNESS);
+    setContrast(DEFAULT_CONTRAST);
+    setSaturation(DEFAULT_SATURATION);
+    setVignette(DEFAULT_VIGNETTE);
+    setRotation(DEFAULT_ROTATION);
+    setCrop(undefined);
+    setCompletedCrop(undefined);
+    setBgFill(null);
+    setOffsetX(0);
+    setOffsetY(0);
+    setRepositionMode(false);
+    if (image && workingPreview !== image.preview) {
+      URL.revokeObjectURL(workingPreview);
+      setWorkingPreview(image.preview);
+      setHasTransparency(false);
+    }
+  };
+
+  const handleRemoveBackground = async () => {
+    if (!image) return;
+    setBgRemoving(true);
+    setBgProgress("Loading modelâ€¦");
+    setBgError("");
+    try {
+      const resultBlob = await removeBackground(workingPreview, {
+        progress: (key: string, current: number, total: number) => {
+          if (key.includes("fetch")) {
+            const pct = total > 0 ? Math.round((current / total) * 100) : 0;
+            setBgProgress(`Downloading modelâ€¦ ${pct}%`);
+          } else {
+            setBgProgress("Removing backgroundâ€¦");
+          }
+        },
+        output: { format: "image/png", quality: 1 },
+      });
+      const newUrl = URL.createObjectURL(resultBlob);
+      if (workingPreview.startsWith("blob:") && workingPreview !== image.preview) {
+        URL.revokeObjectURL(workingPreview);
+      }
+      setWorkingPreview(newUrl);
+      setHasTransparency(true);
+      setBgFill("#ffffff");
+    } catch (err: any) {
+      console.error("Background removal failed:", err);
+      setBgError(err?.message || "Background removal failed. Check the browser console for details.");
+    } finally {
+      setBgRemoving(false);
+      setBgProgress("");
+    }
+  };
+
+  const handleDragStart = (e: React.MouseEvent) => {
+    isDragging.current = true;
+    dragStart.current = { x: e.clientX, y: e.clientY, ox: offsetX, oy: offsetY };
+  };
+  const handleDragMove = (e: React.MouseEvent) => {
+    if (!isDragging.current) return;
+    setOffsetX(dragStart.current.ox + (e.clientX - dragStart.current.x));
+    setOffsetY(dragStart.current.oy + (e.clientY - dragStart.current.y));
+  };
+  const handleDragEnd = () => { isDragging.current = false; };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    isDragging.current = true;
+    dragStart.current = { x: t.clientX, y: t.clientY, ox: offsetX, oy: offsetY };
+  };
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!isDragging.current) return;
+    const t = e.touches[0];
+    setOffsetX(dragStart.current.ox + (t.clientX - dragStart.current.x));
+    setOffsetY(dragStart.current.oy + (t.clientY - dragStart.current.y));
+  };
+
+  const handleApply = () => {
+    if (!image || !imgRef.current) return;
+    setIsApplying(true);
+
+    const img = imgRef.current;
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d")!;
+
+    const scaleX = img.naturalWidth / img.width;
+    const scaleY = img.naturalHeight / img.height;
+
+    const hasCrop = completedCrop && completedCrop.width > 0 && completedCrop.height > 0;
+    const srcX = hasCrop ? completedCrop!.x * scaleX : 0;
+    const srcY = hasCrop ? completedCrop!.y * scaleY : 0;
+    const srcW = hasCrop ? completedCrop!.width * scaleX : img.naturalWidth;
+    const srcH = hasCrop ? completedCrop!.height * scaleY : img.naturalHeight;
+
+    canvas.width  = srcW;
+    canvas.height = srcH;
+
+    const naturalOffsetX = offsetX * scaleX;
+    const naturalOffsetY = offsetY * scaleY;
+
+    // Fill background first — no filter so colour adjustments don't tint it
+    if (hasTransparency && bgFill) {
+      ctx.filter = "none";
+      ctx.fillStyle = bgFill;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    // Draw image with colour adjustments, offset, and rotation
+    ctx.save();
+    ctx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;
+    ctx.translate(canvas.width / 2 + naturalOffsetX, canvas.height / 2 + naturalOffsetY);
+    ctx.rotate((rotation * Math.PI) / 180);
+    ctx.drawImage(img, srcX, srcY, srcW, srcH, -srcW / 2, -srcH / 2, srcW, srcH);
+    ctx.restore();
+
+    // Vignette on top
+    if (vignette > 0) {
+      ctx.filter = "none";
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const outerRadius = Math.sqrt(cx * cx + cy * cy);
+      const grad = ctx.createRadialGradient(cx, cy, outerRadius * 0.4, cx, cy, outerRadius);
+      grad.addColorStop(0, "rgba(0,0,0,0)");
+      grad.addColorStop(1, `rgba(0,0,0,${(vignette / 100) * 0.75})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    const keepTransparent = hasTransparency && !bgFill;
+    const format  = keepTransparent ? "image/png" : "image/jpeg";
+    const quality = keepTransparent ? 1 : 0.92;
+    const ext     = keepTransparent ? "png" : "jpg";
+    const name    = image.file.name.replace(/\.[^.]+$/, `.${ext}`);
+
+    canvas.toBlob((blob) => {
+      if (!blob) { setIsApplying(false); return; }
+      const newFile    = new File([blob], name, { type: format });
+      const newPreview = URL.createObjectURL(newFile);
+      if (image.preview.startsWith("blob:")) URL.revokeObjectURL(image.preview);
+      if (workingPreview.startsWith("blob:") && workingPreview !== image.preview) {
+        URL.revokeObjectURL(workingPreview);
+      }
+      onApply({ ...image, file: newFile, preview: newPreview });
+      setIsApplying(false);
+      handleClose();
+    }, format, quality);
+  };
+
+  const handleClose = () => {
+    if (workingPreview.startsWith("blob:") && image && workingPreview !== image.preview) {
+      URL.revokeObjectURL(workingPreview);
+    }
+    setCrop(undefined);
+    setCompletedCrop(undefined);
+    setBrightness(DEFAULT_BRIGHTNESS);
+    setContrast(DEFAULT_CONTRAST);
+    setSaturation(DEFAULT_SATURATION);
+    setVignette(DEFAULT_VIGNETTE);
+    setRotation(DEFAULT_ROTATION);
+    setHasTransparency(false);
+    setBgFill(null);
+    setOffsetX(0);
+    setOffsetY(0);
+    setRepositionMode(false);
+    onClose();
+  };
+
+  if (!image) return null;
+
+  const isAdjusted =
+    brightness !== DEFAULT_BRIGHTNESS ||
+    contrast   !== DEFAULT_CONTRAST   ||
+    saturation !== DEFAULT_SATURATION ||
+    vignette   !== DEFAULT_VIGNETTE   ||
+    rotation   !== DEFAULT_ROTATION   ||
+    hasTransparency                   ||
+    offsetX !== 0 || offsetY !== 0    ||
+    (completedCrop && completedCrop.width > 0);
+
+  const previewBg = hasTransparency
+    ? bgFill
+      ? { backgroundColor: bgFill }
+      : CHECKERBOARD
+    : {};
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
+      <DialogContent className="max-w-xl flex flex-col max-h-[90dvh]">
+        <DialogHeader>
+          <DialogTitle>Edit Photo</DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-5 overflow-y-auto flex-1 min-h-0 pr-1">
+          {/* Preview */}
+          <div className="flex justify-center bg-gray-50 rounded-lg p-3 overflow-hidden">
+            <div
+              className="relative overflow-hidden"
+              style={previewBg}
+              onMouseMove={repositionMode ? handleDragMove : undefined}
+              onMouseUp={repositionMode ? handleDragEnd : undefined}
+              onMouseLeave={repositionMode ? handleDragEnd : undefined}
+            >
+              {repositionMode ? (
+                <img
+                  ref={imgRef}
+                  src={workingPreview}
+                  alt="Edit"
+                  onLoad={onImageLoad}
+                  draggable={false}
+                  onMouseDown={handleDragStart}
+                  onTouchStart={handleTouchStart}
+                  onTouchMove={handleTouchMove}
+                  onTouchEnd={handleDragEnd}
+                  style={{
+                    maxHeight: "min(280px, 35vh)",
+                    maxWidth: "100%",
+                    objectFit: "contain",
+                    filter: `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`,
+                    display: "block",
+                    transform: `translate(${offsetX}px, ${offsetY}px) rotate(${rotation}deg)`,
+                    cursor: "grab",
+                    userSelect: "none",
+                  }}
+                />
+              ) : (
+                <ReactCrop
+                  crop={crop}
+                  onChange={(_, pct) => setCrop(pct)}
+                  onComplete={(c) => setCompletedCrop(c)}
+                  style={{ maxHeight: "min(280px, 35vh)" }}
+                >
+                  <img
+                    ref={imgRef}
+                    src={workingPreview}
+                    alt="Edit"
+                    onLoad={onImageLoad}
+                    style={{
+                      maxHeight: "min(280px, 35vh)",
+                      maxWidth: "100%",
+                      objectFit: "contain",
+                      filter: `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`,
+                      display: "block",
+                      transform: rotation !== 0 ? `rotate(${rotation}deg)` : undefined,
+                    }}
+                  />
+                </ReactCrop>
+              )}
+
+              {vignette > 0 && (
+                <div style={{
+                  position: "absolute", inset: 0, pointerEvents: "none",
+                  background: `radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,${(vignette / 100) * 0.75}) 100%)`,
+                }} />
+              )}
+            </div>
+          </div>
+
+          {/* Background removal + reposition + fill row */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-3 flex-wrap">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={bgRemoving}
+                onClick={handleRemoveBackground}
+                className="flex items-center gap-1.5 text-[#19747E] border-[#19747E] hover:bg-[#D1E8E2]"
+              >
+                {bgRemoving
+                  ? <><Loader2 size={13} className="animate-spin" /> {bgProgress}</>
+                  : <><Scissors size={13} /> Remove Background</>
+                }
+              </Button>
+
+              {bgError && (
+                <p className="text-xs text-red-500">{bgError}</p>
+              )}
+
+              {hasTransparency && (
+                <Button
+                  type="button"
+                  variant={repositionMode ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setRepositionMode(!repositionMode)}
+                  className={repositionMode
+                    ? "flex items-center gap-1.5 bg-[#19747E] text-white hover:bg-[#19747E]/90"
+                    : "flex items-center gap-1.5 text-[#19747E] border-[#19747E] hover:bg-[#D1E8E2]"
+                  }
+                >
+                  <Move size={13} /> {repositionMode ? "Done" : "Reposition"}
+                </Button>
+              )}
+            </div>
+
+            {/* Fill swatches — only shown after background removal */}
+            {hasTransparency && (
+              <div className="space-y-1.5">
+                <Label className="text-sm text-gray-600">Background Fill</Label>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    title="Transparent"
+                    onClick={() => setBgFill(null)}
+                    className={`w-8 h-8 rounded border-2 transition-all ${bgFill === null ? "border-[#19747E] scale-110" : "border-gray-300"}`}
+                    style={CHECKERBOARD}
+                  />
+                  {FILL_PRESETS.map(({ color, label }) => (
+                    <button
+                      key={color}
+                      type="button"
+                      title={label}
+                      onClick={() => setBgFill(color)}
+                      className={`w-8 h-8 rounded border-2 transition-all ${bgFill === color ? "border-[#19747E] scale-110" : "border-gray-300"}`}
+                      style={{ backgroundColor: color }}
+                    />
+                  ))}
+                  <label
+                    title="Custom colour"
+                    className={`w-8 h-8 rounded border-2 border-dashed flex items-center justify-center cursor-pointer transition-all ${
+                      bgFill && !FILL_PRESETS.find(p => p.color === bgFill) && bgFill !== null
+                        ? "border-[#19747E] scale-110"
+                        : "border-gray-300 hover:border-gray-400"
+                    }`}
+                    style={
+                      bgFill && !FILL_PRESETS.find(p => p.color === bgFill)
+                        ? { backgroundColor: bgFill }
+                        : {}
+                    }
+                  >
+                    <Palette size={13} className="text-gray-400" />
+                    <input
+                      type="color"
+                      className="sr-only"
+                      value={customColor}
+                      onChange={(e) => {
+                        setCustomColor(e.target.value);
+                        setBgFill(e.target.value);
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <p className="text-xs text-gray-500 text-center bg-gray-100 rounded-md px-3 py-1.5 border border-gray-200">
+            {repositionMode
+              ? "Drag the image to reposition the subject within the frame."
+              : "Drag to select a crop area, or leave blank to keep the full image."
+            }
+          </p>
+
+          {/* Gradient sliders */}
+          <div className="space-y-4">
+            {SLIDERS.map(({ key, label, min, max, step, unit, gradient }) => (
+              <div key={key} className="space-y-1.5">
+                <div className="flex justify-between items-center">
+                  <Label className="text-sm text-gray-600">{label}</Label>
+                  <span className="text-xs text-gray-400 tabular-nums">
+                    {key === "rotation" && values[key] > 0 ? "+" : ""}{values[key]}{unit}
+                  </span>
+                </div>
+                <GradientSlider
+                  value={values[key]} min={min} max={max} step={step}
+                  gradient={gradient} onChange={setters[key]}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <DialogFooter className="flex items-center gap-2 pt-3 border-t border-gray-100">
+          {isAdjusted && (
+            <Button type="button" variant="ghost" size="sm"
+              className="mr-auto text-gray-500" onClick={handleReset}
+            >
+              <RotateCcw size={14} className="mr-1.5" /> Reset
+            </Button>
+          )}
+          <Button type="button" variant="outline" onClick={handleClose}>Cancel</Button>
+          <Button
+            type="button" onClick={handleApply} disabled={isApplying}
+            className="bg-[#19747E] hover:bg-[#19747E]/90"
+          >
+            {isApplying
+              ? <><Loader2 size={14} className="mr-1.5 animate-spin" /> Applying...</>
+              : "Apply"
+            }
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export default ImageEditor;

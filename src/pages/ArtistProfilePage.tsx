@@ -1,0 +1,346 @@
+﻿import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "@/hooks/use-toast";
+import { supabase } from "@/lib/supabaseClient";
+import { useAuthStore } from "@/lib/auth";
+import { Loader2, Camera, User } from "lucide-react";
+
+const ArtistProfilePage = () => {
+  const { user, profile, fetchProfile } = useAuthStore();
+  const navigate = useNavigate();
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+
+  const [formData, setFormData] = useState({
+    full_name: "",
+    bio: "",
+    location: "",
+    store_name: "",
+    ship_from_name: "",
+    ship_from_street1: "",
+    ship_from_city: "",
+    ship_from_state: "",
+    ship_from_zip: "",
+  });
+
+  useEffect(() => {
+    const fetchData = async () => {
+      if (!user) return;
+      setIsLoading(true);
+      try {
+        // Fetch profile
+        const { data: profileData, error: profileError } = await supabase
+          .from("profiles")
+          .select("full_name, bio, location, avatar_url")
+          .eq("id", user.id)
+          .single();
+
+        if (profileError) throw profileError;
+
+        // Fetch artist account
+        const { data: accountData } = await supabase
+          .from("artist_accounts")
+          .select("store_name, ship_from_address")
+          .eq("user_id", user.id)
+          .single();
+
+        const sfa = accountData?.ship_from_address || {};
+
+        setFormData({
+          full_name: profileData?.full_name || "",
+          bio: profileData?.bio || "",
+          location: profileData?.location || "",
+          store_name: accountData?.store_name || "",
+          ship_from_name: sfa.name || "",
+          ship_from_street1: sfa.street1 || "",
+          ship_from_city: sfa.city || "",
+          ship_from_state: sfa.state || "",
+          ship_from_zip: sfa.zip || "",
+        });
+
+        if (profileData?.avatar_url) {
+          setAvatarPreview(profileData.avatar_url);
+        }
+      } catch (err: any) {
+        console.error("Failed to load profile:", err.message);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [user]);
+
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files?.[0]) {
+      const file = e.target.files[0];
+      setAvatarFile(file);
+      setAvatarPreview(URL.createObjectURL(file));
+    }
+  };
+
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
+    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  };
+
+  const handleSave = async () => {
+    if (!user) return;
+    setIsSaving(true);
+
+    try {
+      let avatarUrl: string | null = null;
+
+      // Upload avatar if changed
+      if (avatarFile) {
+        const ext = avatarFile.name.split(".").pop();
+        const fileName = `avatars/${user.id}/avatar.${ext}`;
+        const { error: uploadError } = await supabase.storage
+          .from("avatars")
+          .upload(fileName, avatarFile, { upsert: true });
+
+        if (uploadError) throw new Error(`Avatar upload failed: ${uploadError.message}`);
+
+        const { data } = supabase.storage.from("avatars").getPublicUrl(fileName);
+        avatarUrl = data.publicUrl;
+      }
+
+      // Update profiles table
+      const profileUpdate: any = {
+        full_name: formData.full_name,
+        bio: formData.bio,
+        location: formData.location,
+        updated_at: new Date().toISOString(),
+      };
+      if (avatarUrl) profileUpdate.avatar_url = avatarUrl;
+
+      const { error: profileError } = await supabase
+        .from("profiles")
+        .update(profileUpdate)
+        .eq("id", user.id);
+
+      if (profileError) throw new Error(profileError.message);
+
+      // Upsert artist_accounts
+      const shipFromAddress = formData.ship_from_street1 ? {
+        name: formData.ship_from_name,
+        street1: formData.ship_from_street1,
+        city: formData.ship_from_city,
+        state: formData.ship_from_state,
+        zip: formData.ship_from_zip,
+      } : null;
+
+      const { error: accountError } = await supabase
+        .from("artist_accounts")
+        .upsert({
+          user_id: user.id,
+          store_name: formData.store_name,
+          ship_from_address: shipFromAddress,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: "user_id" });
+
+      if (accountError) throw new Error(accountError.message);
+
+      // Refresh auth store profile
+      await fetchProfile();
+
+      toast({
+        title: "Profile updated!",
+        description: "Your artist profile has been saved.",
+      });
+    } catch (err: any) {
+      toast({
+        title: "Failed to save profile",
+        description: err.message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const getInitials = (name: string) => {
+    if (!name) return "A";
+    return name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
+  };
+
+  if (isLoading) {
+    return (
+      <>
+        <Navbar />
+        <div className="min-h-screen flex items-center justify-center">
+          <Loader2 size={36} className="animate-spin text-[#4A90A4]" />
+        </div>
+        <Footer />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Navbar />
+      <div className="min-h-screen bg-neutral-200 py-12">
+        <div className="container-custom max-w-3xl">
+          <h1 className="text-3xl font-bold text-[#4A90A4] mb-2">My Profile</h1>
+          <p className="text-gray-600 mb-8">
+            This information appears on your public artist page.
+          </p>
+
+          <div className="bg-white rounded-lg shadow-sm p-8 space-y-8">
+
+            {/* Avatar */}
+            <div className="flex items-center gap-6">
+              <div className="relative">
+                <div className="w-24 h-24 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center">
+                  {avatarPreview ? (
+                    <img
+                      src={avatarPreview}
+                      alt="Avatar"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-[#4A90A4] flex items-center justify-center">
+                      <span className="text-white text-2xl font-bold">
+                        {getInitials(formData.full_name)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <label className="absolute bottom-0 right-0 bg-[#4A90A4] rounded-full p-1.5 cursor-pointer hover:bg-[#4A90A4]/90">
+                  <Camera size={14} className="text-white" />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleAvatarChange}
+                  />
+                </label>
+              </div>
+              <div>
+                <p className="font-medium text-gray-800">Profile Photo</p>
+                <p className="text-sm text-gray-500">
+                  Click the camera icon to upload a photo.
+                </p>
+              </div>
+            </div>
+
+            {/* Full Name */}
+            <div className="space-y-2">
+              <Label htmlFor="full_name">Full Name</Label>
+              <Input
+                id="full_name"
+                name="full_name"
+                value={formData.full_name}
+                onChange={handleChange}
+                placeholder="Your full name"
+              />
+            </div>
+
+            {/* Store Name */}
+            <div className="space-y-2">
+              <Label htmlFor="store_name">Store Name</Label>
+              <Input
+                id="store_name"
+                name="store_name"
+                value={formData.store_name}
+                onChange={handleChange}
+                placeholder="Your shop name (e.g. Emma's Ceramics)"
+              />
+              <p className="text-xs text-gray-500">
+                This is the name customers will see on your shop page.
+              </p>
+            </div>
+
+            {/* Location */}
+            <div className="space-y-2">
+              <Label htmlFor="location">Location</Label>
+              <Input
+                id="location"
+                name="location"
+                value={formData.location}
+                onChange={handleChange}
+                placeholder="e.g. Portland, OR"
+              />
+            </div>
+
+            {/* Bio */}
+            <div className="space-y-2">
+              <Label htmlFor="bio">Bio</Label>
+              <Textarea
+                id="bio"
+                name="bio"
+                value={formData.bio}
+                onChange={handleChange}
+                placeholder="Tell customers about yourself, your craft, and your inspiration..."
+                className="min-h-32"
+              />
+              <p className="text-xs text-gray-500">
+                A good bio helps customers connect with you and your work.
+              </p>
+            </div>
+
+            {/* Ship-From Address */}
+            <div className="space-y-4 pt-4 border-t border-gray-100">
+              <div>
+                <h2 className="text-base font-semibold text-gray-800">Ship-From Address</h2>
+                <p className="text-xs text-gray-500 mt-0.5">Used to generate shipping labels for your orders.</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ship_from_name">Full Name / Business Name</Label>
+                <Input id="ship_from_name" name="ship_from_name" value={formData.ship_from_name} onChange={handleChange} placeholder="e.g. Emma Rivera" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ship_from_street1">Street Address</Label>
+                <Input id="ship_from_street1" name="ship_from_street1" value={formData.ship_from_street1} onChange={handleChange} placeholder="e.g. 123 Main St" />
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-1 space-y-2">
+                  <Label htmlFor="ship_from_city">City</Label>
+                  <Input id="ship_from_city" name="ship_from_city" value={formData.ship_from_city} onChange={handleChange} placeholder="Portland" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="ship_from_state">State</Label>
+                  <Input id="ship_from_state" name="ship_from_state" value={formData.ship_from_state} onChange={handleChange} placeholder="OR" maxLength={2} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="ship_from_zip">ZIP</Label>
+                  <Input id="ship_from_zip" name="ship_from_zip" value={formData.ship_from_zip} onChange={handleChange} placeholder="97201" />
+                </div>
+              </div>
+            </div>
+
+            {/* Save Button */}
+            <div className="flex justify-end pt-4 border-t border-gray-100">
+              <Button
+                onClick={handleSave}
+                disabled={isSaving}
+                className="bg-[#4A90A4] hover:bg-[#4A90A4]/90"
+              >
+                {isSaving ? (
+                  <>
+                    <Loader2 size={16} className="mr-2 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Profile"
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <Footer />
+    </>
+  );
+};
+
+export default ArtistProfilePage;

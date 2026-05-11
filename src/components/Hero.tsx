@@ -1,0 +1,108 @@
+import { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
+import { Parallax } from 'react-scroll-parallax';
+
+const images = [
+  '/images/hero.jpg',
+  '/images/hero1.jpg',
+  // more images...
+];
+
+const getRandomTransform = () => {
+  const x = (Math.random() - 0.5) * 20; // small shifts
+  const y = (Math.random() - 0.5) * 20;
+  const scale = 1 + Math.random() * 0.02;
+  return { x, y, scale };
+};
+
+const Hero = () => {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [prevIndex, setPrevIndex] = useState<number | null>(null);
+  const [motionVariants, setMotionVariants] = useState({
+    initial: { opacity: 0, scale: 1.05, x: 0, y: 0, filter: 'blur(8px)' },
+    animate: { opacity: 1, scale: 1, x: 0, y: 0, filter: 'blur(0px)' },
+  });
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setPrevIndex(currentIndex);
+      setCurrentIndex((prev) => (prev + 1) % images.length);
+
+      const randomTransform = getRandomTransform();
+      setMotionVariants({
+        initial: {
+          opacity: 0,
+          scale: randomTransform.scale,
+          x: randomTransform.x,
+          y: randomTransform.y,
+          filter: 'blur(8px)', // blurred at start
+        },
+        animate: {
+          opacity: 1,
+          scale: 1,
+          x: 0,
+          y: 0,
+          filter: 'blur(0px)', // sharp after
+        },
+      });
+    }, 20000);
+
+    return () => clearInterval(interval);
+  }, [currentIndex]);
+
+  return (
+    <section className="relative h-[500px] flex items-center justify-start overflow-hidden bg-craft-slateblue">
+      {/* Base background */}
+      <div className="absolute inset-0 bg-craft-slateblue z-0" />
+
+      {/* Previous Image */}
+      {prevIndex !== null && (
+        <motion.div
+          key={`prev-${prevIndex}`}
+          initial={{ opacity: 1, scale: 1, x: 0, y: 0, filter: 'blur(0px)' }}
+          animate={{ opacity: 0, scale: 1.05 }}
+          transition={{ duration: 2 }}
+          className="absolute inset-0 bg-cover bg-center z-0"
+          style={{
+            backgroundImage: `url(${images[prevIndex]})`,
+            mixBlendMode: 'overlay',
+          }}
+        />
+      )}
+
+      {/* Current Image */}
+      <motion.div
+        key={`current-${currentIndex}`}
+        initial={motionVariants.initial}
+        animate={motionVariants.animate}
+        transition={{ duration: 2 }}
+        className="absolute inset-0 bg-cover bg-center z-0"
+        style={{
+          backgroundImage: `url(${images[currentIndex]})`,
+        }}
+      />
+
+      {/* Overlay */}
+      <div className="absolute inset-0 bg-black/40 z-10" />
+
+      {/* Content */}
+      <div className="relative z-20 text-white w-full px-6 md:px-12 -mt-60">
+        <Parallax speed={-5}>
+          <div className="w-full">
+           <h1
+  className="font-inter font-bold mb-4 text-[clamp(5rem,10vw+1rem,12rem)] leading-[1.1]"
+style={{ textShadow: '4px 6px 10px rgba(0, 0, 0, 0.75)' }}
+
+>
+  Artyssn
+</h1>
+
+            <p className="text-fluid-small mb-8"></p>
+          </div>
+        </Parallax>
+      </div>
+    </section>
+  );
+};
+
+export default Hero;

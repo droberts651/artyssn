@@ -1,0 +1,188 @@
+import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import Stripe from "https://esm.sh/stripe@14.21.0";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+const PLATFORM_FEE_PERCENT = 15;
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
+      apiVersion: "2023-10-16",
+    });
+
+    const supabaseAdmin = createClient(
+      Deno.env.get("SUPABASE_URL") || "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "",
+      { auth: { persistSession: false } }
+    );
+
+    const supabaseClient = createClient(
+      Deno.env.get("SUPABASE_URL") || "",
+      Deno.env.get("SUPABASE_ANON_KEY") || ""
+    );
+
+    // Verify auth
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) throw new Error("Missing authorization header");
+
+    const token = authHeader.replace("Bearer ", "");
+    const { data: { user }, error: userError } = await supabaseClient.auth.getUser(token);
+    if (userError || !user) throw new Error("Unauthorized");
+
+    // Parse request body
+    const { items, shippingInfo } = await req.json();
+    if (!items || items.length === 0) throw new Error("No items in cart");
+
+    // ✅ FIXED: query "items" table instead of "products"
+    const itemIds = items.map((item: any) => item.id);
+    const { data: dbItems, error: itemsError } = await supabaseAdmin
+      .from("items")
+      .select("id, artist_id, price, quantity, title, image_url")
+      .in("id", itemIds);
+
+    if (itemsError) throw new Error(`Failed to fetch items: ${itemsError.message}`);
+    if (!dbItems || dbItems.length === 0) throw new Error("No matching items found in database");
+
+    // Validate requested quantities against available stock
+    for (const cartItem of items) {
+      const dbItem = dbItems.find((p: any) => p.id === cartItem.id);
+      if (!dbItem) throw new Error(`Item not found: ${cartItem.id}`);
+      if (dbItem.quantity < cartItem.quantity) {
+        throw new Error(`Not enough stock for "${dbItem.title}". Available: ${dbItem.quantity}`);
+      }
+    }
+
+    // Calculate total from DB prices (never trust client-side prices)
+    let totalAmount = 0;
+    const itemsByArtist: Record<string, any[]> = {};
+
+    for (const cartItem of items) {
+      const dbItem = dbItems.find((p: any) => p.id === cartItem.id);
+      if (!dbItem) continue;
+
+      // Use DB price converted to cents for Stripe
+      const itemTotal = Math.round(dbItem.price * 100) * cartItem.quantity;
+      totalAmount += itemTotal;
+
+      if (!itemsByArtist[dbItem.artist_id]) {
+        itemsByArtist[dbItem.artist_id] = [];
+      }
+      itemsByArtist[dbItem.artist_id].push({
+        ...cartItem,
+        artistId: dbItem.artist_id,
+        dbPrice: dbItem.price,
+      });
+    }
+
+    const shippingAmount = 500; // $5.00 in cents
+    const grandTotal = totalAmount + shippingAmount;
+
+    // Create Stripe payment intent
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount: grandTotal,
+      currency: "usd",
+      automatic_payment_methods: { enabled: true },
+      metadata: {
+        userId: user.id,
+        orderItems: JSON.stringify(
+          items.map((item: any) => ({ id: item.id, quantity: item.quantity }))
+        ),
+      },
+    });
+
+    // Create order record
+    const { data: order, error: orderError } = await supabaseAdmin
+      .from("orders")
+      .insert({
+        user_id: user.id,
+        total_amount: grandTotal,
+        shipping_address: JSON.stringify(shippingInfo),
+        status: "pending",
+        stripe_payment_intent_id: paymentIntent.id,
+      })
+      .select()
+      .single();
+
+    if (orderError) throw new Error(`Failed to create order: ${orderError.message}`);
+
+    // Create transaction record
+    const platformFee = Math.round((totalAmount * PLATFORM_FEE_PERCENT) / 100);
+    const artistPayout = totalAmount - platformFee;
+
+    await supabaseAdmin.from("transactions").insert({
+      order_id: order.id,
+      customer_id: user.id,
+      amount_total: grandTotal,
+      platform_fee: platformFee,
+      artist_payout: artistPayout,
+      status: "pending",
+      stripe_payment_intent_id: paymentIntent.id,
+    });
+
+    // Create order items
+    const orderItems: any[] = [];
+    for (const artistId in itemsByArtist) {
+      for (const item of itemsByArtist[artistId]) {
+        const dbItem = dbItems.find((p: any) => p.id === item.id);
+        orderItems.push({
+          order_id: order.id,
+          product_id: item.id,
+          artist_id: artistId,
+          quantity: item.quantity,
+          item_price: Math.round(item.dbPrice * 100),
+          item_title: dbItem?.title ?? null,
+          item_image_url: dbItem?.image_url ?? null,
+        });
+      }
+    }
+
+    if (orderItems.length > 0) {
+      await supabaseAdmin.from("order_items").insert(orderItems);
+    }
+
+    // Decrement quantity for each purchased item
+    for (const cartItem of items) {
+      const dbItem = dbItems.find((p: any) => p.id === cartItem.id);
+      if (!dbItem) continue;
+      const newQuantity = dbItem.quantity - cartItem.quantity;
+      await supabaseAdmin
+        .from("items")
+        .update({
+          quantity: newQuantity,
+          ...(newQuantity === 0 ? { status: "sold_out" } : {}),
+        })
+        .eq("id", cartItem.id);
+    }
+
+    // Return client secret to frontend
+    return new Response(
+      JSON.stringify({
+        clientSecret: paymentIntent.client_secret,
+        orderId: order.id,
+      }),
+      {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200,
+      }
+    );
+
+  } catch (error) {
+    console.error("process-payment error:", error);
+    return new Response(
+      JSON.stringify({ error: error.message }),
+      {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400,
+      }
+    );
+  }
+});

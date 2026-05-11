@@ -1,0 +1,435 @@
+import { useState, useEffect } from "react";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Plus, Package, Search, Loader2, Star, ChevronUp, ChevronDown } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import CreateItemForm from "@/components/CreateItemForm";
+import EditItemForm from "@/components/EditItemForm";
+import { supabase } from "@/lib/supabaseClient";
+import { useAuthStore } from "@/lib/auth";
+import { toast } from "@/hooks/use-toast";
+
+type Item = {
+  id: string;
+  title: string;
+  price: number;
+  image_url: string;
+  category: string;
+  quantity: number;
+  status: string;
+  is_featured: boolean;
+  featured_order: number | null;
+  description?: string;
+  shipping_cost?: number;
+  tags?: string;
+};
+
+const ArtistListings = () => {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [listings, setListings] = useState<Item[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [createSheetOpen, setCreateSheetOpen] = useState(false);
+  const [editSheetOpen, setEditSheetOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<Item | null>(null);
+  const { user } = useAuthStore();
+
+  const fetchListings = async () => {
+    if (!user) return;
+    setIsLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from("items")
+        .select("id, title, price, image_url, category, quantity, status, is_featured, featured_order, description, shipping_cost, tags")
+        .eq("artist_id", user.id)
+        .order("created_at", { ascending: false });
+
+      if (error) throw new Error(error.message);
+      setListings(data || []);
+    } catch (err: any) {
+      toast({
+        title: "Failed to load listings",
+        description: err.message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchListings();
+  }, [user]);
+
+  const handleEdit = (item: Item) => {
+    setEditingItem(item);
+    setEditSheetOpen(true);
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this listing?")) return;
+    const { error } = await supabase.from("items").delete().eq("id", id);
+    if (error) {
+      toast({ title: "Delete failed", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "Listing deleted" });
+      setListings((prev) => prev.filter((item) => item.id !== id));
+    }
+  };
+
+  const handleToggleFeatured = async (item: Item) => {
+    const currentFeatured = listings.filter((l) => l.is_featured);
+    if (!item.is_featured && currentFeatured.length >= 8) {
+      toast({
+        title: "Featured limit reached",
+        description: "You can feature up to 8 items. Unfeature one to add another.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!item.is_featured) {
+      // Assign next position
+      const maxOrder = currentFeatured.reduce(
+        (max, l) => Math.max(max, l.featured_order ?? 0),
+        0
+      );
+      const newOrder = maxOrder + 1;
+      const { error } = await supabase
+        .from("items")
+        .update({ is_featured: true, featured_order: newOrder })
+        .eq("id", item.id);
+      if (error) {
+        toast({ title: "Update failed", description: error.message, variant: "destructive" });
+        return;
+      }
+      setListings((prev) =>
+        prev.map((l) => (l.id === item.id ? { ...l, is_featured: true, featured_order: newOrder } : l))
+      );
+      toast({ title: "Added to featured", description: `"${item.title}" will appear on your shop page.` });
+    } else {
+      // Unfeature: clear order and renumber remaining
+      const { error } = await supabase
+        .from("items")
+        .update({ is_featured: false, featured_order: null })
+        .eq("id", item.id);
+      if (error) {
+        toast({ title: "Update failed", description: error.message, variant: "destructive" });
+        return;
+      }
+      // Renumber remaining featured items to close the gap
+      const remaining = currentFeatured
+        .filter((l) => l.id !== item.id)
+        .sort((a, b) => (a.featured_order ?? 999) - (b.featured_order ?? 999));
+      await Promise.all(
+        remaining.map((l, i) =>
+          supabase.from("items").update({ featured_order: i + 1 }).eq("id", l.id)
+        )
+      );
+      setListings((prev) =>
+        prev.map((l) => {
+          if (l.id === item.id) return { ...l, is_featured: false, featured_order: null };
+          const idx = remaining.findIndex((r) => r.id === l.id);
+          if (idx !== -1) return { ...l, featured_order: idx + 1 };
+          return l;
+        })
+      );
+      toast({ title: "Removed from featured", description: `"${item.title}" removed from featured.` });
+    }
+  };
+
+  const handleMoveOrder = async (itemId: string, direction: "up" | "down") => {
+    const featured = listings
+      .filter((l) => l.is_featured)
+      .sort((a, b) => (a.featured_order ?? 999) - (b.featured_order ?? 999));
+
+    const index = featured.findIndex((i) => i.id === itemId);
+    if (direction === "up" && index === 0) return;
+    if (direction === "down" && index === featured.length - 1) return;
+
+    const swapIndex = direction === "up" ? index - 1 : index + 1;
+    const a = featured[index];
+    const b = featured[swapIndex];
+    const orderA = a.featured_order;
+    const orderB = b.featured_order;
+
+    await Promise.all([
+      supabase.from("items").update({ featured_order: orderB }).eq("id", a.id),
+      supabase.from("items").update({ featured_order: orderA }).eq("id", b.id),
+    ]);
+
+    setListings((prev) =>
+      prev.map((l) => {
+        if (l.id === a.id) return { ...l, featured_order: orderB };
+        if (l.id === b.id) return { ...l, featured_order: orderA };
+        return l;
+      })
+    );
+  };
+
+  const [featuredOpen, setFeaturedOpen] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState("");
+
+  const featuredCount = listings.filter((l) => l.is_featured).length;
+  const featuredItems = listings
+    .filter((l) => l.is_featured)
+    .sort((a, b) => (a.featured_order ?? 999) - (b.featured_order ?? 999));
+
+  const categories = Array.from(
+    new Set(listings.map((l) => l.category).filter(Boolean))
+  ).sort();
+
+  const filteredListings = listings.filter((listing) => {
+    const matchesSearch = listing.title.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesCategory = !selectedCategory || listing.category === selectedCategory;
+    return matchesSearch && matchesCategory;
+  });
+
+  return (
+    <>
+      <Navbar />
+      <div className="min-h-screen bg-neutral-200 py-12">
+        <div className="container-custom">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
+            <div>
+              <h1 className="text-3xl font-bold text-[#19747E]">My Listings</h1>
+              <p className="text-gray-600 mt-1">
+                Manage your handcrafted items &middot;{" "}
+                <span className={featuredCount >= 8 ? "text-craft-slateblue font-medium" : "text-gray-500"}>
+                  {featuredCount}/8 featured
+                </span>
+              </p>
+            </div>
+
+            <div className="mt-4 md:mt-0 flex flex-col sm:flex-row gap-3 w-full md:w-auto">
+              <div className="relative w-full sm:w-64">
+                <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
+                  <Search size={18} />
+                </div>
+                <Input
+                  type="search"
+                  placeholder="Search listings..."
+                  className="pl-10"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+              <Button
+                className="bg-[#19747E] hover:bg-[#19747E]/90 text-white"
+                onClick={() => setCreateSheetOpen(true)}
+              >
+                <Plus size={18} className="mr-2" />
+                Add New Item
+              </Button>
+            </div>
+          </div>
+
+          {/* Create Sheet */}
+          <Sheet open={createSheetOpen} onOpenChange={setCreateSheetOpen}>
+            <SheetContent className="w-full sm:max-w-md md:max-w-xl overflow-y-auto">
+              <SheetHeader>
+                <SheetTitle>Create New Listing</SheetTitle>
+                <SheetDescription>Add details about your handcrafted item</SheetDescription>
+              </SheetHeader>
+              <div className="mt-6">
+                <CreateItemForm onSuccess={() => { setCreateSheetOpen(false); fetchListings(); }} />
+              </div>
+            </SheetContent>
+          </Sheet>
+
+          {/* Edit Sheet */}
+          <Sheet open={editSheetOpen} onOpenChange={setEditSheetOpen}>
+            <SheetContent className="w-full sm:max-w-md md:max-w-xl overflow-y-auto">
+              <SheetHeader>
+                <SheetTitle>Edit Listing</SheetTitle>
+                <SheetDescription>Update your listing details</SheetDescription>
+              </SheetHeader>
+              <div className="mt-6">
+                {editingItem && (
+                  <EditItemForm
+                    item={editingItem}
+                    onSuccess={() => { setEditSheetOpen(false); setEditingItem(null); fetchListings(); }}
+                  />
+                )}
+              </div>
+            </SheetContent>
+          </Sheet>
+
+          {isLoading ? (
+            <div className="flex justify-center items-center py-24">
+              <Loader2 size={36} className="animate-spin text-[#19747E]" />
+            </div>
+          ) : (
+            <>
+              {/* Featured order section */}
+              {featuredItems.length > 0 && (
+                <div className="bg-white rounded-lg shadow-sm mb-8 overflow-hidden">
+                  <button
+                    onClick={() => setFeaturedOpen((o) => !o)}
+                    className="w-full flex items-center justify-between px-6 py-4 hover:bg-gray-50 transition-colors"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Star size={16} className="text-[#19747E] fill-[#19747E]" />
+                      <h2 className="text-lg font-semibold text-[#19747E]">Featured Items Order</h2>
+                      <span className="text-sm text-gray-400">({featuredCount}/8)</span>
+                    </div>
+                    {featuredOpen ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
+                  </button>
+
+                  {featuredOpen && (
+                    <div className="px-6 pb-6">
+                      <p className="text-sm text-gray-500 mb-4">
+                        Use the arrows to set the order items appear on your shop page. Star any listing below to add it here.
+                      </p>
+                      <div className="space-y-2">
+                    {featuredItems.map((item, index) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center gap-3 bg-[#F8FAFA] rounded-lg px-4 py-3 border border-gray-100"
+                      >
+                        <span className="w-6 text-center text-sm font-semibold text-[#19747E] flex-shrink-0">
+                          {index + 1}
+                        </span>
+                        <img
+                          src={item.image_url}
+                          alt={item.title}
+                          className="w-10 h-10 rounded object-cover flex-shrink-0"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-gray-800 truncate">{item.title}</p>
+                          <p className="text-xs text-gray-500">${item.price.toFixed(2)}</p>
+                        </div>
+                        <div className="flex flex-col gap-0.5 flex-shrink-0">
+                          <button
+                            onClick={() => handleMoveOrder(item.id, "up")}
+                            disabled={index === 0}
+                            className="p-1 rounded hover:bg-gray-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                          >
+                            <ChevronUp size={14} />
+                          </button>
+                          <button
+                            onClick={() => handleMoveOrder(item.id, "down")}
+                            disabled={index === featuredItems.length - 1}
+                            className="p-1 rounded hover:bg-gray-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                          >
+                            <ChevronDown size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Category filters */}
+              {categories.length > 1 && (
+                <div className="flex flex-wrap gap-2 mb-6">
+                  <button
+                    onClick={() => setSelectedCategory("")}
+                    className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+                      !selectedCategory
+                        ? "bg-[#19747E] text-white border-[#19747E]"
+                        : "bg-white text-gray-600 border-gray-200 hover:border-[#19747E] hover:text-[#19747E]"
+                    }`}
+                  >
+                    All
+                  </button>
+                  {categories.map((cat) => (
+                    <button
+                      key={cat}
+                      onClick={() => setSelectedCategory(selectedCategory === cat ? "" : cat)}
+                      className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+                        selectedCategory === cat
+                          ? "bg-[#19747E] text-white border-[#19747E]"
+                          : "bg-white text-gray-600 border-gray-200 hover:border-[#19747E] hover:text-[#19747E]"
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* All listings grid */}
+              {filteredListings.length === 0 ? (
+                <div className="bg-white rounded-lg shadow-sm p-12 text-center">
+                  <Package size={48} className="mx-auto text-gray-300 mb-4" />
+                  <h3 className="text-xl font-semibold text-gray-700 mb-2">No listings found</h3>
+                  <p className="text-gray-500 mb-6">
+                    {searchTerm || selectedCategory ? "No items match your filters" : "You haven't created any listings yet"}
+                  </p>
+                  <Button
+                    className="bg-[#19747E] hover:bg-[#19747E]/90"
+                    onClick={() => setCreateSheetOpen(true)}
+                  >
+                    <Plus size={18} className="mr-2" />
+                    Create Your First Listing
+                  </Button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {filteredListings.map((item) => (
+                    <div key={item.id} className="bg-white rounded-lg shadow-sm overflow-hidden transition-all hover:shadow-md">
+                      <div className="relative h-48 overflow-hidden">
+                        <img
+                          src={item.image_url}
+                          alt={item.title}
+                          className="w-full h-full object-cover"
+                        />
+                        <div className="absolute top-2 right-2 bg-[#A9D6E5] text-[#19747E] text-xs font-medium px-2 py-1 rounded">
+                          {item.category}
+                        </div>
+                        {/* Featured star + position badge */}
+                        <button
+                          onClick={() => handleToggleFeatured(item)}
+                          title={item.is_featured ? "Remove from featured" : "Add to featured shop"}
+                          className="absolute top-2 left-2 p-1.5 rounded-full bg-white/80 hover:bg-white transition-colors shadow-sm flex items-center gap-1"
+                        >
+                          <Star
+                            size={16}
+                            className={item.is_featured ? "text-[#19747E] fill-[#19747E]" : "text-gray-400"}
+                          />
+                          {item.is_featured && item.featured_order != null && (
+                            <span className="text-xs font-semibold text-craft-slateblue leading-none pr-0.5">
+                              {item.featured_order}
+                            </span>
+                          )}
+                        </button>
+                      </div>
+                      <div className="p-4">
+                        <h3 className="text-lg font-semibold text-[#19747E] mb-1">{item.title}</h3>
+                        <div className="flex justify-between items-center mb-3">
+                          <span className="font-medium">${item.price.toFixed(2)}</span>
+                          <span className="text-sm text-gray-500">{item.quantity} in stock</span>
+                        </div>
+                        <div className="flex justify-between pt-3 border-t border-gray-100">
+                          <Button variant="outline" size="sm" onClick={() => handleEdit(item)}>
+                            Edit
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600"
+                            onClick={() => handleDelete(item.id)}
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+      <Footer />
+    </>
+  );
+};
+
+export default ArtistListings;

@@ -1,0 +1,117 @@
+import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+const CATEGORIES = [
+  "Ceramics", "Textile Art", "Woodworking", "Jewelry",
+  "Paper Crafts", "Glass Art", "Metalwork", "Leather Goods",
+  "Candles & Soaps", "Other",
+];
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    // Verify auth
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) throw new Error("Missing authorization header");
+
+    const supabaseClient = createClient(
+      Deno.env.get("SUPABASE_URL") || "",
+      Deno.env.get("SUPABASE_ANON_KEY") || ""
+    );
+    const token = authHeader.replace("Bearer ", "");
+    const { data: { user }, error: userError } = await supabaseClient.auth.getUser(token);
+    if (userError || !user) throw new Error("Unauthorized");
+
+    const { imageBase64, mimeType } = await req.json();
+    if (!imageBase64) throw new Error("No image provided");
+
+    const prompt = `You are an SEO copywriter specializing in handmade goods marketplaces. Your job is to write listing copy that ranks well in search engines and converts browsers into buyers.
+
+Analyze this photo of a handmade item and return a JSON object with exactly these fields:
+
+- "title": Max 80 characters. Front-load the most searchable phrase — lead with the primary material and item type, then add a distinguishing detail. Think: what would someone type into Google to find this? Example: "Hand-thrown stoneware coffee mug — matte teal glaze, 12 oz"
+
+- "description": 3-4 sentences. First sentence must include the primary search phrase naturally (e.g. "This hand-thrown stoneware mug..."). Then cover: visible materials and colors, technique or process, approximate size or weight if determinable, and who it's ideal for or what occasion it suits. Write warmly and specifically — no vague praise like "beautiful" or "stunning". Specific detail outperforms adjectives.
+
+- "category": Choose exactly one from: ${CATEGORIES.join(", ")}
+
+- "tags": 8-12 comma-separated search terms. Mix these types: (1) exact item phrases buyers search e.g. "handmade ceramic mug", (2) material + technique e.g. "wheel thrown pottery", (3) style or aesthetic e.g. "rustic", "minimalist", "bohemian", (4) color descriptors e.g. "teal glaze", "natural wood", (5) gift occasions e.g. "gift for potter", "housewarming gift", "unique birthday gift", (6) use case e.g. "coffee lover gift", "home decor". Prioritize phrases over single words.
+
+Respond with ONLY a valid JSON object. No markdown, no code block, no explanation.`;
+
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "x-api-key": Deno.env.get("ANTHROPIC_API_KEY") || "",
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "claude-haiku-4-5-20251001",
+        max_tokens: 1536,
+        messages: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "image",
+                source: {
+                  type: "base64",
+                  media_type: mimeType || "image/jpeg",
+                  data: imageBase64,
+                },
+              },
+              { type: "text", text: prompt },
+            ],
+          },
+        ],
+      }),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(`Claude API error: ${errText}`);
+    }
+
+    const claudeData = await response.json();
+    const rawText = claudeData.content[0].text;
+
+    // Strip markdown code fences if Claude wrapped the response
+    const cleaned = rawText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+
+    let parsed: Record<string, string>;
+    try {
+      parsed = JSON.parse(cleaned);
+    } catch {
+      throw new Error("Claude returned malformed JSON — please try again");
+    }
+
+    // Ensure category is valid
+    if (!CATEGORIES.includes(parsed.category)) {
+      parsed.category = "Other";
+    }
+
+    return new Response(JSON.stringify(parsed), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 200,
+    });
+
+  } catch (error) {
+    console.error("ai-listing-assistant error:", error);
+    return new Response(
+      JSON.stringify({ error: error.message }),
+      {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400,
+      }
+    );
+  }
+});

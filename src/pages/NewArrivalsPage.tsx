@@ -1,0 +1,263 @@
+import { useState, useEffect } from "react";
+import { Heart, ShoppingCart, Search, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
+import { Input } from "@/components/ui/input";
+import { Link } from "react-router-dom";
+import { supabase } from "@/lib/supabaseClient";
+import { useCartStore } from "@/store/cartStore";
+import { toast } from "@/hooks/use-toast";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+type Item = {
+  id: string;
+  title: string;
+  price: number;
+  image_url: string;
+  category: string;
+  created_at: string;
+  profiles: {
+    full_name: string | null;
+  } | null;
+};
+
+const NewArrivalsPage = () => {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("All");
+  const [sortOrder, setSortOrder] = useState("newest");
+  const [items, setItems] = useState<Item[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [categories, setCategories] = useState<string[]>([]);
+  const { addItem } = useCartStore();
+
+  useEffect(() => {
+    const fetchItems = async () => {
+      setIsLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from("items")
+          .select(`
+            id,
+            title,
+            price,
+            image_url,
+            category,
+            created_at,
+            profiles:artist_id (
+              full_name
+            )
+          `)
+          .eq("status", "active")
+          .order("created_at", { ascending: false });
+
+        if (error) throw error;
+
+        const fetched = data || [];
+        setItems(fetched);
+
+        // Build unique category list dynamically
+        const uniqueCategories = [
+          ...new Set(fetched.map((i) => i.category).filter(Boolean))
+        ].sort();
+        setCategories(uniqueCategories);
+      } catch (err: any) {
+        console.error("Failed to fetch items:", err.message);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchItems();
+  }, []);
+
+  const handleAddToCart = (item: Item) => {
+    addItem({
+      id: item.id,
+      name: item.title,
+      price: item.price,
+      quantity: 1,
+      image: item.image_url,
+    });
+    toast({
+      title: "Added to cart",
+      description: `${item.title} added to your cart`,
+    });
+  };
+
+  const filteredItems = items
+    .filter((item) => {
+      const matchesCategory =
+        categoryFilter === "All" || item.category === categoryFilter;
+      const matchesSearch =
+        !searchTerm ||
+        item.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        item.profiles?.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        item.category?.toLowerCase().includes(searchTerm.toLowerCase());
+      return matchesCategory && matchesSearch;
+    })
+    .sort((a, b) => {
+      if (sortOrder === "newest") {
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      } else if (sortOrder === "oldest") {
+        return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+      } else if (sortOrder === "price-low") {
+        return a.price - b.price;
+      } else if (sortOrder === "price-high") {
+        return b.price - a.price;
+      }
+      return 0;
+    });
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Navbar />
+      <main className="flex-grow">
+        <section className="bg-[#A9D6E5] bg-opacity-20 py-10">
+          <div className="container-custom">
+            <h1 className="text-4xl md:text-5xl font-bold text-[#19747E] mb-4 text-center font-fraunces">
+              New Arrivals
+            </h1>
+            <p className="text-center text-gray-600 max-w-3xl mx-auto mb-8">
+              Discover our latest handcrafted items, fresh from the studios of our talented artisans.
+              Each piece is uniquely made with skill and passion.
+            </p>
+
+            <div className="flex flex-col md:flex-row gap-4 mb-12 max-w-4xl mx-auto">
+              <div className="relative flex-grow">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={18} />
+                <Input
+                  type="text"
+                  placeholder="Search items..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 bg-white border-[#D1E8E2] focus:border-[#19747E]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="All">All Categories</SelectItem>
+                    {categories.map((cat) => (
+                      <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select value={sortOrder} onValueChange={setSortOrder}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Sort by" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="newest">Newest</SelectItem>
+                    <SelectItem value="oldest">Oldest</SelectItem>
+                    <SelectItem value="price-low">Price: Low to High</SelectItem>
+                    <SelectItem value="price-high">Price: High to Low</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="py-12 bg-white">
+          <div className="container-custom">
+            {isLoading ? (
+              <div className="flex justify-center items-center py-24">
+                <Loader2 size={36} className="animate-spin text-[#19747E]" />
+              </div>
+            ) : filteredItems.length === 0 ? (
+              <div className="text-center py-12">
+                <p className="text-xl text-gray-600">
+                  {items.length === 0
+                    ? "No items listed yet — check back soon!"
+                    : "No items found matching your criteria."}
+                </p>
+                {items.length > 0 && (
+                  <Button
+                    className="mt-4 bg-[#19747E] hover:bg-opacity-90"
+                    onClick={() => {
+                      setSearchTerm("");
+                      setCategoryFilter("All");
+                    }}
+                  >
+                    Reset Filters
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+                {filteredItems.map((item) => (
+                  <div key={item.id} className="bg-white rounded-lg overflow-hidden shadow-md card-hover">
+                    <div className="relative h-64 overflow-hidden group">
+                      <Link to={`/product/${item.id}`}>
+                        <img
+                          src={item.image_url}
+                          alt={item.title}
+                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                        />
+                      </Link>
+                      <div className="absolute inset-0 bg-black bg-opacity-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center pointer-events-none">
+                        <div className="flex gap-3 pointer-events-auto">
+                          <Button
+                            size="icon"
+                            variant="secondary"
+                            className="rounded-full bg-white text-[#19747E] hover:bg-white/90"
+                          >
+                            <Heart size={18} />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="secondary"
+                            className="rounded-full bg-[#19747E] text-white hover:bg-[#19747E]/90"
+                            onClick={() => handleAddToCart(item)}
+                          >
+                            <ShoppingCart size={18} />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="p-5">
+                      <h3 className="text-lg font-semibold text-[#19747E] hover:text-[#A9D6E5] transition-colors duration-300">
+                        <Link to={`/product/${item.id}`}>{item.title}</Link>
+                      </h3>
+                      <p className="text-gray-600 text-sm">
+                        by {item.profiles?.full_name || "Artyssn Artist"}
+                      </p>
+                      <div className="mt-3 flex justify-between items-center">
+                        <span className="text-[#19747E] font-semibold">
+                          ${item.price.toFixed(2)}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-[#19747E] hover:text-[#A9D6E5]"
+                          asChild
+                        >
+                          <Link to={`/product/${item.id}`}>View Details</Link>
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default NewArrivalsPage;
