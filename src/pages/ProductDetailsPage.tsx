@@ -1,22 +1,25 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   Heart, ShoppingCart, Share2, ArrowLeft,
-  ChevronDown, ChevronUp, Loader2, ArrowRight
+  ChevronDown, ChevronUp, Loader2, ArrowRight, Star
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { toast } from "@/hooks/use-toast";
 import { useCartStore } from "@/store/cartStore";
+import { useAuthStore } from "@/lib/auth";
 import { supabase } from "@/lib/supabaseClient";
+import ProductFeedback, { FeedbackItem } from "@/components/ProductFeedback";
+import FeedbackForm from "@/components/FeedbackForm";
 
 type Product = {
   id: string;
   title: string;
   description: string;
   price: number;
-  shipping_cost: number;
+  free_shipping: boolean;
   category: string;
   tags: string | null;
   quantity: number;
@@ -65,7 +68,7 @@ const STORY_TYPE_LABELS: Record<string, string> = {
   material:   "Material source",
   care:       "Care instructions",
   display:    "Display suggestions",
-  process:    "âš’ï¸ Process notes",
+  process:    "⚙️ Process notes",
   collection: "Collection notes",
   other:      "Other",
 };
@@ -74,6 +77,7 @@ const ProductDetailsPage = () => {
   const { productId } = useParams<{ productId: string }>();
   const navigate = useNavigate();
   const { addItem } = useCartStore();
+  const { user } = useAuthStore();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [images, setImages] = useState<ProductImage[]>([]);
@@ -83,6 +87,11 @@ const ProductDetailsPage = () => {
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [expandedStoryId, setExpandedStoryId] = useState<string | null>(null);
+
+  const [reviews, setReviews] = useState<FeedbackItem[]>([]);
+  const [canReview, setCanReview] = useState(false);
+  const [userHasReviewed, setUserHasReviewed] = useState(false);
+  const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
 
   useEffect(() => {
     const fetchProduct = async () => {
@@ -98,7 +107,7 @@ const ProductDetailsPage = () => {
             title,
             description,
             price,
-            shipping_cost,
+            free_shipping,
             category,
             tags,
             quantity,
@@ -167,13 +176,13 @@ const ProductDetailsPage = () => {
           .order("display_order");
 
         // Only show published stories
-        const published = (storyData || []).filter(
-          (s: any) => s.artist_stories?.is_published
+        const published = ((storyData || []) as unknown as AttachedStory[]).filter(
+          (s) => s.artist_stories?.is_published
         );
         setStories(published);
 
-      } catch (err: any) {
-        console.error("Failed to load product:", err.message);
+      } catch (err) {
+        console.error("Failed to load product:", err instanceof Error ? err.message : err);
         setNotFound(true);
       } finally {
         setIsLoading(false);
@@ -182,6 +191,53 @@ const ProductDetailsPage = () => {
 
     fetchProduct();
   }, [productId]);
+
+  const fetchReviews = useCallback(async () => {
+    if (!productId) return;
+
+    const { data: reviewData } = await supabase
+      .from("product_reviews")
+      .select("id, item_id, user_id, reviewer_name, rating, comment, created_at")
+      .eq("item_id", productId)
+      .order("created_at", { ascending: false });
+
+    setReviews((reviewData as FeedbackItem[]) || []);
+
+    if (!user) return;
+
+    const hasReviewed = (reviewData || []).some(
+      (r: { user_id: string }) => r.user_id === user.id
+    );
+    setUserHasReviewed(hasReviewed);
+
+    if (hasReviewed) {
+      setCanReview(false);
+      return;
+    }
+
+    // Verified purchase check: find any non-cancelled order for this user containing this item
+    const { data: orderItemsData } = await supabase
+      .from("order_items")
+      .select("order_id")
+      .eq("product_id", productId);
+
+    if (!orderItemsData || orderItemsData.length === 0) return;
+
+    const orderIds = orderItemsData.map((i: { order_id: string }) => i.order_id);
+    const { data: ordersData } = await supabase
+      .from("orders")
+      .select("id")
+      .in("id", orderIds)
+      .eq("user_id", user.id)
+      .neq("status", "cancelled")
+      .limit(1);
+
+    setCanReview(!!ordersData && ordersData.length > 0);
+  }, [productId, user]);
+
+  useEffect(() => {
+    fetchReviews();
+  }, [fetchReviews]);
 
   const handleAddToCart = () => {
     if (!product) return;
@@ -194,7 +250,7 @@ const ProductDetailsPage = () => {
     });
     toast({
       title: "Added to cart",
-      description: `${quantity} Ã— ${product.title} added to your cart`,
+      description: `${quantity} × ${product.title} added to your cart`,
     });
   };
 
@@ -225,7 +281,7 @@ const ProductDetailsPage = () => {
       <>
         <Navbar />
         <div className="min-h-screen flex items-center justify-center">
-          <Loader2 size={36} className="animate-spin text-[#19747E]" />
+          <Loader2 size={36} className="animate-spin text-[#4A90A4]" />
         </div>
         <Footer />
       </>
@@ -237,7 +293,7 @@ const ProductDetailsPage = () => {
       <>
         <Navbar />
         <div className="container-custom py-20 text-center">
-          <h1 className="text-2xl font-bold text-[#19747E] mb-4">Product Not Found</h1>
+          <h1 className="text-2xl font-bold text-[#4A90A4] mb-4">Product Not Found</h1>
           <p className="text-gray-500 mb-8">
             This item doesn't exist or has been removed.
           </p>
@@ -289,7 +345,7 @@ const ProductDetailsPage = () => {
                       key={image.id}
                       className={`w-20 h-20 rounded-md overflow-hidden flex-shrink-0 transition-all ${
                         selectedImageIndex === index
-                          ? "ring-2 ring-[#19747E]"
+                          ? "ring-2 ring-[#4A90A4]"
                           : "opacity-60 hover:opacity-100"
                       }`}
                       onClick={() => setSelectedImageIndex(index)}
@@ -309,7 +365,7 @@ const ProductDetailsPage = () => {
             <div>
               {/* Artist */}
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-9 h-9 rounded-full bg-[#19747E] flex items-center justify-center overflow-hidden flex-shrink-0">
+                <div className="w-9 h-9 rounded-full bg-[#4A90A4] flex items-center justify-center overflow-hidden flex-shrink-0">
                   {product.profiles?.avatar_url ? (
                     <img
                       src={product.profiles.avatar_url}
@@ -323,7 +379,7 @@ const ProductDetailsPage = () => {
                   )}
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-[#19747E]">{artistName}</p>
+                  <p className="text-sm font-medium text-[#4A90A4]">{artistName}</p>
                   {storeName && (
                     <p className="text-xs text-gray-400">{storeName}</p>
                   )}
@@ -331,17 +387,13 @@ const ProductDetailsPage = () => {
               </div>
 
               <h1 className="text-3xl font-bold text-gray-900 mb-2">{product.title}</h1>
-              <p className="text-2xl font-semibold text-[#19747E] mb-2">
+              <p className="text-2xl font-semibold text-[#4A90A4] mb-2">
                 ${product.price.toFixed(2)}
               </p>
-              {product.shipping_cost > 0 && (
-                <p className="text-sm text-gray-400 mb-6">
-                  + ${product.shipping_cost.toFixed(2)} shipping
-                </p>
-              )}
-              {product.shipping_cost === 0 && (
-                <p className="text-sm text-green-600 mb-6">Free shipping</p>
-              )}
+              {product.free_shipping
+                ? <p className="text-sm text-green-600 font-medium mb-6">Free shipping</p>
+                : <p className="text-sm text-gray-400 mb-6">Shipping calculated at checkout</p>
+              }
 
               {/* Details */}
               <div className="bg-gray-50 p-4 rounded-lg mb-6">
@@ -411,11 +463,11 @@ const ProductDetailsPage = () => {
 
               {/* Save / Share */}
               <div className="flex items-center gap-4 text-gray-400">
-                <button className="flex items-center gap-1 hover:text-[#19747E] transition-colors text-sm">
+                <button className="flex items-center gap-1 hover:text-[#4A90A4] transition-colors text-sm">
                   <Heart size={16} /> Save
                 </button>
                 <button
-                  className="flex items-center gap-1 hover:text-[#19747E] transition-colors text-sm"
+                  className="flex items-center gap-1 hover:text-[#4A90A4] transition-colors text-sm"
                   onClick={handleShare}
                 >
                   <Share2 size={16} /> Share
@@ -479,7 +531,7 @@ const ProductDetailsPage = () => {
                           {story.slug && (
                             <Link
                               to={`/stories/${story.slug}`}
-                              className="inline-flex items-center gap-1 mt-3 text-sm text-[#19747E] hover:underline font-medium"
+                              className="inline-flex items-center gap-1 mt-3 text-sm text-[#4A90A4] hover:underline font-medium"
                             >
                               Read the full story
                               <ArrowRight size={14} />
@@ -494,11 +546,55 @@ const ProductDetailsPage = () => {
             </div>
           )}
 
+          {/* Reviews section */}
+          <div id="reviews" className="mt-16 max-w-2xl">
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-3">
+                <h2 className="text-lg font-semibold text-gray-800">Reviews</h2>
+                {reviews.length > 0 && (
+                  <span className="text-sm text-gray-400">({reviews.length})</span>
+                )}
+              </div>
+              {user && canReview && !userHasReviewed && (
+                <button
+                  onClick={() => setReviewDialogOpen(true)}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-[#4A90A4] border border-[#4A90A4] px-3 py-1.5 rounded-lg hover:bg-[#4A90A4]/10 transition-colors"
+                >
+                  <Star className="h-3.5 w-3.5" />
+                  Write a Review
+                </button>
+              )}
+            </div>
+
+            {reviews.length === 0 ? (
+              <p className="text-sm text-gray-400">No reviews yet. Be the first!</p>
+            ) : (
+              <ProductFeedback feedback={reviews} showTitle={false} />
+            )}
+          </div>
+
         </div>
       </main>
+
+      {user && (
+        <FeedbackForm
+          productId={productId!}
+          productName={product.title}
+          artistName={artistName}
+          userId={user.id}
+          reviewerName={
+            user.user_metadata?.full_name || user.email || "Verified Buyer"
+          }
+          open={reviewDialogOpen}
+          onOpenChange={setReviewDialogOpen}
+          onFeedbackSubmitted={fetchReviews}
+        />
+      )}
+
       <Footer />
     </div>
   );
 };
 
 export default ProductDetailsPage;
+

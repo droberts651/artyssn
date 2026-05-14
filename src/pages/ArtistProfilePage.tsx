@@ -29,6 +29,8 @@ const ArtistProfilePage = () => {
     ship_from_city: "",
     ship_from_state: "",
     ship_from_zip: "",
+    ship_from_phone: "",
+    ship_from_email: "",
   });
 
   useEffect(() => {
@@ -64,6 +66,8 @@ const ArtistProfilePage = () => {
           ship_from_city: sfa.city || "",
           ship_from_state: sfa.state || "",
           ship_from_zip: sfa.zip || "",
+          ship_from_phone: sfa.phone || "",
+          ship_from_email: sfa.email || "",
         });
 
         if (profileData?.avatar_url) {
@@ -137,6 +141,8 @@ const ArtistProfilePage = () => {
         city: formData.ship_from_city,
         state: formData.ship_from_state,
         zip: formData.ship_from_zip,
+        phone: formData.ship_from_phone,
+        email: formData.ship_from_email,
       } : null;
 
       const { error: accountError } = await supabase
@@ -314,6 +320,16 @@ const ArtistProfilePage = () => {
                 <div className="space-y-2">
                   <Label htmlFor="ship_from_zip">ZIP</Label>
                   <Input id="ship_from_zip" name="ship_from_zip" value={formData.ship_from_zip} onChange={handleChange} placeholder="97201" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label htmlFor="ship_from_phone">Phone</Label>
+                  <Input id="ship_from_phone" name="ship_from_phone" value={formData.ship_from_phone} onChange={handleChange} placeholder="555-123-4567" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="ship_from_email">Email</Label>
+                  <Input id="ship_from_email" name="ship_from_email" type="email" value={formData.ship_from_email} onChange={handleChange} placeholder="you@example.com" />
                 </div>
               </div>
             </div>

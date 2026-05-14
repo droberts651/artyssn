@@ -1,5 +1,6 @@
-﻿import { Search, ShoppingCart, User, Menu, X, LayoutDashboard, Package, BarChart2, MessageSquare, LogOut, LogIn, BookOpen, ShoppingBag, Wrench, ExternalLink } from "lucide-react";
-import { useState } from "react";
+﻿import { Search, ShoppingCart, User, Menu, X, LayoutDashboard, Package, BarChart2, MessageSquare, MessageCircle, LogOut, LogIn, BookOpen, ShoppingBag, Wrench, ExternalLink, Flag } from "lucide-react";
+import { useState, useEffect } from "react";
+import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import SearchModal from "./SearchModal";
@@ -18,6 +19,32 @@ const Navbar = () => {
   const isHome = location.pathname === "/";
   const { itemCount } = useCartStore();
   const { user, profile, logout } = useAuthStore();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const fetchUnreadCount = async () => {
+    if (!user || !profile) { setUnreadCount(0); return; }
+    const field = profile.role === "artist" ? "artist_id" : "customer_id";
+    const { data: convs } = await supabase.from("conversations").select("id").eq(field, user.id);
+    if (!convs || convs.length === 0) { setUnreadCount(0); return; }
+    const { count } = await supabase
+      .from("messages")
+      .select("id", { count: "exact", head: true })
+      .in("conversation_id", convs.map((c) => c.id))
+      .neq("sender_id", user.id)
+      .is("read_at", null);
+    setUnreadCount(count || 0);
+  };
+
+  useEffect(() => {
+    if (!user) { setUnreadCount(0); return; }
+    fetchUnreadCount();
+    const channel = supabase
+      .channel("navbar-unread")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, fetchUnreadCount)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, fetchUnreadCount)
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user, profile]);
 
   const handleLogout = async () => {
     await logout();
@@ -58,8 +85,19 @@ const Navbar = () => {
           <Link to="/artist/profile" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
             <User size={16} /> Edit Profile
           </Link>
+          <Link to="/artist/messages" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
+            <MessageCircle size={16} /> Messages
+            {unreadCount > 0 && (
+              <span className="ml-auto bg-red-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full leading-none">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+          </Link>
           <Link to="/artist/forum" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
             <MessageSquare size={16} /> Artist Forum
+          </Link>
+          <Link to="/artist/feedback" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
+            <Flag size={16} /> Submit Feedback
           </Link>
           <Link to={`/artists/${user?.id}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
             <ExternalLink size={16} /> Preview my shop
@@ -101,6 +139,14 @@ const Navbar = () => {
         <Link to="/account/orders" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
           <Package size={16} /> My Orders
         </Link>
+        <Link to="/messages" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
+          <MessageCircle size={16} /> Messages
+          {unreadCount > 0 && (
+            <span className="ml-auto bg-red-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full leading-none">
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          )}
+        </Link>
         <Link to="/cart" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
           <ShoppingCart size={16} /> My Cart
         </Link>
@@ -139,18 +185,23 @@ const Navbar = () => {
 
         {/* Desktop Actions */}
         <div className="hidden md:flex items-center space-x-3">
-          <Button variant="ghost" className="text-white/80 hover:text-white hover:bg-white/10 w-12 h-12 p-0 [&_svg]:size-[34px]" onClick={() => setIsSearchOpen(true)}>
-            <Search size={34} />
+          <Button variant="ghost" className="text-white/80 hover:text-white hover:bg-white/10 w-10 h-10 p-0 [&_svg]:size-[27px]" onClick={() => setIsSearchOpen(true)}>
+            <Search size={27} />
           </Button>
 
           {/* User Menu */}
           <Popover open={isUserMenuOpen} onOpenChange={setIsUserMenuOpen}>
             <PopoverTrigger asChild>
-              <Button variant="ghost" className="text-white/80 hover:text-white hover:bg-white/10 w-12 h-12 p-0 [&_svg]:size-[34px]">
+              <Button variant="ghost" className="text-white/80 hover:text-white hover:bg-white/10 w-10 h-10 p-0 [&_svg]:size-[27px] relative">
                 {profile?.avatar_url ? (
-                  <img src={profile.avatar_url} alt="Avatar" className="w-8 h-8 rounded-full" />
+                  <img src={profile.avatar_url} alt="Avatar" className="w-7 h-7 rounded-full" />
                 ) : (
-                  <User size={34} />
+                  <User size={27} />
+                )}
+                {unreadCount > 0 && (
+                  <span className="absolute top-1 right-1 w-4 h-4 bg-red-500 rounded-full text-white text-[10px] font-bold flex items-center justify-center">
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                  </span>
                 )}
               </Button>
             </PopoverTrigger>
@@ -166,8 +217,8 @@ const Navbar = () => {
           {/* Cart */}
           <Popover open={isCartOpen} onOpenChange={setIsCartOpen}>
             <PopoverTrigger asChild>
-              <Button variant="ghost" className="text-white/80 hover:text-white hover:bg-white/10 relative w-12 h-12 p-0 [&_svg]:size-[34px]">
-                <ShoppingCart size={34} />
+              <Button variant="ghost" className="text-white/80 hover:text-white hover:bg-white/10 relative w-10 h-10 p-0 [&_svg]:size-[27px]">
+                <ShoppingCart size={27} />
                 {itemCount() > 0 && (
                   <span className="absolute -top-1 -right-1 bg-[#4A90A4] text-white text-xs w-5 h-5 rounded-full flex items-center justify-center">
                     {itemCount()}
@@ -225,6 +276,7 @@ const Navbar = () => {
                     <Link to="/artist/listings" className="flex items-center gap-2 text-white/80 hover:text-white hover:bg-white/10 font-medium py-2 px-3 rounded-md" onClick={() => setIsMenuOpen(false)}><Package size={16} /> My Listings</Link>
                     <Link to="/artist/analytics" className="flex items-center gap-2 text-white/80 hover:text-white hover:bg-white/10 font-medium py-2 px-3 rounded-md" onClick={() => setIsMenuOpen(false)}><BarChart2 size={16} /> Analytics</Link>
                     <Link to="/artist/forum" className="flex items-center gap-2 text-white/80 hover:text-white hover:bg-white/10 font-medium py-2 px-3 rounded-md" onClick={() => setIsMenuOpen(false)}><MessageSquare size={16} /> Artist Forum</Link>
+                    <Link to="/artist/feedback" className="flex items-center gap-2 text-white/80 hover:text-white hover:bg-white/10 font-medium py-2 px-3 rounded-md" onClick={() => setIsMenuOpen(false)}><Flag size={16} /> Submit Feedback</Link>
                   </>
                 )}
                 {profile.role === "admin" && (

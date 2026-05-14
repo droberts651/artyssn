@@ -93,9 +93,10 @@ const AuthCallback = () => {
 
   return (
     <div className="flex items-center justify-center min-h-screen">
-      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#19747E]"></div>
+      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#4A90A4]"></div>
     </div>
   );
 };
 
 export default AuthCallback;
+

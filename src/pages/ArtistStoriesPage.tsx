@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
@@ -43,7 +43,7 @@ const STORY_TYPES = [
   { value: "material",   label: "Material source",    description: "Where your materials come from",    color: "bg-amber-50 text-amber-800" },
   { value: "care",       label: "Care instructions",   description: "How to care for the item",          color: "bg-blue-50 text-blue-800" },
   { value: "display",    label: "Display suggestions", description: "How to display or use the item",    color: "bg-green-50 text-green-800" },
-  { value: "process",    label: "âš’ï¸ Process notes",       description: "How the item was made",             color: "bg-purple-50 text-purple-800" },
+  { value: "process",    label: "⚙️ Process notes",       description: "How the item was made",             color: "bg-purple-50 text-purple-800" },
   { value: "collection", label: "Collection notes",    description: "About a series or collection",      color: "bg-pink-50 text-pink-800" },
   { value: "source",     label: "Source story",        description: "The story behind the raw materials", color: "bg-teal-50 text-teal-800" },
   { value: "other",      label: "Other",               description: "Anything else you'd like to share", color: "bg-gray-50 text-gray-800" },
@@ -274,14 +274,14 @@ const ArtistStoriesPage = () => {
           {/* Header */}
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
             <div>
-              <h1 className="text-3xl font-bold text-[#19747E]">Story Library</h1>
+              <h1 className="text-3xl font-bold text-[#4A90A4]">Story Library</h1>
               <p className="text-gray-500 mt-1">
                 Write once, attach to any listing. Each story gets its own page.
               </p>
             </div>
             {!showForm && (
               <Button
-                className="mt-4 md:mt-0 bg-[#19747E] hover:bg-[#19747E]/90"
+                className="mt-4 md:mt-0 bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
                 onClick={() => setShowForm(true)}
               >
                 <Plus size={16} className="mr-2" /> New Story
@@ -291,8 +291,8 @@ const ArtistStoriesPage = () => {
 
           {/* Create / Edit Form */}
           {showForm && (
-            <div className="bg-white rounded-lg shadow-sm p-6 mb-8 border-l-4 border-[#19747E]">
-              <h2 className="text-lg font-semibold text-[#19747E] mb-6">
+            <div className="bg-white rounded-lg shadow-sm p-6 mb-8 border-l-4 border-[#4A90A4]">
+              <h2 className="text-lg font-semibold text-[#4A90A4] mb-6">
                 {editingId ? "Edit Story" : "Create New Story"}
               </h2>
 
@@ -387,7 +387,7 @@ const ArtistStoriesPage = () => {
                   />
                   <div className="flex justify-between">
                     <p className="text-xs text-gray-400">
-                      Keep this to 1—2 sentences. Customers click through for the full story.
+                      Keep this to 1–2 sentences. Customers click through for the full story.
                     </p>
                     <p className="text-xs text-gray-400">{formData.summary.length} chars</p>
                   </div>
@@ -420,7 +420,7 @@ const ArtistStoriesPage = () => {
                       setFormData((prev) => ({ ...prev, is_published: !prev.is_published }))
                     }
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                      formData.is_published ? "bg-[#19747E]" : "bg-gray-200"
+                      formData.is_published ? "bg-[#4A90A4]" : "bg-gray-200"
                     }`}
                   >
                     <span
@@ -439,14 +439,14 @@ const ArtistStoriesPage = () => {
   <Button
     variant="outline"
     onClick={() => setShowPreview(true)}
-    className="border-[#19747E] text-[#19747E] hover:bg-[#D1E8E2]"
+    className="border-[#4A90A4] text-[#4A90A4] hover:bg-[#D1E8E2]"
   >
     <Eye size={16} className="mr-2" /> Preview
   </Button>
   <Button
     onClick={handleSave}
     disabled={isSaving}
-    className="bg-[#19747E] hover:bg-[#19747E]/90"
+    className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
   >
                     {isSaving ? (
                       <><Loader2 size={16} className="mr-2 animate-spin" /> Saving...</>
@@ -466,7 +466,7 @@ const ArtistStoriesPage = () => {
                 onClick={() => setFilterType("all")}
                 className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
                   filterType === "all"
-                    ? "bg-[#19747E] text-white"
+                    ? "bg-[#4A90A4] text-white"
                     : "bg-white text-gray-600 hover:bg-gray-50 border"
                 }`}
               >
@@ -480,7 +480,7 @@ const ArtistStoriesPage = () => {
                   onClick={() => setFilterType(type.value)}
                   className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
                     filterType === type.value
-                      ? "bg-[#19747E] text-white"
+                      ? "bg-[#4A90A4] text-white"
                       : "bg-white text-gray-600 hover:bg-gray-50 border"
                   }`}
                 >
@@ -493,7 +493,7 @@ const ArtistStoriesPage = () => {
           {/* Stories List */}
           {isLoading ? (
             <div className="flex justify-center items-center py-24">
-              <Loader2 size={36} className="animate-spin text-[#19747E]" />
+              <Loader2 size={36} className="animate-spin text-[#4A90A4]" />
             </div>
           ) : filteredStories.length === 0 ? (
             <div className="bg-white rounded-lg shadow-sm p-12 text-center">
@@ -508,7 +508,7 @@ const ArtistStoriesPage = () => {
               </p>
               {stories.length === 0 && (
                 <Button
-                  className="bg-[#19747E] hover:bg-[#19747E]/90"
+                  className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
                   onClick={() => setShowForm(true)}
                 >
                   <Plus size={16} className="mr-2" /> Write Your First Story
@@ -546,9 +546,6 @@ const ArtistStoriesPage = () => {
                           )}
                         </div>
                         <h3 className="font-semibold text-gray-800 text-lg">{story.title}</h3>
-                        {story.summary && expandedId !== story.id && (
-                          <p className="text-gray-500 text-sm mt-1 line-clamp-1">{story.summary}</p>
-                        )}
                       </div>
                       <div className="flex items-center gap-1 ml-4 flex-shrink-0">
                         {expandedId === story.id ? (
@@ -651,3 +648,4 @@ const ArtistStoriesPage = () => {
 };
 
 export default ArtistStoriesPage;
+

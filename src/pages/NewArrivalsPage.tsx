@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import { Heart, ShoppingCart, Search, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
@@ -121,7 +121,7 @@ const NewArrivalsPage = () => {
       <main className="flex-grow">
         <section className="bg-[#A9D6E5] bg-opacity-20 py-10">
           <div className="container-custom">
-            <h1 className="text-4xl md:text-5xl font-bold text-[#19747E] mb-4 text-center font-fraunces">
+            <h1 className="text-4xl md:text-5xl font-bold text-[#4A90A4] mb-4 text-center font-fraunces">
               New Arrivals
             </h1>
             <p className="text-center text-gray-600 max-w-3xl mx-auto mb-8">
@@ -137,7 +137,7 @@ const NewArrivalsPage = () => {
                   placeholder="Search items..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 bg-white border-[#D1E8E2] focus:border-[#19747E]"
+                  className="pl-10 bg-white border-[#D1E8E2] focus:border-[#4A90A4]"
                 />
               </div>
 
@@ -174,7 +174,7 @@ const NewArrivalsPage = () => {
           <div className="container-custom">
             {isLoading ? (
               <div className="flex justify-center items-center py-24">
-                <Loader2 size={36} className="animate-spin text-[#19747E]" />
+                <Loader2 size={36} className="animate-spin text-[#4A90A4]" />
               </div>
             ) : filteredItems.length === 0 ? (
               <div className="text-center py-12">
@@ -185,7 +185,7 @@ const NewArrivalsPage = () => {
                 </p>
                 {items.length > 0 && (
                   <Button
-                    className="mt-4 bg-[#19747E] hover:bg-opacity-90"
+                    className="mt-4 bg-[#4A90A4] hover:bg-opacity-90"
                     onClick={() => {
                       setSearchTerm("");
                       setCategoryFilter("All");
@@ -212,14 +212,14 @@ const NewArrivalsPage = () => {
                           <Button
                             size="icon"
                             variant="secondary"
-                            className="rounded-full bg-white text-[#19747E] hover:bg-white/90"
+                            className="rounded-full bg-white text-[#4A90A4] hover:bg-white/90"
                           >
                             <Heart size={18} />
                           </Button>
                           <Button
                             size="icon"
                             variant="secondary"
-                            className="rounded-full bg-[#19747E] text-white hover:bg-[#19747E]/90"
+                            className="rounded-full bg-[#4A90A4] text-white hover:bg-[#62A8BC]"
                             onClick={() => handleAddToCart(item)}
                           >
                             <ShoppingCart size={18} />
@@ -228,20 +228,20 @@ const NewArrivalsPage = () => {
                       </div>
                     </div>
                     <div className="p-5">
-                      <h3 className="text-lg font-semibold text-[#19747E] hover:text-[#A9D6E5] transition-colors duration-300">
+                      <h3 className="text-lg font-semibold text-[#4A90A4] hover:text-[#A9D6E5] transition-colors duration-300">
                         <Link to={`/product/${item.id}`}>{item.title}</Link>
                       </h3>
                       <p className="text-gray-600 text-sm">
                         by {item.profiles?.full_name || "Artyssn Artist"}
                       </p>
                       <div className="mt-3 flex justify-between items-center">
-                        <span className="text-[#19747E] font-semibold">
+                        <span className="text-[#4A90A4] font-semibold">
                           ${item.price.toFixed(2)}
                         </span>
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-[#19747E] hover:text-[#A9D6E5]"
+                          className="text-[#4A90A4] hover:text-[#A9D6E5]"
                           asChild
                         >
                           <Link to={`/product/${item.id}`}>View Details</Link>
@@ -261,3 +261,4 @@ const NewArrivalsPage = () => {
 };
 
 export default NewArrivalsPage;
+

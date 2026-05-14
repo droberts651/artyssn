@@ -1,204 +1,452 @@
-﻿import { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { useParams, useNavigate, Link } from "react-router-dom";
+import {
+  Palette, Scissors, Gem, Flame, Home, Leaf, BookOpen,
+  Sparkles, Hammer, Layers, Star, Shirt, PenLine, Mountain,
+  TreePine, Briefcase, Coffee, Aperture, ArrowLeft, ShoppingCart,
+  Loader2, Package,
+} from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
-import { ArrowLeft, ShoppingCart, Heart } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
-import { useCartStore, CartItem } from "@/store/cartStore";
+import { useCartStore } from "@/store/cartStore";
+import { supabase } from "@/lib/supabaseClient";
 import { toast } from "@/hooks/use-toast";
-import CategoryList from "@/components/CategoryList"; // âœ… New import
 
-// Same categories used in FeaturedCategories
-const categories = [
+// ── Top-level category definitions ──────────────────────────────────────────
+// subcategories must match the values artists pick in CreateItemForm exactly
+const TOP_LEVEL_CATEGORIES = [
   {
-    id: 1,
-    name: "Painting",
-    color: "bg-[#D1E8E2]",
-    hoverColor: "hover:bg-[#A9D6E5]"
+    slug: "ceramics",
+    label: "Ceramics",
+    Icon: Coffee,
+    color: "bg-amber-50",
+    text: "text-amber-700",
+    border: "border-amber-100",
+    subcategories: ["Ceramics & Pottery", "Functional Ware", "Ceramic Sculpture", "Ceramic Tiles", "Vessels", "Tableware"],
   },
   {
-    id: 2,
-    name: "Jewelry",
-    color: "bg-[#F1F8E9]",
-    hoverColor: "hover:bg-[#C5E1A5]"
+    slug: "woodworking",
+    label: "Woodworking",
+    Icon: TreePine,
+    color: "bg-orange-50",
+    text: "text-orange-700",
+    border: "border-orange-100",
+    subcategories: ["Woodworking", "Wood Furniture", "Wood Carving", "Wood Utensils", "Turnery", "Cabinetry"],
   },
   {
-    id: 3,
-    name: "Textiles",
-    color: "bg-[#E0F7FA]",
-    hoverColor: "hover:bg-[#80DEEA]"
+    slug: "textiles",
+    label: "Textiles",
+    Icon: Scissors,
+    color: "bg-purple-50",
+    text: "text-purple-700",
+    border: "border-purple-100",
+    subcategories: ["Textiles & Fiber Arts", "Weaving", "Knitting", "Crochet", "Quilting", "Felting", "Embroidery"],
   },
   {
-    id: 4,
-    name: "Ceramics",
-    color: "bg-[#E8F5E9]",
-    hoverColor: "hover:bg-[#A5D6A7]"
+    slug: "leather",
+    label: "Leather Goods",
+    Icon: Briefcase,
+    color: "bg-yellow-50",
+    text: "text-yellow-700",
+    border: "border-yellow-100",
+    subcategories: ["Leatherworking", "Leather Bags", "Belts", "Wallets", "Saddlery", "Leather Cases"],
   },
   {
-    id: 5,
-    name: "Apparel",
-    color: "bg-[#E3F2FD]",
-    hoverColor: "hover:bg-[#90CAF9]"
+    slug: "jewelry",
+    label: "Jewelry",
+    Icon: Gem,
+    color: "bg-pink-50",
+    text: "text-pink-700",
+    border: "border-pink-100",
+    subcategories: ["Jewelry & Metalsmithing", "Rings", "Necklaces", "Silverwork", "Brasswork", "Hand-Forged Adornment"],
   },
   {
-    id: 6,
-    name: "Woodwork",
-    color: "bg-[#FFF8E1]",
-    hoverColor: "hover:bg-[#FFE082]"
+    slug: "blacksmithing",
+    label: "Blacksmithing",
+    Icon: Hammer,
+    color: "bg-slate-50",
+    text: "text-slate-700",
+    border: "border-slate-200",
+    subcategories: ["Blacksmithing & Ironwork", "Hand-Forged Tools", "Decorative Ironwork", "Knives", "Gates"],
   },
   {
-    id: 7,
-    name: "Illustration",
-    color: "bg-[#F3E5F5]",
-    hoverColor: "hover:bg-[#CE93D8]"
+    slug: "glass",
+    label: "Glass Art",
+    Icon: Aperture,
+    color: "bg-cyan-50",
+    text: "text-cyan-700",
+    border: "border-cyan-100",
+    subcategories: ["Glasswork", "Blown Glass", "Stained Glass", "Fused Glass", "Glass Beads"],
   },
   {
-    id: 8,
-    name: "Bookbinding",
-    color: "bg-[#FFEBEE]",
-    hoverColor: "hover:bg-[#FFCDD2]"
+    slug: "paper",
+    label: "Paper & Books",
+    Icon: BookOpen,
+    color: "bg-green-50",
+    text: "text-green-700",
+    border: "border-green-100",
+    subcategories: ["Paper Goods & Book Arts", "Handmade Paper", "Journals", "Prints", "Cards"],
   },
-];
+  {
+    slug: "painting",
+    label: "Painting",
+    Icon: Palette,
+    color: "bg-blue-50",
+    text: "text-blue-700",
+    border: "border-blue-100",
+    subcategories: ["Painting & Illustration", "Original Paintings", "Drawings", "Hand-Rendered Art"],
+  },
+  {
+    slug: "printmaking",
+    label: "Printmaking",
+    Icon: Layers,
+    color: "bg-indigo-50",
+    text: "text-indigo-700",
+    border: "border-indigo-100",
+    subcategories: ["Printmaking", "Screen Printing", "Linocut", "Etching", "Letterpress"],
+  },
+  {
+    slug: "sculpture",
+    label: "Sculpture",
+    Icon: Mountain,
+    color: "bg-stone-50",
+    text: "text-stone-700",
+    border: "border-stone-200",
+    subcategories: ["Sculpture & Carving", "Stone Sculpture", "Mixed Media Sculpture"],
+  },
+  {
+    slug: "soap-candles",
+    label: "Soap & Candles",
+    Icon: Flame,
+    color: "bg-rose-50",
+    text: "text-rose-700",
+    border: "border-rose-100",
+    subcategories: ["Soap, Candle & Fragrance Making", "Soaps", "Candles", "Incense", "Perfumes"],
+  },
+  {
+    slug: "fashion",
+    label: "Fashion",
+    Icon: Shirt,
+    color: "bg-violet-50",
+    text: "text-violet-700",
+    border: "border-violet-100",
+    subcategories: ["Fashion & Apparel", "Handmade Clothing", "Handmade Hats", "Scarves", "Bespoke Garments"],
+  },
+  {
+    slug: "home-decor",
+    label: "Home Décor",
+    Icon: Home,
+    color: "bg-teal-50",
+    text: "text-teal-700",
+    border: "border-teal-100",
+    subcategories: ["Home Décor", "Wall Hangings", "Baskets", "Pillows", "Decorative Objects"],
+  },
+  {
+    slug: "toys",
+    label: "Toys & Dolls",
+    Icon: Star,
+    color: "bg-lime-50",
+    text: "text-lime-700",
+    border: "border-lime-100",
+    subcategories: ["Toy & Doll Making", "Wooden Toys", "Plush Toys", "Collectible Dolls"],
+  },
+  {
+    slug: "natural-crafts",
+    label: "Natural Crafts",
+    Icon: Leaf,
+    color: "bg-emerald-50",
+    text: "text-emerald-700",
+    border: "border-emerald-100",
+    subcategories: ["Natural Crafts", "Basketry", "Florals & Wreaths", "Bark Work"],
+  },
+  {
+    slug: "stationery",
+    label: "Stationery",
+    Icon: PenLine,
+    color: "bg-sky-50",
+    text: "text-sky-700",
+    border: "border-sky-100",
+    subcategories: ["Stationery & Calligraphy", "Hand Lettering", "Invitations", "Custom Paper Sets"],
+  },
+  {
+    slug: "mixed-media",
+    label: "Mixed Media",
+    Icon: Sparkles,
+    color: "bg-fuchsia-50",
+    text: "text-fuchsia-700",
+    border: "border-fuchsia-100",
+    subcategories: ["Mixed Media & Contemporary Craft", "Assemblage", "Experimental Design"],
+  },
+] as const;
 
-// Mock item data
-const mockItems = {
-  "Painting": [ /* ... items ... */ ],
-  "Jewelry": [ /* ... items ... */ ],
-  "Textiles": [ /* ... items ... */ ],
-  "Ceramics": [ /* ... items ... */ ],
-  "Apparel": [ /* ... items ... */ ],
-  "Woodwork": [ /* ... items ... */ ],
-  "Illustration": [ /* ... items ... */ ],
-  "Bookbinding": [ /* ... items ... */ ]
+type TopLevelCategory = typeof TOP_LEVEL_CATEGORIES[number];
+
+// ── Product type ─────────────────────────────────────────────────────────────
+type Product = {
+  id: string;
+  title: string;
+  price: number;
+  image_url: string | null;
+  category: string;
+  quantity: number;
+  artist_id: string;
+  profiles: { full_name: string | null } | null;
 };
 
-interface Item {
-  id: number;
-  name: string;
-  artist: string;
-  price: number;
-  image: string;
-  category: string;
-}
-
+// ── Component ─────────────────────────────────────────────────────────────────
 const CategoryPage = () => {
   const { categoryName } = useParams<{ categoryName: string }>();
-  const [randomItems, setRandomItems] = useState<Item[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(categoryName || null);
   const navigate = useNavigate();
   const { addItem } = useCartStore();
 
-  const getRandomItem = (categoryName: string): Item | null => {
-    const items = mockItems[categoryName as keyof typeof mockItems];
-    if (!items || items.length === 0) return null;
-    return items[Math.floor(Math.random() * items.length)];
-  };
+  const [isLoading, setIsLoading] = useState(true);
+  // Index view state
+  const [visibleCategories, setVisibleCategories] = useState<(TopLevelCategory & { itemCount: number; coverImage: string | null })[]>([]);
+  // Detail view state
+  const [items, setItems] = useState<Product[]>([]);
+  const [activeCategory, setActiveCategory] = useState<TopLevelCategory | null>(null);
 
   useEffect(() => {
-    setSelectedCategory(categoryName || null);
+    if (categoryName) {
+      loadDetail(categoryName);
+    } else {
+      loadIndex();
+    }
   }, [categoryName]);
 
-  useEffect(() => {
-    if (selectedCategory) {
-      localStorage.setItem("lastVisitedCategory", `/categories/${selectedCategory}`);
-      const categoryItems = mockItems[selectedCategory as keyof typeof mockItems];
-      setRandomItems(categoryItems || []);
-    } else {
-      const items = categories.map(cat => getRandomItem(cat.name)).filter(Boolean) as Item[];
-      setRandomItems(items);
-      localStorage.setItem("lastVisitedCategory", "/categories");
+  const loadIndex = async () => {
+    setIsLoading(true);
+    try {
+      // Fetch all active items — category + image_url for counts and cover photos
+      const { data, error } = await supabase
+        .from("items")
+        .select("category, image_url")
+        .eq("status", "active")
+        .gt("quantity", 0);
+
+      if (error) throw error;
+
+      // Build count map and image pool per DB category string
+      const countMap: Record<string, number> = {};
+      const imagesByCategory: Record<string, string[]> = {};
+      for (const row of data || []) {
+        if (!row.category) continue;
+        countMap[row.category] = (countMap[row.category] || 0) + 1;
+        if (row.image_url) {
+          if (!imagesByCategory[row.category]) imagesByCategory[row.category] = [];
+          imagesByCategory[row.category].push(row.image_url);
+        }
+      }
+
+      // Map to top-level, sum counts, pick a random cover image, filter empty
+      const enriched = TOP_LEVEL_CATEGORIES.map((cat) => {
+        const itemCount = cat.subcategories.reduce((sum, sub) => sum + (countMap[sub] || 0), 0);
+        const allImages = cat.subcategories.flatMap((sub) => imagesByCategory[sub] || []);
+        const coverImage = allImages.length > 0
+          ? allImages[Math.floor(Math.random() * allImages.length)]
+          : null;
+        return { ...cat, itemCount, coverImage };
+      }).filter((cat) => cat.itemCount > 0);
+
+      setVisibleCategories(enriched);
+    } catch (err) {
+      toast({ title: "Failed to load categories", description: err instanceof Error ? err.message : undefined, variant: "destructive" });
+    } finally {
+      setIsLoading(false);
     }
-  }, [selectedCategory]);
-
-  const handleAddToCart = (item: Item) => {
-    const cartItem: CartItem = {
-      id: item.id,
-      name: item.name,
-      price: item.price,
-      quantity: 1,
-      image: item.image
-    };
-
-    addItem(cartItem);
-    toast({
-      title: "Added to cart",
-      description: `${item.name} has been added to your cart.`
-    });
   };
 
+  const loadDetail = async (slug: string) => {
+    setIsLoading(true);
+    const cat = TOP_LEVEL_CATEGORIES.find((c) => c.slug === slug) ?? null;
+    setActiveCategory(cat);
+
+    if (!cat) {
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from("items")
+        .select("id, title, price, image_url, category, quantity, artist_id, profiles:artist_id(full_name)")
+        .in("category", cat.subcategories as unknown as string[])
+        .eq("status", "active")
+        .gt("quantity", 0)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      setItems((data as Product[]) || []);
+    } catch (err) {
+      toast({ title: "Failed to load items", description: err instanceof Error ? err.message : undefined, variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleAddToCart = (item: Product) => {
+    addItem({ id: item.id, name: item.title, price: item.price, quantity: 1, image: item.image_url || "" });
+    toast({ title: "Added to cart", description: item.title });
+  };
+
+  // ── Loading ───────────────────────────────────────────────────────────────
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Navbar />
+        <div className="flex-grow flex items-center justify-center bg-neutral-200">
+          <Loader2 className="h-10 w-10 animate-spin text-[#4A90A4]" />
+        </div>
+        <Footer />
+      </div>
+    );
+  }
+
+  // ── Detail view ──────────────────────────────────────────────────────────
+  if (categoryName) {
+    if (!activeCategory) {
+      return (
+        <div className="min-h-screen flex flex-col">
+          <Navbar />
+          <div className="flex-grow flex flex-col items-center justify-center gap-4 bg-neutral-200">
+            <p className="text-xl font-semibold text-gray-600">Category not found</p>
+            <Button onClick={() => navigate("/categories")} variant="outline">
+              <ArrowLeft className="mr-2 h-4 w-4" /> All Categories
+            </Button>
+          </div>
+          <Footer />
+        </div>
+      );
+    }
+
+    const { Icon, label, color, text } = activeCategory;
+
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Navbar />
+        <main className="flex-grow bg-neutral-200 py-12">
+          <div className="container-custom">
+            <div className="flex items-center gap-4 mb-8">
+              <Button variant="outline" onClick={() => navigate("/categories")} className="flex items-center gap-2">
+                <ArrowLeft size={16} /> All Categories
+              </Button>
+              <div className="flex items-center gap-3">
+                <div className={`h-10 w-10 rounded-lg ${color} flex items-center justify-center`}>
+                  <Icon className={`h-5 w-5 ${text}`} />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-bold text-gray-800">{label}</h1>
+                  <p className="text-sm text-gray-400">{items.length} {items.length === 1 ? "item" : "items"}</p>
+                </div>
+              </div>
+            </div>
+
+            {items.length === 0 ? (
+              <div className="bg-white rounded-xl border border-gray-100 py-20 text-center">
+                <Package className="mx-auto h-12 w-12 text-gray-300 mb-4" />
+                <p className="text-gray-500">No items available in this category right now.</p>
+                <Button onClick={() => navigate("/categories")} variant="outline" className="mt-6">
+                  Browse other categories
+                </Button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                {items.map((item) => (
+                  <div key={item.id} className="bg-white rounded-lg overflow-hidden shadow-sm hover:shadow-md transition-shadow">
+                    <div className="relative h-56 overflow-hidden group bg-gray-100">
+                      {item.image_url ? (
+                        <Link to={`/product/${item.id}`}>
+                          <img
+                            src={item.image_url}
+                            alt={item.title}
+                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          />
+                        </Link>
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-gray-300">
+                          <Package size={32} />
+                        </div>
+                      )}
+                      <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
+                        <Button
+                          size="icon"
+                          className="rounded-full bg-[#4A90A4] text-white hover:bg-[#62A8BC] pointer-events-auto"
+                          onClick={() => handleAddToCart(item)}
+                        >
+                          <ShoppingCart size={18} />
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="p-4">
+                      <Link to={`/product/${item.id}`} className="font-semibold text-gray-800 hover:text-[#4A90A4] transition-colors line-clamp-2 block mb-1">
+                        {item.title}
+                      </Link>
+                      <p className="text-xs text-gray-400 mb-3">
+                        by {item.profiles?.full_name || "Artyssn Artist"}
+                      </p>
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-[#4A90A4]">${item.price.toFixed(2)}</span>
+                        <Button variant="ghost" size="sm" asChild className="text-gray-500 hover:text-[#4A90A4] p-0 h-auto">
+                          <Link to={`/product/${item.id}`}>View</Link>
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  // ── Index view ────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
-      <main className="flex-grow bg-neutral-200">
-        <div className="container-custom py-12">
-          <div className="flex justify-between items-center mb-8">
-            <h1 className="text-3xl md:text-4xl font-bold text-[#19747E]">
-              {selectedCategory ? `${selectedCategory} Collection` : "Browse All Categories"}
-            </h1>
-            {selectedCategory && (
-              <Button 
-                variant="outline" 
-                onClick={() => navigate("/categories")}
-                className="flex items-center gap-2"
-              >
-                <ArrowLeft size={16} />
-                Back to All Categories
-              </Button>
-            )}
-          </div>
+      <main className="flex-grow bg-neutral-200 py-12">
+        <div className="container-custom">
+          <h1 className="text-3xl md:text-4xl font-bold text-[#4A90A4] mb-2">Browse by Category</h1>
+          <p className="text-gray-500 mb-10">Explore handmade goods from independent artists</p>
 
-          {/* âœ… Use reusable CategoryList */}
-          {!selectedCategory && <CategoryList />}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-            {randomItems.map((item) => (
-              <Card key={item.id} className="overflow-hidden card-hover">
-                <div className="relative h-64 overflow-hidden group">
-                  <Link to={`/product/${item.id}`}>
-                    <img
-                      src={item.image}
-                      alt={item.name}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+          {visibleCategories.length === 0 ? (
+            <div className="bg-white rounded-xl border border-gray-100 py-20 text-center">
+              <Package className="mx-auto h-12 w-12 text-gray-300 mb-4" />
+              <p className="text-lg font-semibold text-gray-600 mb-2">No listings yet</p>
+              <p className="text-gray-400 text-sm">Categories will appear here once artists start listing items.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
+              {visibleCategories.map(({ slug, label, Icon, color, text, border, itemCount, coverImage }) => (
+                <Link
+                  key={slug}
+                  to={`/categories/${slug}`}
+                  className={`group relative flex flex-col items-center gap-2 p-4 rounded-xl border overflow-hidden ${color} ${border} hover:shadow-md transition-all hover:-translate-y-0.5`}
+                >
+                  {/* Background image at 20% opacity */}
+                  {coverImage && (
+                    <div
+                      className="absolute inset-0 bg-cover bg-center opacity-20"
+                      style={{ backgroundImage: `url(${coverImage})` }}
                     />
-                  </Link>
-                  <div className="absolute inset-0 bg-black bg-opacity-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center pointer-events-none">
-                    <div className="flex gap-3 pointer-events-auto">
-                      <Button size="icon" variant="secondary" className="rounded-full bg-white text-[#19747E] hover:bg-white/90">
-                        <Heart size={18} />
-                      </Button>
-                      <Button 
-                        size="icon" 
-                        variant="secondary" 
-                        className="rounded-full bg-[#19747E] text-white hover:bg-[#19747E]/90"
-                        onClick={() => handleAddToCart(item)}
-                      >
-                        <ShoppingCart size={18} />
-                      </Button>
-                    </div>
+                  )}
+                  {/* Foreground content */}
+                  <div className={`relative z-10 h-9 w-9 rounded-lg ${color} flex items-center justify-center ring-1 ${border} group-hover:scale-110 transition-transform`}>
+                    <Icon className="h-4.5 w-4.5 text-[#4A90A4]" />
                   </div>
-                </div>
-                <CardContent className="p-5">
-                  <h3 className="text-lg font-semibold text-[#19747E] hover:text-[#A9D6E5] transition-colors duration-300">
-                    <Link to={`/product/${item.id}`}>{item.name}</Link>
-                  </h3>
-                  <p className="text-gray-600 text-sm">by {item.artist}</p>
-                </CardContent>
-                <CardFooter className="px-5 pb-5 pt-0 flex justify-between items-center">
-                  <span className="text-[#19747E] font-semibold">${item.price.toFixed(2)}</span>
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    className="text-[#19747E] hover:text-[#A9D6E5]"
-                    onClick={() => navigate(`/product/${item.id}`)}
-                  >
-                    View Details
-                  </Button>
-                </CardFooter>
-              </Card>
-            ))}
-          </div>
+                  <div className="relative z-10 text-center">
+                    <p className="font-semibold text-sm text-gray-700">{label}</p>
+                    <p className="text-xs text-gray-700 mt-0.5">
+                      {itemCount} {itemCount === 1 ? "item" : "items"}
+                    </p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
       </main>
       <Footer />

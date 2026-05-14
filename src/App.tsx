@@ -26,6 +26,7 @@ import ShippingPolicyPage from "./pages/ShippingPolicyPage";
 import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
 import ArtistSellPage from "./pages/ArtistSellPage";
 import ArtistResourcesPage from "./pages/ArtistResourcesPage";
+import ArtistResourceGuidePage from "./pages/ArtistResourceGuidePage";
 import ArtistSuccessStoriesPage from "./pages/ArtistSuccessStoriesPage";
 import ArtistProfilePage from "./pages/ArtistProfilePage";
 import ContactUsPage from "./pages/ContactUsPage";
@@ -44,6 +45,9 @@ import ArtistFinancials from "./pages/ArtistFinancials";
 import StoryPage from "./pages/StoryPage";
 import CustomerOrdersPage from "./pages/CustomerOrdersPage";
 import SoldItemsPage from "./pages/SoldItemsPage";
+import MessagesPage from "./pages/MessagesPage";
+import ArtistMessagesPage from "./pages/ArtistMessagesPage";
+import ArtistFeedbackPage from "./pages/ArtistFeedbackPage";
 
 
 // Components
@@ -91,6 +95,7 @@ const App = () => {
             <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
             <Route path="/artist/sell" element={<ArtistSellPage />} />
             <Route path="/artist/resources" element={<ArtistResourcesPage />} />
+            <Route path="/artist/resources/:topic" element={<ArtistResourceGuidePage />} />
             <Route path="/artist/success-stories" element={<ArtistSuccessStoriesPage />} />
             <Route path="/contact-us" element={<ContactUsPage />} />
             <Route path="/returns-policy" element={<ReturnsExchangesPage />} />
@@ -125,6 +130,21 @@ const App = () => {
             <Route path="/account/orders" element={
               <ProtectedRoute allowedRoles={["customer", "artist", "admin"]}>
                 <CustomerOrdersPage />
+              </ProtectedRoute>
+            } />
+            <Route path="/messages" element={
+              <ProtectedRoute allowedRoles={["customer", "artist", "admin"]}>
+                <MessagesPage />
+              </ProtectedRoute>
+            } />
+            <Route path="/artist/messages" element={
+              <ProtectedRoute allowedRoles={["artist", "admin"]}>
+                <ArtistMessagesPage />
+              </ProtectedRoute>
+            } />
+            <Route path="/artist/feedback" element={
+              <ProtectedRoute allowedRoles={["artist", "admin"]}>
+                <ArtistFeedbackPage />
               </ProtectedRoute>
             } />
             

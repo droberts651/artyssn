@@ -12,56 +12,156 @@ serve(async (req) => {
   }
 
   try {
-    const { rate_object_id, order_id } = await req.json();
+    // ── EasyPost ──────────────────────────────────────────────────────────────
+    const { rate_id, shipment_id, order_id, carrier, declared_value } = await req.json();
+    console.log("Input:", { rate_id, shipment_id, order_id, carrier, declared_value });
 
-    const SHIPPO_API_KEY = Deno.env.get("SHIPPO_API_KEY")!;
+    const EASYPOST_API_KEY = Deno.env.get("EASYPOST_API_KEY")!;
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
       { auth: { persistSession: false } }
     );
 
-    const res = await fetch("https://api.goshippo.com/transactions/", {
+    const res = await fetch(`https://api.easypost.com/v2/shipments/${shipment_id}/buy`, {
       method: "POST",
       headers: {
-        "Authorization": `ShippoToken ${SHIPPO_API_KEY}`,
+        "Authorization": `Basic ${btoa(EASYPOST_API_KEY + ":")}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        rate: rate_object_id,
-        label_file_type: "PDF",
-        async: false,
+        rate: { id: rate_id },
       }),
     });
 
-    const transaction = await res.json();
+    const shipment = await res.json();
+    console.log("EasyPost buy status:", res.status);
+    console.log("EasyPost tracking_code:", shipment.tracking_code);
+    console.log("EasyPost label_url:", shipment.postage_label?.label_url);
 
-    if (!res.ok || transaction.status !== "SUCCESS") {
-      const msg = transaction.messages?.[0]?.text || transaction.detail || "Label purchase failed";
+    if (!res.ok) {
+      const msg = shipment.error?.message || JSON.stringify(shipment);
+      console.log("EasyPost error:", msg);
       throw new Error(msg);
+    }
+
+    const labelUrl = shipment.postage_label?.label_url;
+    const trackingNumber = shipment.tracking_code;
+    const carrierName = carrier ||
+      (shipment.selected_rate
+        ? `${shipment.selected_rate.carrier} ${shipment.selected_rate.service}`
+        : null);
+
+    // Record the actual label cost so it can be deducted from artist payout
+    const labelCostCents = shipment.selected_rate?.rate
+      ? Math.round(parseFloat(shipment.selected_rate.rate) * 100)
+      : 0;
+
+    let insuranceId: string | null = null;
+    let insuranceAmountCents = 0;
+    if (declared_value && declared_value > 0) {
+      try {
+        const insRes = await fetch("https://api.easypost.com/v2/insurances", {
+          method: "POST",
+          headers: {
+            "Authorization": `Basic ${btoa(EASYPOST_API_KEY + ":")}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            insurance: {
+              to_address: { id: shipment.to_address?.id },
+              from_address: { id: shipment.from_address?.id },
+              tracking_code: trackingNumber,
+              carrier: shipment.selected_rate?.carrier ?? (carrier?.split(" ")[0] ?? ""),
+              amount: declared_value,
+            },
+          }),
+        });
+        const ins = await insRes.json();
+        if (insRes.ok) {
+          insuranceId = ins.id ?? null;
+          insuranceAmountCents = Math.round(parseFloat(ins.amount ?? "0") * 100);
+          console.log("EasyPost insurance:", ins.id, "for", ins.amount);
+        } else {
+          console.log("EasyPost insurance error:", JSON.stringify(ins));
+        }
+      } catch (insErr: any) {
+        console.log("Insurance call failed:", insErr.message);
+      }
+    }
+
+    const updatePayload: any = {
+      tracking_number: trackingNumber,
+      shipped_at: new Date().toISOString(),
+      status: "shipped",
+      label_cost_cents: labelCostCents,
+    };
+    if (labelUrl) updatePayload.label_url = labelUrl;
+    if (carrierName) updatePayload.carrier = carrierName;
+    if (insuranceId) {
+      updatePayload.insurance_id = insuranceId;
+      updatePayload.insurance_amount_cents = insuranceAmountCents;
     }
 
     const { error: updateError } = await supabase
       .from("orders")
-      .update({
-        tracking_number: transaction.tracking_number,
-        label_url: transaction.label_url,
-        shipped_at: new Date().toISOString(),
-        status: "shipped",
-        updated_at: new Date().toISOString(),
-      })
+      .update(updatePayload)
       .eq("id", order_id);
 
-    if (updateError) throw new Error(updateError.message);
+    if (updateError) {
+      console.log("DB update error:", updateError.message);
+      throw new Error(updateError.message);
+    }
+
+    // Fire-and-forget shipment notification — don't let email failure block the response
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    fetch(`${supabaseUrl}/functions/v1/notify-shipment`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ order_id }),
+    }).catch((e) => console.log("notify-shipment fire-and-forget error:", e.message));
 
     return new Response(
-      JSON.stringify({
-        label_url: transaction.label_url,
-        tracking_number: transaction.tracking_number,
-      }),
+      JSON.stringify({ label_url: labelUrl, tracking_number: trackingNumber, label_cost_cents: labelCostCents, ...(insuranceAmountCents > 0 && { insurance_amount_cents: insuranceAmountCents }) }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
+
+    // ── Shippo (kept for reference) ───────────────────────────────────────────
+    // const { rate_object_id, order_id, carrier } = await req.json();
+    // const SHIPPO_API_KEY = Deno.env.get("SHIPPO_API_KEY")!;
+    //
+    // const res = await fetch("https://api.goshippo.com/transactions/", {
+    //   method: "POST",
+    //   headers: {
+    //     "Authorization": `ShippoToken ${SHIPPO_API_KEY}`,
+    //     "Content-Type": "application/json",
+    //   },
+    //   body: JSON.stringify({
+    //     rate: rate_object_id,
+    //     label_file_type: "PDF",
+    //     async: false,
+    //   }),
+    // });
+    //
+    // const transaction = await res.json();
+    // if (!res.ok || transaction.status !== "SUCCESS") {
+    //   throw new Error(transaction.messages?.[0]?.text || transaction.detail || JSON.stringify(transaction));
+    // }
+    //
+    // const updatePayload: any = {
+    //   tracking_number: transaction.tracking_number,
+    //   shipped_at: new Date().toISOString(),
+    //   status: "shipped",
+    // };
+    // if (transaction.label_url) updatePayload.label_url = transaction.label_url;
+    // if (carrier) updatePayload.carrier = carrier;
+    // ─────────────────────────────────────────────────────────────────────────
+
   } catch (err: any) {
+    console.log("Caught error:", err.message);
     return new Response(JSON.stringify({ error: err.message }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import {
   Form,
   FormControl,
@@ -11,6 +11,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -41,7 +42,11 @@ const formSchema = z.object({
   title: z.string().min(3, { message: "Title must be at least 3 characters" }).max(100),
   description: z.string().min(10, { message: "Description must be at least 10 characters" }).max(1000),
   price: z.coerce.number().positive({ message: "Price must be a positive number" }),
-  shippingCost: z.coerce.number().min(0),
+  freeShipping: z.boolean(),
+  weightOz: z.coerce.number().min(0.1, { message: "Weight must be greater than 0" }),
+  lengthIn: z.coerce.number().min(0.1, { message: "Length must be greater than 0" }),
+  widthIn: z.coerce.number().min(0.1, { message: "Width must be greater than 0" }),
+  heightIn: z.coerce.number().min(0.1, { message: "Height must be greater than 0" }),
   quantity: z.coerce.number().int().positive(),
   category: z.string().min(1, { message: "Please select a category" }),
   tags: z.string().optional(),
@@ -97,7 +102,7 @@ const STORY_TYPE_LABELS: Record<string, string> = {
   material:   "Material source",
   care:       "Care instructions",
   display:    "Display suggestions",
-  process:    "âš’ï¸ Process notes",
+  process:    "⚙️ Process notes",
   collection: "Collection notes",
   other:      "Other",
 };
@@ -172,7 +177,7 @@ const SortableImage = ({
         <GripVertical size={14} />
       </div>
       {index === 0 && (
-        <div className="absolute bottom-0 left-0 right-0 bg-[#19747E] text-white text-xs text-center py-0.5">
+        <div className="absolute bottom-0 left-0 right-0 bg-[#4A90A4] text-white text-xs text-center py-0.5">
           Cover
         </div>
       )}
@@ -180,7 +185,7 @@ const SortableImage = ({
         <button
           type="button"
           onClick={() => onEdit(image)}
-          className="bg-white rounded-full p-0.5 shadow text-[#19747E] hover:text-[#19747E]/70"
+          className="bg-white rounded-full p-0.5 shadow text-[#4A90A4] hover:text-[#4A90A4]/70"
         >
           <Pencil size={13} />
         </button>
@@ -215,7 +220,11 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
       title: "",
       description: "",
       price: 0,
-      shippingCost: 0,
+      freeShipping: false,
+      weightOz: 8,
+      lengthIn: 12,
+      widthIn: 9,
+      heightIn: 4,
       quantity: 1,
       category: "",
       tags: "",
@@ -265,7 +274,11 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
             title: draft.title || "",
             description: draft.description || "",
             price: draft.price || 0,
-            shippingCost: draft.shippingCost || 0,
+            freeShipping: draft.freeShipping || false,
+            weightOz: draft.weightOz || 8,
+            lengthIn: draft.lengthIn || 12,
+            widthIn: draft.widthIn || 9,
+            heightIn: draft.heightIn || 4,
             quantity: draft.quantity || 1,
             category: draft.category || "",
             tags: draft.tags || "",
@@ -291,7 +304,10 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
     watchedValues.title,
     watchedValues.description,
     watchedValues.price,
-    watchedValues.shippingCost,
+    watchedValues.weightOz,
+    watchedValues.lengthIn,
+    watchedValues.widthIn,
+    watchedValues.heightIn,
     watchedValues.quantity,
     watchedValues.category,
     watchedValues.tags,
@@ -427,7 +443,11 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
           title: data.title,
           description: data.description,
           price: data.price,
-          shipping_cost: data.shippingCost,
+          free_shipping: data.freeShipping,
+          weight_oz: data.freeShipping ? null : data.weightOz,
+          length_in: data.freeShipping ? null : data.lengthIn,
+          width_in: data.freeShipping ? null : data.widthIn,
+          height_in: data.freeShipping ? null : data.heightIn,
           quantity: data.quantity,
           category: data.category,
           tags: data.tags || null,
@@ -628,10 +648,10 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
         {images.length > 0 && (
           <div className="bg-[#D1E8E2] border border-[#A9D6E5] rounded-lg p-4 flex items-center justify-between gap-4">
             <div>
-              <p className="text-sm font-semibold text-[#19747E] flex items-center gap-1.5">
+              <p className="text-sm font-semibold text-[#4A90A4] flex items-center gap-1.5">
                 <Sparkles size={15} /> AI Listing Assistant
               </p>
-              <p className="text-xs text-[#19747E]/70 mt-0.5">
+              <p className="text-xs text-[#4A90A4]/70 mt-0.5">
                 Auto-fill title, description, category, and tags from your cover photo.
               </p>
             </div>
@@ -640,7 +660,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
               size="sm"
               disabled={isAnalyzing}
               onClick={handleAIAssist}
-              className="bg-[#19747E] hover:bg-[#19747E]/90 flex-shrink-0"
+              className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white flex-shrink-0"
             >
               {isAnalyzing ? (
                 <><Loader2 size={14} className="mr-1.5 animate-spin" /> Analyzing...</>
@@ -720,17 +740,17 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
             <FormItem>
               <FormLabel>Price ($)</FormLabel>
               <FormControl>
-                <Input type="number" min="0.01" step="0.01" {...field} />
+                <Input type="number" min="0.01" step="0.01" {...field} onFocus={(e) => e.target.select()} />
               </FormControl>
               <FormMessage />
             </FormItem>
           )} />
 
-          <FormField control={form.control} name="shippingCost" render={({ field }) => (
+          <FormField control={form.control} name="weightOz" render={({ field }) => (
             <FormItem>
-              <FormLabel>Shipping Cost ($)</FormLabel>
+              <FormLabel>Weight (oz)</FormLabel>
               <FormControl>
-                <Input type="number" min="0" step="0.01" {...field} />
+                <Input type="number" min="0.1" step="0.1" placeholder="8" {...field} onFocus={(e) => e.target.select()} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -740,7 +760,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
             <FormItem>
               <FormLabel>Quantity Available</FormLabel>
               <FormControl>
-                <Input type="number" min="1" step="1" {...field} />
+                <Input type="number" min="1" step="1" {...field} onFocus={(e) => e.target.select()} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -769,6 +789,63 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
           )} />
         </div>
 
+        {/* Shipping */}
+        <div className="space-y-4">
+          <FormField control={form.control} name="freeShipping" render={({ field }) => (
+            <FormItem className="flex items-start gap-3 rounded-lg border border-gray-200 p-4">
+              <FormControl>
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  className="mt-0.5"
+                />
+              </FormControl>
+              <div>
+                <FormLabel className="text-sm font-medium cursor-pointer">Offer free shipping</FormLabel>
+                <FormDescription className="text-xs mt-0.5">
+                  You absorb the shipping cost — customers pay nothing to ship this item.
+                </FormDescription>
+              </div>
+            </FormItem>
+          )} />
+
+          {!form.watch("freeShipping") && (
+            <div>
+              <p className="text-sm font-medium text-gray-700 mb-3">Package Dimensions (inches)</p>
+              <div className="grid grid-cols-3 gap-4">
+                <FormField control={form.control} name="lengthIn" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Length</FormLabel>
+                    <FormControl>
+                      <Input type="number" min="0.1" step="0.1" placeholder="12" {...field} onFocus={(e) => e.target.select()} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="widthIn" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Width</FormLabel>
+                    <FormControl>
+                      <Input type="number" min="0.1" step="0.1" placeholder="9" {...field} onFocus={(e) => e.target.select()} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="heightIn" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Height</FormLabel>
+                    <FormControl>
+                      <Input type="number" min="0.1" step="0.1" placeholder="4" {...field} onFocus={(e) => e.target.select()} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              </div>
+              <p className="text-xs text-gray-500 mt-1">Used to calculate real-time shipping rates at checkout.</p>
+            </div>
+          )}
+        </div>
+
         {/* Tags */}
         <FormField control={form.control} name="tags" render={({ field }) => (
           <FormItem>
@@ -790,7 +867,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
         <div className="space-y-3 pt-2">
           <div>
             <FormLabel className="flex items-center gap-2">
-              <BookOpen size={16} className="text-[#19747E]" />
+              <BookOpen size={16} className="text-[#4A90A4]" />
               Attach Stories
             </FormLabel>
             <p className="text-xs text-gray-400 mt-0.5">
@@ -811,7 +888,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
                 href="/artist/stories"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-sm text-[#19747E] hover:underline"
+                className="inline-flex items-center gap-1 text-sm text-[#4A90A4] hover:underline"
               >
                 <Plus size={14} /> Go to Story Library
               </a>
@@ -828,11 +905,11 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
                     type="button"
                     onClick={() => toggleStory(story)}
                     className={`w-full flex items-start gap-3 p-3 rounded-lg border text-left transition-all ${
-                      isAttached ? "border-[#19747E] bg-[#f0f9f9]" : "border-gray-200 hover:border-gray-300 bg-white"
+                      isAttached ? "border-[#4A90A4] bg-[#f0f9f9]" : "border-gray-200 hover:border-gray-300 bg-white"
                     }`}
                   >
                     <div className={`w-5 h-5 rounded flex items-center justify-center flex-shrink-0 mt-0.5 transition-colors ${
-                      isAttached ? "bg-[#19747E]" : "border-2 border-gray-300"
+                      isAttached ? "bg-[#4A90A4]" : "border-2 border-gray-300"
                     }`}>
                       {isAttached && <Check size={12} className="text-white" />}
                     </div>
@@ -859,7 +936,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
           )}
 
           {attachedStoryIds.size > 0 && (
-            <p className="text-xs text-[#19747E] font-medium">
+            <p className="text-xs text-[#4A90A4] font-medium">
               {attachedStoryIds.size} stor{attachedStoryIds.size === 1 ? "y" : "ies"} will be attached
             </p>
           )}
@@ -873,7 +950,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
           <Button
             type="submit"
             disabled={isSubmitting}
-            className="bg-[#19747E] hover:bg-[#19747E]/90"
+            className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
           >
             {isSubmitting ? (
               <><Loader2 size={16} className="mr-2 animate-spin" /> Creating...</>
@@ -894,3 +971,4 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
 };
 
 export default CreateItemForm;
+

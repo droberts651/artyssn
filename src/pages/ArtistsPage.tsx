@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLink, Search, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -104,7 +104,7 @@ const ArtistsPage = () => {
       <main className="flex-grow">
         <section className="bg-[#A9D6E5] bg-opacity-20 py-10">
           <div className="container-custom">
-            <h1 className="text-4xl md:text-5xl font-bold text-[#19747E] mb-4 text-center font-fraunces">
+            <h1 className="text-4xl md:text-5xl font-bold text-[#4A90A4] mb-4 text-center font-fraunces">
               Meet Our Artists
             </h1>
             <p className="text-center text-gray-600 max-w-3xl mx-auto mb-8">
@@ -121,13 +121,13 @@ const ArtistsPage = () => {
                   placeholder="Search artists by name or specialty..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 bg-white border-[#D1E8E2] focus:border-[#19747E]"
+                  className="pl-10 bg-white border-[#D1E8E2] focus:border-[#4A90A4]"
                 />
               </div>
               <select
                 value={filterOption}
                 onChange={(e) => setFilterOption(e.target.value)}
-                className="px-4 py-2 rounded-md border border-[#D1E8E2] focus:outline-none focus:ring-2 focus:ring-[#19747E] bg-white"
+                className="px-4 py-2 rounded-md border border-[#D1E8E2] focus:outline-none focus:ring-2 focus:ring-[#4A90A4] bg-white"
               >
                 <option value="All">All Specialties</option>
                 {categories.map((cat) => (
@@ -142,7 +142,7 @@ const ArtistsPage = () => {
           <div className="container-custom">
             {isLoading ? (
               <div className="flex justify-center items-center py-24">
-                <Loader2 size={36} className="animate-spin text-[#19747E]" />
+                <Loader2 size={36} className="animate-spin text-[#4A90A4]" />
               </div>
             ) : filteredArtists.length === 0 ? (
               <div className="text-center py-12">
@@ -153,7 +153,7 @@ const ArtistsPage = () => {
                 </p>
                 {artists.length > 0 && (
                   <Button
-                    className="mt-4 bg-[#19747E] hover:bg-opacity-90"
+                    className="mt-4 bg-[#4A90A4] hover:bg-opacity-90"
                     onClick={() => {
                       setSearchTerm("");
                       setFilterOption("All");
@@ -175,7 +175,7 @@ const ArtistsPage = () => {
                           className="w-full h-full object-cover transition-transform duration-500 hover:scale-110"
                         />
                       ) : (
-                        <div className="w-24 h-24 rounded-full bg-[#19747E] flex items-center justify-center">
+                        <div className="w-24 h-24 rounded-full bg-[#4A90A4] flex items-center justify-center">
                           <span className="text-white text-3xl font-bold">
                             {getInitials(artist.full_name)}
                           </span>
@@ -183,7 +183,7 @@ const ArtistsPage = () => {
                       )}
                     </Link>
                     <div className="p-5">
-                      <h3 className="text-xl font-semibold text-[#19747E]">
+                      <h3 className="text-xl font-semibold text-[#4A90A4]">
                         {artist.full_name || "Artyssn Artist"}
                       </h3>
                       {artist.artist_accounts?.store_name && (
@@ -193,7 +193,7 @@ const ArtistsPage = () => {
                       )}
                       {artist.categories.length > 0 && (
                         <p className="text-gray-500 text-sm mt-1">
-                          {artist.categories.slice(0, 2).join(" · ")}
+                          {artist.categories.slice(0, 2).join(" Â· ")}
                         </p>
                       )}
                       <p className="text-gray-400 text-sm mt-1 mb-4">
@@ -203,7 +203,7 @@ const ArtistsPage = () => {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-[#19747E] hover:bg-[#D1E8E2]"
+                          className="text-[#4A90A4] hover:bg-[#D1E8E2]"
                           asChild
                         >
                           <Link to={`/artists/${artist.id}`}>
@@ -225,3 +225,4 @@ const ArtistsPage = () => {
 };
 
 export default ArtistsPage;
+

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+﻿import React, { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import Navbar from "@/components/Navbar";
@@ -17,6 +17,7 @@ import {
   Tag,
   Sparkles,
   Leaf,
+  RotateCcw,
 } from "lucide-react";
 
 // Pricing Calculator
@@ -56,6 +57,7 @@ const PricingCalculator = () => {
               placeholder="0.00"
               value={materialCost}
               onChange={(e) => setMaterialCost(e.target.value)}
+              onFocus={(e) => e.target.select()}
             />
             <p className="text-xs text-gray-400">
               Wood, clay, fabric, hardware, packaging, etc.
@@ -73,6 +75,7 @@ const PricingCalculator = () => {
                 placeholder="0"
                 value={timeHours}
                 onChange={(e) => setTimeHours(e.target.value)}
+                onFocus={(e) => e.target.select()}
               />
             </div>
             <div className="space-y-2">
@@ -85,6 +88,7 @@ const PricingCalculator = () => {
                 placeholder="25"
                 value={hourlyRate}
                 onChange={(e) => setHourlyRate(e.target.value)}
+                onFocus={(e) => e.target.select()}
               />
             </div>
           </div>
@@ -99,6 +103,7 @@ const PricingCalculator = () => {
               placeholder="0.00"
               value={overhead}
               onChange={(e) => setOverhead(e.target.value)}
+              onFocus={(e) => e.target.select()}
             />
             <p className="text-xs text-gray-400">
               Tools, studio rent, utilities — spread across items.
@@ -115,6 +120,7 @@ const PricingCalculator = () => {
               step="5"
               value={margin}
               onChange={(e) => setMargin(e.target.value)}
+              onFocus={(e) => e.target.select()}
             />
             <p className="text-xs text-gray-400">
               30% is a common starting point for handmade goods.
@@ -147,7 +153,7 @@ const PricingCalculator = () => {
             </div>
           </div>
 
-          <div className="bg-[#19747E] rounded-lg p-4 text-white">
+          <div className="bg-[#4A90A4] rounded-lg p-4 text-white">
             <div className="flex justify-between items-center mb-1">
               <span className="text-sm text-white/80">Suggested price</span>
               <span className="text-2xl font-bold">
@@ -199,7 +205,7 @@ const AccordionItem = ({
       >
         <div className="flex items-center gap-4">
           <div className="w-10 h-10 rounded-lg bg-[#D1E8E2] flex items-center justify-center flex-shrink-0">
-            <Icon size={20} className="text-[#19747E]" />
+            <Icon size={20} className="text-[#4A90A4]" />
           </div>
           <div>
             <p className="font-semibold text-gray-800">{section.title}</p>
@@ -224,7 +230,7 @@ const AccordionItem = ({
 // Guide content
 const TipItem = ({ title, body }: { title: string; body: string }) => (
   <div className="flex gap-3 mb-4">
-    <div className="w-1.5 h-1.5 rounded-full bg-[#19747E] mt-2 flex-shrink-0" />
+    <div className="w-1.5 h-1.5 rounded-full bg-[#4A90A4] mt-2 flex-shrink-0" />
     <div>
       <p className="text-sm font-medium text-gray-800">{title}</p>
       <p className="text-sm text-gray-700 leading-relaxed">{body}</p>
@@ -280,8 +286,16 @@ const TaxGuide = () => (
       </p>
     </div>
     <TipItem
-      title="You're self-employed"
-      body="Income from selling on Artyssn is self-employment income in most jurisdictions. You're responsible for reporting it and paying applicable taxes."
+      title="Self-employed or hobby? The IRS decides"
+      body="The IRS distinguishes between a business and a hobby based on your intent to make a profit. A safe-harbor rule: show a profit in 3 of any 5 consecutive years and the IRS presumes it's a business. Below that, they look at whether you keep business records, put in meaningful time, depend on the income, and consistently work to improve profitability. The more it looks like a real business, the better."
+    />
+    <TipItem
+      title="Running a business (self-employed)"
+      body="Your income goes on Schedule C. You can deduct all ordinary and necessary business expenses — and if expenses exceed income, the loss can offset other income you earned that year. You'll owe self-employment tax (15.3%) on net profit, which covers Social Security and Medicare. The deductions typically make this the better outcome overall, even with the SE tax."
+    />
+    <TipItem
+      title="Classified as a hobby"
+      body="Hobby income is still fully taxable and must be reported. However, a 2018 tax law change eliminated the ability to deduct hobby expenses entirely — you pay tax on gross income, not net. That means no deduction for materials, supplies, or platform fees. If you're selling with any regularity, set yourself up as a business from the start: keep records, open a separate account, and document your intent to profit."
     />
     <TipItem
       title="Keep records from day one"
@@ -292,8 +306,8 @@ const TaxGuide = () => (
       body="Materials and supplies, tools and equipment, home studio space (proportional), shipping costs, photography equipment, packaging, and platform fees."
     />
     <TipItem
-      title="Sales tax"
-      body="Depending on where you and your customers are located, you may need to collect and remit sales tax. Rules vary significantly by region."
+      title="Sales tax — Artyssn handles it"
+      body="Under marketplace facilitator laws adopted by most US states, Artyssn is responsible for collecting and remitting sales tax on your sales — you don't collect or file it yourself for orders through the platform. This is the same model Etsy and Amazon use. Where it still falls on you: if you sell through other channels (craft fairs, your own website, direct sales), those transactions are outside the platform and may have their own sales tax obligations depending on your state."
     />
     <TipItem
       title="Track everything in a spreadsheet"
@@ -304,7 +318,7 @@ const TaxGuide = () => (
       href="https://www.irs.gov/businesses/small-businesses-self-employed/self-employed-individuals-tax-center"
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 text-sm text-[#19747E] hover:underline mt-2"
+      className="inline-flex items-center gap-1 text-sm text-[#4A90A4] hover:underline mt-2"
     >
       IRS Self-Employment Tax Center <ExternalLink size={13} />
     </a>
@@ -314,8 +328,8 @@ const TaxGuide = () => (
 const ShippingGuide = () => (
   <div className="space-y-4">
     <TipItem
-      title="Choose the right carrier"
-      body="USPS is often best for small, lightweight items. UPS and FedEx are competitive for heavier packages. Compare rates before committing — they vary significantly by weight and destination."
+      title="Ship directly from your Orders page"
+      body="Artyssn's integrated shipping lets you get live rates from USPS, UPS, and FedEx without leaving the platform. Open any pending order, click 'Ship This Order', enter the parcel dimensions and weight, and select a rate. The label is purchased instantly and the tracking number is recorded on the order automatically."
     />
     <TipItem
       title="Pack for the worst case"
@@ -323,15 +337,15 @@ const ShippingGuide = () => (
     />
     <TipItem
       title="Weigh your packed boxes"
-      body="Shipping costs are calculated on packed weight, not item weight. Weigh a representative packed order so your shipping price covers actual costs."
+      body="Shipping rates are calculated on packed weight, not item weight. Weigh a representative packed order so the rate you enter accurately reflects actual costs."
     />
     <TipItem
-      title="Buy postage online"
-      body="USPS, UPS, and FedEx all offer discounts for postage purchased online vs at the counter. Pirateship.com offers particularly competitive USPS and UPS rates for small sellers."
+      title="Photograph every item before you pack it"
+      body="If a customer later claims an item arrived damaged, your pre-ship photos are your strongest evidence — both for disputing a false damage claim and for supporting a legitimate carrier damage claim. A quick photo of the item alongside the packed box is enough. See the Returns & Disputes section for how this evidence is used."
     />
     <TipItem
-      title="Always use tracking"
-      body="Include tracking on every shipment. It protects you if a customer claims non-delivery and gives customers peace of mind."
+      title="Tracking is automatic"
+      body="When you buy a label through Artyssn, the tracking number is shared with the customer and attached to the order automatically. The order status updates to 'Delivered' when the carrier confirms delivery — no manual action needed on your part."
     />
     <TipItem
       title="Branded packaging"
@@ -369,6 +383,38 @@ const SEOGuide = () => (
       title="Fresh listings perform better"
       body="New listings get a visibility boost. If an item isn't selling, try refreshing the photos and rewriting the description before marking it inactive."
     />
+  </div>
+);
+
+const ReturnsGuide = () => (
+  <div className="space-y-4">
+    <p className="text-sm text-gray-500">
+      Artyssn handles return logistics automatically — customers request a prepaid label from their order page without involving you. Here's what the process looks like from your side and how to protect yourself.
+    </p>
+    <TipItem
+      title="What happens when a customer requests a return"
+      body="A prepaid return shipping label is generated and sent to the customer automatically. Your order status changes to 'Return Requested' in the Orders tab. For standard returns, the label cost is deducted from the customer's refund — not your payout."
+    />
+    <TipItem
+      title="Carrier damage claims"
+      body="If a customer selects 'Damaged in transit,' they receive a full refund and a carrier claim flag is added to the order. The claim is filed against the original outbound shipment — since Artyssn purchased that label on your behalf through EasyPost, we file the claim with the carrier. Contact support@artyssn.com and reference your order ID; we'll initiate it using the shipment record. Photos of the packed item before shipping are the most useful thing you can provide."
+    />
+    <TipItem
+      title="Record the condition when the item arrives back"
+      body="Once the returned item lands, you'll see a 'Record Return Condition' prompt in your Orders tab. It's recommended, not required. Select whether the item arrived as expected, returned damaged, or not as described, and optionally attach a photo. This is your primary protection if the customer's stated reason doesn't match what you receive."
+    />
+    <TipItem
+      title="How to file a dispute"
+      body="If the returned item is in a condition inconsistent with the customer's reason — for example, it arrived damaged when the customer said 'changed my mind' — select a disputed condition in your report. The customer's refund is paused and our admin team reviews both sides, including any photos, before issuing a decision."
+    />
+    <TipItem
+      title="Your strongest evidence is always a pre-ship photo"
+      body="A photo taken right before packing — showing the item undamaged — is the clearest way to demonstrate the item left your hands in good condition. Pair it with a photo of the return as received and you have a documented before-and-after. See the Shipping Guide for more on this habit."
+    />
+    <div className="bg-[#EEF5F8] border border-[#C8DFE8] rounded-lg p-4 text-sm text-[#1A4A5C] mt-2">
+      For questions about a specific return, open the order in your Orders tab or contact{" "}
+      <a href="mailto:support@artyssn.com" className="text-[#4A90A4] underline">support@artyssn.com</a>.
+    </div>
   </div>
 );
 
@@ -426,7 +472,7 @@ const AIGuide = () => {
             </div>
             <div className="text-center">
               <p className="text-2xl font-bold text-[#2E7D7A]">{totalGrams?.toFixed(1)}g</p>
-              <p className="text-xs text-gray-500 mt-0.5">estimated CO₂</p>
+              <p className="text-xs text-gray-500 mt-0.5">estimated COâ‚‚</p>
             </div>
           </div>
         </div>
@@ -486,6 +532,13 @@ const ArtistToolsPage = () => {
       content: <SEOGuide />,
     },
     {
+      id: "returns",
+      icon: RotateCcw,
+      title: "Returns & Disputes",
+      description: "What to do when a customer returns an item",
+      content: <ReturnsGuide />,
+    },
+    {
       id: "ai",
       icon: Sparkles,
       title: "AI on Artyssn",
@@ -502,7 +555,7 @@ const ArtistToolsPage = () => {
 
           {/* Header */}
           <div className="mb-8">
-            <h1 className="text-3xl font-bold text-[#19747E]">Artist Tools</h1>
+            <h1 className="text-3xl font-bold text-[#4A90A4]">Artist Tools</h1>
             <p className="text-gray-500 mt-1">
               Resources to help you price, photograph, ship, and grow your shop.
             </p>
@@ -510,10 +563,10 @@ const ArtistToolsPage = () => {
 
           {/* Coming soon banner */}
           <div className="bg-[#D1E8E2] border border-[#A9D6E5] rounded-lg p-4 mb-8 flex items-start gap-3">
-            <Tag size={18} className="text-[#19747E] flex-shrink-0 mt-0.5" />
+            <Tag size={18} className="text-[#4A90A4] flex-shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-medium text-[#19747E]">More tools coming soon</p>
-              <p className="text-xs text-[#19747E]/80 mt-0.5">
+              <p className="text-sm font-medium text-[#4A90A4]">More tools coming soon</p>
+              <p className="text-xs text-[#4A90A4]/80 mt-0.5">
                 We're building a cost tracker, business profit calculator, and
                 AI-assisted listing tool. Stay tuned!
               </p>
@@ -541,3 +594,4 @@ const ArtistToolsPage = () => {
 };
 
 export default ArtistToolsPage;
+

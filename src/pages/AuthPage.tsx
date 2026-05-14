@@ -11,12 +11,32 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { ArrowRight, User, Lock, Mail } from "lucide-react";
 import { FcGoogle } from "react-icons/fc";
+import { supabase } from "@/lib/supabaseClient";
+import { authQuotes } from "@/data/authQuotes";
 
 const AuthPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { login, signup, signInWithGoogle, isLoading, profile } = useAuthStore();
   const [activeTab, setActiveTab] = useState<string>("login");
+  const [panelImage, setPanelImage] = useState<string | null>(null);
+  const [quote] = useState(() => authQuotes[Math.floor(Math.random() * authQuotes.length)]);
+
+  useEffect(() => {
+    const fetchImage = async () => {
+      const { data } = await supabase
+        .from("items")
+        .select("image_url")
+        .eq("status", "active")
+        .not("image_url", "is", null)
+        .limit(50);
+      if (data && data.length > 0) {
+        const random = data[Math.floor(Math.random() * data.length)];
+        setPanelImage(random.image_url);
+      }
+    };
+    fetchImage();
+  }, []);
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
@@ -62,18 +82,30 @@ const AuthPage = () => {
           <div className="bg-white rounded-lg shadow-lg overflow-hidden">
             <div className="grid md:grid-cols-2">
               {/* Login image side */}
-              <div className="hidden md:block bg-[#19747E] p-12 relative">
-                <div className="absolute inset-0 opacity-20 bg-pattern"></div>
+              <div className="hidden md:block bg-[#1A4A5C] p-10 relative">
                 <div className="relative z-10 h-full flex flex-col justify-between">
                   <div>
-                    <h2 className="text-3xl font-bold text-white mb-3">Welcome to Artyssn</h2>
-                    <p className="text-[#D1E8E2] opacity-90">
+                    <h2 className="text-2xl font-bold text-white mb-2">Welcome to Artyssn</h2>
+                    <p className="text-white/70 text-sm">
                       Join our community of artists and craft enthusiasts
                     </p>
                   </div>
-                  <div>
-                    <p className="text-[#D1E8E2] text-sm italic">
-                      "Crafting is not just about creating something beautiful, it's about sharing your unique perspective with the world."
+
+                  <div className="my-6 rounded-xl overflow-hidden shadow-lg flex-1 max-h-64">
+                    {panelImage ? (
+                      <img
+                        src={panelImage}
+                        alt="Handmade craft"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-white/10 rounded-xl" />
+                    )}
+                  </div>
+
+                  <div className="border-l-2 border-white/30 pl-4">
+                    <p className="text-white/80 text-sm italic leading-relaxed">
+                      "{quote}"
                     </p>
                   </div>
                 </div>
@@ -133,7 +165,7 @@ const AuthPage = () => {
                       <div className="space-y-2">
                         <div className="flex justify-between">
                           <Label htmlFor="password">Password</Label>
-                          <a href="#" className="text-sm text-[#19747E] hover:underline">
+                          <a href="#" className="text-sm text-[#4A90A4] hover:underline">
                             Forgot password?
                           </a>
                         </div>
@@ -144,7 +176,7 @@ const AuthPage = () => {
                           <Input
                             id="password"
                             type="password"
-                            placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                            placeholder="Your password"
                             className="pl-10"
                             value={loginPassword}
                             onChange={(e) => setLoginPassword(e.target.value)}
@@ -155,7 +187,7 @@ const AuthPage = () => {
 
                       <Button 
                         type="submit" 
-                        className="w-full bg-[#19747E] hover:bg-[#19747E]/90"
+                        className="w-full bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
                         disabled={isLoading}
                       >
                         {isLoading ? "Signing In..." : "Sign In"}
@@ -211,7 +243,7 @@ const AuthPage = () => {
                           <Input
                             id="signupPassword"
                             type="password"
-                            placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                            placeholder="Your password"
                             className="pl-10"
                             value={signupPassword}
                             onChange={(e) => setSignupPassword(e.target.value)}
@@ -241,7 +273,7 @@ const AuthPage = () => {
 
                       <Button 
                         type="submit" 
-                        className="w-full bg-[#19747E] hover:bg-[#19747E]/90"
+                        className="w-full bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
                         disabled={isLoading}
                       >
                         {isLoading ? "Creating Account..." : "Create Account"}
@@ -261,3 +293,4 @@ const AuthPage = () => {
 };
 
 export default AuthPage;
+

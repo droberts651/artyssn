@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -45,7 +45,7 @@ type RelatedItem = {
 };
 
 const STORY_TYPE_COLORS: Record<string, { badge: string; accent: string }> = {
-  source:     { badge: "bg-teal-50 text-teal-800",     accent: "#19747E" },
+  source:     { badge: "bg-teal-50 text-teal-800",     accent: "#4A90A4" },
   material:   { badge: "bg-amber-50 text-amber-800",   accent: "#854F0B" },
   care:       { badge: "bg-blue-50 text-blue-800",     accent: "#185FA5" },
   display:    { badge: "bg-green-50 text-green-800",   accent: "#3B6D11" },
@@ -59,7 +59,7 @@ const STORY_TYPE_LABELS: Record<string, string> = {
   material:   "Material source",
   care:       "Care instructions",
   display:    "Display suggestions",
-  process:    "âš’ï¸ Process notes",
+  process:    "⚙️ Process notes",
   collection: "Collection notes",
   other:      "Other",
 };
@@ -140,7 +140,7 @@ const StepCard = ({
   <div className="bg-white rounded-lg p-4 border border-gray-100 flex gap-3 items-start">
     <div
       className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
-      style={{ background: "#19747E" }}
+      style={{ background: "#4A90A4" }}
     >
       <span className="text-white text-xs font-medium">{number}</span>
     </div>
@@ -253,7 +253,7 @@ const StoryPage = () => {
       <>
         <Navbar />
         <div className="min-h-screen flex items-center justify-center">
-          <Loader2 size={36} className="animate-spin text-[#19747E]" />
+          <Loader2 size={36} className="animate-spin text-[#4A90A4]" />
         </div>
         <Footer />
       </>
@@ -265,11 +265,11 @@ const StoryPage = () => {
       <>
         <Navbar />
         <div className="min-h-screen flex flex-col items-center justify-center text-center px-4">
-          <h1 className="text-3xl font-bold text-[#19747E] mb-4">Story not found</h1>
+          <h1 className="text-3xl font-bold text-[#4A90A4] mb-4">Story not found</h1>
           <p className="text-gray-500 mb-8">
             This story may have been unpublished or the link may be incorrect.
           </p>
-          <Button asChild className="bg-[#19747E] hover:bg-[#19747E]/90">
+          <Button asChild className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white">
             <Link to="/">Back to home</Link>
           </Button>
         </div>
@@ -330,7 +330,7 @@ const StoryPage = () => {
     </>
   );
 
-  // â"€â"€ TWO-COLUMN LAYOUT (has steps) â"€â"€
+  // ── TWO-COLUMN LAYOUT (has steps) ──
   if (hasSidebar) {
     return (
       <>
@@ -457,11 +457,11 @@ const StoryPage = () => {
                           <div className="py-2 pr-3 flex-1 min-w-0">
                             <Link
                               to={`/product/${item.id}`}
-                              className="text-sm font-medium text-gray-800 hover:text-[#19747E] line-clamp-2 block"
+                              className="text-sm font-medium text-gray-800 hover:text-[#4A90A4] line-clamp-2 block"
                             >
                               {item.title}
                             </Link>
-                            <p className="text-sm font-semibold text-[#19747E] mt-0.5">
+                            <p className="text-sm font-semibold text-[#4A90A4] mt-0.5">
                               ${item.price.toFixed(2)}
                             </p>
                           </div>
@@ -483,7 +483,7 @@ const StoryPage = () => {
             <Button
               asChild
               variant="outline"
-              className="border-[#19747E] text-[#19747E] hover:bg-[#D1E8E2]"
+              className="border-[#4A90A4] text-[#4A90A4] hover:bg-[#D1E8E2]"
             >
               <Link to={`/artists/${story.artist_id}`}>View Artist's Shop</Link>
             </Button>
@@ -494,7 +494,7 @@ const StoryPage = () => {
     );
   }
 
-  // â"€â"€ SINGLE WIDE COLUMN (no steps — pure narrative) â"€â"€
+  // ── SINGLE WIDE COLUMN (no steps — pure narrative) ──
   return (
     <>
       <Navbar />
@@ -594,17 +594,17 @@ const StoryPage = () => {
                         onClick={() => handleAddToCart(item)}
                         className="absolute bottom-2 right-2 bg-white rounded-full p-1.5 shadow opacity-0 group-hover:opacity-100 transition-opacity"
                       >
-                        <ShoppingCart size={14} className="text-[#19747E]" />
+                        <ShoppingCart size={14} className="text-[#4A90A4]" />
                       </button>
                     </div>
                     <div className="p-3">
                       <Link
                         to={`/product/${item.id}`}
-                        className="text-sm font-medium text-gray-800 hover:text-[#19747E] line-clamp-2 block mb-1"
+                        className="text-sm font-medium text-gray-800 hover:text-[#4A90A4] line-clamp-2 block mb-1"
                       >
                         {item.title}
                       </Link>
-                      <p className="text-sm font-semibold text-[#19747E]">
+                      <p className="text-sm font-semibold text-[#4A90A4]">
                         ${item.price.toFixed(2)}
                       </p>
                     </div>
@@ -623,7 +623,7 @@ const StoryPage = () => {
           <Button
             asChild
             variant="outline"
-            className="border-[#19747E] text-[#19747E] hover:bg-[#D1E8E2]"
+            className="border-[#4A90A4] text-[#4A90A4] hover:bg-[#D1E8E2]"
           >
             <Link to={`/artists/${story.artist_id}`}>View Artist's Shop</Link>
           </Button>
@@ -635,3 +635,4 @@ const StoryPage = () => {
 };
 
 export default StoryPage;
+

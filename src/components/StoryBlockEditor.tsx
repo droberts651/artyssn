@@ -102,7 +102,7 @@ const ImageBlockEditor = ({
   return (
     <div className="p-3 flex gap-3 items-start">
       <div
-        className="w-32 h-24 rounded-lg border border-gray-200 bg-gray-50 flex-shrink-0 flex items-center justify-center cursor-pointer overflow-hidden hover:border-[#19747E] transition-colors"
+        className="w-32 h-24 rounded-lg border border-gray-200 bg-gray-50 flex-shrink-0 flex items-center justify-center cursor-pointer overflow-hidden hover:border-[#4A90A4] transition-colors"
         onClick={() => inputRef.current?.click()}
       >
         {block.url ? (
@@ -130,7 +130,7 @@ const ImageBlockEditor = ({
           value={block.caption}
           onChange={(e) => onChange({ ...block, caption: e.target.value })}
           placeholder="Caption (optional)"
-          className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#19747E]"
+          className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#4A90A4]"
         />
         <p className="text-xs text-gray-400">
           Renders full-width on the story page with caption below.
@@ -154,7 +154,7 @@ const VideoBlockEditor = ({
   return (
     <div className="p-3 flex gap-3 items-start">
       <div
-        className="w-32 h-24 rounded-lg border border-gray-200 bg-gray-50 flex-shrink-0 flex items-center justify-center cursor-pointer overflow-hidden hover:border-[#19747E] transition-colors"
+        className="w-32 h-24 rounded-lg border border-gray-200 bg-gray-50 flex-shrink-0 flex items-center justify-center cursor-pointer overflow-hidden hover:border-[#4A90A4] transition-colors"
         onClick={() => inputRef.current?.click()}
       >
         {block.url ? (
@@ -182,7 +182,7 @@ const VideoBlockEditor = ({
           value={block.caption}
           onChange={(e) => onChange({ ...block, caption: e.target.value })}
           placeholder="Caption (optional)"
-          className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#19747E]"
+          className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#4A90A4]"
         />
         <p className="text-xs text-gray-400">
           Max 30 seconds, 20MB. Renders inline on the story page.
@@ -202,7 +202,7 @@ const StepBlockEditor = ({
   onChange: (b: StepBlock) => void;
 }) => (
   <div className="p-3 flex gap-3 items-start">
-    <div className="w-7 h-7 rounded-full bg-[#19747E] flex items-center justify-center flex-shrink-0 mt-1">
+    <div className="w-7 h-7 rounded-full bg-[#4A90A4] flex items-center justify-center flex-shrink-0 mt-1">
       <span className="text-white text-xs font-medium">{index + 1}</span>
     </div>
     <div className="flex-1 space-y-2">
@@ -210,13 +210,13 @@ const StepBlockEditor = ({
         value={block.title}
         onChange={(e) => onChange({ ...block, title: e.target.value })}
         placeholder="Step title"
-        className="w-full text-sm font-medium px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#19747E]"
+        className="w-full text-sm font-medium px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#4A90A4]"
       />
       <textarea
         value={block.description}
         onChange={(e) => onChange({ ...block, description: e.target.value })}
         placeholder="Step description..."
-        className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 resize-none min-h-16 focus:outline-none focus:border-[#19747E]"
+        className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 resize-none min-h-16 focus:outline-none focus:border-[#4A90A4]"
         style={{ fontFamily: "inherit" }}
       />
     </div>
@@ -230,7 +230,7 @@ const QuoteBlockEditor = ({
   block: QuoteBlock;
   onChange: (b: QuoteBlock) => void;
 }) => (
-  <div className="mx-3 my-2 pl-3 border-l-2 border-[#19747E]">
+  <div className="mx-3 my-2 pl-3 border-l-2 border-[#4A90A4]">
     <textarea
       value={block.content}
       onChange={(e) => onChange({ ...block, content: e.target.value })}
@@ -522,7 +522,7 @@ const StoryBlockEditor = ({
               key={type}
               type="button"
               onClick={() => addBlock(type)}
-              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md bg-white border border-gray-200 text-gray-600 hover:border-[#19747E] hover:text-[#19747E] transition-colors"
+              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md bg-white border border-gray-200 text-gray-600 hover:border-[#4A90A4] hover:text-[#4A90A4] transition-colors"
             >
               {Icon && <Icon size={13} />}
               + {label}
@@ -532,7 +532,7 @@ const StoryBlockEditor = ({
       </div>
 
       {uploadingIds.size > 0 && (
-        <p className="text-xs text-[#19747E] text-center animate-pulse">
+        <p className="text-xs text-[#4A90A4] text-center animate-pulse">
           Uploading media...
         </p>
       )}
@@ -541,3 +541,4 @@ const StoryBlockEditor = ({
 };
 
 export default StoryBlockEditor;
+

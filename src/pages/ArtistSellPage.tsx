@@ -16,7 +16,7 @@ const ArtistSellPage = () => {
 
                 <p className="text-gray-600 mb-4">
                   Join our community of talented artisans and reach customers who value authentic, handcrafted goods.
-                  Artyssan provides a platform that celebrates craftsmanship and connects you directly with buyers who appreciate your work.
+                  Artyssn provides a platform that celebrates craftsmanship and connects you directly with buyers who appreciate your work.
                 </p>
                 <ul className="list-disc pl-5 text-gray-600 space-y-2">
                   <li>Access to a growing community of craft enthusiasts</li>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,11 @@ type Item = {
   is_featured: boolean;
   featured_order: number | null;
   description?: string;
-  shipping_cost?: number;
+  free_shipping?: boolean;
+  weight_oz?: number;
+  length_in?: number;
+  width_in?: number;
+  height_in?: number;
   tags?: string;
 };
 
@@ -41,7 +45,7 @@ const ArtistListings = () => {
     try {
       const { data, error } = await supabase
         .from("items")
-        .select("id, title, price, image_url, category, quantity, status, is_featured, featured_order, description, shipping_cost, tags")
+        .select("id, title, price, image_url, category, quantity, status, is_featured, featured_order, description, free_shipping, weight_oz, length_in, width_in, height_in, tags")
         .eq("artist_id", user.id)
         .order("created_at", { ascending: false });
 
@@ -193,7 +197,7 @@ const ArtistListings = () => {
         <div className="container-custom">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
             <div>
-              <h1 className="text-3xl font-bold text-[#19747E]">My Listings</h1>
+              <h1 className="text-3xl font-bold text-[#4A90A4]">My Listings</h1>
               <p className="text-gray-600 mt-1">
                 Manage your handcrafted items &middot;{" "}
                 <span className={featuredCount >= 8 ? "text-craft-slateblue font-medium" : "text-gray-500"}>
@@ -216,7 +220,7 @@ const ArtistListings = () => {
                 />
               </div>
               <Button
-                className="bg-[#19747E] hover:bg-[#19747E]/90 text-white"
+                className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
                 onClick={() => setCreateSheetOpen(true)}
               >
                 <Plus size={18} className="mr-2" />
@@ -258,7 +262,7 @@ const ArtistListings = () => {
 
           {isLoading ? (
             <div className="flex justify-center items-center py-24">
-              <Loader2 size={36} className="animate-spin text-[#19747E]" />
+              <Loader2 size={36} className="animate-spin text-[#4A90A4]" />
             </div>
           ) : (
             <>
@@ -270,8 +274,8 @@ const ArtistListings = () => {
                     className="w-full flex items-center justify-between px-6 py-4 hover:bg-gray-50 transition-colors"
                   >
                     <div className="flex items-center gap-2">
-                      <Star size={16} className="text-[#19747E] fill-[#19747E]" />
-                      <h2 className="text-lg font-semibold text-[#19747E]">Featured Items Order</h2>
+                      <Star size={16} className="text-[#4A90A4] fill-[#4A90A4]" />
+                      <h2 className="text-lg font-semibold text-[#4A90A4]">Featured Items Order</h2>
                       <span className="text-sm text-gray-400">({featuredCount}/8)</span>
                     </div>
                     {featuredOpen ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
@@ -288,7 +292,7 @@ const ArtistListings = () => {
                         key={item.id}
                         className="flex items-center gap-3 bg-[#F8FAFA] rounded-lg px-4 py-3 border border-gray-100"
                       >
-                        <span className="w-6 text-center text-sm font-semibold text-[#19747E] flex-shrink-0">
+                        <span className="w-6 text-center text-sm font-semibold text-[#4A90A4] flex-shrink-0">
                           {index + 1}
                         </span>
                         <img
@@ -331,8 +335,8 @@ const ArtistListings = () => {
                     onClick={() => setSelectedCategory("")}
                     className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
                       !selectedCategory
-                        ? "bg-[#19747E] text-white border-[#19747E]"
-                        : "bg-white text-gray-600 border-gray-200 hover:border-[#19747E] hover:text-[#19747E]"
+                        ? "bg-[#4A90A4] text-white border-[#4A90A4]"
+                        : "bg-white text-gray-600 border-gray-200 hover:border-[#4A90A4] hover:text-[#4A90A4]"
                     }`}
                   >
                     All
@@ -343,8 +347,8 @@ const ArtistListings = () => {
                       onClick={() => setSelectedCategory(selectedCategory === cat ? "" : cat)}
                       className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
                         selectedCategory === cat
-                          ? "bg-[#19747E] text-white border-[#19747E]"
-                          : "bg-white text-gray-600 border-gray-200 hover:border-[#19747E] hover:text-[#19747E]"
+                          ? "bg-[#4A90A4] text-white border-[#4A90A4]"
+                          : "bg-white text-gray-600 border-gray-200 hover:border-[#4A90A4] hover:text-[#4A90A4]"
                       }`}
                     >
                       {cat}
@@ -362,7 +366,7 @@ const ArtistListings = () => {
                     {searchTerm || selectedCategory ? "No items match your filters" : "You haven't created any listings yet"}
                   </p>
                   <Button
-                    className="bg-[#19747E] hover:bg-[#19747E]/90"
+                    className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
                     onClick={() => setCreateSheetOpen(true)}
                   >
                     <Plus size={18} className="mr-2" />
@@ -379,7 +383,7 @@ const ArtistListings = () => {
                           alt={item.title}
                           className="w-full h-full object-cover"
                         />
-                        <div className="absolute top-2 right-2 bg-[#A9D6E5] text-[#19747E] text-xs font-medium px-2 py-1 rounded">
+                        <div className="absolute top-2 right-2 bg-[#A9D6E5] text-[#4A90A4] text-xs font-medium px-2 py-1 rounded">
                           {item.category}
                         </div>
                         {/* Featured star + position badge */}
@@ -390,7 +394,7 @@ const ArtistListings = () => {
                         >
                           <Star
                             size={16}
-                            className={item.is_featured ? "text-[#19747E] fill-[#19747E]" : "text-gray-400"}
+                            className={item.is_featured ? "text-[#4A90A4] fill-[#4A90A4]" : "text-gray-400"}
                           />
                           {item.is_featured && item.featured_order != null && (
                             <span className="text-xs font-semibold text-craft-slateblue leading-none pr-0.5">
@@ -400,7 +404,7 @@ const ArtistListings = () => {
                         </button>
                       </div>
                       <div className="p-4">
-                        <h3 className="text-lg font-semibold text-[#19747E] mb-1">{item.title}</h3>
+                        <h3 className="text-lg font-semibold text-[#4A90A4] mb-1">{item.title}</h3>
                         <div className="flex justify-between items-center mb-3">
                           <span className="font-medium">${item.price.toFixed(2)}</span>
                           <span className="text-sm text-gray-500">{item.quantity} in stock</span>
@@ -433,3 +437,4 @@ const ArtistListings = () => {
 };
 
 export default ArtistListings;
+

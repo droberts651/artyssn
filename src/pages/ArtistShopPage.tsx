@@ -1,12 +1,14 @@
 import { useState, useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
-import { MapPin, ShoppingCart, Loader2, ArrowLeft } from "lucide-react";
+import { useParams, Link, useNavigate } from "react-router-dom";
+import { MapPin, ShoppingCart, Loader2, ArrowLeft, MessageCircle, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { supabase } from "@/lib/supabaseClient";
 import { useCartStore } from "@/store/cartStore";
+import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
+import ProductFeedback, { FeedbackItem } from "@/components/ProductFeedback";
 
 type ArtistProfile = {
   id: string;
@@ -31,9 +33,21 @@ type Item = {
 const ArtistShopPage = () => {
   const { id } = useParams<{ id: string }>();
   const { addItem } = useCartStore();
+  const { user } = useAuthStore();
+  const navigate = useNavigate();
+
+  const handleMessageArtist = () => {
+    if (!user) {
+      toast({ title: "Sign in to message artists", description: "Please log in to start a conversation." });
+      navigate("/auth");
+      return;
+    }
+    navigate(`/messages?to=${id}`);
+  };
 
   const [artist, setArtist] = useState<ArtistProfile | null>(null);
   const [items, setItems] = useState<Item[]>([]);
+  const [reviews, setReviews] = useState<FeedbackItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -82,8 +96,18 @@ const ArtistShopPage = () => {
             .sort((a, b) => (orderMap.get(a.id) ?? 9999) - (orderMap.get(b.id) ?? 9999));
           setItems(featured);
         } else {
-          // No featured items — default to newest first (already sorted by created_at desc)
           setItems(allItems);
+        }
+
+        // Fetch all reviews across this artist's items
+        if (allItems.length > 0) {
+          const itemIds = allItems.map((i) => i.id);
+          const { data: reviewData } = await supabase
+            .from("product_reviews")
+            .select("id, item_id, user_id, reviewer_name, rating, comment, created_at")
+            .in("item_id", itemIds)
+            .order("created_at", { ascending: false });
+          setReviews((reviewData as FeedbackItem[]) || []);
         }
       } catch {
         setNotFound(true);
@@ -267,13 +291,33 @@ const ArtistShopPage = () => {
                   </Button>
                 </a>
 
-                {/* Recently sold link */}
-                <Link
-                  to="/sold"
-                  className="flex items-center justify-center gap-2 w-full text-sm text-[#2E7D7A] hover:underline py-1"
+                {/* Message artist */}
+                <Button
+                  variant="outline"
+                  className="w-full border-[#4A90A4] text-[#4A90A4] hover:bg-[#EEF5F8]"
+                  onClick={handleMessageArtist}
                 >
-                  See what's been sold lately &rarr;
-                </Link>
+                  <MessageCircle size={16} className="mr-2" />
+                  Message {artist.artist_accounts?.store_name || artist.full_name || "Artist"}
+                </Button>
+
+                {/* Reviews link */}
+                {reviews.length > 0 && (
+                  <a
+                    href="#reviews"
+                    className="flex items-center justify-between w-full bg-[#F8FAFA] rounded-xl px-4 py-3 border border-gray-100 hover:border-[#2E7D7A]/40 transition-colors group"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Star className="h-4 w-4 text-yellow-400 fill-yellow-400" />
+                      <span className="text-sm font-medium text-gray-700">
+                        {(reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)} avg rating
+                      </span>
+                    </div>
+                    <span className="text-xs text-[#2E7D7A] group-hover:underline">
+                      {reviews.length} {reviews.length === 1 ? "review" : "reviews"} &rarr;
+                    </span>
+                  </a>
+                )}
               </div>
             </div>
           </div>
@@ -340,6 +384,20 @@ const ArtistShopPage = () => {
             )}
           </div>
         </section>
+
+        {/* ── Reviews section ── */}
+        {reviews.length > 0 && (
+          <section id="reviews" className="py-12 bg-white">
+            <div className="max-w-6xl mx-auto px-4 md:px-8">
+              <h2 className="text-2xl font-bold font-fraunces text-[#5B8A88] mb-8">
+                Customer Reviews
+              </h2>
+              <div className="max-w-2xl">
+                <ProductFeedback feedback={reviews} showTitle={true} />
+              </div>
+            </div>
+          </section>
+        )}
 
       </main>
       <Footer />

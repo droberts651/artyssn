@@ -39,7 +39,7 @@ serve(async (req) => {
     if (userError || !user) throw new Error("Unauthorized");
 
     // Parse request body
-    const { items, shippingInfo } = await req.json();
+    const { items, shippingInfo, notes, shippingCents } = await req.json();
     if (!items || items.length === 0) throw new Error("No items in cart");
 
     // ✅ FIXED: query "items" table instead of "products"
@@ -83,7 +83,11 @@ serve(async (req) => {
       });
     }
 
-    const shippingAmount = 500; // $5.00 in cents
+    // Use client-provided shipping (validated by calculate-shipping function); fallback to $7.00
+    const shippingAmount =
+      typeof shippingCents === "number" && shippingCents > 0 && shippingCents < 10000
+        ? shippingCents
+        : 700;
     const grandTotal = totalAmount + shippingAmount;
 
     // Create Stripe payment intent
@@ -106,8 +110,10 @@ serve(async (req) => {
         user_id: user.id,
         total_amount: grandTotal,
         shipping_address: JSON.stringify(shippingInfo),
+        destination_state: shippingInfo.state ?? null,
         status: "pending",
         stripe_payment_intent_id: paymentIntent.id,
+        notes: notes || null,
       })
       .select()
       .single();

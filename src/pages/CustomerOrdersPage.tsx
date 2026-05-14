@@ -15,7 +15,21 @@ import {
   Clock,
   AlertCircle,
   ShoppingBag,
+  RotateCcw,
+  Download,
+  X,
+  ImagePlus,
 } from "lucide-react";
+
+type ReturnRequest = {
+  status: string;
+  return_label_url: string | null;
+  return_tracking_number: string | null;
+  label_cost_cents: number;
+  refund_amount_cents: number | null;
+  is_full_refund: boolean;
+  carrier_claim_needed: boolean;
+};
 
 type OrderItem = {
   id: string;
@@ -32,25 +46,42 @@ type Order = {
   total_amount: number;
   shipping_address: any;
   tracking_number: string | null;
+  carrier: string | null;
   shipped_at: string | null;
+  delivered_at: string | null;
   created_at: string;
   order_items: OrderItem[];
+  return_request: ReturnRequest | null;
 };
 
 const STATUS_CONFIG: Record<string, { label: string; icon: React.ElementType; badge: string }> = {
-  pending:   { label: "Pending",   icon: Clock,       badge: "bg-amber-50 text-amber-700 border-amber-200" },
-  shipped:   { label: "Shipped",   icon: Truck,       badge: "bg-blue-50 text-blue-700 border-blue-200" },
-  completed: { label: "Completed", icon: CheckCircle, badge: "bg-green-50 text-green-700 border-green-200" },
-  cancelled: { label: "Cancelled", icon: AlertCircle, badge: "bg-red-50 text-red-700 border-red-200" },
+  pending:          { label: "Pending",          icon: Clock,        badge: "bg-amber-50 text-amber-700 border-amber-200" },
+  paid:             { label: "Pending",          icon: Clock,        badge: "bg-amber-50 text-amber-700 border-amber-200" },
+  processing:       { label: "Pending",          icon: Clock,        badge: "bg-amber-50 text-amber-700 border-amber-200" },
+  shipped:          { label: "Shipped",          icon: Truck,        badge: "bg-blue-50 text-blue-700 border-blue-200" },
+  completed:        { label: "Completed",        icon: CheckCircle,  badge: "bg-green-50 text-green-700 border-green-200" },
+  delivered:        { label: "Delivered",        icon: CheckCircle,  badge: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  cancelled:        { label: "Cancelled",        icon: AlertCircle,  badge: "bg-red-50 text-red-700 border-red-200" },
+  return_requested: { label: "Return Requested", icon: RotateCcw,    badge: "bg-purple-50 text-purple-700 border-purple-200" },
 };
+
+const PENDING_STATUSES = ["pending", "paid", "processing"];
+const RETURN_WINDOW_DAYS = 14;
+
+function trackingUrl(carrier: string, trackingNumber: string): string {
+  const c = carrier.toLowerCase();
+  if (c.includes("usps"))  return `https://tools.usps.com/go/TrackConfirmAction?tLabels=${trackingNumber}`;
+  if (c.includes("ups"))   return `https://www.ups.com/track?tracknum=${trackingNumber}`;
+  if (c.includes("fedex")) return `https://www.fedex.com/fedextrack/?trknbr=${trackingNumber}`;
+  if (c.includes("dhl"))   return `https://www.dhl.com/us-en/home/tracking/tracking-express.html?submit=1&tracking-id=${trackingNumber}`;
+  return `https://www.17track.net/en/track#nums=${trackingNumber}`;
+}
 
 const formatAddress = (address: any): string => {
   if (!address) return "No address provided";
   try {
     const a = typeof address === "string" ? JSON.parse(address) : address;
-    return [a.name, a.address, `${a.city}, ${a.state} ${a.zipCode}`]
-      .filter(Boolean)
-      .join(" · ");
+    return [a.name, a.address, `${a.city}, ${a.state} ${a.zipCode}`].filter(Boolean).join(" · ");
   } catch {
     return "Address unavailable";
   }
@@ -61,12 +92,25 @@ const formatDate = (dateStr: string) =>
 
 const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
+const RETURN_REASONS: { label: string; isDamage: boolean; isTransit: boolean }[] = [
+  { label: "Changed my mind",           isDamage: false, isTransit: false },
+  { label: "Not as described",          isDamage: false, isTransit: false },
+  { label: "Wrong item received",       isDamage: false, isTransit: false },
+  { label: "Item damaged or defective", isDamage: true,  isTransit: false },
+  { label: "Damaged in transit",        isDamage: true,  isTransit: true  },
+  { label: "Other",                     isDamage: false, isTransit: false },
+];
+
 const CustomerOrdersPage = () => {
   const { user } = useAuthStore();
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState("all");
+  const [returningOrderId, setReturningOrderId] = useState<string | null>(null);
+  const [returnReason, setReturnReason] = useState(RETURN_REASONS[0].label);
+  const [returnPhotoFile, setReturnPhotoFile] = useState<File | null>(null);
+  const [isSubmittingReturn, setIsSubmittingReturn] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -90,16 +134,28 @@ const CustomerOrdersPage = () => {
       }
 
       const orderIds = ordersData.map((o) => o.id);
-      const { data: itemsData, error: itemsError } = await supabase
-        .from("order_items")
-        .select("id, order_id, product_id, quantity, item_price, item_title, item_image_url")
-        .in("order_id", orderIds);
 
-      if (itemsError) throw itemsError;
+      const [itemsResult, returnsResult] = await Promise.all([
+        supabase
+          .from("order_items")
+          .select("id, order_id, product_id, quantity, item_price, item_title, item_image_url")
+          .in("order_id", orderIds),
+        supabase
+          .from("return_requests")
+          .select("order_id, status, return_label_url, return_tracking_number, label_cost_cents, refund_amount_cents")
+          .in("order_id", orderIds),
+      ]);
 
-      const enriched = ordersData.map((order) => ({
+      if (itemsResult.error) throw itemsResult.error;
+
+      const returnsMap = new Map<string, ReturnRequest>(
+        (returnsResult.data || []).map((r: any) => [r.order_id, r as ReturnRequest])
+      );
+
+      const enriched: Order[] = ordersData.map((order) => ({
         ...order,
-        order_items: (itemsData || []).filter((i) => i.order_id === order.id),
+        order_items: (itemsResult.data || []).filter((i) => i.order_id === order.id),
+        return_request: returnsMap.get(order.id) ?? null,
       }));
 
       setOrders(enriched);
@@ -110,16 +166,86 @@ const CustomerOrdersPage = () => {
     }
   };
 
-  const filtered = statusFilter === "all"
-    ? orders
-    : orders.filter((o) => o.status?.toLowerCase().trim() === statusFilter);
+  const handleRequestReturn = async (order: Order) => {
+    setIsSubmittingReturn(true);
+    try {
+      const reasonMeta = RETURN_REASONS.find((r) => r.label === returnReason) ?? RETURN_REASONS[0];
+
+      // Upload damage photo if provided
+      let customerPhotoUrl: string | null = null;
+      if (returnPhotoFile && reasonMeta.isDamage) {
+        const ext = returnPhotoFile.name.split(".").pop() ?? "jpg";
+        const { data: uploadData, error: uploadError } = await supabase.storage
+          .from("return-photos")
+          .upload(`customer/${order.id}.${ext}`, returnPhotoFile, { upsert: true });
+        if (uploadError) {
+          console.warn("Photo upload failed:", uploadError.message);
+        } else {
+          const { data: { publicUrl } } = supabase.storage.from("return-photos").getPublicUrl(uploadData.path);
+          customerPhotoUrl = publicUrl;
+        }
+      }
+
+      const { data, error } = await supabase.functions.invoke("create-return-label", {
+        body: {
+          order_id: order.id,
+          reason: returnReason,
+          is_damaged_in_transit: reasonMeta.isTransit,
+          customer_photo_url: customerPhotoUrl,
+        },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      // Update local state immediately
+      const returnReq: ReturnRequest = {
+        status: "label_issued",
+        return_label_url: data.label_url,
+        return_tracking_number: data.tracking_number,
+        label_cost_cents: data.label_cost_cents,
+        refund_amount_cents: data.refund_amount_cents,
+        is_full_refund: data.is_full_refund ?? false,
+        carrier_claim_needed: data.carrier_claim_needed ?? false,
+      };
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === order.id
+            ? { ...o, status: "return_requested", return_request: returnReq }
+            : o
+        )
+      );
+      setReturningOrderId(null);
+      toast({ title: "Return label created", description: "Your prepaid return label is ready to download." });
+    } catch (err: any) {
+      toast({ title: "Could not create return label", description: err.message, variant: "destructive" });
+    } finally {
+      setIsSubmittingReturn(false);
+    }
+  };
+
+  const isReturnEligible = (order: Order) => {
+    if (!["delivered", "completed"].includes(order.status)) return false;
+    if (order.return_request) return false;
+    // Measure 14-day window from actual delivery, fall back to shipped_at if delivered_at missing
+    const referenceDate = order.delivered_at ?? order.shipped_at ?? order.created_at;
+    const daysSince = (Date.now() - new Date(referenceDate).getTime()) / (1000 * 60 * 60 * 24);
+    return daysSince <= RETURN_WINDOW_DAYS;
+  };
+
+  const filtered = orders.filter((o) => {
+    if (statusFilter === "all") return true;
+    if (statusFilter === "pending") return PENDING_STATUSES.includes(o.status);
+    if (statusFilter === "completed") return ["completed", "delivered"].includes(o.status);
+    if (statusFilter === "returns") return o.status === "return_requested";
+    return o.status === statusFilter;
+  });
 
   if (isLoading) {
     return (
       <>
         <Navbar />
         <div className="min-h-screen bg-neutral-200 flex items-center justify-center">
-          <Loader2 className="h-10 w-10 animate-spin text-[#19747E]" />
+          <Loader2 className="h-10 w-10 animate-spin text-[#4A90A4]" />
         </div>
         <Footer />
       </>
@@ -131,19 +257,19 @@ const CustomerOrdersPage = () => {
       <Navbar />
       <div className="min-h-screen bg-neutral-200 py-12">
         <div className="container-custom max-w-3xl">
-          <h1 className="text-3xl font-bold text-[#19747E] mb-2">My Orders</h1>
+          <h1 className="text-3xl font-bold text-[#4A90A4] mb-2">My Orders</h1>
           <p className="text-gray-500 mb-8">Track your purchases and view order details</p>
 
           {/* Filter tabs */}
           <div className="flex gap-2 mb-6 flex-wrap">
-            {["all", "pending", "shipped", "completed", "cancelled"].map((s) => (
+            {["all", "pending", "shipped", "completed", "returns", "cancelled"].map((s) => (
               <button
                 key={s}
                 onClick={() => setStatusFilter(s)}
                 className={`px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
                   statusFilter === s
-                    ? "bg-[#19747E] text-white border-[#19747E]"
-                    : "bg-white text-gray-600 border-gray-200 hover:border-[#19747E]"
+                    ? "bg-[#4A90A4] text-white border-[#4A90A4]"
+                    : "bg-white text-gray-600 border-gray-200 hover:border-[#4A90A4]"
                 }`}
               >
                 {s.charAt(0).toUpperCase() + s.slice(1)}
@@ -165,7 +291,7 @@ const CustomerOrdersPage = () => {
               {statusFilter === "all" && (
                 <Link
                   to="/categories"
-                  className="inline-flex items-center gap-2 bg-[#19747E] text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-[#19747E]/90 transition-colors"
+                  className="inline-flex items-center gap-2 bg-[#4A90A4] text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-[#62A8BC] transition-colors"
                 >
                   Start Shopping
                 </Link>
@@ -178,6 +304,7 @@ const CustomerOrdersPage = () => {
                 const StatusIcon = cfg.icon;
                 const isExpanded = expandedId === order.id;
                 const itemCount = order.order_items.reduce((sum, i) => sum + i.quantity, 0);
+                const showReturnForm = returningOrderId === order.id;
 
                 return (
                   <div key={order.id} className="bg-white rounded-xl border border-gray-100 overflow-hidden">
@@ -187,11 +314,9 @@ const CustomerOrdersPage = () => {
                       className="w-full text-left px-6 py-4 flex items-center justify-between hover:bg-gray-50 transition-colors"
                     >
                       <div className="flex items-center gap-4 flex-wrap">
-                        <Package className="h-5 w-5 text-[#19747E] shrink-0" />
+                        <Package className="h-5 w-5 text-[#4A90A4] shrink-0" />
                         <div>
-                          <p className="font-medium text-gray-800 text-sm">
-                            {formatDate(order.created_at)}
-                          </p>
+                          <p className="font-medium text-gray-800 text-sm">{formatDate(order.created_at)}</p>
                           <p className="text-xs text-gray-400">
                             {itemCount} {itemCount === 1 ? "item" : "items"} · {formatCents(order.total_amount)}
                           </p>
@@ -211,21 +336,26 @@ const CustomerOrdersPage = () => {
                         <div className="space-y-3">
                           {order.order_items.map((item) => (
                             <div key={item.id} className="flex items-center gap-3">
-                              {item.item_image_url ? (
-                                <img
-                                  src={item.item_image_url}
-                                  alt={item.item_title ?? ""}
-                                  className="w-16 h-16 rounded-lg object-cover border border-gray-100 shrink-0"
-                                />
-                              ) : (
-                                <div className="w-16 h-16 rounded-lg bg-gray-100 shrink-0 flex items-center justify-center">
-                                  <Package className="h-5 w-5 text-gray-300" />
-                                </div>
-                              )}
+                              <Link to={`/product/${item.product_id}`} className="shrink-0">
+                                {item.item_image_url ? (
+                                  <img
+                                    src={item.item_image_url}
+                                    alt={item.item_title ?? ""}
+                                    className="w-16 h-16 rounded-lg object-cover border border-gray-100 hover:opacity-90 transition-opacity"
+                                  />
+                                ) : (
+                                  <div className="w-16 h-16 rounded-lg bg-gray-100 flex items-center justify-center">
+                                    <Package className="h-5 w-5 text-gray-300" />
+                                  </div>
+                                )}
+                              </Link>
                               <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium text-gray-800 truncate">
+                                <Link
+                                  to={`/product/${item.product_id}`}
+                                  className="text-sm font-medium text-gray-800 hover:text-[#4A90A4] truncate block"
+                                >
                                   {item.item_title ?? "Item"}
-                                </p>
+                                </Link>
                                 <p className="text-xs text-gray-500">
                                   {formatCents(item.item_price)} each · Qty: {item.quantity}
                                 </p>
@@ -271,13 +401,202 @@ const CustomerOrdersPage = () => {
                           {formatAddress(order.shipping_address)}
                         </div>
 
-                        {/* Tracking */}
+                        {/* Outbound tracking */}
                         {order.tracking_number && (
-                          <div className="flex items-center gap-2 text-sm text-blue-700 bg-blue-50 rounded-lg px-4 py-3">
-                            <Truck className="h-4 w-4 shrink-0" />
-                            <span>Tracking: <span className="font-medium">{order.tracking_number}</span></span>
+                          <div className="flex items-start gap-2 text-sm text-blue-700 bg-blue-50 rounded-lg px-4 py-3">
+                            <Truck className="h-4 w-4 shrink-0 mt-0.5" />
+                            <div className="flex-1 min-w-0">
+                              {order.carrier && (
+                                <p className="text-xs text-blue-500 mb-0.5">{order.carrier}</p>
+                              )}
+                              <a
+                                href={trackingUrl(order.carrier || "", order.tracking_number)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-medium font-mono hover:underline break-all"
+                              >
+                                {order.tracking_number}
+                              </a>
+                            </div>
                             {order.shipped_at && (
-                              <span className="text-blue-500 ml-auto text-xs">Shipped {formatDate(order.shipped_at)}</span>
+                              <span className="text-blue-500 text-xs shrink-0">
+                                Shipped {formatDate(order.shipped_at)}
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        {/* ── Returns section ── */}
+                        {(isReturnEligible(order) || showReturnForm || order.return_request) && (
+                          <div className="border-t border-gray-100 pt-4">
+                            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Returns</p>
+
+                            {/* Existing return */}
+                            {order.return_request && (
+                              <div className="space-y-3">
+                                <div className="flex items-center gap-2">
+                                  <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border bg-purple-50 text-purple-700 border-purple-200">
+                                    <RotateCcw className="h-3 w-3" />
+                                    Return in progress
+                                  </span>
+                                </div>
+
+                                {order.return_request.return_label_url && (
+                                  <a
+                                    href={order.return_request.return_label_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-2 bg-[#4A90A4] hover:bg-[#62A8BC] text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+                                  >
+                                    <Download className="h-4 w-4" />
+                                    Download Return Label
+                                  </a>
+                                )}
+
+                                {order.return_request.return_tracking_number && (
+                                  <div className="flex items-center gap-2 text-sm text-gray-600 bg-gray-50 rounded-lg px-4 py-2">
+                                    <RotateCcw className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                                    <span className="text-xs text-gray-400 mr-1">Return tracking:</span>
+                                    <span className="font-mono text-xs">{order.return_request.return_tracking_number}</span>
+                                  </div>
+                                )}
+
+                                {order.return_request.carrier_claim_needed && (
+                                  <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-700">
+                                    A carrier damage claim is being filed. You'll receive a full refund once it's processed.
+                                  </div>
+                                )}
+
+                                <div className="bg-gray-50 rounded-lg px-4 py-3 text-sm space-y-1">
+                                  <div className="flex justify-between text-gray-600">
+                                    <span>Order total</span>
+                                    <span>{formatCents(order.total_amount)}</span>
+                                  </div>
+                                  {order.return_request.is_full_refund ? (
+                                    <div className="flex justify-between text-emerald-600 text-xs">
+                                      <span>Return label cost</span>
+                                      <span>covered (carrier claim)</span>
+                                    </div>
+                                  ) : (
+                                    <div className="flex justify-between text-gray-500">
+                                      <span>Return label cost</span>
+                                      <span>− {formatCents(order.return_request.label_cost_cents)}</span>
+                                    </div>
+                                  )}
+                                  <div className="flex justify-between font-semibold text-gray-800 border-t border-gray-200 pt-2">
+                                    <span>Estimated refund</span>
+                                    <span className="text-emerald-600">
+                                      {order.return_request.refund_amount_cents !== null
+                                        ? formatCents(order.return_request.refund_amount_cents)
+                                        : "—"}
+                                    </span>
+                                  </div>
+                                </div>
+                                <p className="text-xs text-gray-400">
+                                  Refund will be processed once the artist receives and inspects the item.
+                                </p>
+                              </div>
+                            )}
+
+                            {/* Return request form */}
+                            {!order.return_request && showReturnForm && (() => {
+                              const reasonMeta = RETURN_REASONS.find((r) => r.label === returnReason) ?? RETURN_REASONS[0];
+                              return (
+                                <div className="bg-gray-50 rounded-lg p-4 space-y-3">
+                                  <div className="flex items-center justify-between">
+                                    <p className="text-sm font-medium text-gray-700">Request a return</p>
+                                    <button onClick={() => setReturningOrderId(null)} className="text-gray-400 hover:text-gray-600">
+                                      <X className="h-4 w-4" />
+                                    </button>
+                                  </div>
+
+                                  {/* Reason select */}
+                                  <div>
+                                    <label className="text-xs text-gray-500 block mb-1">Reason for return</label>
+                                    <select
+                                      value={returnReason}
+                                      onChange={(e) => { setReturnReason(e.target.value); setReturnPhotoFile(null); }}
+                                      className="w-full text-sm border border-gray-200 rounded-md px-3 py-2 bg-white text-gray-700 focus:outline-none focus:ring-1 focus:ring-[#4A90A4]"
+                                    >
+                                      {RETURN_REASONS.map((r) => (
+                                        <option key={r.label} value={r.label}>{r.label}</option>
+                                      ))}
+                                    </select>
+                                  </div>
+
+                                  {/* Full refund callout for transit damage */}
+                                  {reasonMeta.isTransit && (
+                                    <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 text-xs text-emerald-700">
+                                      Carrier damage is covered — you'll receive a <strong>full refund</strong> with no label cost deducted. A carrier claim will be filed on your behalf.
+                                    </div>
+                                  )}
+
+                                  {/* Photo upload for damage claims */}
+                                  {reasonMeta.isDamage && (
+                                    <div>
+                                      <label className="text-xs text-gray-500 block mb-1">
+                                        Photo of damage <span className="text-gray-400">(optional but recommended)</span>
+                                      </label>
+                                      <label className="flex items-center gap-2 cursor-pointer border border-dashed border-gray-300 rounded-lg px-3 py-2 hover:border-[#4A90A4] transition-colors">
+                                        <ImagePlus className="h-4 w-4 text-gray-400" />
+                                        <span className="text-xs text-gray-500">
+                                          {returnPhotoFile ? returnPhotoFile.name : "Click to attach a photo"}
+                                        </span>
+                                        <input
+                                          type="file"
+                                          accept="image/*"
+                                          className="hidden"
+                                          onChange={(e) => setReturnPhotoFile(e.target.files?.[0] ?? null)}
+                                        />
+                                      </label>
+                                    </div>
+                                  )}
+
+                                  <p className="text-xs text-gray-400">
+                                    {reasonMeta.isTransit
+                                      ? "A prepaid return label will be issued. Please include any packaging showing carrier damage."
+                                      : "A prepaid return label will be issued. The label cost will be deducted from your refund. Items must be unused and in original condition."}
+                                  </p>
+
+                                  <div className="flex gap-2 pt-1">
+                                    <button
+                                      onClick={() => setReturningOrderId(null)}
+                                      className="flex-1 text-sm border border-gray-200 rounded-lg py-2 text-gray-600 hover:bg-gray-100 transition-colors"
+                                    >
+                                      Cancel
+                                    </button>
+                                    <button
+                                      onClick={() => handleRequestReturn(order)}
+                                      disabled={isSubmittingReturn}
+                                      className="flex-1 text-sm bg-[#4A90A4] hover:bg-[#62A8BC] text-white rounded-lg py-2 font-medium transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                                    >
+                                      {isSubmittingReturn ? (
+                                        <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Getting label…</>
+                                      ) : "Confirm Return"}
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })()}
+
+                            {/* Request return button */}
+                            {!order.return_request && !showReturnForm && isReturnEligible(order) && (
+                              <div className="flex items-center justify-between">
+                                <p className="text-xs text-gray-400">
+                                  Eligible for return — prepaid label provided, cost deducted from refund.
+                                </p>
+                                <button
+                                  onClick={() => {
+                                    setReturningOrderId(order.id);
+                                    setReturnReason(RETURN_REASONS[0].label);
+                                    setReturnPhotoFile(null);
+                                  }}
+                                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A90A4] hover:text-[#62A8BC] border border-[#4A90A4] hover:border-[#62A8BC] px-3 py-1.5 rounded-lg transition-colors shrink-0 ml-4"
+                                >
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                  Request Return
+                                </button>
+                              </div>
                             )}
                           </div>
                         )}

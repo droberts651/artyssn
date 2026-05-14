@@ -42,11 +42,12 @@ import {
   Edit,
   Trash2,
   Loader2,
-  ArrowUpRight
+  ArrowUpRight,
+  ThumbsUp,
+  Lightbulb,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
-// Define types
 type ForumPost = {
   id: string;
   title: string;
@@ -54,14 +55,16 @@ type ForumPost = {
   created_at: string;
   updated_at: string;
   is_question: boolean;
+  is_feature_request: boolean;
   parent_id: string | null;
   author_id: string | null;
   author?: {
-    username: string | null;
     full_name: string | null;
     avatar_url: string | null;
   };
   replies?: ForumPost[];
+  vote_count?: number;
+  user_voted?: boolean;
 };
 
 const ArtistForum = () => {
@@ -89,47 +92,75 @@ const ArtistForum = () => {
   const fetchPosts = async () => {
     try {
       setIsLoading(true);
-      
-      const { data, error } = await supabase
+
+      // Fetch all top-level posts
+      const { data: topLevel, error } = await supabase
         .from("forum_posts")
-        .select(`
-          *,
-          author:profiles(username, full_name, avatar_url)
-        `)
+        .select("*, author:profiles(full_name, avatar_url)")
         .is("parent_id", null)
         .order("created_at", { ascending: false });
-      
+
       if (error) throw error;
-      
-      // Now fetch replies for each post
-      if (data) {
-        const postsWithReplies = await Promise.all(
-          data.map(async (post) => {
-            const { data: replies, error: repliesError } = await supabase
-              .from("forum_posts")
-              .select(`
-                *,
-                author:profiles(username, full_name, avatar_url)
-              `)
-              .eq("parent_id", post.id)
-              .order("created_at", { ascending: true });
-            
-            if (repliesError) throw repliesError;
-            
-            return {
-              ...post,
-              replies: replies || []
-            };
-          })
-        );
-        
-        setPosts(postsWithReplies);
+      if (!topLevel || topLevel.length === 0) {
+        setPosts([]);
+        return;
       }
-    } catch (error: any) {
-      console.error("Error fetching forum posts:", error);
+
+      // Fetch all replies in one query, group client-side
+      const postIds = topLevel.map((p: ForumPost) => p.id);
+      const { data: allReplies, error: repliesError } = await supabase
+        .from("forum_posts")
+        .select("*, author:profiles(full_name, avatar_url)")
+        .in("parent_id", postIds)
+        .order("created_at", { ascending: true });
+
+      if (repliesError) throw repliesError;
+
+      const repliesByPost: Record<string, ForumPost[]> = {};
+      for (const reply of (allReplies || []) as ForumPost[]) {
+        const pid = reply.parent_id!;
+        if (!repliesByPost[pid]) repliesByPost[pid] = [];
+        repliesByPost[pid].push(reply);
+      }
+
+      // Fetch vote counts and user votes for feature request posts
+      const featureIds = (topLevel as ForumPost[]).filter((p) => p.is_feature_request).map((p) => p.id);
+      const voteCountMap: Record<string, number> = {};
+      const userVotedSet: Set<string> = new Set();
+
+      if (featureIds.length > 0) {
+        const { data: allVotes } = await supabase
+          .from("forum_votes")
+          .select("post_id")
+          .in("post_id", featureIds);
+
+        for (const v of (allVotes || []) as { post_id: string }[]) {
+          voteCountMap[v.post_id] = (voteCountMap[v.post_id] || 0) + 1;
+        }
+
+        if (user) {
+          const { data: myVotes } = await supabase
+            .from("forum_votes")
+            .select("post_id")
+            .in("post_id", featureIds)
+            .eq("user_id", user.id);
+
+          for (const v of (myVotes || []) as { post_id: string }[]) {
+            userVotedSet.add(v.post_id);
+          }
+        }
+      }
+
+      setPosts((topLevel as ForumPost[]).map((p) => ({
+        ...p,
+        replies: repliesByPost[p.id] || [],
+        vote_count: voteCountMap[p.id] || 0,
+        user_voted: userVotedSet.has(p.id),
+      })));
+    } catch (err) {
       toast({
         title: "Error loading forum",
-        description: error.message,
+        description: err instanceof Error ? err.message : "Failed to load posts",
         variant: "destructive",
       });
     } finally {
@@ -170,11 +201,10 @@ const ArtistForum = () => {
       setNewPostContent("");
       setOpenNewPostDialog(false);
       fetchPosts();
-    } catch (error: any) {
-      console.error("Error creating post:", error);
+    } catch (err) {
       toast({
         title: "Error creating post",
-        description: error.message,
+        description: err instanceof Error ? err.message : "Failed to create post",
         variant: "destructive",
       });
     } finally {
@@ -215,11 +245,10 @@ const ArtistForum = () => {
       setReplyContent("");
       setActiveReplyId(null);
       fetchPosts();
-    } catch (error: any) {
-      console.error("Error posting reply:", error);
+    } catch (err) {
       toast({
         title: "Error posting reply",
-        description: error.message,
+        description: err instanceof Error ? err.message : "Failed to post reply",
         variant: "destructive",
       });
     } finally {
@@ -251,11 +280,10 @@ const ArtistForum = () => {
       
       setEditingPost(null);
       fetchPosts();
-    } catch (error: any) {
-      console.error("Error updating post:", error);
+    } catch (err) {
       toast({
         title: "Error updating post",
-        description: error.message,
+        description: err instanceof Error ? err.message : "Failed to update post",
         variant: "destructive",
       });
     } finally {
@@ -284,15 +312,29 @@ const ArtistForum = () => {
       });
       
       fetchPosts();
-    } catch (error: any) {
-      console.error("Error deleting post:", error);
+    } catch (err) {
       toast({
         title: "Error deleting post",
-        description: error.message,
+        description: err instanceof Error ? err.message : "Failed to delete post",
         variant: "destructive",
       });
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleVote = async (postId: string, currentlyVoted: boolean) => {
+    if (!user) { navigate("/auth"); return; }
+    if (currentlyVoted) {
+      await supabase.from("forum_votes").delete().eq("post_id", postId).eq("user_id", user.id);
+      setPosts((prev) =>
+        prev.map((p) => p.id === postId ? { ...p, vote_count: (p.vote_count || 1) - 1, user_voted: false } : p)
+      );
+    } else {
+      await supabase.from("forum_votes").insert({ post_id: postId, user_id: user.id });
+      setPosts((prev) =>
+        prev.map((p) => p.id === postId ? { ...p, vote_count: (p.vote_count || 0) + 1, user_voted: true } : p)
+      );
     }
   };
 
@@ -313,8 +355,8 @@ const ArtistForum = () => {
         <Navbar />
         <div className="min-h-screen bg-neutral-200 flex items-center justify-center">
           <div className="flex flex-col items-center">
-            <Loader2 className="h-10 w-10 animate-spin text-[#19747E]" />
-            <p className="mt-4 text-[#19747E]">Loading forum discussions...</p>
+            <Loader2 className="h-10 w-10 animate-spin text-[#4A90A4]" />
+            <p className="mt-4 text-[#4A90A4]">Loading forum discussions...</p>
           </div>
         </div>
         <Footer />
@@ -329,14 +371,14 @@ const ArtistForum = () => {
         <div className="container-custom">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
             <div>
-              <h1 className="text-3xl font-bold text-[#19747E]">Artist Forum</h1>
+              <h1 className="text-3xl font-bold text-[#4A90A4]">Artist Forum</h1>
               <p className="text-gray-600 mt-1">Ask questions and share advice with other artists</p>
             </div>
             
             <div className="mt-4 md:mt-0 flex gap-3">
               <Dialog open={openNewPostDialog} onOpenChange={setOpenNewPostDialog}>
                 <DialogTrigger asChild>
-                  <Button className="bg-[#19747E] hover:bg-[#19747E]/90">
+                  <Button className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white">
                     <MessageSquarePlus className="mr-2 h-4 w-4" />
                     Ask a Question
                   </Button>
@@ -379,7 +421,7 @@ const ArtistForum = () => {
                       type="button" 
                       onClick={handleCreatePost}
                       disabled={isSubmitting}
-                      className="bg-[#19747E] hover:bg-[#19747E]/90"
+                      className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
                     >
                       {isSubmitting ? (
                         <>
@@ -415,7 +457,7 @@ const ArtistForum = () => {
                   </p>
                   <Button 
                     onClick={() => setOpenNewPostDialog(true)}
-                    className="bg-[#19747E] hover:bg-[#19747E]/90"
+                    className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
                   >
                     <MessageSquarePlus className="mr-2 h-4 w-4" />
                     Ask a Question
@@ -427,8 +469,15 @@ const ArtistForum = () => {
                 <Card key={post.id} className="overflow-hidden">
                   <CardHeader className="bg-[#F3F8F9] pb-3">
                     <div className="flex justify-between items-start">
-                      <CardTitle className="text-xl text-[#19747E]">{post.title}</CardTitle>
-                      
+                      <div className="flex-1 min-w-0">
+                        {post.is_feature_request && (
+                          <span className="inline-flex items-center gap-1 text-xs font-medium bg-amber-100 text-amber-700 border border-amber-200 rounded-full px-2 py-0.5 mb-2">
+                            <Lightbulb className="h-3 w-3" /> Feature Request
+                          </span>
+                        )}
+                        <CardTitle className="text-xl text-[#4A90A4]">{post.title}</CardTitle>
+                      </div>{/* title block */}
+
                       {post.author_id === user?.id && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -453,7 +502,7 @@ const ArtistForum = () => {
                     <div className="flex items-center text-sm text-gray-500 mt-1">
                       <div className="flex items-center mr-4">
                         <User className="h-3.5 w-3.5 mr-1" />
-                        {post.author?.full_name || post.author?.username || "Anonymous"}
+                        {post.author?.full_name || "Anonymous"}
                       </div>
                       <div className="flex items-center">
                         <Clock className="h-3.5 w-3.5 mr-1" />
@@ -467,15 +516,29 @@ const ArtistForum = () => {
                     </div>
                   </CardContent>
                   <CardFooter className="flex-col items-start border-t pt-4 pb-0">
-                    <Button 
-                      variant="ghost" 
-                      onClick={() => setActiveReplyId(activeReplyId === post.id ? null : post.id)}
-                      className="mb-2"
-                    >
-                      <MessageSquare className="mr-2 h-4 w-4" />
-                      {activeReplyId === post.id ? "Cancel Reply" : "Reply"}
-                    </Button>
-                    
+                    <div className="flex items-center gap-3 mb-2 w-full">
+                      <Button
+                        variant="ghost"
+                        onClick={() => setActiveReplyId(activeReplyId === post.id ? null : post.id)}
+                      >
+                        <MessageSquare className="mr-2 h-4 w-4" />
+                        {activeReplyId === post.id ? "Cancel Reply" : "Reply"}
+                      </Button>
+                      {post.is_feature_request && (
+                        <button
+                          onClick={() => handleVote(post.id, !!post.user_voted)}
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm border transition-colors ${
+                            post.user_voted
+                              ? "bg-[#EEF5F8] border-[#4A90A4] text-[#4A90A4]"
+                              : "bg-white border-gray-200 text-gray-500 hover:border-[#4A90A4] hover:text-[#4A90A4]"
+                          }`}
+                        >
+                          <ThumbsUp className="h-3.5 w-3.5" />
+                          <span className="font-medium">{post.vote_count || 0}</span>
+                          <span className="text-xs">{post.user_voted ? "Upvoted" : "Upvote"}</span>
+                        </button>
+                      )}
+                    </div>
                     {activeReplyId === post.id && (
                       <div className="w-full space-y-3 mb-4">
                         <Textarea
@@ -488,7 +551,7 @@ const ArtistForum = () => {
                           <Button 
                             onClick={() => handlePostReply(post.id)}
                             disabled={isSubmitting}
-                            className="bg-[#19747E] hover:bg-[#19747E]/90"
+                            className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
                           >
                             {isSubmitting ? (
                               <>
@@ -517,9 +580,9 @@ const ArtistForum = () => {
                               <div className="flex justify-between items-start">
                                 <div className="flex items-center text-sm mb-2">
                                   <span className="font-medium">
-                                    {reply.author?.full_name || reply.author?.username || "Anonymous"}
+                                    {reply.author?.full_name || "Anonymous"}
                                   </span>
-                                  <span className="mx-2 text-gray-400">â€¢</span>
+                                  <span className="mx-2 text-gray-400">•</span>
                                   <span className="text-gray-500 text-xs">
                                     {formatDate(reply.created_at)}
                                   </span>
@@ -602,7 +665,7 @@ const ArtistForum = () => {
                 type="button" 
                 onClick={handleEditPost}
                 disabled={isSubmitting}
-                className="bg-[#19747E] hover:bg-[#19747E]/90"
+                className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
               >
                 {isSubmitting ? (
                   <>
@@ -624,3 +687,4 @@ const ArtistForum = () => {
 };
 
 export default ArtistForum;
+

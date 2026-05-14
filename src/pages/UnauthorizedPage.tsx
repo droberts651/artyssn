@@ -28,7 +28,7 @@ const UnauthorizedPage = () => {
               {profile?.role === "customer" ? " artists and administrators" : " administrators"} only.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button asChild className="bg-[#19747E] hover:bg-[#19747E]/90">
+              <Button asChild className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white">
                 <Link to="/">
                   <Home className="mr-2 h-4 w-4" />
                   Return to Home
@@ -52,3 +52,4 @@ const UnauthorizedPage = () => {
 };
 
 export default UnauthorizedPage;
+

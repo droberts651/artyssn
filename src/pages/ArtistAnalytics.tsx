@@ -187,8 +187,8 @@ const ArtistAnalytics = () => {
         <Navbar />
         <div className="min-h-screen bg-neutral-200 flex items-center justify-center">
           <div className="flex flex-col items-center">
-            <Loader2 className="h-10 w-10 animate-spin text-[#19747E]" />
-            <p className="mt-4 text-[#19747E]">Loading your dashboard...</p>
+            <Loader2 className="h-10 w-10 animate-spin text-[#4A90A4]" />
+            <p className="mt-4 text-[#4A90A4]">Loading your dashboard...</p>
           </div>
         </div>
         <Footer />
@@ -203,12 +203,12 @@ const ArtistAnalytics = () => {
         <div className="container-custom">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
             <div>
-              <h1 className="text-3xl font-bold text-[#19747E]">Artist Dashboard</h1>
+              <h1 className="text-3xl font-bold text-[#4A90A4]">Artist Dashboard</h1>
               <p className="text-gray-600 mt-1">Track your items, views, and sales performance</p>
             </div>
             
             <div className="mt-4 md:mt-0 flex gap-3">
-              <Button asChild className="bg-[#19747E] hover:bg-[#19747E]/90">
+              <Button asChild className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white">
                 <Link to="/artist/listings">
                   <Package className="mr-2 h-4 w-4" />
                   Manage Listings
@@ -309,7 +309,7 @@ const ArtistAnalytics = () => {
                           <TableCell colSpan={7} className="text-center py-8">
                             <Package className="mx-auto h-8 w-8 text-gray-300 mb-2" />
                             <p className="text-gray-500 mb-4">You don't have any items yet</p>
-                            <Button asChild className="bg-[#19747E] hover:bg-[#19747E]/90">
+                            <Button asChild className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white">
                               <Link to="/artist/listings">Add Your First Item</Link>
                             </Button>
                           </TableCell>
@@ -442,7 +442,7 @@ const ArtistAnalytics = () => {
                         <Line 
                           type="monotone" 
                           dataKey="revenue" 
-                          stroke="#19747E" 
+                          stroke="#4A90A4" 
                           activeDot={{ r: 8 }} 
                           name="Revenue"
                         />
@@ -482,3 +482,4 @@ const ArtistAnalytics = () => {
 };
 
 export default ArtistAnalytics;
+

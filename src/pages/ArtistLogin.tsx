@@ -60,7 +60,7 @@ const ArtistLogin = () => {
           <div className="bg-white rounded-lg shadow-lg overflow-hidden">
             <div className="grid md:grid-cols-2">
               {/* Login image side */}
-              <div className="hidden md:block bg-[#19747E] p-12 relative">
+              <div className="hidden md:block bg-[#4A90A4] p-12 relative">
                 <div className="absolute inset-0 opacity-20 bg-pattern"></div>
                 <div className="relative z-10 h-full flex flex-col justify-between">
                   <div>
@@ -108,7 +108,7 @@ const ArtistLogin = () => {
                       <div className="space-y-2">
                         <div className="flex justify-between">
                           <Label htmlFor="password">Password</Label>
-                          <a href="#" className="text-sm text-[#19747E] hover:underline">
+                          <a href="#" className="text-sm text-[#4A90A4] hover:underline">
                             Forgot password?
                           </a>
                         </div>
@@ -119,7 +119,7 @@ const ArtistLogin = () => {
                           <Input
                             id="password"
                             type="password"
-                            placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                            placeholder="••••••••"
                             className="pl-10"
                             value={loginPassword}
                             onChange={(e) => setLoginPassword(e.target.value)}
@@ -146,7 +146,7 @@ const ArtistLogin = () => {
 
                       <Button 
                         type="submit" 
-                        className="w-full bg-[#19747E] hover:bg-[#19747E]/90"
+                        className="w-full bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
                         disabled={isLoading}
                       >
                         {isLoading ? "Signing In..." : "Sign In"}
@@ -202,7 +202,7 @@ const ArtistLogin = () => {
                           <Input
                             id="signupPassword"
                             type="password"
-                            placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                            placeholder="••••••••"
                             className="pl-10"
                             value={signupPassword}
                             onChange={(e) => setSignupPassword(e.target.value)}
@@ -214,7 +214,7 @@ const ArtistLogin = () => {
 
                       <Button 
                         type="submit" 
-                        className="w-full bg-[#19747E] hover:bg-[#19747E]/90"
+                        className="w-full bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
                         disabled={isLoading}
                       >
                         {isLoading ? "Creating Account..." : "Create Artist Account"}
@@ -234,3 +234,4 @@ const ArtistLogin = () => {
 };
 
 export default ArtistLogin;
+

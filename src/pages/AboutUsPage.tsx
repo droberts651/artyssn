@@ -1,4 +1,4 @@
-import Navbar from "@/components/Navbar";
+﻿import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Link } from "react-router-dom";
 import { Heart, Leaf, Users } from "lucide-react";
@@ -10,7 +10,7 @@ const AboutUsPage = () => {
       <main className="flex-grow bg-neutral-200">
 
         {/* Hero */}
-        <div className="bg-[#19747E] text-white py-16">
+        <div className="bg-[#4A90A4] text-white py-16">
           <div className="container-custom text-center">
             <h1 className="text-4xl md:text-5xl font-bold mb-4">About Artyssn</h1>
             <p className="text-white/80 text-lg max-w-2xl mx-auto">
@@ -24,7 +24,7 @@ const AboutUsPage = () => {
           {/* Our Story */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
             <div>
-              <h2 className="text-2xl font-semibold text-[#19747E] mb-4">Our Story</h2>
+              <h2 className="text-2xl font-semibold text-[#4A90A4] mb-4">Our Story</h2>
               <p className="text-gray-600 mb-4">
                 Artyssn was founded in 2025 with a simple belief: handmade things matter. Not just as objects, but as proof that someone spent time, learned a skill, and made something with their hands that didn't exist before.
               </p>
@@ -46,26 +46,26 @@ const AboutUsPage = () => {
 
           {/* Core Values */}
           <div>
-            <h2 className="text-2xl font-semibold text-[#19747E] mb-2">What We Stand For</h2>
+            <h2 className="text-2xl font-semibold text-[#4A90A4] mb-2">What We Stand For</h2>
             <p className="text-gray-500 mb-8">Three ideas that shape every decision we make.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               <div className="bg-[#D1E8E2] p-6 rounded-xl">
-                <Heart size={28} className="text-[#19747E] mb-3" />
-                <h3 className="text-lg font-semibold text-[#19747E] mb-2">Artist-First</h3>
+                <Heart size={28} className="text-[#4A90A4] mb-3" />
+                <h3 className="text-lg font-semibold text-[#4A90A4] mb-2">Artist-First</h3>
                 <p className="text-gray-600 text-sm">
                   Artists set their own prices, keep 85% of every sale, and own their story. The platform exists to support them — not the other way around.
                 </p>
               </div>
               <div className="bg-[#F1F8E9] p-6 rounded-xl">
-                <Leaf size={28} className="text-[#19747E] mb-3" />
-                <h3 className="text-lg font-semibold text-[#19747E] mb-2">Sustainability</h3>
+                <Leaf size={28} className="text-[#4A90A4] mb-3" />
+                <h3 className="text-lg font-semibold text-[#4A90A4] mb-2">Sustainability</h3>
                 <p className="text-gray-600 text-sm">
                   Small-batch, handmade production is inherently more sustainable than mass manufacturing. We champion things made to last.
                 </p>
               </div>
               <div className="bg-[#FFF8E7] p-6 rounded-xl">
-                <Users size={28} className="text-[#19747E] mb-3" />
-                <h3 className="text-lg font-semibold text-[#19747E] mb-2">Community</h3>
+                <Users size={28} className="text-[#4A90A4] mb-3" />
+                <h3 className="text-lg font-semibold text-[#4A90A4] mb-2">Community</h3>
                 <p className="text-gray-600 text-sm">
                   Buyers and makers who value quality over convenience. A place where the person behind the work is as important as the work itself.
                 </p>
@@ -85,8 +85,8 @@ const AboutUsPage = () => {
             </div>
             <div className="order-1 md:order-2">
               <div className="flex items-center gap-2 mb-4">
-                <Leaf size={20} className="text-[#19747E]" />
-                <h2 className="text-2xl font-semibold text-[#19747E]">Made to Last</h2>
+                <Leaf size={20} className="text-[#4A90A4]" />
+                <h2 className="text-2xl font-semibold text-[#4A90A4]">Made to Last</h2>
               </div>
               <p className="text-gray-600 mb-4">
                 There's a sustainability argument baked into handmade goods that doesn't get talked about enough. When someone spends weeks making a ceramic bowl or a leather bag, they make it to last — not to be replaced in six months.
@@ -101,7 +101,7 @@ const AboutUsPage = () => {
           </div>
 
           {/* Join CTA */}
-          <div className="bg-[#19747E] rounded-2xl p-10 text-white text-center">
+          <div className="bg-[#4A90A4] rounded-2xl p-10 text-white text-center">
             <h2 className="text-2xl font-semibold mb-3">Join the Artyssn Community</h2>
             <p className="text-white/80 max-w-xl mx-auto mb-8">
               Whether you make things with your hands or you're looking for something made with care — this place is for you.
@@ -109,7 +109,7 @@ const AboutUsPage = () => {
             <div className="flex flex-wrap gap-4 justify-center">
               <Link
                 to="/artists"
-                className="bg-white text-[#19747E] font-medium px-6 py-2.5 rounded-lg hover:bg-white/90 transition-colors"
+                className="bg-white text-[#4A90A4] font-medium px-6 py-2.5 rounded-lg hover:bg-white/90 transition-colors"
               >
                 Meet Our Artists
               </Link>
@@ -136,3 +136,4 @@ const AboutUsPage = () => {
 };
 
 export default AboutUsPage;
+

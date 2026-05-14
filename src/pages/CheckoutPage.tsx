@@ -1,10 +1,11 @@
-
+﻿
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { toast } from "@/hooks/use-toast";
@@ -56,7 +57,7 @@ const PaymentForm = ({ clientSecret, orderId }) => {
       clearCart();
       toast({
         title: "Order placed successfully!",
-        description: "Thank you for shopping with Lokal",
+        description: "Thank you for shopping with Artyssn",
       });
       navigate("/order-confirmation?order_id=" + orderId);
     }
@@ -89,6 +90,7 @@ const CheckoutPage = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [clientSecret, setClientSecret] = useState("");
   const [orderId, setOrderId] = useState("");
+  const [shippingCents, setShippingCents] = useState<number | null>(null);
   
   const [formData, setFormData] = useState({
     fullName: "",
@@ -97,6 +99,7 @@ const CheckoutPage = () => {
     city: "",
     state: "",
     zipCode: "",
+    notes: "",
   });
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -137,17 +140,32 @@ const CheckoutPage = () => {
     setIsProcessing(true);
 
     try {
+      const shippingInfo = {
+        name: formData.fullName,
+        email: formData.email,
+        address: formData.address,
+        city: formData.city,
+        state: formData.state,
+        zipCode: formData.zipCode,
+      };
+
+      // Calculate real shipping rates from EasyPost
+      const { data: shippingData, error: shippingError } = await supabase.functions.invoke('calculate-shipping', {
+        body: { items, shippingInfo },
+      });
+
+      let calculatedShipping: number | null = null;
+      if (!shippingError && shippingData?.shippingCents) {
+        calculatedShipping = shippingData.shippingCents;
+        setShippingCents(calculatedShipping);
+      }
+
       const { data, error } = await supabase.functions.invoke('process-payment', {
         body: {
           items,
-          shippingInfo: {
-            name: formData.fullName,
-            email: formData.email,
-            address: formData.address,
-            city: formData.city,
-            state: formData.state,
-            zipCode: formData.zipCode,
-          },
+          shippingInfo,
+          notes: formData.notes || null,
+          shippingCents: calculatedShipping,
         },
       });
 
@@ -266,7 +284,22 @@ const CheckoutPage = () => {
                       </div>
                     </div>
                     
-                    <Button 
+                    <div className="mb-6">
+                      <h2 className="text-lg font-semibold mb-4 text-craft-navy">Order Notes</h2>
+                      <div className="space-y-2">
+                        <Label htmlFor="notes">Note to artist <span className="text-gray-400 font-normal">(optional)</span></Label>
+                        <Textarea
+                          id="notes"
+                          name="notes"
+                          value={formData.notes}
+                          onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                          placeholder="Any special requests, personalization details, or questions for the artist..."
+                          className="min-h-20"
+                        />
+                      </div>
+                    </div>
+
+                    <Button
                       onClick={createPaymentIntent}
                       className="w-full bg-craft-slateblue hover:bg-craft-slateblue/90 mt-4 text-white"
                       disabled={isProcessing || items.length === 0}
@@ -320,7 +353,13 @@ const CheckoutPage = () => {
                       </div>
                       <div className="flex justify-between text-sm">
                         <span>Shipping:</span>
-                        <span>$5.00</span>
+                        <span className={shippingCents === null ? "text-gray-400 italic" : shippingCents === 0 ? "text-green-600 font-medium" : ""}>
+                          {shippingCents === null
+                            ? (isProcessing ? "Calculating..." : "Calculated at checkout")
+                            : shippingCents === 0
+                            ? "Free"
+                            : `$${(shippingCents / 100).toFixed(2)}`}
+                        </span>
                       </div>
                       <div className="flex justify-between text-sm">
                         <span>Tax:</span>
@@ -328,7 +367,11 @@ const CheckoutPage = () => {
                       </div>
                       <div className="flex justify-between font-semibold text-craft-navy pt-2 text-lg">
                         <span>Total:</span>
-                        <span>${(calculateTotal() + 5 + calculateTotal() * 0.07).toFixed(2)}</span>
+                        <span>
+                          {shippingCents !== null
+                            ? `$${(calculateTotal() + shippingCents / 100 + calculateTotal() * 0.07).toFixed(2)}`
+                            : `$${(calculateTotal() + calculateTotal() * 0.07).toFixed(2)}+`}
+                        </span>
                       </div>
                     </div>
                   </>

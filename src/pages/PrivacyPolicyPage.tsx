@@ -9,7 +9,7 @@ const PrivacyPolicyPage = () => {
       <Navbar />
       <main className="flex-grow bg-neutral-200">
         <div className="container-custom py-12">
-          <h1 className="text-3xl md:text-4xl font-bold text-[#19747E] mb-8">Privacy Policy</h1>
+          <h1 className="text-3xl md:text-4xl font-bold text-[#4A90A4] mb-8">Privacy Policy</h1>
           
           <p className="text-gray-600 mb-8">
             Last Updated: April 12, 2025
@@ -17,9 +17,9 @@ const PrivacyPolicyPage = () => {
           
           <div className="prose max-w-none text-gray-600">
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-[#19747E] mb-4">Introduction</h2>
+              <h2 className="text-2xl font-semibold text-[#4A90A4] mb-4">Introduction</h2>
               <p>
-                Lokal ("we," "our," or "us") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you visit our website, including any other media form, media channel, mobile website, or mobile application related or connected to Lokal (collectively, the "Site").
+                Artyssn ("we," "our," or "us") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you visit our website, including any other media form, media channel, mobile website, or mobile application related or connected to Artyssn (collectively, the "Site").
               </p>
               <p className="mt-4">
                 Please read this Privacy Policy carefully. If you do not agree with the terms of this Privacy Policy, please do not access the Site. We reserve the right to make changes to this Privacy Policy at any time and for any reason. Any changes or modifications will be effective immediately upon posting the updated Privacy Policy on the Site, and you waive the right to receive specific notice of each such change or modification.
@@ -29,9 +29,9 @@ const PrivacyPolicyPage = () => {
             <Separator className="my-8" />
             
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-[#19747E] mb-4">Information We Collect</h2>
+              <h2 className="text-2xl font-semibold text-[#4A90A4] mb-4">Information We Collect</h2>
               
-              <h3 className="text-xl font-semibold text-[#19747E] mb-3">Personal Information</h3>
+              <h3 className="text-xl font-semibold text-[#4A90A4] mb-3">Personal Information</h3>
               <p className="mb-4">
                 We may collect personal information that you voluntarily provide to us when you register on the Site, express an interest in obtaining information about us or our products and services, participate in activities on the Site, or otherwise contact us. The personal information we collect may include:
               </p>
@@ -43,7 +43,7 @@ const PrivacyPolicyPage = () => {
                 <li>Purchase history</li>
               </ul>
               
-              <h3 className="text-xl font-semibold text-[#19747E] mb-3 mt-6">Automatically Collected Information</h3>
+              <h3 className="text-xl font-semibold text-[#4A90A4] mb-3 mt-6">Automatically Collected Information</h3>
               <p className="mb-4">
                 When you access our Site, we may automatically collect certain information, including:
               </p>
@@ -58,7 +58,7 @@ const PrivacyPolicyPage = () => {
             <Separator className="my-8" />
             
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-[#19747E] mb-4">How We Use Your Information</h2>
+              <h2 className="text-2xl font-semibold text-[#4A90A4] mb-4">How We Use Your Information</h2>
               <p className="mb-4">
                 We may use the information we collect for various purposes, including:
               </p>
@@ -78,7 +78,7 @@ const PrivacyPolicyPage = () => {
             <Separator className="my-8" />
             
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-[#19747E] mb-4">Information Sharing and Disclosure</h2>
+              <h2 className="text-2xl font-semibold text-[#4A90A4] mb-4">Information Sharing and Disclosure</h2>
               <p className="mb-4">
                 We may share your information in the following situations:
               </p>
@@ -94,7 +94,7 @@ const PrivacyPolicyPage = () => {
             <Separator className="my-8" />
             
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-[#19747E] mb-4">Cookie Policy</h2>
+              <h2 className="text-2xl font-semibold text-[#4A90A4] mb-4">Cookie Policy</h2>
               <p className="mb-4">
                 We use cookies and similar tracking technologies to track activity on our Site and store certain information. You can instruct your browser to refuse all cookies or to indicate when a cookie is being sent. However, if you do not accept cookies, you may not be able to use some portions of our Site.
               </p>
@@ -103,7 +103,7 @@ const PrivacyPolicyPage = () => {
             <Separator className="my-8" />
             
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-[#19747E] mb-4">Your Privacy Rights</h2>
+              <h2 className="text-2xl font-semibold text-[#4A90A4] mb-4">Your Privacy Rights</h2>
               <p className="mb-4">
                 Depending on your location, you may have certain rights regarding your personal information, including:
               </p>
@@ -123,15 +123,15 @@ const PrivacyPolicyPage = () => {
             <Separator className="my-8" />
             
             <section>
-              <h2 className="text-2xl font-semibold text-[#19747E] mb-4">Contact Us</h2>
+              <h2 className="text-2xl font-semibold text-[#4A90A4] mb-4">Contact Us</h2>
               <p>
                 If you have questions or concerns about this Privacy Policy or our privacy practices, please contact us at:
               </p>
               <div className="mt-4">
-                <p>Lokal</p>
+                <p>Artyssn</p>
                 <p>123 Artisan Way</p>
                 <p>Craftsville, CR 12345</p>
-                <p>Email: <a href="mailto:privacy@lokal.com" className="text-[#19747E] underline">privacy@lokal.com</a></p>
+                <p>Email: <a href="mailto:support@artyssn.com" className="text-[#4A90A4] underline">support@artyssn.com</a></p>
                 <p>Phone: (555) 987-6543</p>
               </div>
             </section>
@@ -144,3 +144,4 @@ const PrivacyPolicyPage = () => {
 };
 
 export default PrivacyPolicyPage;
+

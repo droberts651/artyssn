@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect } from "react";
+﻿import { useState, useRef, useCallback, useEffect } from "react";
 import * as SliderPrimitive from "@radix-ui/react-slider";
 import ReactCrop, { Crop, PixelCrop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
@@ -65,7 +65,7 @@ const GradientSlider = ({
       <SliderPrimitive.Range className="absolute h-full opacity-0" />
     </SliderPrimitive.Track>
     <SliderPrimitive.Thumb
-      className="block h-4 w-4 rounded-full bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#19747E] focus-visible:ring-offset-2"
+      className="block h-4 w-4 rounded-full bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4A90A4] focus-visible:ring-offset-2"
       style={{ boxShadow: "0 1px 4px rgba(0,0,0,0.45), 0 0 0 2px rgba(255,255,255,0.9)" }}
     />
   </SliderPrimitive.Root>
@@ -76,7 +76,7 @@ const SLIDERS = [
   { key: "contrast"   as const, label: "Contrast",   min: 50,  max: 150, step: 1,   unit: "%", gradient: "linear-gradient(to right, #7a7a7a, #111111)" },
   { key: "saturation" as const, label: "Saturation", min: 0,   max: 200, step: 1,   unit: "%", gradient: "linear-gradient(to right, #9a9a9a, #c0522a)" },
   { key: "vignette"   as const, label: "Vignette",   min: 0,   max: 100, step: 1,   unit: "%", gradient: "linear-gradient(to right, #e8e8e8, #111111)" },
-  { key: "rotation"   as const, label: "Rotate",     min: -180, max: 180, step: 1,  unit: "Â°", gradient: "linear-gradient(to right, #b8c8f0, #e8e8e8, #f0c8b8)" },
+  { key: "rotation"   as const, label: "Rotate",     min: -180, max: 180, step: 1,  unit: "°", gradient: "linear-gradient(to right, #b8c8f0, #e8e8e8, #f0c8b8)" },
 ];
 
 const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
@@ -145,16 +145,16 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
   const handleRemoveBackground = async () => {
     if (!image) return;
     setBgRemoving(true);
-    setBgProgress("Loading modelâ€¦");
+    setBgProgress("Loading model…");
     setBgError("");
     try {
       const resultBlob = await removeBackground(workingPreview, {
         progress: (key: string, current: number, total: number) => {
           if (key.includes("fetch")) {
             const pct = total > 0 ? Math.round((current / total) * 100) : 0;
-            setBgProgress(`Downloading modelâ€¦ ${pct}%`);
+            setBgProgress(`Downloading model… ${pct}%`);
           } else {
-            setBgProgress("Removing backgroundâ€¦");
+            setBgProgress("Removing background…");
           }
         },
         output: { format: "image/png", quality: 1 },
@@ -308,14 +308,14 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
-      <DialogContent className="max-w-xl flex flex-col max-h-[90dvh]">
+      <DialogContent className="max-w-xl flex flex-col max-h-[96dvh]">
         <DialogHeader>
           <DialogTitle>Edit Photo</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-5 overflow-y-auto flex-1 min-h-0 pr-1">
+        <div className="space-y-3 overflow-y-auto flex-1 min-h-0 pr-1">
           {/* Preview */}
-          <div className="flex justify-center bg-gray-50 rounded-lg p-3 overflow-hidden">
+          <div className="flex justify-center bg-neutral-200 rounded-lg p-2 overflow-hidden">
             <div
               className="relative overflow-hidden"
               style={previewBg}
@@ -387,7 +387,7 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
                 size="sm"
                 disabled={bgRemoving}
                 onClick={handleRemoveBackground}
-                className="flex items-center gap-1.5 text-[#19747E] border-[#19747E] hover:bg-[#D1E8E2]"
+                className="flex items-center gap-1.5 text-[#4A90A4] border-[#4A90A4] hover:bg-[#D1E8E2]"
               >
                 {bgRemoving
                   ? <><Loader2 size={13} className="animate-spin" /> {bgProgress}</>
@@ -406,8 +406,8 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
                   size="sm"
                   onClick={() => setRepositionMode(!repositionMode)}
                   className={repositionMode
-                    ? "flex items-center gap-1.5 bg-[#19747E] text-white hover:bg-[#19747E]/90"
-                    : "flex items-center gap-1.5 text-[#19747E] border-[#19747E] hover:bg-[#D1E8E2]"
+                    ? "flex items-center gap-1.5 bg-[#4A90A4] text-white hover:bg-[#62A8BC]"
+                    : "flex items-center gap-1.5 text-[#4A90A4] border-[#4A90A4] hover:bg-[#D1E8E2]"
                   }
                 >
                   <Move size={13} /> {repositionMode ? "Done" : "Reposition"}
@@ -424,7 +424,7 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
                     type="button"
                     title="Transparent"
                     onClick={() => setBgFill(null)}
-                    className={`w-8 h-8 rounded border-2 transition-all ${bgFill === null ? "border-[#19747E] scale-110" : "border-gray-300"}`}
+                    className={`w-8 h-8 rounded border-2 transition-all ${bgFill === null ? "border-[#4A90A4] scale-110" : "border-gray-300"}`}
                     style={CHECKERBOARD}
                   />
                   {FILL_PRESETS.map(({ color, label }) => (
@@ -433,7 +433,7 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
                       type="button"
                       title={label}
                       onClick={() => setBgFill(color)}
-                      className={`w-8 h-8 rounded border-2 transition-all ${bgFill === color ? "border-[#19747E] scale-110" : "border-gray-300"}`}
+                      className={`w-8 h-8 rounded border-2 transition-all ${bgFill === color ? "border-[#4A90A4] scale-110" : "border-gray-300"}`}
                       style={{ backgroundColor: color }}
                     />
                   ))}
@@ -441,7 +441,7 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
                     title="Custom colour"
                     className={`w-8 h-8 rounded border-2 border-dashed flex items-center justify-center cursor-pointer transition-all ${
                       bgFill && !FILL_PRESETS.find(p => p.color === bgFill) && bgFill !== null
-                        ? "border-[#19747E] scale-110"
+                        ? "border-[#4A90A4] scale-110"
                         : "border-gray-300 hover:border-gray-400"
                     }`}
                     style={
@@ -466,7 +466,7 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
             )}
           </div>
 
-          <p className="text-xs text-gray-500 text-center bg-gray-100 rounded-md px-3 py-1.5 border border-gray-200">
+          <p className="text-xs text-gray-500 text-center bg-gray-100 rounded-md px-3 py-1 border border-gray-200">
             {repositionMode
               ? "Drag the image to reposition the subject within the frame."
               : "Drag to select a crop area, or leave blank to keep the full image."
@@ -474,11 +474,11 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
           </p>
 
           {/* Gradient sliders */}
-          <div className="space-y-4">
+          <div className="space-y-2">
             {SLIDERS.map(({ key, label, min, max, step, unit, gradient }) => (
-              <div key={key} className="space-y-1.5">
+              <div key={key} className="space-y-1">
                 <div className="flex justify-between items-center">
-                  <Label className="text-sm text-gray-600">{label}</Label>
+                  <Label className="text-xs text-gray-600">{label}</Label>
                   <span className="text-xs text-gray-400 tabular-nums">
                     {key === "rotation" && values[key] > 0 ? "+" : ""}{values[key]}{unit}
                   </span>
@@ -503,7 +503,7 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
           <Button type="button" variant="outline" onClick={handleClose}>Cancel</Button>
           <Button
             type="button" onClick={handleApply} disabled={isApplying}
-            className="bg-[#19747E] hover:bg-[#19747E]/90"
+            className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
           >
             {isApplying
               ? <><Loader2 size={14} className="mr-1.5 animate-spin" /> Applying...</>
@@ -517,3 +517,4 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
 };
 
 export default ImageEditor;
+

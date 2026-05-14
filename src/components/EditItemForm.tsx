@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import {
   Form,
   FormControl,
@@ -11,6 +11,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -41,7 +42,11 @@ const formSchema = z.object({
   title: z.string().min(3).max(100),
   description: z.string().min(10).max(1000),
   price: z.coerce.number().positive(),
-  shippingCost: z.coerce.number().min(0),
+  freeShipping: z.boolean(),
+  weightOz: z.coerce.number().min(0.1),
+  lengthIn: z.coerce.number().min(0.1),
+  widthIn: z.coerce.number().min(0.1),
+  heightIn: z.coerce.number().min(0.1),
   quantity: z.coerce.number().int().positive(),
   category: z.string().min(1, { message: "Please select a category" }),
   tags: z.string().optional(),
@@ -122,7 +127,11 @@ type Item = {
   quantity: number;
   status: string;
   description?: string;
-  shipping_cost?: number;
+  free_shipping?: boolean;
+  weight_oz?: number;
+  length_in?: number;
+  width_in?: number;
+  height_in?: number;
   tags?: string;
 };
 
@@ -190,7 +199,7 @@ const SortableImage = ({
         <GripVertical size={14} />
       </div>
       {index === 0 && (
-        <div className="absolute bottom-0 left-0 right-0 bg-[#19747E] text-white text-xs text-center py-0.5">
+        <div className="absolute bottom-0 left-0 right-0 bg-[#4A90A4] text-white text-xs text-center py-0.5">
           Cover
         </div>
       )}
@@ -203,7 +212,7 @@ const SortableImage = ({
         <button
           type="button"
           onClick={() => onEdit(image)}
-          className="bg-white rounded-full p-0.5 shadow text-[#19747E] hover:text-[#19747E]/70"
+          className="bg-white rounded-full p-0.5 shadow text-[#4A90A4] hover:text-[#4A90A4]/70"
         >
           <Pencil size={13} />
         </button>
@@ -252,7 +261,11 @@ const EditItemForm = ({
       title: item.title,
       description: item.description || "",
       price: item.price,
-      shippingCost: item.shipping_cost || 0,
+      freeShipping: item.free_shipping || false,
+      weightOz: item.weight_oz || 8,
+      lengthIn: item.length_in || 12,
+      widthIn: item.width_in || 9,
+      heightIn: item.height_in || 4,
       quantity: item.quantity,
       category: item.category,
       tags: item.tags || "",
@@ -486,7 +499,11 @@ const EditItemForm = ({
           title: data.title,
           description: data.description,
           price: data.price,
-          shipping_cost: data.shippingCost,
+          free_shipping: data.freeShipping,
+          weight_oz: data.freeShipping ? null : data.weightOz,
+          length_in: data.freeShipping ? null : data.lengthIn,
+          width_in: data.freeShipping ? null : data.widthIn,
+          height_in: data.freeShipping ? null : data.heightIn,
           quantity: data.quantity,
           category: data.category,
           tags: data.tags || null,
@@ -613,17 +630,17 @@ const EditItemForm = ({
             <FormItem>
               <FormLabel>Price ($)</FormLabel>
               <FormControl>
-                <Input type="number" min="0.01" step="0.01" {...field} />
+                <Input type="number" min="0.01" step="0.01" {...field} onFocus={(e) => e.target.select()} />
               </FormControl>
               <FormMessage />
             </FormItem>
           )} />
 
-          <FormField control={form.control} name="shippingCost" render={({ field }) => (
+          <FormField control={form.control} name="weightOz" render={({ field }) => (
             <FormItem>
-              <FormLabel>Shipping Cost ($)</FormLabel>
+              <FormLabel>Weight (oz)</FormLabel>
               <FormControl>
-                <Input type="number" min="0" step="0.01" {...field} />
+                <Input type="number" min="0.1" step="0.1" placeholder="8" {...field} onFocus={(e) => e.target.select()} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -633,7 +650,7 @@ const EditItemForm = ({
             <FormItem>
               <FormLabel>Quantity Available</FormLabel>
               <FormControl>
-                <Input type="number" min="1" step="1" {...field} />
+                <Input type="number" min="1" step="1" {...field} onFocus={(e) => e.target.select()} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -660,6 +677,63 @@ const EditItemForm = ({
               <FormMessage />
             </FormItem>
           )} />
+        </div>
+
+        {/* Shipping */}
+        <div className="space-y-4">
+          <FormField control={form.control} name="freeShipping" render={({ field }) => (
+            <FormItem className="flex items-start gap-3 rounded-lg border border-gray-200 p-4">
+              <FormControl>
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  className="mt-0.5"
+                />
+              </FormControl>
+              <div>
+                <FormLabel className="text-sm font-medium cursor-pointer">Offer free shipping</FormLabel>
+                <FormDescription className="text-xs mt-0.5">
+                  You absorb the shipping cost — customers pay nothing to ship this item.
+                </FormDescription>
+              </div>
+            </FormItem>
+          )} />
+
+          {!form.watch("freeShipping") && (
+            <div>
+              <p className="text-sm font-medium text-gray-700 mb-3">Package Dimensions (inches)</p>
+              <div className="grid grid-cols-3 gap-4">
+                <FormField control={form.control} name="lengthIn" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Length</FormLabel>
+                    <FormControl>
+                      <Input type="number" min="0.1" step="0.1" placeholder="12" {...field} onFocus={(e) => e.target.select()} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="widthIn" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Width</FormLabel>
+                    <FormControl>
+                      <Input type="number" min="0.1" step="0.1" placeholder="9" {...field} onFocus={(e) => e.target.select()} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="heightIn" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Height</FormLabel>
+                    <FormControl>
+                      <Input type="number" min="0.1" step="0.1" placeholder="4" {...field} onFocus={(e) => e.target.select()} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              </div>
+              <p className="text-xs text-gray-500 mt-1">Used to calculate real-time shipping rates at checkout.</p>
+            </div>
+          )}
         </div>
 
         {/* Tags */}
@@ -702,7 +776,7 @@ const EditItemForm = ({
           <div className="flex items-center justify-between">
             <div>
               <FormLabel className="flex items-center gap-2">
-                <BookOpen size={16} className="text-[#19747E]" />
+                <BookOpen size={16} className="text-[#4A90A4]" />
                 Attach Stories
               </FormLabel>
               <p className="text-xs text-gray-400 mt-0.5">
@@ -727,7 +801,7 @@ const EditItemForm = ({
    <a href="/artist/stories"
     target="_blank"
     rel="noopener noreferrer"
-    className="inline-flex items-center gap-1 text-sm text-[#19747E] hover:underline"
+    className="inline-flex items-center gap-1 text-sm text-[#4A90A4] hover:underline"
   >
     <Plus size={14} /> Go to Story Library
   </a>
@@ -747,13 +821,13 @@ const EditItemForm = ({
 
                     className={`w-full flex items-start gap-3 p-3 rounded-lg border text-left transition-all ${
                       isAttached
-                        ? "border-[#19747E] bg-[#f0f9f9]"
+                        ? "border-[#4A90A4] bg-[#f0f9f9]"
                         : "border-gray-200 hover:border-gray-300 bg-white"
                     }`}
                   >
                     {/* Checkbox indicator */}
                     <div className={`w-5 h-5 rounded flex items-center justify-center flex-shrink-0 mt-0.5 transition-colors ${
-                      isAttached ? "bg-[#19747E]" : "border-2 border-gray-300"
+                      isAttached ? "bg-[#4A90A4]" : "border-2 border-gray-300"
                     }`}>
                       {isAttached && <Check size={12} className="text-white" />}
                     </div>
@@ -786,7 +860,7 @@ const EditItemForm = ({
           )}
 
           {attachedStoryIds.size > 0 && (
-            <p className="text-xs text-[#19747E] font-medium">
+            <p className="text-xs text-[#4A90A4] font-medium">
               {attachedStoryIds.size} stor{attachedStoryIds.size === 1 ? "y" : "ies"} attached
             </p>
           )}
@@ -800,7 +874,7 @@ const EditItemForm = ({
           <Button
             type="submit"
             disabled={isSubmitting}
-            className="bg-[#19747E] hover:bg-[#19747E]/90"
+            className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
           >
             {isSubmitting ? (
               <><Loader2 size={16} className="mr-2 animate-spin" /> Saving...</>
@@ -821,3 +895,4 @@ const EditItemForm = ({
 };
 
 export default EditItemForm;
+

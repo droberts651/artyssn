@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ShoppingCart, Loader2, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -78,7 +78,7 @@ const SoldItemsPage = () => {
         {/* Header */}
         <section className="bg-[#A9D6E5] bg-opacity-20 py-12">
           <div className="container-custom text-center">
-            <h1 className="text-4xl md:text-5xl font-bold text-[#19747E] mb-4 font-fraunces">
+            <h1 className="text-4xl md:text-5xl font-bold text-[#4A90A4] mb-4 font-fraunces">
               Recently Sold
             </h1>
             <p className="text-gray-600 max-w-2xl mx-auto">
@@ -93,14 +93,14 @@ const SoldItemsPage = () => {
           <div className="container-custom">
             {isLoading ? (
               <div className="flex justify-center items-center py-24">
-                <Loader2 size={36} className="animate-spin text-[#19747E]" />
+                <Loader2 size={36} className="animate-spin text-[#4A90A4]" />
               </div>
             ) : soldItems.length === 0 ? (
               <div className="text-center py-20">
                 <p className="text-xl text-gray-500 mb-4">
                   No completed sales yet — be the first to grab something!
                 </p>
-                <Button asChild className="bg-[#19747E] hover:bg-[#19747E]/90 text-white">
+                <Button asChild className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white">
                   <Link to="/new-arrivals">Browse New Arrivals</Link>
                 </Button>
               </div>
@@ -136,7 +136,7 @@ const SoldItemsPage = () => {
                       )}
 
                       {/* Sold badge */}
-                      <div className="absolute top-2 left-2 flex items-center gap-1 bg-white/90 backdrop-blur-sm text-[#19747E] text-xs font-medium px-2 py-1 rounded-full shadow-sm">
+                      <div className="absolute top-2 left-2 flex items-center gap-1 bg-white/90 backdrop-blur-sm text-[#4A90A4] text-xs font-medium px-2 py-1 rounded-full shadow-sm">
                         <Clock size={11} />
                         {relativeTime(item.sold_at)}
                       </div>
@@ -160,7 +160,7 @@ const SoldItemsPage = () => {
 
                     {/* Info */}
                     <div className="p-4">
-                      <h3 className="font-semibold text-gray-800 leading-snug line-clamp-2 hover:text-[#19747E] transition-colors">
+                      <h3 className="font-semibold text-gray-800 leading-snug line-clamp-2 hover:text-[#4A90A4] transition-colors">
                         {item.product_id ? (
                           <Link to={`/product/${item.product_id}`}>
                             {item.item_title}
@@ -176,7 +176,7 @@ const SoldItemsPage = () => {
                           {item.artist_id ? (
                             <Link
                               to={`/artists/${item.artist_id}`}
-                              className="hover:text-[#19747E] hover:underline"
+                              className="hover:text-[#4A90A4] hover:underline"
                             >
                               {item.artist_name}
                             </Link>
@@ -187,14 +187,14 @@ const SoldItemsPage = () => {
                       )}
 
                       <div className="mt-3 flex justify-between items-center">
-                        <span className="text-[#19747E] font-semibold">
+                        <span className="text-[#4A90A4] font-semibold">
                           ${(item.item_price / 100).toFixed(2)}
                         </span>
                         {item.product_id && (
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="text-[#19747E] hover:bg-[#D1E8E2]"
+                            className="text-[#4A90A4] hover:bg-[#D1E8E2]"
                             asChild
                           >
                             <Link to={`/product/${item.product_id}`}>View</Link>
@@ -216,3 +216,4 @@ const SoldItemsPage = () => {
 };
 
 export default SoldItemsPage;
+

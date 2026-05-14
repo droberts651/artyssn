@@ -134,7 +134,7 @@ const ArtistDashboard = () => {
           .eq("artist_id", user.id);
 
         const pendingOrders = (orderItems || []).filter(
-          (oi: any) => oi.orders?.status === "pending"
+          (oi: any) => ["pending", "paid", "processing"].includes(oi.orders?.status)
         ).length;
         setStats((prev) => ({ ...prev, pendingOrders }));
 
@@ -507,9 +507,8 @@ const ArtistDashboard = () => {
                   Try adding multiple angles of your work to attract more buyers!
                 </p>
                 <Button
-                  variant="outline"
                   size="sm"
-                  className="mt-4 border-white text-white hover:bg-white hover:text-[#4A90A4]"
+                  className="mt-4 bg-[#C2E0EA] hover:bg-[#A8CDD9] text-[#1A4A5C] font-semibold"
                   asChild
                 >
                   <Link to="/artist/tools">View All Tips</Link>

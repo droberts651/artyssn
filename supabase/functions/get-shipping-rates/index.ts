@@ -14,7 +14,8 @@ serve(async (req) => {
   try {
     const { order_id, artist_id, weight, length, width, height } = await req.json();
 
-    const SHIPPO_API_KEY = Deno.env.get("SHIPPO_API_KEY")!;
+    // ── EasyPost ──────────────────────────────────────────────────────────────
+    const EASYPOST_API_KEY = Deno.env.get("EASYPOST_API_KEY")!;
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -45,60 +46,118 @@ serve(async (req) => {
 
     const fromAddr = account.ship_from_address;
 
-    const res = await fetch("https://api.goshippo.com/shipments/", {
+    const res = await fetch("https://api.easypost.com/v2/shipments", {
       method: "POST",
       headers: {
-        "Authorization": `ShippoToken ${SHIPPO_API_KEY}`,
+        "Authorization": `Basic ${btoa(EASYPOST_API_KEY + ":")}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        address_from: {
-          name: fromAddr.name,
-          street1: fromAddr.street1,
-          city: fromAddr.city,
-          state: fromAddr.state,
-          zip: fromAddr.zip,
-          country: "US",
+        shipment: {
+          from_address: {
+            name: fromAddr.name,
+            street1: fromAddr.street1,
+            city: fromAddr.city,
+            state: fromAddr.state,
+            zip: fromAddr.zip,
+            country: "US",
+            phone: fromAddr.phone || "",
+            email: fromAddr.email || "",
+          },
+          to_address: {
+            name: toAddr.name,
+            street1: toAddr.address,
+            city: toAddr.city,
+            state: toAddr.state,
+            zip: toAddr.zipCode,
+            country: "US",
+          },
+          parcel: {
+            length,
+            width,
+            height,
+            weight, // oz
+          },
         },
-        address_to: {
-          name: toAddr.name,
-          street1: toAddr.address,
-          city: toAddr.city,
-          state: toAddr.state,
-          zip: toAddr.zipCode,
-          country: "US",
-        },
-        parcels: [{
-          length: String(length),
-          width: String(width),
-          height: String(height),
-          distance_unit: "in",
-          weight: String(weight),
-          mass_unit: "oz",
-        }],
-        async: false,
       }),
     });
 
     const shipment = await res.json();
-
-    if (!res.ok) throw new Error(JSON.stringify(shipment));
+    if (!res.ok) throw new Error(shipment.error?.message || JSON.stringify(shipment));
 
     const rates = (shipment.rates || [])
-      .filter((r: any) => r.object_state === "VALID")
+      .filter((r: any) => r.id && r.rate)
       .map((r: any) => ({
-        object_id: r.object_id,
-        provider: r.provider,
-        servicelevel_name: r.servicelevel?.name,
-        amount: r.amount,
+        rate_id: r.id,
+        shipment_id: shipment.id,
+        provider: r.carrier,
+        servicelevel_name: r.service,
+        amount: r.rate,
         currency: r.currency,
-        estimated_days: r.estimated_days,
+        estimated_days: r.delivery_days,
       }))
       .sort((a: any, b: any) => parseFloat(a.amount) - parseFloat(b.amount));
 
     return new Response(JSON.stringify({ rates }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
+
+    // ── Shippo (kept for reference) ───────────────────────────────────────────
+    // const SHIPPO_API_KEY = Deno.env.get("SHIPPO_API_KEY")!;
+    //
+    // const res = await fetch("https://api.goshippo.com/shipments/", {
+    //   method: "POST",
+    //   headers: {
+    //     "Authorization": `ShippoToken ${SHIPPO_API_KEY}`,
+    //     "Content-Type": "application/json",
+    //   },
+    //   body: JSON.stringify({
+    //     address_from: {
+    //       name: fromAddr.name,
+    //       street1: fromAddr.street1,
+    //       city: fromAddr.city,
+    //       state: fromAddr.state,
+    //       zip: fromAddr.zip,
+    //       country: "US",
+    //       phone: fromAddr.phone || "",
+    //       email: fromAddr.email || "",
+    //     },
+    //     address_to: {
+    //       name: toAddr.name,
+    //       street1: toAddr.address,
+    //       city: toAddr.city,
+    //       state: toAddr.state,
+    //       zip: toAddr.zipCode,
+    //       country: "US",
+    //     },
+    //     parcels: [{
+    //       length: String(length),
+    //       width: String(width),
+    //       height: String(height),
+    //       distance_unit: "in",
+    //       weight: String(weight),
+    //       mass_unit: "oz",
+    //     }],
+    //     async: false,
+    //   }),
+    // });
+    //
+    // const shipment = await res.json();
+    // if (!res.ok) throw new Error(JSON.stringify(shipment));
+    //
+    // const rates = (shipment.rates || [])
+    //   .filter((r: any) => r.object_id && r.amount)
+    //   .map((r: any) => ({
+    //     object_id: r.object_id,
+    //     provider: r.provider,
+    //     servicelevel_name: r.servicelevel?.name,
+    //     amount: r.amount,
+    //     currency: r.currency,
+    //     estimated_days: r.estimated_days,
+    //   }))
+    //   .sort((a: any, b: any) => parseFloat(a.amount) - parseFloat(b.amount));
+    // ─────────────────────────────────────────────────────────────────────────
+
   } catch (err: any) {
     return new Response(JSON.stringify({ error: err.message }), {
       status: 500,

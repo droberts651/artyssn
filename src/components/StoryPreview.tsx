@@ -1,4 +1,4 @@
-import { StoryBlock } from "@/components/StoryBlockEditor";
+﻿import { StoryBlock } from "@/components/StoryBlockEditor";
 import { X, ArrowLeft } from "lucide-react";
 
 type PreviewProps = {
@@ -13,7 +13,7 @@ type PreviewProps = {
 };
 
 const STORY_TYPE_COLORS: Record<string, { badge: string; accent: string }> = {
-  source:     { badge: "bg-teal-50 text-teal-800",     accent: "#19747E" },
+  source:     { badge: "bg-teal-50 text-teal-800",     accent: "#4A90A4" },
   material:   { badge: "bg-amber-50 text-amber-800",   accent: "#854F0B" },
   care:       { badge: "bg-blue-50 text-blue-800",     accent: "#185FA5" },
   display:    { badge: "bg-green-50 text-green-800",   accent: "#3B6D11" },
@@ -27,7 +27,7 @@ const STORY_TYPE_LABELS: Record<string, string> = {
   material:   "Material source",
   care:       "Care instructions",
   display:    "Display suggestions",
-  process:    "âš’ï¸ Process notes",
+  process:    "⚙️ Process notes",
   collection: "Collection notes",
   other:      "Other",
 };
@@ -110,7 +110,7 @@ const StepCard = ({
   <div className="bg-white rounded-lg p-4 border border-gray-100 flex gap-3 items-start">
     <div
       className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
-      style={{ background: "#19747E" }}
+      style={{ background: "#4A90A4" }}
     >
       <span className="text-white text-xs font-medium">{number}</span>
     </div>
@@ -312,3 +312,4 @@ const StoryPreview = ({
 };
 
 export default StoryPreview;
+
