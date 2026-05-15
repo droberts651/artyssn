@@ -53,6 +53,7 @@ import ArtistAgreementPage from "./pages/ArtistAgreementPage";
 
 // Components
 import ProtectedRoute from "./components/ProtectedRoute";
+import ScrollToTop from "./components/ScrollToTop";
 
 // Auth
 import { initAuth } from "./lib/auth";
@@ -72,6 +73,7 @@ const App = () => {
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <ScrollToTop />
           <Routes>
             {/* Public routes */}
             <Route path="/" element={<Index />} />
