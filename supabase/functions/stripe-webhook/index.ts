@@ -27,7 +27,30 @@ serve(async (req) => {
     return new Response(`Webhook Error: ${err.message}`, { status: 400 });
   }
 
-  // Only handle successful payment confirmations
+  const supabase = createClient(
+    Deno.env.get("SUPABASE_URL") || "",
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "",
+    { auth: { persistSession: false } }
+  );
+
+  // Handle Stripe Connect account onboarding completion
+  if (event.type === "account.updated") {
+    const account = event.data.object as Stripe.Account;
+    if (account.charges_enabled && account.payouts_enabled) {
+      const { error } = await supabase
+        .from("artist_accounts")
+        .update({ payout_enabled: true })
+        .eq("stripe_connect_id", account.id);
+      if (error) console.error("Failed to enable payout for account:", account.id, error.message);
+      else console.log("Payout enabled for Stripe Connect account:", account.id);
+    }
+    return new Response(JSON.stringify({ received: true }), {
+      headers: { "Content-Type": "application/json" },
+      status: 200,
+    });
+  }
+
+  // Only handle successful payment confirmations beyond this point
   if (event.type !== "payment_intent.succeeded") {
     return new Response(JSON.stringify({ received: true }), {
       headers: { "Content-Type": "application/json" },
@@ -36,12 +59,6 @@ serve(async (req) => {
   }
 
   const paymentIntent = event.data.object as Stripe.PaymentIntent;
-
-  const supabase = createClient(
-    Deno.env.get("SUPABASE_URL") || "",
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "",
-    { auth: { persistSession: false } }
-  );
 
   try {
     // Find the order

@@ -113,29 +113,6 @@ const AuthPage = () => {
 
               {/* Auth form side */}
               <div className="p-8 md:p-12">
-                {/* Google Sign In - Prominently featured at the top */}
-                <div className="mb-8">
-                  <h2 className="text-2xl font-bold text-center mb-4">Sign in with Google</h2>
-                  <Button 
-                    type="button" 
-                    variant="outline"
-                    className="w-full flex items-center justify-center gap-2 py-5"
-                    onClick={handleGoogleSignIn}
-                    disabled={isLoading}
-                  >
-                    <FcGoogle className="h-5 w-5" />
-                    <span>{isLoading ? "Processing..." : "Continue with Google"}</span>
-                  </Button>
-                  <div className="relative my-6">
-                    <div className="absolute inset-0 flex items-center">
-                      <span className="w-full border-t border-gray-300"></span>
-                    </div>
-                    <div className="relative flex justify-center text-sm">
-                      <span className="px-2 bg-white text-gray-500">Or continue with email</span>
-                    </div>
-                  </div>
-                </div>
-                
                 <Tabs defaultValue="login" value={activeTab} onValueChange={setActiveTab}>
                   <TabsList className="grid w-full grid-cols-2 mb-8">
                     <TabsTrigger value="login">Login</TabsTrigger>

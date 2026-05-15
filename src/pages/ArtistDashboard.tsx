@@ -5,6 +5,7 @@ import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
+import { toast } from "@/hooks/use-toast";
 import {
   Package,
   BarChart2,
@@ -24,6 +25,7 @@ import {
   Leaf,
   LayoutTemplate,
   Check,
+  CreditCard,
 } from "lucide-react";
 
 type Stats = {
@@ -65,6 +67,9 @@ const ArtistDashboard = () => {
   const [heroImages, setHeroImages] = useState<ListingImage[]>([]);
   const [bannerImageUrl, setBannerImageUrl] = useState<string | null>(null);
   const [isSavingBanner, setIsSavingBanner] = useState(false);
+  const [payoutEnabled, setPayoutEnabled] = useState<boolean>(true);
+  const [isConnectingStripe, setIsConnectingStripe] = useState(false);
+  const [termsAgreed, setTermsAgreed] = useState<boolean>(true);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -75,11 +80,19 @@ const ArtistDashboard = () => {
         // Fetch artist account / store name / banner
         const { data: accountData } = await supabase
           .from("artist_accounts")
-          .select("store_name, banner_image_url")
+          .select("store_name, banner_image_url, payout_enabled, stripe_connect_id")
           .eq("user_id", user.id)
           .single();
         setStoreName(accountData?.store_name || null);
         setBannerImageUrl(accountData?.banner_image_url || null);
+        setPayoutEnabled(accountData?.payout_enabled === true && !!accountData?.stripe_connect_id);
+
+        const { data: profileData } = await supabase
+          .from("profiles")
+          .select("terms_agreed_at")
+          .eq("id", user.id)
+          .single();
+        setTermsAgreed(!!profileData?.terms_agreed_at);
 
         // Fetch listings
         const { data: listings } = await supabase
@@ -148,6 +161,27 @@ const ArtistDashboard = () => {
     fetchDashboardData();
   }, [user]);
 
+  const handleConnectStripe = async () => {
+    if (!user) return;
+    setIsConnectingStripe(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("artist-onboarding", {
+        body: {
+          storeName: storeName || profile?.full_name || "My Shop",
+          email: user.email,
+          url: window.location.origin,
+        },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      if (data?.url) window.location.href = data.url;
+    } catch (err: any) {
+      toast({ title: "Failed to connect Stripe", description: err.message, variant: "destructive" });
+    } finally {
+      setIsConnectingStripe(false);
+    }
+  };
+
   const handleSetBanner = async (imageUrl: string | null) => {
     if (!user) return;
     setIsSavingBanner(true);
@@ -214,6 +248,51 @@ const ArtistDashboard = () => {
               </div>
             )}
           </div>
+
+          {/* Terms agreement banner */}
+          {!termsAgreed && (
+            <div className="bg-red-50 border border-red-300 rounded-lg p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <AlertCircle size={20} className="text-red-500 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-red-800">You must agree to the Artist Agreement before opening your shop</p>
+                  <p className="text-sm text-red-700 mt-0.5">Review and accept the platform's seller standards to activate your account.</p>
+                </div>
+              </div>
+              <Link
+                to="/artist/agreement"
+                className="bg-red-500 hover:bg-red-600 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors shrink-0 text-center"
+              >
+                Review & Agree
+              </Link>
+            </div>
+          )}
+
+          {/* Stripe Connect Banner */}
+          {!payoutEnabled && (
+            <div className="bg-amber-50 border border-amber-300 rounded-lg p-5 mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <CreditCard size={20} className="text-amber-600 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-amber-800">Connect your payment account</p>
+                  <p className="text-sm text-amber-700 mt-0.5">
+                    You need to connect a Stripe account before you can receive payouts from sales. This takes about 2 minutes.
+                  </p>
+                </div>
+              </div>
+              <Button
+                size="sm"
+                className="bg-amber-500 hover:bg-amber-600 text-white shrink-0"
+                onClick={handleConnectStripe}
+                disabled={isConnectingStripe || !termsAgreed}
+                title={!termsAgreed ? "You must agree to the Artist Agreement first" : undefined}
+              >
+                {isConnectingStripe
+                  ? <><Loader2 size={14} className="animate-spin mr-1.5" /> Connecting…</>
+                  : "Connect Stripe"}
+              </Button>
+            </div>
+          )}
 
           {/* Stats Row */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
@@ -291,6 +370,43 @@ const ArtistDashboard = () => {
                         </Button>
                       </div>
                     )}
+                  </div>
+                )}
+
+                {/* Terms agreement nudge */}
+                {!termsAgreed && (
+                  <div className="flex items-center justify-between p-3 bg-red-50 rounded-lg border border-red-300 mt-3">
+                    <div className="flex items-center gap-3">
+                      <AlertCircle size={18} className="text-red-500 shrink-0" />
+                      <div>
+                        <p className="text-sm font-medium text-gray-800">Agree to the Artist Agreement</p>
+                        <p className="text-xs text-gray-500">Required before your shop can go live</p>
+                      </div>
+                    </div>
+                    <Button variant="outline" size="sm" asChild>
+                      <Link to="/artist/agreement">Review</Link>
+                    </Button>
+                  </div>
+                )}
+
+                {/* Stripe connect nudge */}
+                {!payoutEnabled && (
+                  <div className="flex items-center justify-between p-3 bg-amber-50 rounded-lg border border-amber-300 mt-3">
+                    <div className="flex items-center gap-3">
+                      <CreditCard size={18} className="text-amber-500 shrink-0" />
+                      <div>
+                        <p className="text-sm font-medium text-gray-800">Connect your payment account</p>
+                        <p className="text-xs text-gray-500">Required to receive payouts from sales</p>
+                      </div>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleConnectStripe}
+                      disabled={isConnectingStripe}
+                    >
+                      {isConnectingStripe ? <Loader2 size={14} className="animate-spin" /> : "Connect"}
+                    </Button>
                   </div>
                 )}
 

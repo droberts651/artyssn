@@ -59,7 +59,6 @@ const Footer = () => {
             <h4 className="text-lg font-semibold mb-4 text-craft-navy">For Artists</h4>
             <ul className="space-y-2">
               <li><Link to="/artist/sell" className="text-gray-600 hover:text-craft-slateblue transition-colors">Sell on Artyssn</Link></li>
-              <li><Link to="/artist/resources" className="text-gray-600 hover:text-craft-slateblue transition-colors">Artist Resources</Link></li>
               <li><Link to="/artist/success-stories" className="text-gray-600 hover:text-craft-slateblue transition-colors">Success Stories</Link></li>
               <li><Link to="/artist/login" className="text-gray-600 hover:text-craft-slateblue transition-colors">Artist Login</Link></li>
             </ul>

@@ -1,8 +1,13 @@
 
+import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { useAuthStore } from "@/lib/auth";
 
 const ArtistSellPage = () => {
+  const { profile } = useAuthStore();
+  const isLoggedInCustomer = profile?.role === "customer";
+
   return (
     <>
       <Navbar />
@@ -50,12 +55,24 @@ const ArtistSellPage = () => {
 
               <section className="text-center">
                 <h2 className="text-2xl font-semibold text-craft-navy mb-4">Ready to share your craft with the world?</h2>
-                <a 
-                  href="/artist/login" 
-                  className="inline-block bg-craft-slateblue hover:bg-craft-slateblue/90 text-white px-6 py-3 rounded-md font-medium transition-colors"
-                >
-                  Get Started Today
-                </a>
+                {isLoggedInCustomer ? (
+                  <div className="space-y-3">
+                    <p className="text-gray-500 text-sm">You're signed in as a customer. Switch your account to start selling.</p>
+                    <Link
+                      to="/artist/agreement"
+                      className="inline-block bg-craft-slateblue hover:bg-craft-slateblue/90 text-white px-6 py-3 rounded-md font-medium transition-colors"
+                    >
+                      Become an Artist
+                    </Link>
+                  </div>
+                ) : (
+                  <a
+                    href="/artist/login"
+                    className="inline-block bg-craft-slateblue hover:bg-craft-slateblue/90 text-white px-6 py-3 rounded-md font-medium transition-colors"
+                  >
+                    Get Started Today
+                  </a>
+                )}
               </section>
             </div>
           </div>

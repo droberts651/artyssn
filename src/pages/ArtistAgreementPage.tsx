@@ -1,0 +1,371 @@
+import { useState, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
+import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/lib/supabaseClient";
+import { useAuthStore } from "@/lib/auth";
+import { toast } from "@/hooks/use-toast";
+import { AlertCircle, CheckCircle, XCircle, Loader2 } from "lucide-react";
+
+const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <section>
+    <h2 className="text-2xl font-semibold text-[#4A90A4] mb-4">{title}</h2>
+    {children}
+  </section>
+);
+
+const BulletList = ({ items }: { items: string[] }) => (
+  <ul className="list-disc pl-5 space-y-1.5 text-gray-600 text-sm">
+    {items.map((item) => <li key={item}>{item}</li>)}
+  </ul>
+);
+
+const ArtistAgreementPage = () => {
+  const { user, fetchProfile } = useAuthStore();
+  const navigate = useNavigate();
+  const [agreedAt, setAgreedAt] = useState<string | null>(null);
+  const [isCustomer, setIsCustomer] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    supabase
+      .from("profiles")
+      .select("terms_agreed_at, role")
+      .eq("id", user.id)
+      .single()
+      .then(({ data }) => {
+        if (data?.terms_agreed_at) setAgreedAt(data.terms_agreed_at);
+        if (data?.role === "customer") setIsCustomer(true);
+      });
+  }, [user]);
+
+  const handleAgree = async () => {
+    if (!user) return;
+    setIsSubmitting(true);
+    try {
+      const now = new Date().toISOString();
+      const updates: Record<string, unknown> = { terms_agreed_at: now };
+      if (isCustomer) updates.role = "artist";
+      const { error } = await supabase
+        .from("profiles")
+        .update(updates)
+        .eq("id", user.id);
+      if (error) throw error;
+      setAgreedAt(now);
+      if (isCustomer) await fetchProfile();
+      toast({ title: "Agreement recorded", description: "You can now set up your shop." });
+      navigate("/artist/dashboard");
+    } catch (err: any) {
+      toast({ title: "Failed to record agreement", description: err.message, variant: "destructive" });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <>
+      <Navbar />
+      <div className="min-h-screen bg-neutral-200 py-12">
+        <div className="container-custom">
+          <div className="bg-white rounded-xl shadow-sm p-8 md:p-12 max-w-3xl mx-auto">
+            <h1 className="text-3xl md:text-4xl font-bold text-[#4A90A4] mb-2">Artist Agreement & Seller Standards</h1>
+            <div className="flex items-center gap-3 mb-8">
+              <p className="text-gray-500 text-sm">Last updated May 15, 2026</p>
+              {agreedAt && (
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                  <CheckCircle size={12} /> Agreed {new Date(agreedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                </span>
+              )}
+            </div>
+
+            <div className="prose max-w-none text-gray-600 space-y-8">
+
+              <Section title="Overview">
+                <p className="text-sm leading-relaxed">
+                  This agreement applies to everyone who sells on Artyssn. By creating a shop you agree to these standards. They exist to protect buyers, protect honest artists, and maintain the quality and integrity that makes Artyssn worth shopping on.
+                </p>
+                <p className="text-sm leading-relaxed mt-3">
+                  Artyssn is a platform for genuine handmade work. We take that seriously, and we expect artists to as well.
+                </p>
+              </Section>
+
+              <Separator />
+
+              <Section title="Eligibility">
+                <BulletList items={[
+                  "You must be 18 or older to sell on Artyssn",
+                  "You must have a valid payment account to receive payouts",
+                  "By creating a shop, you confirm that all information you provide is accurate and current",
+                  "You are responsible for complying with all laws applicable to your business in your jurisdiction, including business licensing, tax obligations outside the platform, and any regulations specific to your product category",
+                ]} />
+              </Section>
+
+              <Separator />
+
+              <Section title="The Handmade Standard">
+                <p className="text-sm leading-relaxed mb-3">
+                  Artyssn is a handmade marketplace. Every item listed must be made by the artist who lists it. This is the foundation of what we are.
+                </p>
+                <BulletList items={[
+                  "Items must be physically made by you — designed, crafted, and produced by your hands",
+                  "If you work with a production partner or assistant, this must be disclosed in your shop and in the relevant listings",
+                  "Reselling commercially manufactured or mass-produced goods as handmade is not permitted and is grounds for immediate removal",
+                  "Digital downloads and printable goods are permitted provided they are your original creative work",
+                  "Craft supplies you have sourced (not made) are permitted as a secondary category only — your shop should be primarily original work",
+                ]} />
+              </Section>
+
+              <Separator />
+
+              <Section title="What You Can and Cannot Sell">
+                <p className="text-sm text-gray-500 mb-4">Artyssn supports a broad range of handmade categories. The following are not permitted on the platform.</p>
+
+                <div className="rounded-xl border border-gray-100 overflow-hidden mb-4">
+                  <div className="bg-red-50 border-b border-red-100 px-4 py-2.5 flex items-center gap-2">
+                    <XCircle size={15} className="text-red-500" />
+                    <p className="text-sm font-semibold text-red-700">Prohibited items & content</p>
+                  </div>
+                  <div className="p-4 space-y-1.5">
+                    {[
+                      "Adult, explicit, or sexually suggestive content",
+                      "Drug paraphernalia of any kind",
+                      "Items making medical or health claims — nothing may be described as treating, curing, or preventing any condition",
+                      "Counterfeit goods or items that infringe on trademarks, copyrights, or intellectual property",
+                      "Hazardous materials, chemicals, or substances",
+                      "Tobacco, nicotine, vaping, or alcohol products",
+                      "Products derived from protected or endangered species (CITES-listed animals or plants)",
+                      "Items designed primarily to cause harm, including weapons — note: handmade knives, woodworking tools, and similar craft items are permitted when listed accurately for their intended use",
+                      "Recalled items or products with known safety hazards",
+                      "Any item whose sale is prohibited under applicable federal, state, or local law",
+                    ].map((item) => (
+                      <div key={item} className="flex gap-2 text-sm text-gray-600">
+                        <span className="text-red-400 mt-0.5 shrink-0">—</span>
+                        <span>{item}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 text-sm text-amber-800">
+                  <strong>If you are unsure whether an item is permitted,</strong> contact <a href="mailto:support@artyssn.com" className="underline">support@artyssn.com</a> before listing it. Listing a prohibited item after being informed it is not permitted is grounds for immediate account suspension.
+                </div>
+              </Section>
+
+              <Separator />
+
+              <Section title="Accurate Listings">
+                <p className="text-sm leading-relaxed mb-3">
+                  Buyers on Artyssn are purchasing items they cannot physically inspect before buying. Accurate listings are not optional — they are the basis of the transaction.
+                </p>
+                <BulletList items={[
+                  "Photos must show the actual item being sold, not a similar item or a stock photo",
+                  "Descriptions must accurately reflect the item's materials, dimensions, color, condition, and any relevant characteristics",
+                  "If items are made to order, this must be clearly stated — buyers should never receive something different from what was shown",
+                  "Processing and shipping times stated in your shop must be realistic and honored",
+                  "You may not use another artist's photos or descriptions, even with modification",
+                  "AI-generated or heavily edited images that misrepresent the actual item are not permitted",
+                ]} />
+              </Section>
+
+              <Separator />
+
+              <Section title="Seller Conduct">
+                <BulletList items={[
+                  "Respond to customer messages within 72 hours — buyers should never be left without a response for more than 3 days",
+                  "Ship orders within your stated processing time; if no processing time is specified, ship within 5 business days of payment",
+                  "Honor your shop's return and cancellation policies as stated",
+                  "Do not ask customers to leave only positive reviews, offer incentives for reviews, or request review changes",
+                  "Maintain professional and respectful communication with all customers — disputes are part of any business, and how you handle them matters",
+                  "Do not attempt to move transactions off the Artyssn platform to avoid fees — all sales to customers discovered through Artyssn must be completed through the platform",
+                ]} />
+              </Section>
+
+              <Separator />
+
+              <Section title="Performance Standards">
+                <p className="text-sm leading-relaxed mb-3">
+                  Artyssn monitors shop performance to protect buyers and maintain platform quality. Accounts that consistently underperform are reviewed and may be suspended.
+                </p>
+                <div className="grid sm:grid-cols-3 gap-3 mb-4">
+                  {[
+                    { label: "Minimum rating", value: "3.5 stars", note: "Below this triggers an account review" },
+                    { label: "Response time", value: "72 hours", note: "Repeated late responses flagged" },
+                    { label: "Dispute rate", value: "Under 5%", note: "Of total orders in any 90-day period" },
+                  ].map(({ label, value, note }) => (
+                    <div key={label} className="bg-neutral-50 rounded-lg p-3 text-center">
+                      <p className="text-xs text-gray-400 uppercase tracking-wider mb-1">{label}</p>
+                      <p className="text-lg font-bold text-[#4A90A4]">{value}</p>
+                      <p className="text-xs text-gray-500 mt-1">{note}</p>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-sm text-gray-500">
+                  Falling below these thresholds does not result in automatic suspension — it triggers a review. We reach out before taking action wherever possible.
+                </p>
+              </Section>
+
+              <Separator />
+
+              <Section title="Fees & Payouts">
+                <p className="text-sm leading-relaxed mb-4">
+                  Artyssn charges a <strong>15% platform fee on the item price</strong> of each sale. This fee is deducted before your payout is calculated.
+                </p>
+
+                <div className="bg-[#EEF5F8] rounded-xl p-5 text-sm space-y-2 mb-4">
+                  {[
+                    { label: "Item price", value: "$40.00" },
+                    { label: "Platform fee (15%)", value: "− $6.00" },
+                    { label: "Shipping label (actual cost)", value: "− $7.50" },
+                  ].map(({ label, value }) => (
+                    <div key={label} className="flex justify-between text-gray-600">
+                      <span>{label}</span><span>{value}</span>
+                    </div>
+                  ))}
+                  <div className="flex justify-between font-semibold text-gray-800 border-t border-[#C8DFE8] pt-2 mt-1">
+                    <span>Your payout</span><span className="text-emerald-600">$26.50</span>
+                  </div>
+                  <p className="text-xs text-gray-400 pt-1">Example only — actual amounts vary by sale price and shipping destination.</p>
+                </div>
+
+                <div className="bg-white border border-gray-200 rounded-lg px-4 py-3 space-y-2 text-sm text-gray-600 mb-3">
+                  <div className="flex items-start gap-2">
+                    <CheckCircle size={15} className="text-emerald-500 mt-0.5 shrink-0" />
+                    <p><strong>No fee on shipping.</strong> Artyssn does not charge a platform fee on shipping costs. Some marketplaces do this to prevent sellers from inflating shipping to avoid fees. Because Artyssn's shipping is handled entirely through our integrated carrier network (EasyPost), rates are set in real time by the carrier and reflect actual costs — there is no mechanism to inflate them, and no reason to charge a fee on them. Your shipping cost is always the exact amount charged by the carrier, nothing more.</p>
+                  </div>
+                </div>
+
+                <BulletList items={[
+                  "Payouts are processed on a rolling basis after orders are marked delivered or completed",
+                  "Payouts may be held during an open dispute until the dispute is resolved",
+                  "Artyssn reserves the right to withhold payouts on accounts under review for policy violations",
+                ]} />
+              </Section>
+
+              <Separator />
+
+              <Section title="Returns & Disputes">
+                <p className="text-sm leading-relaxed mb-3">
+                  Artyssn handles return logistics automatically. Customers can request a prepaid return label directly from their order page within 14 days of delivery — you will be notified when a return is initiated.
+                </p>
+                <BulletList items={[
+                  "You are expected to cooperate with the returns process and accept returned items in good faith",
+                  "When a returned item arrives, you are encouraged (not required) to submit a condition report through your Orders tab — this protects you if the return reason is disputed",
+                  "If you believe a return is fraudulent or the returned item is not in the condition described, you may file a dispute through the condition report; our admin team will review",
+                  "Repeated or patterns of disputed returns may be flagged for review",
+                ]} />
+                <p className="text-sm mt-3">
+                  Full details: <Link to="/returns-policy" className="text-[#4A90A4] underline">Returns & Exchanges Policy</Link>
+                </p>
+              </Section>
+
+              <Separator />
+
+              <Section title="Account Actions">
+                <p className="text-sm leading-relaxed mb-4">
+                  When a violation occurs, Artyssn's response depends on severity and history.
+                </p>
+                <div className="space-y-3">
+                  {[
+                    {
+                      level: "Warning",
+                      color: "bg-amber-50 border-amber-200 text-amber-800",
+                      dot: "bg-amber-400",
+                      desc: "First or minor violations — inaccurate listing, slow response time, late shipment. A warning is issued with guidance on correcting the issue.",
+                    },
+                    {
+                      level: "Listing removal or temporary suspension",
+                      color: "bg-orange-50 border-orange-200 text-orange-800",
+                      dot: "bg-orange-400",
+                      desc: "Repeated minor violations, a major violation (misrepresented item, review manipulation, off-platform transaction), or performance consistently below standards.",
+                    },
+                    {
+                      level: "Permanent ban",
+                      color: "bg-red-50 border-red-200 text-red-800",
+                      dot: "bg-red-400",
+                      desc: "Listing prohibited items, fraud, harassment, or any action that causes direct harm to buyers or the platform. No warning required. Outstanding payouts may be withheld pending investigation.",
+                    },
+                  ].map(({ level, color, dot, desc }) => (
+                    <div key={level} className={`border rounded-lg px-4 py-3 text-sm ${color}`}>
+                      <div className="flex items-center gap-2 mb-1">
+                        <div className={`w-2 h-2 rounded-full ${dot}`} />
+                        <p className="font-semibold">{level}</p>
+                      </div>
+                      <p className="text-xs leading-relaxed opacity-80">{desc}</p>
+                    </div>
+                  ))}
+                </div>
+              </Section>
+
+              <Separator />
+
+              <Section title="Appeals">
+                <p className="text-sm leading-relaxed">
+                  If your shop or a listing has been suspended or removed, you may appeal within <strong>14 days</strong> by emailing <a href="mailto:support@artyssn.com" className="text-[#4A90A4] underline">support@artyssn.com</a> with your order or account ID and the reason for your appeal. We aim to respond to all appeals within 5 business days.
+                </p>
+              </Section>
+
+              <Separator />
+
+              <Section title="Artyssn's Right to Moderate">
+                <div className="bg-gray-50 border border-gray-200 rounded-lg px-4 py-4 text-sm text-gray-700 leading-relaxed">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle size={15} className="text-gray-400 mt-0.5 shrink-0" />
+                    <p>
+                      Artyssn reserves the right to remove any listing, suspend, or permanently close any shop that conflicts with the platform's values, community standards, or the experience we are committed to providing buyers — even if no specific written rule is explicitly violated. We do not exercise this lightly, but we will exercise it when the integrity of the platform requires it.
+                    </p>
+                  </div>
+                </div>
+              </Section>
+
+              <Separator />
+
+              <Section title="Changes to This Agreement">
+                <p className="text-sm leading-relaxed">
+                  Artyssn may update these standards as the platform evolves. When material changes are made, artists will be notified by email at least 14 days before the changes take effect. Continuing to sell on the platform after that date constitutes acceptance of the updated agreement.
+                </p>
+              </Section>
+
+              <Separator />
+
+              <section className="bg-[#EEF5F8] rounded-xl p-6">
+                <h2 className="text-xl font-semibold text-[#4A90A4] mb-2">Questions about these standards?</h2>
+                <p className="text-gray-600 mb-4 text-sm">
+                  If something here is unclear or you want to check whether a specific item or practice is permitted, reach out before listing — not after.
+                </p>
+                <a
+                  href="mailto:support@artyssn.com"
+                  className="inline-block bg-[#4A90A4] hover:bg-[#62A8BC] text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors"
+                >
+                  Contact Support
+                </a>
+              </section>
+
+            </div>
+          </div>
+        </div>
+      </div>
+      {!agreedAt && user && (
+        <div className="sticky bottom-0 bg-white border-t border-gray-200 shadow-lg z-10">
+          <div className="container-custom max-w-3xl py-4 flex flex-col sm:flex-row items-center justify-end gap-4">
+            <p className="text-sm text-gray-500">By clicking the button you confirm you have read and agree to these standards.</p>
+            <Button
+              onClick={handleAgree}
+              disabled={isSubmitting}
+              className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white shrink-0 w-full sm:w-auto"
+            >
+              {isSubmitting
+                ? <><Loader2 size={15} className="animate-spin mr-2" /> Submitting…</>
+                : isCustomer ? "I Agree — Become an Artist" : "I Agree — Create My Shop"}
+            </Button>
+          </div>
+        </div>
+      )}
+      <Footer />
+    </>
+  );
+};
+
+export default ArtistAgreementPage;

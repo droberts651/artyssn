@@ -48,6 +48,7 @@ import SoldItemsPage from "./pages/SoldItemsPage";
 import MessagesPage from "./pages/MessagesPage";
 import ArtistMessagesPage from "./pages/ArtistMessagesPage";
 import ArtistFeedbackPage from "./pages/ArtistFeedbackPage";
+import ArtistAgreementPage from "./pages/ArtistAgreementPage";
 
 
 // Components
@@ -94,11 +95,24 @@ const App = () => {
             <Route path="/shipping-policy" element={<ShippingPolicyPage />} />
             <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
             <Route path="/artist/sell" element={<ArtistSellPage />} />
-            <Route path="/artist/resources" element={<ArtistResourcesPage />} />
-            <Route path="/artist/resources/:topic" element={<ArtistResourceGuidePage />} />
+            <Route path="/artist/resources" element={
+              <ProtectedRoute allowedRoles={["artist", "admin"]}>
+                <ArtistResourcesPage />
+              </ProtectedRoute>
+            } />
+            <Route path="/artist/resources/:topic" element={
+              <ProtectedRoute allowedRoles={["artist", "admin"]}>
+                <ArtistResourceGuidePage />
+              </ProtectedRoute>
+            } />
             <Route path="/artist/success-stories" element={<ArtistSuccessStoriesPage />} />
             <Route path="/contact-us" element={<ContactUsPage />} />
             <Route path="/returns-policy" element={<ReturnsExchangesPage />} />
+            <Route path="/artist/agreement" element={
+              <ProtectedRoute allowedRoles={["artist", "admin", "customer"]}>
+                <ArtistAgreementPage />
+              </ProtectedRoute>
+            } />
             <Route path="/product/:productId" element={<ProductDetailsPage />} />
             
             {/* Protected customer routes */}

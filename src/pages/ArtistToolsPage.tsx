@@ -1,4 +1,5 @@
 ﻿import React, { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import Navbar from "@/components/Navbar";
@@ -18,6 +19,7 @@ import {
   Sparkles,
   Leaf,
   RotateCcw,
+  ScrollText,
 } from "lucide-react";
 
 // Pricing Calculator
@@ -572,6 +574,23 @@ const ArtistToolsPage = () => {
               </p>
             </div>
           </div>
+
+          {/* Seller Agreement card */}
+          <Link
+            to="/artist/agreement"
+            className="flex items-center justify-between bg-white rounded-lg shadow-sm p-5 mb-3 hover:bg-gray-50 transition-colors group"
+          >
+            <div className="flex items-center gap-4">
+              <div className="w-10 h-10 rounded-lg bg-[#D1E8E2] flex items-center justify-center flex-shrink-0">
+                <ScrollText size={20} className="text-[#4A90A4]" />
+              </div>
+              <div>
+                <p className="font-semibold text-gray-800">Artist Agreement & Seller Standards</p>
+                <p className="text-sm text-gray-500">Platform rules, prohibited items, fees, and account policies</p>
+              </div>
+            </div>
+            <ExternalLink size={16} className="text-gray-300 group-hover:text-[#4A90A4] transition-colors flex-shrink-0 ml-4" />
+          </Link>
 
           {/* Accordion sections */}
           <div className="space-y-3">
