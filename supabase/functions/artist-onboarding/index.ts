@@ -76,12 +76,12 @@ serve(async (req) => {
       stripeAccountId = account.id;
       
       // Store the artist account info
-      await supabaseAdmin.from("artist_accounts").insert({
+      await supabaseAdmin.from("artist_accounts").upsert({
         user_id: user.id,
         stripe_connect_id: stripeAccountId,
         store_name: storeName,
         payout_enabled: false,
-      });
+      }, { onConflict: "user_id" });
     }
     
     // Create an account link for the user to onboard with Stripe
