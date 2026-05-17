@@ -79,7 +79,7 @@ const FeaturedArtists = () => {
   return (
     <section className="py-16 bg-craft-sage">
       <div className="container-custom">
-        <h2 className="section-title text-center !text-[#2E7D7A] [filter:drop-shadow(0px_2px_8px_rgba(91,138,136,0.5))] [-webkit-text-stroke:0.5px_rgba(255,255,255,0.2)]">Meet Our Featured Artisans</h2>
+        <h2 className="section-title text-center !text-[#2E7D7A] [filter:drop-shadow(0px_2px_8px_rgba(91,138,136,0.5))] [-webkit-text-stroke:0.5px_rgba(255,255,255,0.2)]">Meet Some of Our Artisans</h2>
         <p className="text-center text-gray-300 max-w-2xl mx-auto mb-12">
           Get to know the talented people behind our handcrafted items and support local creativity.
         </p>
