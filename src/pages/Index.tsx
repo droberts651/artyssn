@@ -3,7 +3,7 @@ import Navbar from "@/components/Navbar";
 import Hero from "@/components/Hero";
 import FeaturedArtists from "@/components/FeaturedArtists";
 import RecentItems from "@/components/RecentItems";
-import Newsletter from "@/components/Newsletter";
+// import Newsletter from "@/components/Newsletter";
 import Footer from "@/components/Footer";
 
 const Index = () => {
@@ -14,7 +14,7 @@ const Index = () => {
         <Hero />
         <RecentItems />
         <FeaturedArtists />
-        <Newsletter />
+        {/* <Newsletter /> */}
       </main>
       <Footer />
     </div>
