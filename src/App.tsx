@@ -27,7 +27,7 @@ import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
 import ArtistSellPage from "./pages/ArtistSellPage";
 import ArtistResourcesPage from "./pages/ArtistResourcesPage";
 import ArtistResourceGuidePage from "./pages/ArtistResourceGuidePage";
-import ArtistSuccessStoriesPage from "./pages/ArtistSuccessStoriesPage";
+// import ArtistSuccessStoriesPage from "./pages/ArtistSuccessStoriesPage";
 import ArtistProfilePage from "./pages/ArtistProfilePage";
 import ContactUsPage from "./pages/ContactUsPage";
 import ReturnsExchangesPage from "./pages/ReturnsExchangesPage";
@@ -107,7 +107,7 @@ const App = () => {
                 <ArtistResourceGuidePage />
               </ProtectedRoute>
             } />
-            <Route path="/artist/success-stories" element={<ArtistSuccessStoriesPage />} />
+            {/* <Route path="/artist/success-stories" element={<ArtistSuccessStoriesPage />} /> */}
             <Route path="/contact-us" element={<ContactUsPage />} />
             <Route path="/returns-policy" element={<ReturnsExchangesPage />} />
             <Route path="/artist/agreement" element={
