@@ -99,7 +99,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => {
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
-            <Button type="submit" className="bg-craft-navy hover:bg-craft-navy/90">
+            <Button type="submit" className="bg-craft-navy hover:bg-craft-navy/90 text-white">
               Search
             </Button>
           </form>
@@ -127,50 +127,20 @@ const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => {
         <div className="bg-gray-50 p-4">
           <h3 className="text-sm font-medium text-gray-500 mb-2">Popular categories</h3>
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-sm"
-              onClick={() => {
-                navigate("/categories/jewelry");
-                onClose();
-              }}
-            >
-              Jewelry
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-sm"
-              onClick={() => {
-                navigate("/categories/pottery");
-                onClose();
-              }}
-            >
-              Pottery
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-sm"
-              onClick={() => {
-                navigate("/categories/textiles");
-                onClose();
-              }}
-            >
-              Textiles
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-sm"
-              onClick={() => {
-                navigate("/categories/woodworking");
-                onClose();
-              }}
-            >
-              Woodworking
-            </Button>
+            {["Paint", "Stone", "Fiber", "Clay", "Metal", "Wood", "Paper", "Glass"].map((cat) => (
+              <Button
+                key={cat}
+                variant="outline"
+                size="sm"
+                className="text-sm"
+                onClick={() => {
+                  navigate(`/categories/${cat.toLowerCase()}`);
+                  onClose();
+                }}
+              >
+                {cat}
+              </Button>
+            ))}
           </div>
         </div>
       </div>
