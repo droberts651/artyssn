@@ -127,18 +127,27 @@ const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => {
         <div className="bg-gray-50 p-4">
           <h3 className="text-sm font-medium text-gray-500 mb-2">Popular categories</h3>
           <div className="flex flex-wrap gap-2">
-            {["Paint", "Stone", "Fiber", "Clay", "Metal", "Wood", "Paper", "Glass"].map((cat) => (
+            {[
+              { label: "Ceramics", slug: "ceramics" },
+              { label: "Painting", slug: "painting" },
+              { label: "Textiles", slug: "textiles" },
+              { label: "Jewelry", slug: "jewelry" },
+              { label: "Woodworking", slug: "woodworking" },
+              { label: "Glass Art", slug: "glass" },
+              { label: "Paper & Books", slug: "paper" },
+              { label: "Leather Goods", slug: "leather" },
+            ].map(({ label, slug }) => (
               <Button
-                key={cat}
+                key={slug}
                 variant="outline"
                 size="sm"
                 className="text-sm"
                 onClick={() => {
-                  navigate(`/categories/${cat.toLowerCase()}`);
+                  navigate(`/categories/${slug}`);
                   onClose();
                 }}
               >
-                {cat}
+                {label}
               </Button>
             ))}
           </div>

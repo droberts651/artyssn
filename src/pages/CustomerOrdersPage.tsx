@@ -4,6 +4,7 @@ import { useAuthStore } from "@/lib/auth";
 import { supabase } from "@/lib/supabaseClient";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import FeedbackForm from "@/components/FeedbackForm";
 import { toast } from "@/hooks/use-toast";
 import {
   Package,
@@ -19,6 +20,7 @@ import {
   Download,
   X,
   ImagePlus,
+  Star,
 } from "lucide-react";
 
 type ReturnRequest = {
@@ -111,6 +113,8 @@ const CustomerOrdersPage = () => {
   const [returnReason, setReturnReason] = useState(RETURN_REASONS[0].label);
   const [returnPhotoFile, setReturnPhotoFile] = useState<File | null>(null);
   const [isSubmittingReturn, setIsSubmittingReturn] = useState(false);
+  const [reviewItem, setReviewItem] = useState<{ productId: string; productName: string } | null>(null);
+  const [reviewedItemIds, setReviewedItemIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (!user) return;
@@ -135,7 +139,7 @@ const CustomerOrdersPage = () => {
 
       const orderIds = ordersData.map((o) => o.id);
 
-      const [itemsResult, returnsResult] = await Promise.all([
+      const [itemsResult, returnsResult, reviewsResult] = await Promise.all([
         supabase
           .from("order_items")
           .select("id, order_id, product_id, quantity, item_price, item_title, item_image_url")
@@ -144,7 +148,13 @@ const CustomerOrdersPage = () => {
           .from("return_requests")
           .select("order_id, status, return_label_url, return_tracking_number, label_cost_cents, refund_amount_cents")
           .in("order_id", orderIds),
+        supabase
+          .from("product_reviews")
+          .select("item_id")
+          .eq("user_id", user.id),
       ]);
+
+      setReviewedItemIds(new Set((reviewsResult.data || []).map((r: any) => r.item_id)));
 
       if (itemsResult.error) throw itemsResult.error;
 
@@ -359,6 +369,20 @@ const CustomerOrdersPage = () => {
                                 <p className="text-xs text-gray-500">
                                   {formatCents(item.item_price)} each · Qty: {item.quantity}
                                 </p>
+                                {["completed", "delivered"].includes(order.status) && (
+                                  reviewedItemIds.has(item.product_id) ? (
+                                    <span className="inline-flex items-center gap-1 text-xs text-emerald-600 mt-1">
+                                      <Star className="h-3 w-3 fill-emerald-500 text-emerald-500" /> Reviewed
+                                    </span>
+                                  ) : (
+                                    <button
+                                      onClick={() => setReviewItem({ productId: item.product_id, productName: item.item_title ?? "Item" })}
+                                      className="inline-flex items-center gap-1 text-xs text-[#4A90A4] hover:text-[#62A8BC] mt-1"
+                                    >
+                                      <Star className="h-3 w-3" /> Leave a Review
+                                    </button>
+                                  )
+                                )}
                               </div>
                               <p className="text-sm font-semibold text-gray-800 shrink-0">
                                 {formatCents(item.item_price * item.quantity)}
@@ -609,6 +633,21 @@ const CustomerOrdersPage = () => {
           )}
         </div>
       </div>
+      {reviewItem && user && (
+        <FeedbackForm
+          productId={reviewItem.productId}
+          productName={reviewItem.productName}
+          artistName=""
+          userId={user.id}
+          reviewerName={user.user_metadata?.full_name || user.email || "Verified Buyer"}
+          open={!!reviewItem}
+          onOpenChange={(open) => { if (!open) setReviewItem(null); }}
+          onFeedbackSubmitted={() => {
+            setReviewedItemIds((prev) => new Set([...prev, reviewItem.productId]));
+            setReviewItem(null);
+          }}
+        />
+      )}
       <Footer />
     </>
   );

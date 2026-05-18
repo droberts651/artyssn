@@ -7,9 +7,25 @@ const corsHeaders = {
 };
 
 const CATEGORIES = [
-  "Ceramics", "Textile Art", "Woodworking", "Jewelry",
-  "Paper Crafts", "Glass Art", "Metalwork", "Leather Goods",
-  "Candles & Soaps", "Other",
+  "Ceramics & Pottery",
+  "Woodworking",
+  "Textiles & Fiber Arts",
+  "Leatherworking",
+  "Jewelry & Metalsmithing",
+  "Blacksmithing & Ironwork",
+  "Glasswork",
+  "Paper Goods & Book Arts",
+  "Painting & Illustration",
+  "Printmaking",
+  "Sculpture & Carving",
+  "Soap, Candle & Fragrance Making",
+  "Fashion & Apparel",
+  "Home Décor",
+  "Musical Instrument Making",
+  "Toy & Doll Making",
+  "Natural Crafts",
+  "Stationery & Calligraphy",
+  "Mixed Media & Contemporary Craft",
 ];
 
 serve(async (req) => {
@@ -96,7 +112,7 @@ Respond with ONLY a valid JSON object. No markdown, no code block, no explanatio
 
     // Ensure category is valid
     if (!CATEGORIES.includes(parsed.category)) {
-      parsed.category = "Other";
+      parsed.category = "Mixed Media & Contemporary Craft";
     }
 
     return new Response(JSON.stringify(parsed), {

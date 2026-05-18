@@ -6,7 +6,7 @@ import { removeBackground } from "@imgly/background-removal";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Loader2, RotateCcw, Scissors, Palette, Move } from "lucide-react";
+import { Loader2, RotateCcw, Scissors, Palette, Move, ImagePlus } from "lucide-react";
 
 type ImageItem = {
   id: string;
@@ -95,6 +95,8 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
   const [workingPreview,  setWorkingPreview]  = useState("");
   const [hasTransparency, setHasTransparency] = useState(false);
   const [bgFill,       setBgFill]         = useState<string | null>(null);
+  const [bgImageUrl,   setBgImageUrl]     = useState<string | null>(null);
+  const bgImgEl = useRef<HTMLImageElement | null>(null);
   const [customColor,  setCustomColor]    = useState("#ffffff");
   const [offsetX,      setOffsetX]        = useState(0);
   const [offsetY,      setOffsetY]        = useState(0);
@@ -110,6 +112,7 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
       setWorkingPreview(image.preview);
       setHasTransparency(false);
       setBgFill(null);
+      if (bgImageUrl) { URL.revokeObjectURL(bgImageUrl); setBgImageUrl(null); bgImgEl.current = null; }
       setBgError("");
       setOffsetX(0);
       setOffsetY(0);
@@ -132,6 +135,7 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
     setCrop(undefined);
     setCompletedCrop(undefined);
     setBgFill(null);
+    if (bgImageUrl) { URL.revokeObjectURL(bgImageUrl); setBgImageUrl(null); bgImgEl.current = null; }
     setOffsetX(0);
     setOffsetY(0);
     setRepositionMode(false);
@@ -226,6 +230,13 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
       ctx.filter = "none";
       ctx.fillStyle = bgFill;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
+    } else if (hasTransparency && bgImageUrl && bgImgEl.current) {
+      ctx.filter = "none";
+      const bi = bgImgEl.current;
+      const scale = Math.max(canvas.width / bi.naturalWidth, canvas.height / bi.naturalHeight);
+      const bw = bi.naturalWidth * scale;
+      const bh = bi.naturalHeight * scale;
+      ctx.drawImage(bi, (canvas.width - bw) / 2, (canvas.height - bh) / 2, bw, bh);
     }
 
     // Draw image with colour adjustments, offset, and rotation
@@ -249,7 +260,7 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
-    const keepTransparent = hasTransparency && !bgFill;
+    const keepTransparent = hasTransparency && !bgFill && !bgImageUrl;
     const format  = keepTransparent ? "image/png" : "image/jpeg";
     const quality = keepTransparent ? 1 : 0.92;
     const ext     = keepTransparent ? "png" : "jpg";
@@ -282,10 +293,24 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
     setRotation(DEFAULT_ROTATION);
     setHasTransparency(false);
     setBgFill(null);
+    if (bgImageUrl) { URL.revokeObjectURL(bgImageUrl); setBgImageUrl(null); bgImgEl.current = null; }
     setOffsetX(0);
     setOffsetY(0);
     setRepositionMode(false);
     onClose();
+  };
+
+  const handleBgImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (bgImageUrl) URL.revokeObjectURL(bgImageUrl);
+    const url = URL.createObjectURL(file);
+    setBgImageUrl(url);
+    setBgFill(null);
+    const img = new window.Image();
+    img.onload = () => { bgImgEl.current = img; };
+    img.src = url;
+    e.target.value = "";
   };
 
   if (!image) return null;
@@ -301,28 +326,163 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
     (completedCrop && completedCrop.width > 0);
 
   const previewBg = hasTransparency
-    ? bgFill
+    ? bgImageUrl
+      ? { backgroundImage: `url(${bgImageUrl})`, backgroundSize: "cover", backgroundPosition: "center" }
+      : bgFill
       ? { backgroundColor: bgFill }
       : CHECKERBOARD
     : {};
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
-      <DialogContent className="max-w-xl flex flex-col max-h-[96dvh]">
+      <DialogContent className="max-w-[62rem] flex flex-col max-h-[96dvh]">
         <DialogHeader>
           <DialogTitle>Edit Photo</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-3 overflow-y-auto flex-1 min-h-0 pr-1">
-          {/* Preview */}
-          <div className="flex justify-center bg-neutral-200 rounded-lg p-2 overflow-hidden">
-            <div
-              className="relative overflow-hidden"
-              style={previewBg}
-              onMouseMove={repositionMode ? handleDragMove : undefined}
-              onMouseUp={repositionMode ? handleDragEnd : undefined}
-              onMouseLeave={repositionMode ? handleDragEnd : undefined}
-            >
+        <div className="flex gap-4 overflow-hidden flex-1 min-h-0">
+          {/* LEFT: Controls */}
+          <div className="w-56 flex-shrink-0 flex flex-col gap-3 overflow-y-auto pr-1">
+            {/* Background removal + reposition */}
+            <div className="space-y-3">
+              <div className="flex flex-col gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={bgRemoving}
+                  onClick={handleRemoveBackground}
+                  className="flex items-center gap-1.5 text-[#4A90A4] border-[#4A90A4] hover:bg-[#D1E8E2] w-full justify-center"
+                >
+                  {bgRemoving
+                    ? <><Loader2 size={13} className="animate-spin" /> {bgProgress}</>
+                    : <><Scissors size={13} /> Remove Background</>
+                  }
+                </Button>
+
+                {bgError && (
+                  <p className="text-xs text-red-500">{bgError}</p>
+                )}
+
+                {hasTransparency && (
+                  <Button
+                    type="button"
+                    variant={repositionMode ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setRepositionMode(!repositionMode)}
+                    className={`w-full justify-center ${repositionMode
+                      ? "flex items-center gap-1.5 bg-[#4A90A4] text-white hover:bg-[#62A8BC]"
+                      : "flex items-center gap-1.5 text-[#4A90A4] border-[#4A90A4] hover:bg-[#D1E8E2]"
+                    }`}
+                  >
+                    <Move size={13} /> {repositionMode ? "Done" : "Reposition"}
+                  </Button>
+                )}
+              </div>
+
+              {/* Fill swatches — only shown after background removal */}
+              {hasTransparency && (
+                <div className="space-y-1.5">
+                  <Label className="text-sm text-gray-600">Background Fill</Label>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      title="Transparent"
+                      onClick={() => {
+                        setBgFill(null);
+                        if (bgImageUrl) { URL.revokeObjectURL(bgImageUrl); setBgImageUrl(null); bgImgEl.current = null; }
+                      }}
+                      className={`w-8 h-8 rounded border-2 transition-all ${bgFill === null && !bgImageUrl ? "border-[#4A90A4] scale-110" : "border-gray-300"}`}
+                      style={CHECKERBOARD}
+                    />
+                    {FILL_PRESETS.map(({ color, label }) => (
+                      <button
+                        key={color}
+                        type="button"
+                        title={label}
+                        onClick={() => {
+                          setBgFill(color);
+                          if (bgImageUrl) { URL.revokeObjectURL(bgImageUrl); setBgImageUrl(null); bgImgEl.current = null; }
+                        }}
+                        className={`w-8 h-8 rounded border-2 transition-all ${bgFill === color && !bgImageUrl ? "border-[#4A90A4] scale-110" : "border-gray-300"}`}
+                        style={{ backgroundColor: color }}
+                      />
+                    ))}
+                    <label
+                      title="Custom color"
+                      className={`w-8 h-8 rounded border-2 border-dashed flex items-center justify-center cursor-pointer transition-all ${
+                        bgFill && !FILL_PRESETS.find(p => p.color === bgFill) && bgFill !== null && !bgImageUrl
+                          ? "border-[#4A90A4] scale-110"
+                          : "border-gray-300 hover:border-gray-400"
+                      }`}
+                      style={
+                        bgFill && !FILL_PRESETS.find(p => p.color === bgFill) && !bgImageUrl
+                          ? { backgroundColor: bgFill }
+                          : {}
+                      }
+                    >
+                      <Palette size={13} className="text-gray-400" />
+                      <input
+                        type="color"
+                        className="sr-only"
+                        value={customColor}
+                        onChange={(e) => {
+                          setCustomColor(e.target.value);
+                          setBgFill(e.target.value);
+                          if (bgImageUrl) { URL.revokeObjectURL(bgImageUrl); setBgImageUrl(null); bgImgEl.current = null; }
+                        }}
+                      />
+                    </label>
+                    <label
+                      title="Upload background image"
+                      className={`w-8 h-8 rounded border-2 border-dashed flex items-center justify-center cursor-pointer transition-all overflow-hidden ${
+                        bgImageUrl ? "border-[#4A90A4] scale-110" : "border-gray-300 hover:border-gray-400"
+                      }`}
+                      style={bgImageUrl ? { backgroundImage: `url(${bgImageUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : {}}
+                    >
+                      {!bgImageUrl && <ImagePlus size={13} className="text-gray-400" />}
+                      <input type="file" accept="image/*" className="sr-only" onChange={handleBgImageUpload} />
+                    </label>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Gradient sliders */}
+            <div className="space-y-2">
+              {SLIDERS.map(({ key, label, min, max, step, unit, gradient }) => (
+                <div key={key} className="space-y-1">
+                  <div className="flex justify-between items-center">
+                    <Label className="text-xs text-gray-600">{label}</Label>
+                    <span className="text-xs text-gray-400 tabular-nums">
+                      {key === "rotation" && values[key] > 0 ? "+" : ""}{values[key]}{unit}
+                    </span>
+                  </div>
+                  <GradientSlider
+                    value={values[key]} min={min} max={max} step={step}
+                    gradient={gradient} onChange={setters[key]}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <p className="text-xs text-gray-500 bg-gray-100 rounded-md px-2 py-1.5 border border-gray-200 leading-snug">
+              {repositionMode
+                ? "Drag the image to reposition the subject within the frame."
+                : "Drag to select a crop area, or leave blank to keep the full image."
+              }
+            </p>
+          </div>
+
+          {/* RIGHT: Image preview */}
+          <div
+            className="flex-1 flex items-center justify-center bg-neutral-200 rounded-lg p-2 overflow-hidden min-h-0"
+            style={previewBg}
+            onMouseMove={repositionMode ? handleDragMove : undefined}
+            onMouseUp={repositionMode ? handleDragEnd : undefined}
+            onMouseLeave={repositionMode ? handleDragEnd : undefined}
+          >
+            <div className="relative flex items-center justify-center w-full h-full">
               {repositionMode ? (
                 <img
                   ref={imgRef}
@@ -335,7 +495,7 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
                   onTouchMove={handleTouchMove}
                   onTouchEnd={handleDragEnd}
                   style={{
-                    maxHeight: "min(280px, 35vh)",
+                    maxHeight: "100%",
                     maxWidth: "100%",
                     objectFit: "contain",
                     filter: `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`,
@@ -350,7 +510,7 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
                   crop={crop}
                   onChange={(_, pct) => setCrop(pct)}
                   onComplete={(c) => setCompletedCrop(c)}
-                  style={{ maxHeight: "min(280px, 35vh)" }}
+                  style={{ maxHeight: "100%", maxWidth: "100%" }}
                 >
                   <img
                     ref={imgRef}
@@ -358,7 +518,7 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
                     alt="Edit"
                     onLoad={onImageLoad}
                     style={{
-                      maxHeight: "min(280px, 35vh)",
+                      maxHeight: "min(676px, 75vh)",
                       maxWidth: "100%",
                       objectFit: "contain",
                       filter: `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`,
@@ -376,119 +536,6 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
                 }} />
               )}
             </div>
-          </div>
-
-          {/* Background removal + reposition + fill row */}
-          <div className="space-y-3">
-            <div className="flex items-center gap-3 flex-wrap">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={bgRemoving}
-                onClick={handleRemoveBackground}
-                className="flex items-center gap-1.5 text-[#4A90A4] border-[#4A90A4] hover:bg-[#D1E8E2]"
-              >
-                {bgRemoving
-                  ? <><Loader2 size={13} className="animate-spin" /> {bgProgress}</>
-                  : <><Scissors size={13} /> Remove Background</>
-                }
-              </Button>
-
-              {bgError && (
-                <p className="text-xs text-red-500">{bgError}</p>
-              )}
-
-              {hasTransparency && (
-                <Button
-                  type="button"
-                  variant={repositionMode ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setRepositionMode(!repositionMode)}
-                  className={repositionMode
-                    ? "flex items-center gap-1.5 bg-[#4A90A4] text-white hover:bg-[#62A8BC]"
-                    : "flex items-center gap-1.5 text-[#4A90A4] border-[#4A90A4] hover:bg-[#D1E8E2]"
-                  }
-                >
-                  <Move size={13} /> {repositionMode ? "Done" : "Reposition"}
-                </Button>
-              )}
-            </div>
-
-            {/* Fill swatches — only shown after background removal */}
-            {hasTransparency && (
-              <div className="space-y-1.5">
-                <Label className="text-sm text-gray-600">Background Fill</Label>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    title="Transparent"
-                    onClick={() => setBgFill(null)}
-                    className={`w-8 h-8 rounded border-2 transition-all ${bgFill === null ? "border-[#4A90A4] scale-110" : "border-gray-300"}`}
-                    style={CHECKERBOARD}
-                  />
-                  {FILL_PRESETS.map(({ color, label }) => (
-                    <button
-                      key={color}
-                      type="button"
-                      title={label}
-                      onClick={() => setBgFill(color)}
-                      className={`w-8 h-8 rounded border-2 transition-all ${bgFill === color ? "border-[#4A90A4] scale-110" : "border-gray-300"}`}
-                      style={{ backgroundColor: color }}
-                    />
-                  ))}
-                  <label
-                    title="Custom colour"
-                    className={`w-8 h-8 rounded border-2 border-dashed flex items-center justify-center cursor-pointer transition-all ${
-                      bgFill && !FILL_PRESETS.find(p => p.color === bgFill) && bgFill !== null
-                        ? "border-[#4A90A4] scale-110"
-                        : "border-gray-300 hover:border-gray-400"
-                    }`}
-                    style={
-                      bgFill && !FILL_PRESETS.find(p => p.color === bgFill)
-                        ? { backgroundColor: bgFill }
-                        : {}
-                    }
-                  >
-                    <Palette size={13} className="text-gray-400" />
-                    <input
-                      type="color"
-                      className="sr-only"
-                      value={customColor}
-                      onChange={(e) => {
-                        setCustomColor(e.target.value);
-                        setBgFill(e.target.value);
-                      }}
-                    />
-                  </label>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <p className="text-xs text-gray-500 text-center bg-gray-100 rounded-md px-3 py-1 border border-gray-200">
-            {repositionMode
-              ? "Drag the image to reposition the subject within the frame."
-              : "Drag to select a crop area, or leave blank to keep the full image."
-            }
-          </p>
-
-          {/* Gradient sliders */}
-          <div className="space-y-2">
-            {SLIDERS.map(({ key, label, min, max, step, unit, gradient }) => (
-              <div key={key} className="space-y-1">
-                <div className="flex justify-between items-center">
-                  <Label className="text-xs text-gray-600">{label}</Label>
-                  <span className="text-xs text-gray-400 tabular-nums">
-                    {key === "rotation" && values[key] > 0 ? "+" : ""}{values[key]}{unit}
-                  </span>
-                </div>
-                <GradientSlider
-                  value={values[key]} min={min} max={max} step={step}
-                  gradient={gradient} onChange={setters[key]}
-                />
-              </div>
-            ))}
           </div>
         </div>
 

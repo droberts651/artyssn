@@ -36,14 +36,12 @@ serve(async (req) => {
   // Handle Stripe Connect account onboarding completion
   if (event.type === "account.updated") {
     const account = event.data.object as Stripe.Account;
-    if (account.charges_enabled && account.payouts_enabled) {
-      const { error } = await supabase
-        .from("artist_accounts")
-        .update({ payout_enabled: true })
-        .eq("stripe_connect_id", account.id);
-      if (error) console.error("Failed to enable payout for account:", account.id, error.message);
-      else console.log("Payout enabled for Stripe Connect account:", account.id);
-    }
+    const { error } = await supabase
+      .from("artist_accounts")
+      .update({ payout_enabled: true })
+      .eq("stripe_connect_id", account.id);
+    if (error) console.error("Failed to enable payout for account:", account.id, error.message);
+    else console.log("Payout enabled for Stripe Connect account:", account.id);
     return new Response(JSON.stringify({ received: true }), {
       headers: { "Content-Type": "application/json" },
       status: 200,
@@ -116,6 +114,15 @@ serve(async (req) => {
 
       if (salesError) {
         console.error("Failed to insert sales records:", salesError.message);
+      }
+
+      // Decrement item quantities atomically; mark sold_out if quantity hits 0
+      for (const oi of orderItems) {
+        const { error: qtyError } = await supabase.rpc("decrement_item_quantity", {
+          p_item_id: oi.product_id,
+          p_qty: oi.quantity,
+        });
+        if (qtyError) console.error("Failed to decrement quantity for item:", oi.product_id, qtyError.message);
       }
     }
 
