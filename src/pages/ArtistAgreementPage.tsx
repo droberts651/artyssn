@@ -73,7 +73,7 @@ const ArtistAgreementPage = () => {
           <div className="bg-white rounded-xl shadow-sm p-8 md:p-12 max-w-3xl mx-auto">
             <h1 className="text-3xl md:text-4xl font-bold text-[#4A90A4] mb-2">Artist Agreement & Seller Standards</h1>
             <div className="flex items-center gap-3 mb-8">
-              <p className="text-gray-500 text-sm">Last updated May 15, 2026</p>
+              <p className="text-gray-500 text-sm">Last updated May 19, 2026</p>
               {agreedAt && (
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
                   <CheckCircle size={12} /> Agreed {new Date(agreedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
@@ -211,12 +211,13 @@ const ArtistAgreementPage = () => {
 
               <Section title="Fees & Payouts">
                 <p className="text-sm leading-relaxed mb-4">
-                  Artyssn charges a <strong>15% platform fee on the item price</strong> of each sale. This fee is deducted before your payout is calculated.
+                  Artyssn charges a <strong>15% platform fee on the item price</strong> of each sale. In addition, Stripe charges a payment processing fee of <strong>2.9% + 30¢</strong> on the total transaction amount (items + shipping). Both are deducted before your payout is calculated.
                 </p>
 
                 <div className="bg-[#EEF5F8] rounded-xl p-5 text-sm space-y-2 mb-4">
                   {[
                     { label: "Item price", value: "$40.00" },
+                    { label: "Stripe processing fee (2.9% + 30¢)", value: "− $1.46" },
                     { label: "Platform fee (15%)", value: "− $6.00" },
                     { label: "Shipping label (actual cost)", value: "− $7.50" },
                   ].map(({ label, value }) => (
@@ -225,7 +226,7 @@ const ArtistAgreementPage = () => {
                     </div>
                   ))}
                   <div className="flex justify-between font-semibold text-gray-800 border-t border-[#C8DFE8] pt-2 mt-1">
-                    <span>Your payout</span><span className="text-emerald-600">$26.50</span>
+                    <span>Your payout</span><span className="text-emerald-600">$25.04</span>
                   </div>
                   <p className="text-xs text-gray-400 pt-1">Example only — actual amounts vary by sale price and shipping destination.</p>
                 </div>
@@ -237,10 +238,16 @@ const ArtistAgreementPage = () => {
                   </div>
                 </div>
 
+                <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 text-sm text-amber-800 mb-3">
+                  <p className="font-semibold mb-1">7-day payout hold</p>
+                  <p className="text-xs leading-relaxed">Payouts are held for <strong>7 days</strong> after an order is marked delivered or completed. This hold exists for buyer protection — it gives buyers a short window to flag a problem before funds are released. You will see the exact release date on every order in your Orders tab. Once the hold clears, the payout status changes to "Payout ready."</p>
+                </div>
+
                 <BulletList items={[
-                  "Payouts are processed on a rolling basis after orders are marked delivered or completed",
-                  "Payouts may be held during an open dispute until the dispute is resolved",
+                  "Payouts are released 7 days after delivery or completion confirmation",
+                  "Payouts may be held beyond 7 days during an open dispute until the dispute is resolved",
                   "Artyssn reserves the right to withhold payouts on accounts under review for policy violations",
+                  "Use the Pricing Calculator in Artist Tools to see a full fee breakdown for any sale price before you list",
                 ]} />
               </Section>
 

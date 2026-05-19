@@ -29,6 +29,7 @@ const PricingCalculator = () => {
   const [hourlyRate, setHourlyRate] = useState("");
   const [overhead, setOverhead] = useState("");
   const [margin, setMargin] = useState("30");
+  const [includeRefundReserve, setIncludeRefundReserve] = useState(false);
 
   const materials = parseFloat(materialCost) || 0;
   const labor = (parseFloat(timeHours) || 0) * (parseFloat(hourlyRate) || 0);
@@ -39,6 +40,13 @@ const PricingCalculator = () => {
   const platformFee = baseCost * 0.15;
   const suggestedPrice = baseCost / (1 - marginPct / 100);
   const yourProfit = suggestedPrice - baseCost - platformFee;
+
+  // Breakdown of what happens to the sale price
+  const stripeFee      = suggestedPrice > 0 ? suggestedPrice * 0.029 + 0.30 : 0;
+  const platformFee15  = suggestedPrice * 0.15;
+  const refundReserve  = suggestedPrice * 0.03;
+  const payoutAfterFees = suggestedPrice - stripeFee - platformFee15 - (includeRefundReserve ? refundReserve : 0);
+  const effectiveRate  = suggestedPrice > 0 ? (payoutAfterFees / suggestedPrice) * 100 : 0;
 
   return (
     <div className="space-y-6">
@@ -176,6 +184,56 @@ const PricingCalculator = () => {
           </p>
         </div>
       </div>
+
+      {suggestedPrice > 0 && (
+        <div className="bg-gray-50 rounded-xl p-5 space-y-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <p className="text-sm font-medium text-gray-700">Platform Fee Breakdown</p>
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={includeRefundReserve}
+                onChange={(e) => setIncludeRefundReserve(e.target.checked)}
+                className="w-3.5 h-3.5 accent-[#4A90A4]"
+              />
+              <span className="text-xs text-gray-500">Include refund reserve (3%)</span>
+            </label>
+          </div>
+
+          <div className="space-y-1.5 text-sm">
+            <div className="flex justify-between">
+              <span className="text-gray-500">Sale price</span>
+              <span className="text-gray-700">${suggestedPrice.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Stripe fee (2.9%+30¢)</span>
+              <span className="text-red-500">−${stripeFee.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Platform fee (15%)</span>
+              <span className="text-red-500">−${platformFee15.toFixed(2)}</span>
+            </div>
+            {includeRefundReserve && (
+              <div className="flex justify-between">
+                <span className="text-gray-500">Refund reserve (3%)</span>
+                <span className="text-orange-500">−${refundReserve.toFixed(2)}</span>
+              </div>
+            )}
+            <div className="flex justify-between font-semibold border-t border-gray-200 pt-2">
+              <span className="text-gray-700">Your payout</span>
+              <span className="text-[#4A90A4]">${payoutAfterFees.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between text-gray-500">
+              <span>Your effective rate</span>
+              <span>{effectiveRate.toFixed(1)}%</span>
+            </div>
+          </div>
+
+          <p className="text-xs text-gray-400 pt-1 border-t border-gray-100">
+            Payouts are held for 7 days after delivery confirmation for buyer protection.
+          </p>
+        </div>
+      )}
     </div>
   );
 };

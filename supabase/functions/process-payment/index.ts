@@ -104,6 +104,8 @@ serve(async (req) => {
     });
 
     // Create order record
+    const payoutEligibleAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
     const { data: order, error: orderError } = await supabaseAdmin
       .from("orders")
       .insert({
@@ -114,6 +116,8 @@ serve(async (req) => {
         status: "pending",
         stripe_payment_intent_id: paymentIntent.id,
         notes: notes || null,
+        payout_eligible_at: payoutEligibleAt,
+        payout_status: "holding",
       })
       .select()
       .single();
@@ -132,6 +136,8 @@ serve(async (req) => {
       artist_payout: artistPayout,
       status: "pending",
       stripe_payment_intent_id: paymentIntent.id,
+      payout_eligible_at: payoutEligibleAt,
+      payout_status: "holding",
     });
 
     // Create order items

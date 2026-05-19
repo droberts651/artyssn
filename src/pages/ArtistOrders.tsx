@@ -62,6 +62,8 @@ type Order = {
   notes: string | null;
   created_at: string;
   updated_at: string;
+  payout_eligible_at: string | null;
+  payout_status: string | null;
   order_items: OrderItem[];
   return_request: ReturnRequest | null;
 };
@@ -385,6 +387,28 @@ const ArtistOrders = () => {
                               <AlertCircle size={11} /> Carrier claim
                             </span>
                           )}
+                          {order.payout_eligible_at && order.status !== "cancelled" && (() => {
+                            if (order.payout_status === "paid") {
+                              return (
+                                <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+                                  <CheckCircle size={11} /> Paid out
+                                </span>
+                              );
+                            }
+                            const isReady = new Date(order.payout_eligible_at) <= new Date();
+                            if (isReady) {
+                              return (
+                                <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full bg-green-50 text-green-700 border border-green-200">
+                                  <CheckCircle size={11} /> Payout ready
+                                </span>
+                              );
+                            }
+                            return (
+                              <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                                <Clock size={11} /> Payout eligible {formatDate(order.payout_eligible_at)} — held for buyer protection
+                              </span>
+                            );
+                          })()}
                           <span className="text-sm text-gray-400 font-mono">#{order.id.slice(0, 8).toUpperCase()}</span>
                           <span className="text-sm text-gray-400">{formatDate(order.created_at)}</span>
                         </div>
