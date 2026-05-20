@@ -1,7 +1,11 @@
 import { Facebook, Instagram, Twitter } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useAuthStore } from "@/lib/auth";
 
 const Footer = () => {
+  const { profile } = useAuthStore();
+  const isArtist = profile?.role === "artist" || profile?.role === "admin";
+
   return (
     <footer className="bg-neutral-200">
       <div className="container-custom py-12">
@@ -60,7 +64,11 @@ const Footer = () => {
             <ul className="space-y-2">
               <li><Link to="/artist/sell" className="text-gray-600 hover:text-craft-slateblue transition-colors">Sell on Artyssn</Link></li>
               {/* <li><Link to="/artist/success-stories" className="text-gray-600 hover:text-craft-slateblue transition-colors">Success Stories</Link></li> */}
-              <li><Link to="/artist/login" className="text-gray-600 hover:text-craft-slateblue transition-colors">Artist Login</Link></li>
+              {isArtist ? (
+                <li><Link to="/artist/agreement" className="text-gray-600 hover:text-craft-slateblue transition-colors">Artist Agreement</Link></li>
+              ) : (
+                <li><Link to="/artist/login" className="text-gray-600 hover:text-craft-slateblue transition-colors">Artist Login</Link></li>
+              )}
             </ul>
           </div>
         </div>

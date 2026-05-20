@@ -228,7 +228,12 @@ const ArtistOrders = () => {
     if (!confirm("Mark this order as completed?")) return;
     setIsUpdating(true);
     try {
-      const { error } = await supabase.from("orders").update({ status: "completed", updated_at: new Date().toISOString() }).eq("id", orderId);
+      const payoutEligibleAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const { error } = await supabase.from("orders").update({
+        status: "completed",
+        updated_at: new Date().toISOString(),
+        payout_eligible_at: payoutEligibleAt,
+      }).eq("id", orderId);
       if (error) throw error;
       toast({ title: "Order marked as completed!" });
       fetchOrders();

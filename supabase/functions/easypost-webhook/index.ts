@@ -38,11 +38,15 @@ serve(async (req) => {
       { auth: { persistSession: false } }
     );
 
+    const deliveredAt = new Date().toISOString();
+    const payoutEligibleAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
     const { error } = await supabase
       .from("orders")
       .update({
         status: "delivered",
-        delivered_at: new Date().toISOString(),
+        delivered_at: deliveredAt,
+        payout_eligible_at: payoutEligibleAt,
       })
       .eq("tracking_number", trackingNumber);
 
