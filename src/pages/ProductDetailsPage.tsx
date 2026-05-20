@@ -229,7 +229,7 @@ const ProductDetailsPage = () => {
       .select("id")
       .in("id", orderIds)
       .eq("user_id", user.id)
-      .neq("status", "cancelled")
+      .in("status", ["completed", "delivered"])
       .limit(1);
 
     setCanReview(!!ordersData && ordersData.length > 0);

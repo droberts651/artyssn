@@ -157,20 +157,6 @@ serve(async (req) => {
       await supabaseAdmin.from("order_items").insert(orderItems);
     }
 
-    // Decrement quantity for each purchased item
-    for (const cartItem of items) {
-      const dbItem = dbItems.find((p: any) => p.id === cartItem.id);
-      if (!dbItem) continue;
-      const newQuantity = dbItem.quantity - cartItem.quantity;
-      await supabaseAdmin
-        .from("items")
-        .update({
-          quantity: newQuantity,
-          ...(newQuantity === 0 ? { status: "sold_out" } : {}),
-        })
-        .eq("id", cartItem.id);
-    }
-
     // Return client secret to frontend
     return new Response(
       JSON.stringify({

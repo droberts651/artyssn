@@ -361,16 +361,12 @@ const CheckoutPage = () => {
                             : `$${(shippingCents / 100).toFixed(2)}`}
                         </span>
                       </div>
-                      <div className="flex justify-between text-sm">
-                        <span>Tax:</span>
-                        <span>${(calculateTotal() * 0.07).toFixed(2)}</span>
-                      </div>
                       <div className="flex justify-between font-semibold text-craft-navy pt-2 text-lg">
                         <span>Total:</span>
                         <span>
                           {shippingCents !== null
-                            ? `$${(calculateTotal() + shippingCents / 100 + calculateTotal() * 0.07).toFixed(2)}`
-                            : `$${(calculateTotal() + calculateTotal() * 0.07).toFixed(2)}+`}
+                            ? `$${(calculateTotal() + shippingCents / 100).toFixed(2)}`
+                            : `$${calculateTotal().toFixed(2)}+`}
                         </span>
                       </div>
                     </div>
