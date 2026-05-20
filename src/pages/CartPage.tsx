@@ -11,7 +11,7 @@ const CartPage = () => {
   const navigate = useNavigate();
   const { items, removeItem, updateQuantity, clearCart, calculateTotal } = useCartStore();
 
-  const handleRemoveItem = (id: number) => {
+  const handleRemoveItem = (id: string) => {
     removeItem(id);
     toast({
       title: "Item removed",
@@ -19,7 +19,7 @@ const CartPage = () => {
     });
   };
 
-  const handleUpdateQuantity = (id: number, newQuantity: number) => {
+  const handleUpdateQuantity = (id: string, newQuantity: number) => {
     if (newQuantity < 1) return;
     updateQuantity(id, newQuantity);
   };

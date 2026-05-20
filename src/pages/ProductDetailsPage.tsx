@@ -129,7 +129,7 @@ const ProductDetailsPage = () => {
           return;
         }
 
-        setProduct(data);
+        setProduct(data as unknown as Product);
 
         // Fetch images from item_images table
         const { data: imageData } = await supabase
@@ -387,6 +387,24 @@ const ProductDetailsPage = () => {
               </div>
 
               <h1 className="text-3xl font-bold text-gray-900 mb-2">{product.title}</h1>
+              {reviews.length > 0 && (
+                <a href="#reviews" className="inline-flex items-center gap-1.5 mb-3 group">
+                  <div className="flex gap-0.5">
+                    {[1,2,3,4,5].map((i) => {
+                      const avg = reviews.reduce((s, r) => s + r.rating, 0) / reviews.length;
+                      return (
+                        <Star
+                          key={i}
+                          className={`h-4 w-4 ${i <= Math.round(avg) ? "fill-yellow-400 text-yellow-400" : "text-gray-300"}`}
+                        />
+                      );
+                    })}
+                  </div>
+                  <span className="text-sm text-gray-500 group-hover:underline">
+                    {(reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)} ({reviews.length} {reviews.length === 1 ? "review" : "reviews"})
+                  </span>
+                </a>
+              )}
               <p className="text-2xl font-semibold text-[#4A90A4] mb-2">
                 ${product.price.toFixed(2)}
               </p>

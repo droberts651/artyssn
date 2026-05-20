@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 export type CartItem = {
-  id: number;
+  id: string;
   name: string;
   price: number;
   quantity: number;
@@ -13,8 +13,8 @@ export type CartItem = {
 type CartStore = {
   items: CartItem[];
   addItem: (item: CartItem) => void;
-  removeItem: (id: number) => void;
-  updateQuantity: (id: number, quantity: number) => void;
+  removeItem: (id: string) => void;
+  updateQuantity: (id: string, quantity: number) => void;
   clearCart: () => void;
   itemCount: () => number;
   calculateTotal: () => number;
@@ -45,11 +45,11 @@ export const useCartStore = create<CartStore>()(
         }
       }),
       
-      removeItem: (id: number) => set((state) => ({
+      removeItem: (id: string) => set((state) => ({
         items: state.items.filter((item) => item.id !== id),
       })),
-      
-      updateQuantity: (id: number, quantity: number) => set((state) => ({
+
+      updateQuantity: (id: string, quantity: number) => set((state) => ({
         items: state.items.map((item) =>
           item.id === id ? { ...item, quantity } : item
         ),
