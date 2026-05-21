@@ -1,12 +1,13 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import {
   DollarSign, TrendingUp, ShoppingBag, Package,
-  Loader2, ArrowLeft, BarChart2,
+  ArrowLeft, BarChart2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -190,7 +191,7 @@ const ArtistFinancials = () => {
 
           {isLoading ? (
             <div className="flex justify-center py-24">
-              <Loader2 size={36} className="animate-spin text-[#4A90A4]" />
+              <LoadingSpinner />
             </div>
           ) : (
             <>

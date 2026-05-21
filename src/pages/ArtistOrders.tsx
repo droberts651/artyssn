@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -345,7 +346,7 @@ const ArtistOrders = () => {
 
           {isLoading ? (
             <div className="flex justify-center items-center py-24">
-              <Loader2 size={36} className="animate-spin text-[#4A90A4]" />
+              <LoadingSpinner />
             </div>
           ) : filteredOrders.length === 0 ? (
             <div className="bg-white rounded-lg shadow-sm p-12 text-center">

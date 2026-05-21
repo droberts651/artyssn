@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { ExternalLink, Loader2 } from "lucide-react";
+import { ExternalLink } from "lucide-react";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
@@ -87,7 +88,7 @@ const FeaturedArtists = () => {
 
         {isLoading ? (
           <div className="flex justify-center items-center py-24">
-            <Loader2 size={36} className="animate-spin text-[#2E7D7A]" />
+            <LoadingSpinner />
           </div>
         ) : artists.length === 0 ? (
           <div className="text-center py-24 text-gray-500">

@@ -3,7 +3,8 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Plus, Package, Search, Loader2, Star, ChevronUp, ChevronDown } from "lucide-react";
+import { Plus, Package, Search, Star, ChevronUp, ChevronDown } from "lucide-react";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import { Input } from "@/components/ui/input";
 import CreateItemForm from "@/components/CreateItemForm";
 import EditItemForm from "@/components/EditItemForm";
@@ -262,7 +263,7 @@ const ArtistListings = () => {
 
           {isLoading ? (
             <div className="flex justify-center items-center py-24">
-              <Loader2 size={36} className="animate-spin text-[#4A90A4]" />
+              <LoadingSpinner />
             </div>
           ) : (
             <>

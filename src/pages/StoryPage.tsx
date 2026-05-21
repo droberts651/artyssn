@@ -4,7 +4,8 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabaseClient";
-import { Loader2, ArrowLeft, ShoppingCart } from "lucide-react";
+import { ArrowLeft, ShoppingCart } from "lucide-react";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import { useCartStore } from "@/store/cartStore";
 import { toast } from "@/hooks/use-toast";
 
@@ -261,7 +262,7 @@ const StoryPage = () => {
       <>
         <Navbar />
         <div className="min-h-screen flex items-center justify-center">
-          <Loader2 size={36} className="animate-spin text-[#4A90A4]" />
+          <LoadingSpinner />
         </div>
         <Footer />
       </>

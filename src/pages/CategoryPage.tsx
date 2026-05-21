@@ -4,9 +4,10 @@ import {
   Palette, Scissors, Gem, Flame, Home, Leaf, BookOpen,
   Sparkles, Hammer, Layers, Star, Shirt, PenLine, Mountain,
   TreePine, Briefcase, Coffee, Aperture, ArrowLeft, ShoppingCart,
-  Loader2, Package,
+  Package,
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { useCartStore } from "@/store/cartStore";
@@ -299,7 +300,7 @@ const CategoryPage = () => {
       <div className="min-h-screen flex flex-col">
         <Navbar />
         <div className="flex-grow flex items-center justify-center bg-neutral-200">
-          <Loader2 className="h-10 w-10 animate-spin text-[#4A90A4]" />
+          <LoadingSpinner />
         </div>
         <Footer />
       </div>

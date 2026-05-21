@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import Navbar from "@/components/Navbar";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -168,7 +169,7 @@ const MessagesPage = () => {
               </div>
               <div className="flex-1 overflow-y-auto">
                 {isLoadingConvs ? (
-                  <div className="flex justify-center py-8"><Loader2 size={24} className="animate-spin text-[#4A90A4]" /></div>
+                  <div className="flex justify-center py-8"><LoadingSpinner size="sm" /></div>
                 ) : conversations.length === 0 ? (
                   <div className="p-6 text-center text-gray-400 text-sm">
                     <MessageCircle size={32} className="mx-auto mb-2 text-gray-300" />
@@ -211,7 +212,7 @@ const MessagesPage = () => {
 
                 <div className="flex-1 overflow-y-auto p-4 space-y-3">
                   {isLoadingMsgs ? (
-                    <div className="flex justify-center py-8"><Loader2 size={24} className="animate-spin text-[#4A90A4]" /></div>
+                    <div className="flex justify-center py-8"><LoadingSpinner size="sm" /></div>
                   ) : messages.length === 0 ? (
                     <p className="text-center text-gray-400 text-sm py-8">No messages yet. Say hello!</p>
                   ) : messages.map((msg) => {

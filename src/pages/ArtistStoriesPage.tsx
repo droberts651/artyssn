@@ -1,5 +1,6 @@
 ﻿import { useState, useEffect } from "react";
 import Navbar from "@/components/Navbar";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -493,7 +494,7 @@ const ArtistStoriesPage = () => {
           {/* Stories List */}
           {isLoading ? (
             <div className="flex justify-center items-center py-24">
-              <Loader2 size={36} className="animate-spin text-[#4A90A4]" />
+              <LoadingSpinner />
             </div>
           ) : filteredStories.length === 0 ? (
             <div className="bg-white rounded-lg shadow-sm p-12 text-center">

@@ -6,11 +6,12 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { toast } from "@/hooks/use-toast";
 import {
-  LayoutDashboard, ShoppingBag, Users, Star, Loader2,
+  LayoutDashboard, ShoppingBag, Users, Star,
   TrendingUp, Package, Trash2, ExternalLink, ChevronDown,
   Flag, Lightbulb, ThumbsUp, ArrowRight, ArrowUp, ArrowDown, ChevronsUpDown, RotateCcw, AlertCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import LoadingSpinner from "@/components/LoadingSpinner";
 
 // ── Types ──────────────────────────────────────────────
 type Order = {
@@ -360,7 +361,7 @@ const AdminDashboard = () => {
       <>
         <Navbar />
         <div className="min-h-screen bg-neutral-200 flex items-center justify-center">
-          <Loader2 className="h-10 w-10 animate-spin text-[#4A90A4]" />
+          <LoadingSpinner />
         </div>
         <Footer />
       </>

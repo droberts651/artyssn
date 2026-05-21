@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { MapPin, ShoppingCart, Loader2, ArrowLeft, MessageCircle, Star } from "lucide-react";
+import { MapPin, ShoppingCart, ArrowLeft, MessageCircle, Star } from "lucide-react";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -145,7 +146,7 @@ const ArtistShopPage = () => {
       <div className="min-h-screen flex flex-col">
         <Navbar />
         <div className="flex-grow flex items-center justify-center">
-          <Loader2 size={40} className="animate-spin text-[#2E7D7A]" />
+          <LoadingSpinner />
         </div>
         <Footer />
       </div>

@@ -1,6 +1,7 @@
 ﻿import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { ExternalLink, Search, Loader2 } from "lucide-react";
+import { ExternalLink, Search } from "lucide-react";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -143,7 +144,7 @@ const ArtistsPage = () => {
           <div className="container-custom">
             {isLoading ? (
               <div className="flex justify-center items-center py-24">
-                <Loader2 size={36} className="animate-spin text-[#4A90A4]" />
+                <LoadingSpinner />
               </div>
             ) : filteredArtists.length === 0 ? (
               <div className="text-center py-12">

@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import { useAuthStore } from "@/lib/auth";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -187,7 +188,7 @@ const ArtistAnalytics = () => {
         <Navbar />
         <div className="min-h-screen bg-neutral-200 flex items-center justify-center">
           <div className="flex flex-col items-center">
-            <Loader2 className="h-10 w-10 animate-spin text-[#4A90A4]" />
+            <LoadingSpinner />
             <p className="mt-4 text-[#4A90A4]">Loading your dashboard...</p>
           </div>
         </div>

@@ -1,5 +1,6 @@
 ﻿
 import { useEffect } from "react";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
@@ -91,11 +92,7 @@ const AuthCallback = () => {
     handleAuthCallback();
   }, [navigate, fetchProfile]);
 
-  return (
-    <div className="flex items-center justify-center min-h-screen">
-      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#4A90A4]"></div>
-    </div>
-  );
+  return <LoadingSpinner fullScreen />;
 };
 
 export default AuthCallback;

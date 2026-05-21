@@ -2,10 +2,11 @@
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   Heart, ShoppingCart, Share2, ArrowLeft,
-  ChevronDown, ChevronUp, Loader2, ArrowRight, Star
+  ChevronDown, ChevronUp, ArrowRight, Star
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
 import { toast } from "@/hooks/use-toast";
 import { useCartStore } from "@/store/cartStore";
@@ -281,7 +282,7 @@ const ProductDetailsPage = () => {
       <>
         <Navbar />
         <div className="min-h-screen flex items-center justify-center">
-          <Loader2 size={36} className="animate-spin text-[#4A90A4]" />
+          <LoadingSpinner />
         </div>
         <Footer />
       </>

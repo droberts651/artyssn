@@ -2,6 +2,7 @@ import { supabase } from "./supabaseClient";
 import { User, Session, Provider } from "@supabase/supabase-js";
 import { create } from "zustand";
 import { toast } from "@/components/ui/use-toast";
+import { useCartStore } from "@/store/cartStore";
 
 type UserRole = "admin" | "artist" | "customer";
 
@@ -242,6 +243,11 @@ export const initAuth = () => {
 
       if (session?.user) {
         await useAuthStore.getState().fetchProfile();
+        if (event === "SIGNED_IN") {
+          useCartStore.getState().syncForUser(session.user.id);
+        }
+      } else if (event === "SIGNED_OUT") {
+        useCartStore.getState().syncForUser(null);
       }
     }
   );
@@ -256,6 +262,7 @@ export const initAuth = () => {
 
     if (session?.user) {
       await useAuthStore.getState().fetchProfile();
+      useCartStore.getState().syncForUser(session.user.id);
     }
   })();
 

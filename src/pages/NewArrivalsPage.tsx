@@ -1,5 +1,6 @@
 ﻿import { useState, useEffect } from "react";
-import { Heart, ShoppingCart, Search, Loader2 } from "lucide-react";
+import { Heart, ShoppingCart, Search } from "lucide-react";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -177,7 +178,7 @@ const NewArrivalsPage = () => {
           <div className="container-custom">
             {isLoading ? (
               <div className="flex justify-center items-center py-24">
-                <Loader2 size={36} className="animate-spin text-[#4A90A4]" />
+                <LoadingSpinner />
               </div>
             ) : filteredItems.length === 0 ? (
               <div className="text-center py-12">

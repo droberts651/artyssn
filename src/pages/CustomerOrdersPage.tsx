@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuthStore } from "@/lib/auth";
 import { supabase } from "@/lib/supabaseClient";
 import Navbar from "@/components/Navbar";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
 import FeedbackForm from "@/components/FeedbackForm";
 import { toast } from "@/hooks/use-toast";
@@ -255,7 +256,7 @@ const CustomerOrdersPage = () => {
       <>
         <Navbar />
         <div className="min-h-screen bg-neutral-200 flex items-center justify-center">
-          <Loader2 className="h-10 w-10 animate-spin text-[#4A90A4]" />
+          <LoadingSpinner />
         </div>
         <Footer />
       </>
