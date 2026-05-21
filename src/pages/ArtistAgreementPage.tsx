@@ -6,6 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
+import { formatDate } from "@/lib/dateUtils";
 import { toast } from "@/hooks/use-toast";
 import { AlertCircle, CheckCircle, XCircle, Loader2 } from "lucide-react";
 
@@ -76,7 +77,7 @@ const ArtistAgreementPage = () => {
               <p className="text-gray-500 text-sm">Last updated May 19, 2026</p>
               {agreedAt && (
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
-                  <CheckCircle size={12} /> Agreed {new Date(agreedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                  <CheckCircle size={12} /> Agreed {formatDate(agreedAt)}
                 </span>
               )}
             </div>

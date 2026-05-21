@@ -335,7 +335,7 @@ const CheckoutPage = () => {
                       {items.map((item) => (
                         <div key={item.id} className="py-3 flex items-center gap-3">
                           <div className="w-16 h-16 bg-gray-100 rounded overflow-hidden flex-shrink-0">
-                            <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                            <img src={item.image} alt={item.name} loading="lazy" className="w-full h-full object-cover" />
                           </div>
                           <div className="flex-1">
                             <h4 className="font-medium text-sm">{item.name}</h4>

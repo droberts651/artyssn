@@ -1,4 +1,5 @@
 import { Star, StarHalf, User } from "lucide-react";
+import { formatDate } from "@/lib/dateUtils";
 
 export interface FeedbackItem {
   id: string;
@@ -61,11 +62,7 @@ const ProductFeedback = ({ feedback, showTitle = true }: ProductFeedbackProps) =
                     {item.reviewer_name || "Verified Buyer"}
                   </span>
                   <p className="text-xs text-gray-400">
-                    {new Date(item.created_at).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
+                    {formatDate(item.created_at)}
                   </p>
                 </div>
               </div>

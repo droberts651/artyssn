@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useAuthStore } from "@/lib/auth";
 import { supabase } from "@/lib/supabaseClient";
+import { formatDate } from "@/lib/dateUtils";
 import Navbar from "@/components/Navbar";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
@@ -90,8 +91,6 @@ const formatAddress = (address: any): string => {
   }
 };
 
-const formatDate = (dateStr: string) =>
-  new Date(dateStr).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 

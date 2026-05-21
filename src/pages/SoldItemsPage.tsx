@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { supabase } from "@/lib/supabaseClient";
+import { formatShortMonthYear } from "@/lib/dateUtils";
 import { useCartStore } from "@/store/cartStore";
 import { toast } from "@/hooks/use-toast";
 
@@ -31,7 +32,7 @@ const relativeTime = (iso: string) => {
   if (days < 7) return `${days}d ago`;
   const wks = Math.floor(days / 7);
   if (wks < 5) return `${wks}w ago`;
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  return formatShortMonthYear(iso);
 };
 
 const SoldItemsPage = () => {
@@ -120,6 +121,7 @@ const SoldItemsPage = () => {
                             <img
                               src={item.item_image_url}
                               alt={item.item_title || "Sold item"}
+                              loading="lazy"
                               className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110 cursor-pointer"
                             />
                           </Link>

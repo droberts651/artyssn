@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from "react";
+﻿import { useState, useEffect, useCallback } from "react";
 import Navbar from "@/components/Navbar";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
@@ -9,7 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
-import StoryBlockEditor, { StoryBlock } from "@/components/StoryBlockEditor";
+import { formatLongDate } from "@/lib/dateUtils";
+import StoryBlockEditor, { StoryBlock, TextBlock, StepBlock, QuoteBlock } from "@/components/StoryBlockEditor";
 import StoryPreview from "@/components/StoryPreview";
 import {
   Plus,
@@ -86,7 +87,7 @@ const ArtistStoriesPage = () => {
   const [showPreview, setShowPreview] = useState(false);
 
 
-  const fetchStories = async () => {
+  const fetchStories = useCallback(async () => {
     if (!user) return;
     setIsLoading(true);
     try {
@@ -98,16 +99,16 @@ const ArtistStoriesPage = () => {
 
       if (error) throw error;
       setStories(data || []);
-    } catch (err: any) {
-      toast({ title: "Failed to load stories", description: err.message, variant: "destructive" });
+    } catch (err: unknown) {
+      toast({ title: "Failed to load stories", description: err instanceof Error ? err.message : "An error occurred", variant: "destructive" });
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [user]);
 
   useEffect(() => {
     fetchStories();
-  }, [user]);
+  }, [fetchStories]);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
@@ -223,8 +224,8 @@ const ArtistStoriesPage = () => {
 
       handleCancel();
       fetchStories();
-    } catch (err: any) {
-      toast({ title: "Failed to save story", description: err.message, variant: "destructive" });
+    } catch (err: unknown) {
+      toast({ title: "Failed to save story", description: err instanceof Error ? err.message : "An error occurred", variant: "destructive" });
     } finally {
       setIsSaving(false);
     }
@@ -561,7 +562,7 @@ const ArtistStoriesPage = () => {
                       <div className="px-5 pb-5">
                         {story.cover_image_url && (
                           <div className="w-full h-40 rounded-lg overflow-hidden mb-4 bg-gray-100">
-                            <img src={story.cover_image_url} alt="Cover" className="w-full h-full object-cover" />
+                            <img src={story.cover_image_url} alt="Cover" loading="lazy" className="w-full h-full object-cover" />
                           </div>
                         )}
 
@@ -580,11 +581,11 @@ const ArtistStoriesPage = () => {
                             <div className="bg-gray-50 rounded-lg p-3 space-y-1">
                               {story.blocks.map((block, i) => (
                                 <p key={i} className="text-xs text-gray-500">
-                                  {block.type === "text" && `Text — "${(block as any).content?.slice(0, 60)}..."`}
+                                  {block.type === "text" && `Text — "${(block as TextBlock).content?.slice(0, 60)}..."`}
                                   {block.type === "image" && "Image block"}
                                   {block.type === "video" && "Video block"}
-                                  {block.type === "step" && `Step — "${(block as any).title}"`}
-                                  {block.type === "quote" && `Pull quote — "${(block as any).content?.slice(0, 60)}..."`}
+                                  {block.type === "step" && `Step — "${(block as StepBlock).title}"`}
+                                  {block.type === "quote" && `Pull quote — "${(block as QuoteBlock).content?.slice(0, 60)}..."`}
                                   {block.type === "divider" && "— Divider —"}
                                 </p>
                               ))}
@@ -598,9 +599,7 @@ const ArtistStoriesPage = () => {
 
                         <div className="flex items-center justify-between">
                           <p className="text-xs text-gray-400">
-                            Updated {new Date(story.updated_at).toLocaleDateString("en-US", {
-                              month: "long", day: "numeric", year: "numeric"
-                            })}
+                            Updated {formatLongDate(story.updated_at)}
                           </p>
                           <div className="flex gap-2">
                             <Button variant="outline" size="sm" onClick={() => handleTogglePublish(story)}>

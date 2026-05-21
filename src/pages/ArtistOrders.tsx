@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
+import { formatDate } from "@/lib/dateUtils";
 import { toast } from "@/hooks/use-toast";
 import {
   Package,
@@ -98,8 +99,6 @@ const formatAddress = (address: any): string => {
   }
 };
 
-const formatDate = (dateStr: string) =>
-  new Date(dateStr).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
@@ -427,7 +426,7 @@ const ArtistOrders = () => {
                               <div key={item.id} className="flex items-center gap-3">
                                 <div className="w-16 h-16 rounded-lg bg-gray-100 overflow-hidden flex-shrink-0">
                                   {image ? (
-                                    <img src={image} alt={title} className="w-full h-full object-cover" />
+                                    <img src={image} alt={title} loading="lazy" className="w-full h-full object-cover" />
                                   ) : (
                                     <div className="w-full h-full flex items-center justify-center">
                                       <Package size={24} className="text-gray-300" />

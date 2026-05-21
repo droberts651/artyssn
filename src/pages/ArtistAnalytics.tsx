@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
+import { formatDate } from "@/lib/dateUtils";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { useAuthStore } from "@/lib/auth";
 import Navbar from "@/components/Navbar";
@@ -323,9 +324,10 @@ const ArtistAnalytics = () => {
                               <TableCell className="font-medium">
                                 <div className="flex items-center">
                                   {item.image_url ? (
-                                    <img 
-                                      src={item.image_url} 
-                                      alt={item.title} 
+                                    <img
+                                      src={item.image_url}
+                                      alt={item.title}
+                                      loading="lazy"
                                       className="w-10 h-10 object-cover rounded mr-3"
                                     />
                                   ) : (
@@ -404,7 +406,7 @@ const ArtistAnalytics = () => {
                         sales.map((sale) => (
                           <TableRow key={sale.id}>
                             <TableCell>
-                              {new Date(sale.sale_date).toLocaleDateString()}
+                              {formatDate(sale.sale_date)}
                             </TableCell>
                             <TableCell className="font-medium">
                               {sale.item_title}

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useCartStore } from "@/store/cartStore";
+import { formatDate } from "@/lib/dateUtils";
 import { useEffect } from "react";
 import { supabase } from "@/lib/supabaseClient";
 
@@ -74,7 +75,7 @@ const OrderConfirmationPage = () => {
                 </div>
                 <div>
                   <span className="font-medium">Order Date:</span> 
-                  <span className="ml-2">{new Date().toLocaleDateString()}</span>
+                  <span className="ml-2">{formatDate(new Date())}</span>
                 </div>
               </div>
               

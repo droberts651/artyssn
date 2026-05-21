@@ -63,7 +63,7 @@ const CartDropdown = () => {
             {items.map((item) => (
               <div key={item.id} className="flex gap-3 py-2">
                 <div className="w-16 h-16 bg-gray-100 rounded overflow-hidden flex-shrink-0">
-                  <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                  <img src={item.image} alt={item.name} loading="lazy" className="w-full h-full object-cover" />
                 </div>
                 
                 <div className="flex-1 min-w-0">

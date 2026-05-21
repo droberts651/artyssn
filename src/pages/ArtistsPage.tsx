@@ -174,6 +174,7 @@ const ArtistsPage = () => {
                         <img
                           src={artist.avatar_url}
                           alt={artist.full_name || "Artist"}
+                          loading="lazy"
                           className="w-full h-full object-cover transition-transform duration-500 hover:scale-110"
                         />
                       ) : (

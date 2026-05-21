@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuthStore } from "@/lib/auth";
 import { supabase } from "@/lib/supabaseClient";
+import { formatDate as fmtDate, formatMonthYear } from "@/lib/dateUtils";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { toast } from "@/hooks/use-toast";
@@ -109,8 +110,6 @@ type Stats = {
 
 // ── Helpers ────────────────────────────────────────────
 const fmt = (cents: number) => `$${(cents / 100).toFixed(2)}`;
-const fmtDate = (s: string) =>
-  new Date(s).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 const STATUS_BADGE: Record<string, string> = {
   pending:          "bg-amber-50 text-amber-700 border-amber-200",
@@ -395,7 +394,7 @@ const AdminDashboard = () => {
     orders
       .filter((o) => o.status !== "cancelled")
       .reduce((acc: Record<string, number>, o) => {
-        const key = new Date(o.created_at).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+        const key = formatMonthYear(o.created_at);
         acc[key] = (acc[key] || 0) + o.total_amount;
         return acc;
       }, {})
@@ -511,7 +510,7 @@ const AdminDashboard = () => {
                     <tbody className="divide-y divide-gray-50">
                       {monthlyRevenue.map(([month, total]) => {
                         const monthOrders = orders.filter((o) => {
-                          const key = new Date(o.created_at).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+                          const key = formatMonthYear(o.created_at);
                           return key === month && o.status !== "cancelled";
                         });
                         return (
@@ -617,7 +616,7 @@ const AdminDashboard = () => {
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3">
                             {item.image_url && (
-                              <img src={item.image_url} alt={item.title} className="w-9 h-9 rounded object-cover flex-shrink-0" />
+                              <img src={item.image_url} alt={item.title} loading="lazy" className="w-9 h-9 rounded object-cover flex-shrink-0" />
                             )}
                             <span className="font-medium text-gray-800 line-clamp-1">{item.title}</span>
                           </div>
@@ -914,12 +913,12 @@ const AdminDashboard = () => {
                         <div className="flex gap-2 flex-shrink-0">
                           {r.customer_photo_url && (
                             <a href={r.customer_photo_url} target="_blank" rel="noopener noreferrer">
-                              <img src={r.customer_photo_url} alt="Customer photo" className="w-14 h-14 rounded-lg object-cover border border-gray-200 hover:opacity-80 transition-opacity" />
+                              <img src={r.customer_photo_url} alt="Customer photo" loading="lazy" className="w-14 h-14 rounded-lg object-cover border border-gray-200 hover:opacity-80 transition-opacity" />
                             </a>
                           )}
                           {r.artist_condition_photo_url && (
                             <a href={r.artist_condition_photo_url} target="_blank" rel="noopener noreferrer">
-                              <img src={r.artist_condition_photo_url} alt="Artist photo" className="w-14 h-14 rounded-lg object-cover border border-gray-200 hover:opacity-80 transition-opacity" />
+                              <img src={r.artist_condition_photo_url} alt="Artist photo" loading="lazy" className="w-14 h-14 rounded-lg object-cover border border-gray-200 hover:opacity-80 transition-opacity" />
                             </a>
                           )}
                         </div>

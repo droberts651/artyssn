@@ -354,6 +354,7 @@ const ProductDetailsPage = () => {
                       <img
                         src={image.url}
                         alt={`${product.title} ${index + 1}`}
+                        loading="lazy"
                         className="w-full h-full object-cover"
                       />
                     </button>

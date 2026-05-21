@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
+import { formatMessageTime } from "@/lib/dateUtils";
 import { toast } from "@/hooks/use-toast";
 import { Loader2, Send, MessageCircle } from "lucide-react";
 
@@ -140,13 +141,6 @@ const MessagesPage = () => {
     return name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
   };
 
-  const formatTime = (dateStr: string) => {
-    const date = new Date(dateStr);
-    const now = new Date();
-    if (date.toDateString() === now.toDateString())
-      return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  };
 
   const activeConv = conversations.find((c) => c.id === activeConvId);
   const artistName = activeConv?.artist
@@ -190,7 +184,7 @@ const MessagesPage = () => {
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-gray-800 truncate">{name}</p>
                         {conv.last_message && <p className="text-xs text-gray-400 truncate mt-0.5">{conv.last_message}</p>}
-                        <p className="text-xs text-gray-300 mt-0.5">{formatTime(conv.last_message_at)}</p>
+                        <p className="text-xs text-gray-300 mt-0.5">{formatMessageTime(conv.last_message_at)}</p>
                       </div>
                     </button>
                   );
@@ -221,7 +215,7 @@ const MessagesPage = () => {
                       <div key={msg.id} className={`flex ${isOwn ? "justify-end" : "justify-start"}`}>
                         <div className={`max-w-xs lg:max-w-md px-4 py-2 rounded-2xl text-sm ${isOwn ? "bg-[#4A90A4] text-white rounded-br-sm" : "bg-gray-100 text-gray-800 rounded-bl-sm"}`}>
                           <p className="whitespace-pre-wrap">{msg.body}</p>
-                          <p className={`text-xs mt-1 ${isOwn ? "text-white/60" : "text-gray-400"}`}>{formatTime(msg.created_at)}</p>
+                          <p className={`text-xs mt-1 ${isOwn ? "text-white/60" : "text-gray-400"}`}>{formatMessageTime(msg.created_at)}</p>
                         </div>
                       </div>
                     );

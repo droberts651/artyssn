@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/lib/auth";
 import { supabase } from "@/lib/supabaseClient";
+import { formatDateTime } from "@/lib/dateUtils";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -339,16 +340,6 @@ const ArtistForum = () => {
     }
   };
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return new Intl.DateTimeFormat('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    }).format(date);
-  };
 
   if (isLoading) {
     return (
@@ -507,7 +498,7 @@ const ArtistForum = () => {
                       </div>
                       <div className="flex items-center">
                         <Clock className="h-3.5 w-3.5 mr-1" />
-                        {formatDate(post.created_at)}
+                        {formatDateTime(post.created_at)}
                       </div>
                     </div>
                   </CardHeader>
@@ -585,7 +576,7 @@ const ArtistForum = () => {
                                   </span>
                                   <span className="mx-2 text-gray-400">•</span>
                                   <span className="text-gray-500 text-xs">
-                                    {formatDate(reply.created_at)}
+                                    {formatDateTime(reply.created_at)}
                                   </span>
                                 </div>
                                 
