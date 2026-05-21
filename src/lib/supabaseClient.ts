@@ -1,9 +1,12 @@
 
 import { createClient } from '@supabase/supabase-js';
 
-// Use the values directly from our Supabase config
-const supabaseUrl = "https://xxlqgljqtwmygexgwmny.supabase.co";
-const supabaseAnonKey = "sb_publishable_nekxdS2hKT3BVoz3-JhY3g_5CKFoED2";
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+if (!supabaseUrl || !supabaseAnonKey) {
+  throw new Error("Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY environment variables");
+}
 
 // Create and export the Supabase client
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
