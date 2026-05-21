@@ -1,5 +1,5 @@
 ﻿
-import { ReactNode, useEffect } from "react";
+import { ReactNode, useEffect, useRef } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/components/ui/use-toast";
@@ -12,8 +12,30 @@ interface ProtectedRouteProps {
 const ProtectedRoute = ({ children, allowedRoles = [] }: ProtectedRouteProps) => {
   const { user, profile, isLoading } = useAuthStore();
   const location = useLocation();
+  const hasShownAuthToast = useRef(false);
+  const hasShownRoleToast = useRef(false);
 
-  // If still loading authentication state, show a spinner
+  const unauthenticated = !isLoading && !user;
+  const unauthorized = !isLoading && !!user && allowedRoles.length > 0 && !!profile && !allowedRoles.includes(profile.role);
+
+  useEffect(() => {
+    if (unauthenticated && !hasShownAuthToast.current) {
+      toast({
+        title: "Authentication Required",
+        description: "Please log in to access this page",
+      });
+      hasShownAuthToast.current = true;
+    }
+    if (unauthorized && !hasShownRoleToast.current) {
+      toast({
+        title: "Access Denied",
+        description: `You need ${allowedRoles.join(" or ")} privileges to access this page`,
+        variant: "destructive",
+      });
+      hasShownRoleToast.current = true;
+    }
+  }, [unauthenticated, unauthorized]);
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -22,26 +44,14 @@ const ProtectedRoute = ({ children, allowedRoles = [] }: ProtectedRouteProps) =>
     );
   }
 
-  // If not authenticated, redirect to login
-  if (!user) {
-    toast({
-      title: "Authentication Required",
-      description: "Please log in to access this page",
-    });
+  if (unauthenticated) {
     return <Navigate to="/auth" state={{ from: location }} replace />;
   }
 
-  // If roles are specified and user's role is not included, redirect to unauthorized
-  if (allowedRoles.length > 0 && profile && !allowedRoles.includes(profile.role)) {
-    toast({
-      title: "Access Denied",
-      description: `You need ${allowedRoles.join(" or ")} privileges to access this page`,
-      variant: "destructive"
-    });
+  if (unauthorized) {
     return <Navigate to="/unauthorized" replace />;
   }
 
-  // If authenticated and authorized, render the children
   return <>{children}</>;
 };
 

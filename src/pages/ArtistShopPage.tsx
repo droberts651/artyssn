@@ -77,7 +77,11 @@ const ArtistShopPage = () => {
           return;
         }
 
-        setArtist(profileRes.data as ArtistProfile);
+        const raw = profileRes.data as ArtistProfile & { artist_accounts: { store_name: string | null; banner_image_url: string | null }[] | null };
+        setArtist({
+          ...raw,
+          artist_accounts: raw.artist_accounts?.[0] ?? null,
+        });
 
         const allItems = itemsRes.data || [];
 

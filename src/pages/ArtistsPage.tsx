@@ -58,6 +58,7 @@ const ArtistsPage = () => {
 
             return {
               ...artist,
+              artist_accounts: (artist.artist_accounts as { store_name: string | null }[])?.[0] ?? null,
               categories: artistCategories,
               itemCount: items?.length || 0,
             };
@@ -70,8 +71,8 @@ const ArtistsPage = () => {
         ].sort();
         setCategories(allCategories);
         setArtists(enriched);
-      } catch (err: any) {
-        console.error("Failed to fetch artists:", err.message);
+      } catch (err) {
+        console.error("Failed to fetch artists:", err instanceof Error ? err.message : err);
       } finally {
         setIsLoading(false);
       }

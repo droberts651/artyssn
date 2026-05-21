@@ -1,5 +1,5 @@
 ﻿import { Search, ShoppingCart, User, Menu, X, LayoutDashboard, Package, BarChart2, MessageSquare, MessageCircle, LogOut, LogIn, BookOpen, ShoppingBag, Wrench, ExternalLink, Flag } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { Link, useNavigate, useLocation } from "react-router-dom";
@@ -21,19 +21,22 @@ const Navbar = () => {
   const { user, profile, logout } = useAuthStore();
   const [unreadCount, setUnreadCount] = useState(0);
 
-  const fetchUnreadCount = async () => {
+  const fetchUnreadCount = useCallback(async () => {
     if (!user || !profile) { setUnreadCount(0); return; }
     const field = profile.role === "artist" ? "artist_id" : "customer_id";
     const { data: convs } = await supabase.from("conversations").select("id").eq(field, user.id);
     if (!convs || convs.length === 0) { setUnreadCount(0); return; }
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const conversationIds = convs.map((c) => c.id).filter((id) => uuidPattern.test(id));
+    if (conversationIds.length === 0) { setUnreadCount(0); return; }
     const { count } = await supabase
       .from("messages")
       .select("id", { count: "exact", head: true })
-      .in("conversation_id", convs.map((c) => c.id))
+      .in("conversation_id", conversationIds)
       .neq("sender_id", user.id)
       .is("read_at", null);
     setUnreadCount(count || 0);
-  };
+  }, [user, profile]);
 
   useEffect(() => {
     if (!user) { setUnreadCount(0); return; }
@@ -44,7 +47,7 @@ const Navbar = () => {
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, fetchUnreadCount)
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, [user, profile]);
+  }, [user, profile, fetchUnreadCount]);
 
   const handleLogout = async () => {
     await logout();

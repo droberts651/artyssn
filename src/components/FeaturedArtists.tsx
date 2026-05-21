@@ -53,6 +53,7 @@ const FeaturedArtists = () => {
 
             return {
               ...artist,
+              artist_accounts: (artist.artist_accounts as { store_name: string | null }[])?.[0] ?? null,
               itemCount: items?.length || 0,
               categories,
             };
@@ -60,8 +61,8 @@ const FeaturedArtists = () => {
         );
 
         setArtists(enriched);
-      } catch (err: any) {
-        console.error("Failed to fetch artists:", err.message);
+      } catch (err) {
+        console.error("Failed to fetch artists:", err instanceof Error ? err.message : err);
       } finally {
         setIsLoading(false);
       }

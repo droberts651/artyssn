@@ -113,7 +113,7 @@ const SearchResultsPage = () => {
 
   const handleAddToCart = (product: typeof allProducts[0]) => {
     const cartItem: CartItem = {
-      id: product.id,
+      id: String(product.id),
       name: product.name,
       price: product.price,
       quantity: 1,

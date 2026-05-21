@@ -277,7 +277,10 @@ const CategoryPage = () => {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      setItems((data as Product[]) || []);
+      setItems((data || []).map(item => ({
+        ...item,
+        profiles: (item.profiles as { full_name: string | null }[])?.[0] ?? null,
+      })) as Product[]);
     } catch (err) {
       toast({ title: "Failed to load items", description: err instanceof Error ? err.message : undefined, variant: "destructive" });
     } finally {

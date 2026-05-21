@@ -32,6 +32,27 @@ export type AuthActions = {
   isCustomer: () => boolean;
 };
 
+function getAuthErrorMessage(error: any, context: "login" | "signup" | "logout" | "google"): string {
+  const msg = error?.message ?? "";
+  if (msg.includes("fetch") || msg.includes("network") || msg.toLowerCase().includes("network")) {
+    return "Network error. Please check your connection and try again.";
+  }
+  if (context === "login") {
+    if (msg.includes("Invalid login credentials")) return "Invalid email or password. Please try again.";
+    if (msg.includes("Email not confirmed")) return "Please confirm your email address before logging in.";
+    if (msg.includes("Too many requests")) return "Too many login attempts. Please wait a moment and try again.";
+  }
+  if (context === "signup") {
+    if (msg.includes("already registered") || msg.includes("already been registered")) return "An account with this email already exists.";
+    if (msg.includes("Password should")) return "Password must be at least 6 characters.";
+    if (msg.includes("valid email")) return "Please enter a valid email address.";
+  }
+  if (context === "google") {
+    if (msg.includes("provider")) return "Google sign-in is not enabled. Please use email and password.";
+  }
+  return "An unexpected error occurred. Please try again.";
+}
+
 // Create store for auth state
 export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
   user: null,
@@ -59,12 +80,10 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
         description: "Welcome back!",
       });
     } catch (error: any) {
+      console.error("[Auth] Login error:", error);
+      const userMessage = getAuthErrorMessage(error, "login");
       set({ error: error.message });
-      toast({
-        title: "Login failed",
-        description: error.message,
-        variant: "destructive",
-      });
+      toast({ title: "Login failed", description: userMessage, variant: "destructive" });
     } finally {
       set({ isLoading: false });
     }
@@ -90,12 +109,10 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
         description: "Please complete the authentication process.",
       });
     } catch (error: any) {
+      console.error("[Auth] Google sign-in error:", error);
+      const userMessage = getAuthErrorMessage(error, "google");
       set({ error: error.message });
-      toast({
-        title: "Google login failed",
-        description: error.message,
-        variant: "destructive",
-      });
+      toast({ title: "Google login failed", description: userMessage, variant: "destructive" });
     } finally {
       set({ isLoading: false });
     }
@@ -136,12 +153,10 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
         description: "Your account has been created successfully.",
       });
     } catch (error: any) {
+      console.error("[Auth] Signup error:", error);
+      const userMessage = getAuthErrorMessage(error, "signup");
       set({ error: error.message });
-      toast({
-        title: "Registration failed",
-        description: error.message,
-        variant: "destructive",
-      });
+      toast({ title: "Registration failed", description: userMessage, variant: "destructive" });
     } finally {
       set({ isLoading: false });
     }
@@ -158,12 +173,10 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
         description: "You have been logged out.",
       });
     } catch (error: any) {
+      console.error("[Auth] Logout error:", error);
+      const userMessage = getAuthErrorMessage(error, "logout");
       set({ error: error.message });
-      toast({
-        title: "Logout failed",
-        description: error.message,
-        variant: "destructive",
-      });
+      toast({ title: "Logout failed", description: userMessage, variant: "destructive" });
     } finally {
       set({ isLoading: false });
     }
@@ -224,33 +237,28 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
 // Fix: Make sure initAuth returns the cleanup function directly, not a Promise
 export const initAuth = () => {
   const { data: { subscription } } = supabase.auth.onAuthStateChange(
-    (event, session) => {
+    async (event, session) => {
       useAuthStore.setState({ user: session?.user || null, session });
-      
-      // If the user is logged in, fetch their profile
+
       if (session?.user) {
-        setTimeout(() => {
-          useAuthStore.getState().fetchProfile();
-        }, 0);
+        await useAuthStore.getState().fetchProfile();
       }
     }
   );
 
-  // Check for existing session (async operation)
-  supabase.auth.getSession().then(({ data: { session } }) => {
-    useAuthStore.setState({ 
-      user: session?.user || null, 
+  (async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    useAuthStore.setState({
+      user: session?.user || null,
       session,
-      isLoading: false 
+      isLoading: false,
     });
-    
-    // Fetch profile if user exists
-    if (session?.user) {
-      useAuthStore.getState().fetchProfile();
-    }
-  });
 
-  // Return the cleanup function directly
+    if (session?.user) {
+      await useAuthStore.getState().fetchProfile();
+    }
+  })();
+
   return () => {
     subscription.unsubscribe();
   };

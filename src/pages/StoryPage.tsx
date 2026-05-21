@@ -192,7 +192,15 @@ const StoryPage = () => {
           return;
         }
 
-        setStory(data);
+        const rawProfile = (data.profiles as { full_name: string | null; avatar_url: string | null; artist_accounts: { store_name: string | null }[] | null }[] | null)?.[0];
+        setStory({
+          ...data,
+          profiles: rawProfile ? {
+            full_name: rawProfile.full_name,
+            avatar_url: rawProfile.avatar_url,
+            artist_accounts: rawProfile.artist_accounts?.[0] ?? null,
+          } : null,
+        });
 
         // Fetch related items attached to this story
         const { data: itemStories } = await supabase

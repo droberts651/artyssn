@@ -121,7 +121,7 @@ const ArtistAnalytics = () => {
         if (salesData) {
           const processedSales = salesData.map(sale => ({
             ...sale,
-            item_title: sale.items?.title || 'Unknown Item'
+            item_title: (sale.items as { title: string }[] | null)?.[0]?.title || 'Unknown Item'
           }));
           
           setSales(processedSales);

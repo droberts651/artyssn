@@ -1,6 +1,26 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { z } from "https://esm.sh/zod@3.22.4";
+
+const PaymentRequestSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.string().uuid(),
+      quantity: z.number().int().min(1).max(100),
+    })
+  ).min(1).max(50),
+  shippingInfo: z.object({
+    name: z.string().min(1).max(100),
+    email: z.string().email(),
+    address: z.string().min(1).max(200),
+    city: z.string().min(1).max(100),
+    state: z.string().length(2),
+    zipCode: z.string().regex(/^\d{5}(-\d{4})?$/),
+  }),
+  notes: z.string().max(500).optional().nullable(),
+  shippingCents: z.number().int().min(0).max(10000).optional(),
+});
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -38,12 +58,18 @@ serve(async (req) => {
     const { data: { user }, error: userError } = await supabaseClient.auth.getUser(token);
     if (userError || !user) throw new Error("Unauthorized");
 
-    // Parse request body
-    const { items, shippingInfo, notes, shippingCents } = await req.json();
-    if (!items || items.length === 0) throw new Error("No items in cart");
+    // Parse and validate request body
+    const parseResult = PaymentRequestSchema.safeParse(await req.json());
+    if (!parseResult.success) {
+      return new Response(
+        JSON.stringify({ error: "Invalid request data", details: parseResult.error.flatten().fieldErrors }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+      );
+    }
+    const { items, shippingInfo, notes, shippingCents } = parseResult.data;
 
     // ✅ FIXED: query "items" table instead of "products"
-    const itemIds = items.map((item: any) => item.id);
+    const itemIds = items.map((item) => item.id);
     const { data: dbItems, error: itemsError } = await supabaseAdmin
       .from("items")
       .select("id, artist_id, price, quantity, title, image_url")
@@ -54,7 +80,7 @@ serve(async (req) => {
 
     // Validate requested quantities against available stock
     for (const cartItem of items) {
-      const dbItem = dbItems.find((p: any) => p.id === cartItem.id);
+      const dbItem = dbItems.find((p) => p.id === cartItem.id);
       if (!dbItem) throw new Error(`Item not found: ${cartItem.id}`);
       if (dbItem.quantity < cartItem.quantity) {
         throw new Error(`Not enough stock for "${dbItem.title}". Available: ${dbItem.quantity}`);
@@ -66,11 +92,12 @@ serve(async (req) => {
     const itemsByArtist: Record<string, any[]> = {};
 
     for (const cartItem of items) {
-      const dbItem = dbItems.find((p: any) => p.id === cartItem.id);
+      const dbItem = dbItems.find((p) => p.id === cartItem.id);
       if (!dbItem) continue;
 
-      // Use DB price converted to cents for Stripe
-      const itemTotal = Math.round(dbItem.price * 100) * cartItem.quantity;
+      // Convert price to cents via string to avoid floating-point drift (e.g. 10.99 * 100 = 1098.9999...)
+      const priceInCents = Math.round(Number(dbItem.price.toFixed(2)) * 100);
+      const itemTotal = priceInCents * cartItem.quantity;
       totalAmount += itemTotal;
 
       if (!itemsByArtist[dbItem.artist_id]) {
@@ -98,7 +125,7 @@ serve(async (req) => {
       metadata: {
         userId: user.id,
         orderItems: JSON.stringify(
-          items.map((item: any) => ({ id: item.id, quantity: item.quantity }))
+          items.map((item) => ({ id: item.id, quantity: item.quantity }))
         ),
       },
     });
@@ -140,7 +167,7 @@ serve(async (req) => {
     const orderItems: any[] = [];
     for (const artistId in itemsByArtist) {
       for (const item of itemsByArtist[artistId]) {
-        const dbItem = dbItems.find((p: any) => p.id === item.id);
+        const dbItem = dbItems.find((p) => p.id === item.id);
         orderItems.push({
           order_id: order.id,
           product_id: item.id,

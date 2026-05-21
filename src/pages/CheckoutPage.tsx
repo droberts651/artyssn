@@ -18,17 +18,21 @@ import { loadStripe } from "@stripe/stripe-js";
 import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
 
 // Initialize Stripe
-const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY);
+const STRIPE_KEY = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
+if (!STRIPE_KEY) {
+  throw new Error("Missing VITE_STRIPE_PUBLISHABLE_KEY environment variable");
+}
+const stripePromise = loadStripe(STRIPE_KEY);
 
 // Payment form component
-const PaymentForm = ({ clientSecret, orderId }) => {
+const PaymentForm = ({ clientSecret, orderId }: { clientSecret: string; orderId: string }) => {
   const stripe = useStripe();
   const elements = useElements();
   const [isProcessing, setIsProcessing] = useState(false);
   const navigate = useNavigate();
   const { clearCart } = useCartStore();
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!stripe || !elements) {
@@ -179,7 +183,7 @@ const CheckoutPage = () => {
     } catch (error) {
       toast({
         title: "Error creating payment",
-        description: error.message || "Please try again later",
+        description: error instanceof Error ? error.message : "Please try again later",
         variant: "destructive"
       });
     } finally {

@@ -202,20 +202,22 @@ const AdminDashboard = () => {
 
       for (const oi of (orderItemsRes.data || []) as {
         price: number; quantity: number;
-        items: { artist_id: string } | null;
-        orders: { created_at: string; status: string } | null;
+        items: { artist_id: string }[] | null;
+        orders: { created_at: string; status: string }[] | null;
       }[]) {
-        if (!oi.items?.artist_id || !oi.orders || oi.orders.status === "cancelled") continue;
-        const aid = oi.items.artist_id;
-        const d   = new Date(oi.orders.created_at);
+        const item0 = oi.items?.[0];
+        const order0 = oi.orders?.[0];
+        if (!item0?.artist_id || !order0 || order0.status === "cancelled") continue;
+        const aid = item0.artist_id;
+        const d   = new Date(order0.created_at);
         const amt = oi.price * oi.quantity;
         if (!revenueMap[aid]) revenueMap[aid] = { weekly: 0, monthly: 0, ytd: 0, allTime: 0 };
         revenueMap[aid].allTime += amt;
         if (d >= yearStart) revenueMap[aid].ytd     += amt;
         if (d >= monthAgo)  revenueMap[aid].monthly += amt;
         if (d >= weekAgo)   revenueMap[aid].weekly  += amt;
-        if (!lastSaleMap[aid] || oi.orders.created_at > lastSaleMap[aid]) {
-          lastSaleMap[aid] = oi.orders.created_at;
+        if (!lastSaleMap[aid] || order0.created_at > lastSaleMap[aid]) {
+          lastSaleMap[aid] = order0.created_at;
         }
       }
 
@@ -234,10 +236,10 @@ const AdminDashboard = () => {
 
       const enrichedArtists: Artist[] = ((artistsRes.data || []) as {
         id: string; full_name: string | null; created_at: string;
-        artist_accounts: { store_name: string | null } | null;
+        artist_accounts: { store_name: string | null }[] | null;
       }[]).map((a) => ({
         id: a.id, full_name: a.full_name, created_at: a.created_at,
-        store_name: a.artist_accounts?.store_name ?? null,
+        store_name: a.artist_accounts?.[0]?.store_name ?? null,
         item_count: countMap[a.id] || 0,
         revenue:    revenueMap[a.id] ?? { weekly: 0, monthly: 0, ytd: 0, allTime: 0 },
         rating:     ratingAccum[a.id] ? ratingAccum[a.id].sum / ratingAccum[a.id].count : null,
@@ -246,10 +248,10 @@ const AdminDashboard = () => {
 
       const enrichedReviews: Review[] = ((reviewsRes.data || []) as {
         id: string; created_at: string; rating: number; comment: string | null;
-        reviewer_name: string | null; item_id: string; items: { title: string } | null;
+        reviewer_name: string | null; item_id: string; items: { title: string }[] | null;
       }[]).map((r) => ({
         id: r.id, created_at: r.created_at, rating: r.rating, comment: r.comment,
-        reviewer_name: r.reviewer_name, item_id: r.item_id, item_title: r.items?.title ?? null,
+        reviewer_name: r.reviewer_name, item_id: r.item_id, item_title: r.items?.[0]?.title ?? null,
       }));
 
       // Listings with artist names
@@ -265,7 +267,7 @@ const AdminDashboard = () => {
       // Feature requests + vote counts
       const rawFeatureReqs = (featureReqRes.data || []) as {
         id: string; title: string; content: string; created_at: string;
-        author_id: string | null; author: { full_name: string | null } | null;
+        author_id: string | null; author: { full_name: string | null }[] | null;
       }[];
       const featureIds = rawFeatureReqs.map((p) => p.id);
       const voteMap: Record<string, number> = {};
@@ -277,7 +279,7 @@ const AdminDashboard = () => {
       }
       const enrichedFeatureReqs: FeatureRequest[] = rawFeatureReqs.map((p) => ({
         id: p.id, title: p.title, content: p.content, created_at: p.created_at,
-        author_name: p.author?.full_name ?? null,
+        author_name: p.author?.[0]?.full_name ?? null,
         vote_count: voteMap[p.id] || 0,
       })).sort((a, b) => b.vote_count - a.vote_count);
 

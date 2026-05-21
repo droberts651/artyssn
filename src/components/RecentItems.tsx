@@ -45,9 +45,12 @@ const RecentItems = () => {
           .limit(6);
 
         if (error) throw error;
-        setItems(data || []);
-      } catch (err: any) {
-        console.error("Failed to fetch items:", err.message);
+        setItems((data || []).map(item => ({
+          ...item,
+          profiles: (item.profiles as { full_name: string | null }[])?.[0] ?? null,
+        })));
+      } catch (err) {
+        console.error("Failed to fetch items:", err instanceof Error ? err.message : err);
       } finally {
         setIsLoading(false);
       }

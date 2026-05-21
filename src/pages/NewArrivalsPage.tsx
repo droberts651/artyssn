@@ -59,7 +59,10 @@ const NewArrivalsPage = () => {
 
         if (error) throw error;
 
-        const fetched = data || [];
+        const fetched = (data || []).map(item => ({
+          ...item,
+          profiles: (item.profiles as { full_name: string | null }[])?.[0] ?? null,
+        }));
         setItems(fetched);
 
         // Build unique category list dynamically
@@ -67,8 +70,8 @@ const NewArrivalsPage = () => {
           ...new Set(fetched.map((i) => i.category).filter(Boolean))
         ].sort();
         setCategories(uniqueCategories);
-      } catch (err: any) {
-        console.error("Failed to fetch items:", err.message);
+      } catch (err) {
+        console.error("Failed to fetch items:", err instanceof Error ? err.message : err);
       } finally {
         setIsLoading(false);
       }
