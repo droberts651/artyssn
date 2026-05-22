@@ -16,6 +16,23 @@ if (stored !== SESSION_VERSION) {
   localStorage.setItem('artyssn_session_version', SESSION_VERSION);
 }
 
+// Clear expired sessions before supabase-js initializes. Without this,
+// supabase-js tries to refresh the expired token over the network during
+// _initialize(), and if that request hangs the entire client freezes.
+try {
+  const sessionKey = Object.keys(localStorage).find(
+    (k) => k.startsWith('sb-') && k.endsWith('-auth-token')
+  );
+  if (sessionKey) {
+    const session = JSON.parse(localStorage.getItem(sessionKey) || '{}');
+    if (session.expires_at && session.expires_at * 1000 < Date.now()) {
+      localStorage.removeItem(sessionKey);
+    }
+  }
+} catch {
+  // ignore parse errors — corrupt session data is left for supabase-js to handle
+}
+
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ParallaxProvider>
