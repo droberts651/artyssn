@@ -372,7 +372,7 @@ const ArtistShopPage = () => {
                 {/* Custom orders */}
                 {artist.accepts_custom_orders && (
                   <Button
-                    className="w-full bg-amber-600 hover:bg-amber-700 text-white"
+                    className="w-full bg-[#2E7D7A] hover:bg-[#2E7D7A]/90 text-white"
                     onClick={handleOpenInquiry}
                   >
                     <Pencil size={16} className="mr-2" />
@@ -538,7 +538,7 @@ const ArtistShopPage = () => {
               <Button
                 onClick={handleInquirySubmit}
                 disabled={!inquiryForm.description.trim() || isSubmittingInquiry}
-                className="bg-amber-600 hover:bg-amber-700 text-white"
+                className="bg-[#2E7D7A] hover:bg-[#2E7D7A]/90 text-white"
               >
                 {isSubmittingInquiry ? (
                   <><Loader2 size={14} className="mr-2 animate-spin" /> Sending...</>
