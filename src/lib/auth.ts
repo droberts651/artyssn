@@ -253,16 +253,22 @@ export const initAuth = () => {
   );
 
   (async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    useAuthStore.setState({
-      user: session?.user || null,
-      session,
-      isLoading: false,
-    });
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      useAuthStore.setState({
+        user: session?.user || null,
+        session,
+        isLoading: false,
+      });
 
-    if (session?.user) {
-      await useAuthStore.getState().fetchProfile();
-      useCartStore.getState().syncForUser(session.user.id);
+      if (session?.user) {
+        await useAuthStore.getState().fetchProfile();
+        useCartStore.getState().syncForUser(session.user.id);
+      }
+    } catch {
+      // getSession() can throw if the underlying network request is aborted
+      // (e.g. expired-session refresh timed out). Treat as logged-out.
+      useAuthStore.setState({ user: null, session: null, isLoading: false });
     }
   })();
 
