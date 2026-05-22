@@ -11,6 +11,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { formatLongDate } from "@/lib/dateUtils";
 import StoryBlockEditor, { StoryBlock, TextBlock, StepBlock, QuoteBlock } from "@/components/StoryBlockEditor";
+import AIStoryAssistant from "@/components/AIStoryAssistant";
 import StoryPreview from "@/components/StoryPreview";
 import {
   Plus,
@@ -394,6 +395,18 @@ const ArtistStoriesPage = () => {
                     <p className="text-xs text-gray-400">{formData.summary.length} chars</p>
                   </div>
                 </div>
+
+                {/* AI Story Assistant */}
+                <AIStoryAssistant
+                  storyType={formData.story_type}
+                  storyTitle={formData.title}
+                  artistName={profile?.full_name || "Artist"}
+                  hasExistingBlocks={blocks.length > 0}
+                  onApply={(summary, aiBlocks) => {
+                    setFormData((prev) => ({ ...prev, summary }));
+                    setBlocks(aiBlocks);
+                  }}
+                />
 
                 {/* Block Editor */}
                 <div className="space-y-2">
