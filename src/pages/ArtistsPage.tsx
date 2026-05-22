@@ -196,7 +196,7 @@ const ArtistsPage = () => {
                       )}
                       {artist.categories.length > 0 && (
                         <p className="text-gray-500 text-sm mt-1">
-                          {artist.categories.slice(0, 2).join(" Â· ")}
+                          {artist.categories.slice(0, 2).join(" · ")}
                         </p>
                       )}
                       <p className="text-gray-400 text-sm mt-1 mb-4">

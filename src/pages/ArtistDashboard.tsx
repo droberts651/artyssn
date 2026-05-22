@@ -27,6 +27,7 @@ import {
   LayoutTemplate,
   Check,
   CreditCard,
+  Pencil,
 } from "lucide-react";
 
 type Stats = {
@@ -71,6 +72,8 @@ const ArtistDashboard = () => {
   const [payoutEnabled, setPayoutEnabled] = useState<boolean>(true);
   const [isConnectingStripe, setIsConnectingStripe] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState<boolean>(true);
+  const [acceptsCustomOrders, setAcceptsCustomOrders] = useState(false);
+  const [isTogglingCustomOrders, setIsTogglingCustomOrders] = useState(false);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -90,10 +93,11 @@ const ArtistDashboard = () => {
 
         const { data: profileData } = await supabase
           .from("profiles")
-          .select("terms_agreed_at")
+          .select("terms_agreed_at, accepts_custom_orders")
           .eq("id", user.id)
           .single();
         setTermsAgreed(!!profileData?.terms_agreed_at);
+        setAcceptsCustomOrders(profileData?.accepts_custom_orders ?? false);
 
         // Fetch listings
         const { data: listings } = await supabase
@@ -192,6 +196,23 @@ const ArtistDashboard = () => {
       .eq("user_id", user.id);
     if (!error) setBannerImageUrl(imageUrl);
     setIsSavingBanner(false);
+  };
+
+  const handleToggleCustomOrders = async () => {
+    if (!user) return;
+    setIsTogglingCustomOrders(true);
+    const next = !acceptsCustomOrders;
+    const { error } = await supabase
+      .from("profiles")
+      .update({ accepts_custom_orders: next })
+      .eq("id", user.id);
+    if (!error) {
+      setAcceptsCustomOrders(next);
+      toast({ title: next ? "Custom orders enabled" : "Custom orders disabled", description: next ? "The button is now visible on your shop page." : "The button has been removed from your shop page." });
+    } else {
+      toast({ title: "Failed to update", variant: "destructive" });
+    }
+    setIsTogglingCustomOrders(false);
   };
 
   const co2Equivalence = (grams: number) => {
@@ -613,6 +634,37 @@ const ArtistDashboard = () => {
                       <Wrench size={16} className="mr-2" /> Artist Tools
                     </Link>
                   </Button>
+                </div>
+              </div>
+
+              {/* Custom Orders */}
+              <div className="bg-white rounded-lg shadow-sm p-6">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <Pencil size={16} className="text-[#4A90A4]" />
+                      <h2 className="text-lg font-semibold text-[#4A90A4]">Custom Orders</h2>
+                    </div>
+                    <p className="text-sm text-gray-500 leading-relaxed">
+                      {acceptsCustomOrders
+                        ? "Customers can send you custom work inquiries from your shop page."
+                        : "Enable to show a \"Commission Custom Work\" button on your shop page."}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleToggleCustomOrders}
+                    disabled={isTogglingCustomOrders}
+                    className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none disabled:opacity-50 ${
+                      acceptsCustomOrders ? "bg-[#4A90A4]" : "bg-gray-200"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                        acceptsCustomOrders ? "translate-x-5" : "translate-x-0"
+                      }`}
+                    />
+                  </button>
                 </div>
               </div>
 
