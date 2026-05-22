@@ -1,8 +1,12 @@
 import { useState, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { MapPin, ShoppingCart, ArrowLeft, MessageCircle, Star } from "lucide-react";
+import { MapPin, ShoppingCart, ArrowLeft, MessageCircle, Star, Loader2, Pencil } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { supabase } from "@/lib/supabaseClient";
@@ -17,6 +21,7 @@ type ArtistProfile = {
   avatar_url: string | null;
   bio: string | null;
   location: string | null;
+  accepts_custom_orders: boolean;
   artist_accounts: { store_name: string | null; banner_image_url: string | null } | null;
 };
 
@@ -46,11 +51,69 @@ const ArtistShopPage = () => {
     navigate(`/messages?to=${id}`);
   };
 
+  const handleOpenInquiry = () => {
+    if (!user) {
+      toast({ title: "Sign in to send an inquiry", description: "Please log in to contact this artist." });
+      navigate("/auth");
+      return;
+    }
+    setInquiryOpen(true);
+  };
+
+  const handleInquirySubmit = async () => {
+    if (!inquiryForm.description.trim() || !user || !id) return;
+    setIsSubmittingInquiry(true);
+
+    const lines = ["✏️ Custom Work Inquiry\n", `What I'm looking for:\n${inquiryForm.description.trim()}`];
+    if (inquiryForm.dimensions.trim()) lines.push(`\nSize / dimensions: ${inquiryForm.dimensions.trim()}`);
+    if (inquiryForm.timeline.trim()) lines.push(`Timeline: ${inquiryForm.timeline.trim()}`);
+    if (inquiryForm.budget.trim()) lines.push(`Budget: ${inquiryForm.budget.trim()}`);
+    const body = lines.join("\n");
+
+    try {
+      // Find or create a conversation between this customer and the artist
+      const { data: existing } = await supabase
+        .from("conversations")
+        .select("id")
+        .eq("artist_id", id)
+        .eq("customer_id", user.id)
+        .maybeSingle();
+
+      let convId: string;
+      if (existing?.id) {
+        convId = existing.id;
+        await supabase.from("conversations").update({ last_message: body, last_message_at: new Date().toISOString() }).eq("id", convId);
+      } else {
+        const { data: newConv, error: convErr } = await supabase
+          .from("conversations")
+          .insert({ artist_id: id, customer_id: user.id, last_message: body, last_message_at: new Date().toISOString() })
+          .select("id")
+          .single();
+        if (convErr || !newConv) throw new Error("Could not start conversation");
+        convId = newConv.id;
+      }
+
+      const { error: msgErr } = await supabase.from("messages").insert({ conversation_id: convId, sender_id: user.id, body });
+      if (msgErr) throw new Error("Could not send message");
+
+      toast({ title: "Inquiry sent!", description: "The artist will be in touch via messages." });
+      setInquiryOpen(false);
+      setInquiryForm({ description: "", dimensions: "", timeline: "", budget: "" });
+    } catch (err: any) {
+      toast({ title: "Failed to send inquiry", description: err.message, variant: "destructive" });
+    } finally {
+      setIsSubmittingInquiry(false);
+    }
+  };
+
   const [artist, setArtist] = useState<ArtistProfile | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [reviews, setReviews] = useState<FeedbackItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [inquiryOpen, setInquiryOpen] = useState(false);
+  const [inquiryForm, setInquiryForm] = useState({ description: "", dimensions: "", timeline: "", budget: "" });
+  const [isSubmittingInquiry, setIsSubmittingInquiry] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -61,7 +124,7 @@ const ArtistShopPage = () => {
         const [profileRes, itemsRes] = await Promise.all([
           supabase
             .from("profiles")
-            .select("id, full_name, avatar_url, bio, location, artist_accounts(store_name, banner_image_url)")
+            .select("id, full_name, avatar_url, bio, location, accepts_custom_orders, artist_accounts(store_name, banner_image_url)")
             .eq("id", id)
             .eq("role", "artist")
             .single(),
@@ -306,6 +369,17 @@ const ArtistShopPage = () => {
                   Message {artist.artist_accounts?.store_name || artist.full_name || "Artist"}
                 </Button>
 
+                {/* Custom orders */}
+                {artist.accepts_custom_orders && (
+                  <Button
+                    className="w-full bg-amber-600 hover:bg-amber-700 text-white"
+                    onClick={handleOpenInquiry}
+                  >
+                    <Pencil size={16} className="mr-2" />
+                    Commission Custom Work
+                  </Button>
+                )}
+
                 {/* Reviews link */}
                 {reviews.length > 0 && (
                   <a
@@ -407,6 +481,75 @@ const ArtistShopPage = () => {
 
       </main>
       <Footer />
+
+      {/* Custom Order Inquiry Modal */}
+      <Dialog open={inquiryOpen} onOpenChange={setInquiryOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Commission Custom Work</DialogTitle>
+            <DialogDescription>
+              Tell {artist?.artist_accounts?.store_name || artist?.full_name || "the artist"} what you have in mind. They'll follow up via messages.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <Label>What are you looking for? <span className="text-red-500">*</span></Label>
+              <Textarea
+                value={inquiryForm.description}
+                onChange={(e) => setInquiryForm((p) => ({ ...p, description: e.target.value }))}
+                placeholder="Describe the piece you have in mind — style, materials, intended use, any reference images you can describe..."
+                className="min-h-[6rem]"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Size / dimensions <span className="text-gray-400 font-normal">(optional)</span></Label>
+                <Input
+                  value={inquiryForm.dimensions}
+                  onChange={(e) => setInquiryForm((p) => ({ ...p, dimensions: e.target.value }))}
+                  placeholder="e.g. 12 × 8 inches"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Timeline <span className="text-gray-400 font-normal">(optional)</span></Label>
+                <Input
+                  value={inquiryForm.timeline}
+                  onChange={(e) => setInquiryForm((p) => ({ ...p, timeline: e.target.value }))}
+                  placeholder="e.g. by end of June"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Budget <span className="text-gray-400 font-normal">(optional)</span></Label>
+              <Input
+                value={inquiryForm.budget}
+                onChange={(e) => setInquiryForm((p) => ({ ...p, budget: e.target.value }))}
+                placeholder="e.g. $150–$200"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setInquiryOpen(false)} disabled={isSubmittingInquiry}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handleInquirySubmit}
+                disabled={!inquiryForm.description.trim() || isSubmittingInquiry}
+                className="bg-amber-600 hover:bg-amber-700 text-white"
+              >
+                {isSubmittingInquiry ? (
+                  <><Loader2 size={14} className="mr-2 animate-spin" /> Sending...</>
+                ) : (
+                  "Send Inquiry"
+                )}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

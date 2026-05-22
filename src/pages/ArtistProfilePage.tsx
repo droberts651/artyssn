@@ -25,6 +25,7 @@ const ArtistProfilePage = () => {
     bio: "",
     location: "",
     store_name: "",
+    accepts_custom_orders: false,
     ship_from_name: "",
     ship_from_street1: "",
     ship_from_city: "",
@@ -42,7 +43,7 @@ const ArtistProfilePage = () => {
         // Fetch profile
         const { data: profileData, error: profileError } = await supabase
           .from("profiles")
-          .select("full_name, bio, location, avatar_url")
+          .select("full_name, bio, location, avatar_url, accepts_custom_orders")
           .eq("id", user.id)
           .single();
 
@@ -62,6 +63,7 @@ const ArtistProfilePage = () => {
           bio: profileData?.bio || "",
           location: profileData?.location || "",
           store_name: accountData?.store_name || "",
+          accepts_custom_orders: profileData?.accepts_custom_orders ?? false,
           ship_from_name: sfa.name || "",
           ship_from_street1: sfa.street1 || "",
           ship_from_city: sfa.city || "",
@@ -124,6 +126,7 @@ const ArtistProfilePage = () => {
         full_name: formData.full_name,
         bio: formData.bio,
         location: formData.location,
+        accepts_custom_orders: formData.accepts_custom_orders,
         updated_at: new Date().toISOString(),
       };
       if (avatarUrl) profileUpdate.avatar_url = avatarUrl;
@@ -293,6 +296,29 @@ const ArtistProfilePage = () => {
               <p className="text-xs text-gray-500">
                 A good bio helps customers connect with you and your work.
               </p>
+            </div>
+
+            {/* Custom Orders */}
+            <div className="flex items-start justify-between gap-6 pt-4 border-t border-gray-100">
+              <div>
+                <p className="font-medium text-gray-800">Accept Custom Orders</p>
+                <p className="text-xs text-gray-500 mt-1">
+                  Show a "Commission Custom Work" button on your shop page so customers can send you custom inquiries directly.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFormData((prev) => ({ ...prev, accepts_custom_orders: !prev.accepts_custom_orders }))}
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none ${
+                  formData.accepts_custom_orders ? "bg-[#4A90A4]" : "bg-gray-200"
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                    formData.accepts_custom_orders ? "translate-x-5" : "translate-x-0"
+                  }`}
+                />
+              </button>
             </div>
 
             {/* Ship-From Address */}
