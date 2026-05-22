@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/lib/supabaseClient";
+import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
 import type { StoryBlock } from "@/components/StoryBlockEditor";
 
@@ -63,6 +64,7 @@ type Props = {
 };
 
 const AIStoryAssistant = ({ storyType, storyTitle, artistName, hasExistingBlocks, onApply }: Props) => {
+  const { user } = useAuthStore();
   const [isOpen, setIsOpen] = useState(false);
   const [context, setContext] = useState("");
   const [tone, setTone] = useState("warm");
@@ -92,6 +94,11 @@ const AIStoryAssistant = ({ storyType, storyTitle, artistName, hasExistingBlocks
       if (data?.error) throw new Error(data.error);
 
       setResult(data as AIResult);
+
+      // Log AI usage for carbon tracking
+      if (user) {
+        supabase.from("ai_usage").insert({ artist_id: user.id, estimated_grams_co2: 1.5 }).then(() => {});
+      }
     } catch (err: unknown) {
       toast({
         title: "Generation failed",
