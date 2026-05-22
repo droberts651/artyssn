@@ -38,7 +38,7 @@ const faqs = [
   },
   {
     question: "Do you ship internationally?",
-    answer: "Yes, we offer international shipping to most countries. Shipping costs and delivery times will vary based on the destination. These details will be provided during checkout."
+    answer: "Not at the moment, but that may change in the future as the platform grows."
   },
   {
     question: "How are artisans compensated?",

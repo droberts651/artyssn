@@ -128,11 +128,7 @@ const PrivacyPolicyPage = () => {
                 If you have questions or concerns about this Privacy Policy or our privacy practices, please contact us at:
               </p>
               <div className="mt-4">
-                <p>Artyssn</p>
-                <p>123 Artisan Way</p>
-                <p>Craftsville, CR 12345</p>
                 <p>Email: <a href="mailto:support@artyssn.com" className="text-[#4A90A4] underline">support@artyssn.com</a></p>
-                <p>Phone: (555) 987-6543</p>
               </div>
             </section>
           </div>
