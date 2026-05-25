@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { formatMessageTime } from "@/lib/dateUtils";
 import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
 import { Loader2, Send, MessageCircle } from "lucide-react";
 
 type Conversation = {
@@ -73,7 +74,7 @@ const MessagesPage = () => {
         .select()
         .single();
       if (error) {
-        toast({ title: "Couldn't start conversation", description: error.message, variant: "destructive" });
+        toast({ title: "Couldn't start conversation", description: getErrorMessage(error), variant: "destructive" });
         return;
       }
       await fetchConversations();

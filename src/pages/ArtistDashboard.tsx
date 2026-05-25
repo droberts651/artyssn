@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
 import {
   Package,
   BarChart2,
@@ -158,6 +159,7 @@ const ArtistDashboard = () => {
 
       } catch (err: any) {
         console.error("Dashboard fetch error:", err.message);
+        toast({ title: "Could not load dashboard data", description: getErrorMessage(err), variant: "destructive" });
       } finally {
         setIsLoading(false);
       }
@@ -181,7 +183,7 @@ const ArtistDashboard = () => {
       if (data?.error) throw new Error(data.error);
       if (data?.url) window.location.href = data.url;
     } catch (err: any) {
-      toast({ title: "Failed to connect Stripe", description: err.message, variant: "destructive" });
+      toast({ title: "Failed to connect Stripe", description: getErrorMessage(err, "Could not start the Stripe connection. Please try again."), variant: "destructive" });
     } finally {
       setIsConnectingStripe(false);
     }

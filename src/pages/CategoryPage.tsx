@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useCartStore } from "@/store/cartStore";
 import { supabase } from "@/lib/supabaseClient";
 import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
 
 // ── Top-level category definitions ──────────────────────────────────────────
 // subcategories must match the values artists pick in CreateItemForm exactly
@@ -252,7 +253,7 @@ const CategoryPage = () => {
 
       setVisibleCategories(enriched);
     } catch (err) {
-      toast({ title: "Failed to load categories", description: err instanceof Error ? err.message : undefined, variant: "destructive" });
+      toast({ title: "Failed to load categories", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsLoading(false);
     }
@@ -283,7 +284,7 @@ const CategoryPage = () => {
         profiles: (item.profiles as { full_name: string | null }[])?.[0] ?? null,
       })) as Product[]);
     } catch (err) {
-      toast({ title: "Failed to load items", description: err instanceof Error ? err.message : undefined, variant: "destructive" });
+      toast({ title: "Failed to load items", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsLoading(false);
     }

@@ -38,11 +38,6 @@ class ErrorBoundary extends Component<Props, State> {
               We're sorry for the inconvenience. Try refreshing the page — if
               the problem persists, please contact support.
             </p>
-            {this.state.error && (
-              <p className="text-xs text-gray-400 bg-gray-50 rounded p-3 mb-6 text-left font-mono break-all">
-                {this.state.error.message}
-              </p>
-            )}
             <div className="flex gap-3 justify-center">
               <button
                 onClick={() => window.location.reload()}

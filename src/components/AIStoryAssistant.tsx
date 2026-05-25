@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
 import type { StoryBlock } from "@/components/StoryBlockEditor";
 
 const TONES = [
@@ -102,7 +103,7 @@ const AIStoryAssistant = ({ storyType, storyTitle, artistName, hasExistingBlocks
     } catch (err: unknown) {
       toast({
         title: "Generation failed",
-        description: err instanceof Error ? err.message : "Please try again",
+        description: getErrorMessage(err, "Please try again."),
         variant: "destructive",
       });
     } finally {

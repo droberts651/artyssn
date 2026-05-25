@@ -12,6 +12,7 @@ import { toast } from "@/hooks/use-toast";
 import { useCartStore } from "@/store/cartStore";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
+import { getErrorMessage } from "@/lib/errorUtils";
 
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
@@ -51,7 +52,7 @@ const PaymentForm = ({
     });
 
     if (error) {
-      toast({ title: "Payment failed", description: error.message || "An unexpected error occurred", variant: "destructive" });
+      toast({ title: "Payment failed", description: getErrorMessage(error, "An unexpected error occurred. Please try again."), variant: "destructive" });
       setIsProcessing(false);
     } else {
       onSuccess();
@@ -206,7 +207,7 @@ const CheckoutPage = () => {
     } catch (error) {
       toast({
         title: "Error creating payment",
-        description: error instanceof Error ? error.message : "Please try again later",
+        description: getErrorMessage(error, "Please try again later."),
         variant: "destructive",
       });
     } finally {

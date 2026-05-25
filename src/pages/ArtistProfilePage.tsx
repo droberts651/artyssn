@@ -172,7 +172,7 @@ const ArtistProfilePage = () => {
     } catch (err: any) {
       toast({
         title: "Failed to save profile",
-        description: err.message,
+        description: getErrorMessage(err),
         variant: "destructive",
       });
     } finally {

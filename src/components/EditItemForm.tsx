@@ -21,6 +21,7 @@ import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { compressImage } from "@/lib/imageUtils";
+import { getErrorMessage } from "@/lib/errorUtils";
 import {
   DndContext,
   closestCenter,
@@ -371,7 +372,7 @@ const EditItemForm = ({
         if (error) {
           toast({
             title: "Failed to publish story",
-            description: error.message,
+            description: getErrorMessage(error),
             variant: "destructive",
           });
           return;
@@ -539,7 +540,7 @@ const EditItemForm = ({
     } catch (err: any) {
       toast({
         title: "Failed to update listing",
-        description: err.message,
+        description: getErrorMessage(err),
         variant: "destructive",
       });
     } finally {

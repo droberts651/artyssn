@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
 import { Bug, Lightbulb, Send, Loader2 } from "lucide-react";
 
 type FeedbackType = "bug" | "feature";
@@ -60,7 +61,7 @@ const ArtistFeedbackPage = () => {
     } catch (err) {
       toast({
         title: "Failed to submit",
-        description: err instanceof Error ? err.message : "Unknown error",
+        description: getErrorMessage(err),
         variant: "destructive",
       });
     } finally {

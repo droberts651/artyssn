@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
 import { supabase } from "@/lib/supabaseClient";
 
 interface FeedbackFormProps {
@@ -72,7 +73,7 @@ const FeedbackForm = ({
       onOpenChange(false);
       onFeedbackSubmitted?.();
     } catch (err: any) {
-      toast({ title: "Failed to submit review", description: err.message, variant: "destructive" });
+      toast({ title: "Failed to submit review", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsSubmitting(false);
     }

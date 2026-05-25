@@ -30,6 +30,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
 import {
   LineChart,
   Line,
@@ -138,7 +139,7 @@ const ArtistAnalytics = () => {
         console.error("Error fetching data:", error);
         toast({
           title: "Error loading data",
-          description: error.message,
+          description: getErrorMessage(error),
           variant: "destructive",
         });
       } finally {

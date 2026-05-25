@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { formatDate } from "@/lib/dateUtils";
 import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
 import {
   Package,
   Loader2,
@@ -162,7 +163,7 @@ const ArtistOrders = () => {
 
       setOrders(enriched);
     } catch (err: any) {
-      toast({ title: "Failed to load orders", description: err.message, variant: "destructive" });
+      toast({ title: "Failed to load orders", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsLoading(false);
     }
@@ -198,7 +199,7 @@ const ArtistOrders = () => {
       setRates(data.rates);
       setShippingStep("rates");
     } catch (err: any) {
-      toast({ title: "Failed to fetch rates", description: err.message, variant: "destructive" });
+      toast({ title: "Failed to fetch rates", description: getErrorMessage(err, "Could not retrieve shipping rates. Please try again."), variant: "destructive" });
     } finally {
       setIsLoadingRates(false);
     }
@@ -218,7 +219,7 @@ const ArtistOrders = () => {
       setShippingStep("label");
       fetchOrders();
     } catch (err: any) {
-      toast({ title: "Failed to purchase label", description: err.message, variant: "destructive" });
+      toast({ title: "Failed to purchase label", description: getErrorMessage(err, "Could not purchase the shipping label. Please try again."), variant: "destructive" });
     } finally {
       setIsUpdating(false);
     }
@@ -238,7 +239,7 @@ const ArtistOrders = () => {
       toast({ title: "Order marked as completed!" });
       fetchOrders();
     } catch (err: any) {
-      toast({ title: "Failed to update order", description: err.message, variant: "destructive" });
+      toast({ title: "Failed to update order", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsUpdating(false);
     }
@@ -288,7 +289,7 @@ const ArtistOrders = () => {
       setConditionPhotoFile(null);
       fetchOrders();
     } catch (err: any) {
-      toast({ title: "Failed to submit report", description: err.message, variant: "destructive" });
+      toast({ title: "Failed to submit report", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsSubmittingConditionReport(false);
     }

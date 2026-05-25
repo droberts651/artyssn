@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/components/ui/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
 
 const AuthCallback = () => {
   const navigate = useNavigate();
@@ -21,7 +22,7 @@ const AuthCallback = () => {
           console.error("Error with auth callback:", error);
           toast({
             title: "Authentication Error",
-            description: error.message,
+            description: getErrorMessage(error, "Authentication failed. Please try again."),
             variant: "destructive"
           });
           navigate("/auth");

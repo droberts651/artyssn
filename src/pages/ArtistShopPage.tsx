@@ -13,6 +13,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useCartStore } from "@/store/cartStore";
 import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
 import ProductFeedback, { FeedbackItem } from "@/components/ProductFeedback";
 
 type ArtistProfile = {
@@ -100,7 +101,7 @@ const ArtistShopPage = () => {
       setInquiryOpen(false);
       setInquiryForm({ description: "", dimensions: "", timeline: "", budget: "" });
     } catch (err: any) {
-      toast({ title: "Failed to send inquiry", description: err.message, variant: "destructive" });
+      toast({ title: "Failed to send inquiry", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsSubmittingInquiry(false);
     }

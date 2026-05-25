@@ -11,6 +11,7 @@ import EditItemForm from "@/components/EditItemForm";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
 
 type Item = {
   id: string;
@@ -55,7 +56,7 @@ const ArtistListings = () => {
     } catch (err: any) {
       toast({
         title: "Failed to load listings",
-        description: err.message,
+        description: getErrorMessage(err),
         variant: "destructive",
       });
     } finally {
@@ -76,7 +77,7 @@ const ArtistListings = () => {
     if (!confirm("Are you sure you want to delete this listing?")) return;
     const { error } = await supabase.from("items").delete().eq("id", id);
     if (error) {
-      toast({ title: "Delete failed", description: error.message, variant: "destructive" });
+      toast({ title: "Delete failed", description: getErrorMessage(error), variant: "destructive" });
     } else {
       toast({ title: "Listing deleted" });
       setListings((prev) => prev.filter((item) => item.id !== id));
@@ -106,7 +107,7 @@ const ArtistListings = () => {
         .update({ is_featured: true, featured_order: newOrder })
         .eq("id", item.id);
       if (error) {
-        toast({ title: "Update failed", description: error.message, variant: "destructive" });
+        toast({ title: "Update failed", description: getErrorMessage(error), variant: "destructive" });
         return;
       }
       setListings((prev) =>
@@ -120,7 +121,7 @@ const ArtistListings = () => {
         .update({ is_featured: false, featured_order: null })
         .eq("id", item.id);
       if (error) {
-        toast({ title: "Update failed", description: error.message, variant: "destructive" });
+        toast({ title: "Update failed", description: getErrorMessage(error), variant: "destructive" });
         return;
       }
       // Renumber remaining featured items to close the gap

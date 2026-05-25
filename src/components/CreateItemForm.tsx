@@ -21,6 +21,7 @@ import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { compressImage } from "@/lib/imageUtils";
+import { getErrorMessage } from "@/lib/errorUtils";
 import {
   DndContext,
   closestCenter,
@@ -409,7 +410,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
     } catch (err: any) {
       toast({
         title: "AI assist failed",
-        description: err.message || "Could not analyze your image. Please fill in details manually.",
+        description: getErrorMessage(err, "Could not analyze your image. Please fill in details manually."),
         variant: "destructive",
       });
     } finally {
@@ -499,7 +500,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
     } catch (err: any) {
       toast({
         title: "Failed to create listing",
-        description: err.message,
+        description: getErrorMessage(err),
         variant: "destructive",
       });
     } finally {
@@ -560,7 +561,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
           .update({ is_published: true })
           .eq("id", story.id);
         if (error) {
-          toast({ title: "Failed to publish story", description: error.message, variant: "destructive" });
+          toast({ title: "Failed to publish story", description: getErrorMessage(error), variant: "destructive" });
           return;
         }
         setAvailableStories(prev => prev.map(s => s.id === story.id ? { ...s, is_published: true } : s));

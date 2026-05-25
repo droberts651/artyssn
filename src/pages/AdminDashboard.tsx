@@ -6,6 +6,7 @@ import { formatDate as fmtDate, formatMonthYear } from "@/lib/dateUtils";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
 import {
   LayoutDashboard, ShoppingBag, Users, Star,
   TrendingUp, Package, Trash2, ExternalLink, ChevronDown,
@@ -317,7 +318,7 @@ const AdminDashboard = () => {
       setFeatureRequests(enrichedFeatureReqs);
       setReturns(enrichedReturns);
     } catch (err) {
-      toast({ title: "Failed to load dashboard", description: err instanceof Error ? err.message : "Unknown error", variant: "destructive" });
+      toast({ title: "Failed to load dashboard", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsLoading(false);
     }

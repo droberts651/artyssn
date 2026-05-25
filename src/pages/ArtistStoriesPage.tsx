@@ -10,6 +10,7 @@ import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { compressImage } from "@/lib/imageUtils";
+import { getErrorMessage } from "@/lib/errorUtils";
 import { formatLongDate } from "@/lib/dateUtils";
 import StoryBlockEditor, { StoryBlock, TextBlock, StepBlock, QuoteBlock } from "@/components/StoryBlockEditor";
 import AIStoryAssistant from "@/components/AIStoryAssistant";
@@ -102,7 +103,7 @@ const ArtistStoriesPage = () => {
       if (error) throw error;
       setStories(data || []);
     } catch (err: unknown) {
-      toast({ title: "Failed to load stories", description: err instanceof Error ? err.message : "An error occurred", variant: "destructive" });
+      toast({ title: "Failed to load stories", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsLoading(false);
     }
@@ -228,7 +229,7 @@ const ArtistStoriesPage = () => {
       handleCancel();
       fetchStories();
     } catch (err: unknown) {
-      toast({ title: "Failed to save story", description: err instanceof Error ? err.message : "An error occurred", variant: "destructive" });
+      toast({ title: "Failed to save story", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsSaving(false);
     }
@@ -238,7 +239,7 @@ const ArtistStoriesPage = () => {
     if (!confirm("Delete this story? It will be removed from any listings it's attached to.")) return;
     const { error } = await supabase.from("artist_stories").delete().eq("id", id);
     if (error) {
-      toast({ title: "Delete failed", description: error.message, variant: "destructive" });
+      toast({ title: "Delete failed", description: getErrorMessage(error), variant: "destructive" });
     } else {
       toast({ title: "Story deleted" });
       setStories((prev) => prev.filter((s) => s.id !== id));

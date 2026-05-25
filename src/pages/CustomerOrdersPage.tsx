@@ -8,6 +8,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
 import FeedbackForm from "@/components/FeedbackForm";
 import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
 import {
   Package,
   Loader2,
@@ -170,7 +171,7 @@ const CustomerOrdersPage = () => {
 
       setOrders(enriched);
     } catch (err: any) {
-      toast({ title: "Failed to load orders", description: err.message, variant: "destructive" });
+      toast({ title: "Failed to load orders", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsLoading(false);
     }
@@ -227,7 +228,7 @@ const CustomerOrdersPage = () => {
       setReturningOrderId(null);
       toast({ title: "Return label created", description: "Your prepaid return label is ready to download." });
     } catch (err: any) {
-      toast({ title: "Could not create return label", description: err.message, variant: "destructive" });
+      toast({ title: "Could not create return label", description: getErrorMessage(err, "Please try again or contact support."), variant: "destructive" });
     } finally {
       setIsSubmittingReturn(false);
     }

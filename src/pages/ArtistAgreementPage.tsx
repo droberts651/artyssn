@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { formatDate } from "@/lib/dateUtils";
 import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
 import { AlertCircle, CheckCircle, XCircle, Loader2 } from "lucide-react";
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
@@ -60,7 +61,7 @@ const ArtistAgreementPage = () => {
       toast({ title: "Agreement recorded", description: "You can now set up your shop." });
       navigate("/artist/dashboard");
     } catch (err: any) {
-      toast({ title: "Failed to record agreement", description: err.message, variant: "destructive" });
+      toast({ title: "Failed to record agreement", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsSubmitting(false);
     }

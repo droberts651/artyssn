@@ -20,6 +20,7 @@ import { GripVertical, X, Image, Film, Type, Quote, ListOrdered } from "lucide-r
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { compressImage } from "@/lib/imageUtils";
+import { getErrorMessage } from "@/lib/errorUtils";
 import { toast } from "@/hooks/use-toast";
 
 // Block types
@@ -463,7 +464,7 @@ const StoryBlockEditor = ({
     } catch (err: any) {
       toast({
         title: "Upload failed",
-        description: err.message,
+        description: getErrorMessage(err),
         variant: "destructive",
       });
     } finally {

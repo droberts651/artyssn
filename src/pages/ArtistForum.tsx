@@ -49,6 +49,7 @@ import {
   Lightbulb,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
 
 type ForumPost = {
   id: string;
@@ -162,7 +163,7 @@ const ArtistForum = () => {
     } catch (err) {
       toast({
         title: "Error loading forum",
-        description: err instanceof Error ? err.message : "Failed to load posts",
+        description: getErrorMessage(err, "Failed to load posts."),
         variant: "destructive",
       });
     } finally {
@@ -206,7 +207,7 @@ const ArtistForum = () => {
     } catch (err) {
       toast({
         title: "Error creating post",
-        description: err instanceof Error ? err.message : "Failed to create post",
+        description: getErrorMessage(err, "Failed to create post."),
         variant: "destructive",
       });
     } finally {
@@ -250,7 +251,7 @@ const ArtistForum = () => {
     } catch (err) {
       toast({
         title: "Error posting reply",
-        description: err instanceof Error ? err.message : "Failed to post reply",
+        description: getErrorMessage(err, "Failed to post reply."),
         variant: "destructive",
       });
     } finally {
@@ -285,7 +286,7 @@ const ArtistForum = () => {
     } catch (err) {
       toast({
         title: "Error updating post",
-        description: err instanceof Error ? err.message : "Failed to update post",
+        description: getErrorMessage(err, "Failed to update post."),
         variant: "destructive",
       });
     } finally {
@@ -317,7 +318,7 @@ const ArtistForum = () => {
     } catch (err) {
       toast({
         title: "Error deleting post",
-        description: err instanceof Error ? err.message : "Failed to delete post",
+        description: getErrorMessage(err, "Failed to delete post."),
         variant: "destructive",
       });
     } finally {
