@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
+import { compressImage } from "@/lib/imageUtils";
 import { Loader2, Camera, User } from "lucide-react";
 
 const ArtistProfilePage = () => {
@@ -109,11 +110,12 @@ const ArtistProfilePage = () => {
 
       // Upload avatar if changed
       if (avatarFile) {
-        const ext = avatarFile.name.split(".").pop();
+        const compressed = await compressImage(avatarFile, { maxWidth: 400, quality: 0.85 });
+        const ext = compressed.name.split(".").pop();
         const fileName = `avatars/${user.id}/avatar.${ext}`;
         const { error: uploadError } = await supabase.storage
           .from("avatars")
-          .upload(fileName, avatarFile, { upsert: true });
+          .upload(fileName, compressed, { upsert: true });
 
         if (uploadError) throw new Error(`Avatar upload failed: ${uploadError.message}`);
 

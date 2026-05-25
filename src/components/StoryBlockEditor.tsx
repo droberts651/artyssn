@@ -19,6 +19,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, X, Image, Film, Type, Quote, ListOrdered } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
+import { compressImage } from "@/lib/imageUtils";
 import { toast } from "@/hooks/use-toast";
 
 // Block types
@@ -437,6 +438,7 @@ const StoryBlockEditor = ({
     setUploadingIds((prev) => new Set(prev).add(blockId));
 
     try {
+      if (type === "image") file = await compressImage(file, { maxWidth: 1200 });
       const ext = file.name.split(".").pop();
       const folder = type === "image" ? "story-images" : "story-videos";
       const fileName = `${folder}/${user.id}/${Date.now()}.${ext}`;

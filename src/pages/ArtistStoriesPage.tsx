@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
+import { compressImage } from "@/lib/imageUtils";
 import { formatLongDate } from "@/lib/dateUtils";
 import StoryBlockEditor, { StoryBlock, TextBlock, StepBlock, QuoteBlock } from "@/components/StoryBlockEditor";
 import AIStoryAssistant from "@/components/AIStoryAssistant";
@@ -166,6 +167,7 @@ const ArtistStoriesPage = () => {
   };
 
   const uploadCover = async (file: File): Promise<string> => {
+    file = await compressImage(file, { maxWidth: 1600 });
     const ext = file.name.split(".").pop();
     const fileName = `stories/${user!.id}/${Date.now()}.${ext}`;
     const { error } = await supabase.storage

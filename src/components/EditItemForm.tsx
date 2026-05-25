@@ -20,6 +20,7 @@ import ImageEditor from "@/components/ImageEditor";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
+import { compressImage } from "@/lib/imageUtils";
 import {
   DndContext,
   closestCenter,
@@ -451,6 +452,7 @@ const EditItemForm = ({
   };
 
   const uploadFile = async (file: File): Promise<string> => {
+    file = await compressImage(file, { maxWidth: 1600 });
     const ext = file.name.split(".").pop();
     const fileName = `images/${user!.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
     const { error } = await supabase.storage
