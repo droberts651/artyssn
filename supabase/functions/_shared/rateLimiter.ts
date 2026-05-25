@@ -1,0 +1,61 @@
+// Shared rate limiter for Supabase Edge Functions.
+// Uses a Postgres-backed sliding window — no external service required.
+//
+// Limits per function:
+//   ai-story-writer      10 / hour  (Anthropic API cost)
+//   ai-listing-assistant 10 / hour  (Anthropic API cost)
+//   process-payment      10 / hour  (fraud prevention)
+//   calculate-shipping   30 / hour  (EasyPost cost)
+//   buy-shipping-label   20 / hour  (EasyPost cost)
+
+export type RateLimitConfig = { maxRequests: number; windowSeconds: number };
+
+export const RATE_LIMITS: Record<string, RateLimitConfig> = {
+  "ai-story-writer":      { maxRequests: 10, windowSeconds: 3600 },
+  "ai-listing-assistant": { maxRequests: 10, windowSeconds: 3600 },
+  "process-payment":      { maxRequests: 10, windowSeconds: 3600 },
+  "calculate-shipping":   { maxRequests: 30, windowSeconds: 3600 },
+  "buy-shipping-label":   { maxRequests: 20, windowSeconds: 3600 },
+};
+
+/**
+ * Check and record a rate-limited request.
+ * Returns true if the request is allowed, false if the limit is exceeded.
+ * Fails open on DB error (logs the error but allows the request through)
+ * so a rate-limit table issue never breaks checkout or AI features.
+ */
+export async function checkRateLimit(
+  // deno-lint-ignore no-explicit-any
+  supabaseAdmin: any,
+  userId: string,
+  endpoint: string,
+): Promise<boolean> {
+  const config = RATE_LIMITS[endpoint];
+  if (!config) return true; // No limit configured for this endpoint
+
+  try {
+    const { data, error } = await supabaseAdmin.rpc("check_rate_limit", {
+      p_identifier: userId,
+      p_endpoint: endpoint,
+      p_max_requests: config.maxRequests,
+      p_window_seconds: config.windowSeconds,
+    });
+
+    if (error) {
+      console.error(`[rate-limit] DB error for ${endpoint}:`, error.message);
+      return true; // Fail open
+    }
+
+    return data === true;
+  } catch (err) {
+    console.error(`[rate-limit] Unexpected error for ${endpoint}:`, err);
+    return true; // Fail open
+  }
+}
+
+export function rateLimitResponse(corsHeaders: Record<string, string>): Response {
+  return new Response(
+    JSON.stringify({ error: "Too many requests. Please wait a moment and try again." }),
+    { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 429 },
+  );
+}

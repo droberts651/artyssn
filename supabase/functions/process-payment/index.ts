@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { z } from "https://esm.sh/zod@3.22.4";
+import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
 
 const PaymentRequestSchema = z.object({
   items: z.array(
@@ -58,6 +59,10 @@ serve(async (req) => {
     const { data: { user }, error: userError } = await supabaseClient.auth.getUser(token);
     if (userError || !user) throw new Error("Unauthorized");
 
+    if (!await checkRateLimit(supabaseAdmin, user.id, "process-payment")) {
+      return rateLimitResponse(corsHeaders);
+    }
+
     // Parse and validate request body
     const parseResult = PaymentRequestSchema.safeParse(await req.json());
     if (!parseResult.success) {
@@ -78,14 +83,42 @@ serve(async (req) => {
     if (itemsError) throw new Error(`Failed to fetch items: ${itemsError.message}`);
     if (!dbItems || dbItems.length === 0) throw new Error("No matching items found in database");
 
-    // Validate requested quantities against available stock
+    // Verify active reservations exist for this user — the frontend must call
+    // reserve_cart_items before process-payment. This also guards against direct
+    // API calls that skip the reservation step.
+    const now = new Date().toISOString();
+    const { data: reservations } = await supabaseAdmin
+      .from("cart_reservations")
+      .select("item_id, quantity")
+      .eq("user_id", user.id)
+      .gt("expires_at", now);
+
+    const reservedMap = new Map((reservations ?? []).map((r: any) => [r.item_id, r.quantity]));
+
     for (const cartItem of items) {
       const dbItem = dbItems.find((p) => p.id === cartItem.id);
       if (!dbItem) throw new Error(`Item not found: ${cartItem.id}`);
-      if (dbItem.quantity < cartItem.quantity) {
-        throw new Error(`Not enough stock for "${dbItem.title}". Available: ${dbItem.quantity}`);
+      const reservedQty = reservedMap.get(cartItem.id) ?? 0;
+      if (reservedQty < cartItem.quantity) {
+        throw new Error(`Your reservation for "${dbItem.title}" has expired or is missing. Please return to checkout and try again.`);
       }
     }
+
+    // Atomically decrement stock for each item. Uses a Postgres function with
+    // a conditional UPDATE so stock can never go negative.
+    for (const cartItem of items) {
+      const dbItem = dbItems.find((p) => p.id === cartItem.id)!;
+      const { data: decremented, error: decrErr } = await supabaseAdmin.rpc("decrement_item_stock", {
+        p_item_id: cartItem.id,
+        p_quantity: cartItem.quantity,
+      });
+      if (decrErr || !decremented) {
+        throw new Error(`"${dbItem.title}" is no longer available in the requested quantity.`);
+      }
+    }
+
+    // Clear this user's reservations — stock is now committed
+    await supabaseAdmin.from("cart_reservations").delete().eq("user_id", user.id);
 
     // Calculate total from DB prices (never trust client-side prices)
     let totalAmount = 0;

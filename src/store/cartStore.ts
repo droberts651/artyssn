@@ -1,6 +1,7 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { supabase } from '@/lib/supabaseClient';
 
 export type CartItem = {
   id: string;
@@ -17,12 +18,29 @@ type CartStore = {
   removeItem: (id: string) => void;
   updateQuantity: (id: string, quantity: number) => void;
   clearCart: () => void;
-  syncForUser: (userId: string | null) => void;
+  syncForUser: (userId: string | null) => Promise<void>;
   itemCount: () => number;
   calculateTotal: () => number;
 };
 
-const USER_CART_KEY = (id: string) => `Artyssn-cart-user-${id}`;
+// Fire-and-forget DB helpers — mutations update local state immediately,
+// then sync to Supabase in the background.
+const dbUpsert = (userId: string, item: CartItem) => {
+  supabase.from('carts').upsert(
+    { user_id: userId, item_id: item.id, name: item.name, price: item.price, quantity: item.quantity, image: item.image, updated_at: new Date().toISOString() },
+    { onConflict: 'user_id,item_id' }
+  ).then(({ error }) => { if (error) console.error('[cart] upsert failed', error); });
+};
+
+const dbDelete = (userId: string, itemId: string) => {
+  supabase.from('carts').delete().eq('user_id', userId).eq('item_id', itemId)
+    .then(({ error }) => { if (error) console.error('[cart] delete failed', error); });
+};
+
+const dbClear = (userId: string) => {
+  supabase.from('carts').delete().eq('user_id', userId)
+    .then(({ error }) => { if (error) console.error('[cart] clear failed', error); });
+};
 
 export const useCartStore = create<CartStore>()(
   persist(
@@ -30,75 +48,85 @@ export const useCartStore = create<CartStore>()(
       items: [],
       _userId: null,
 
-      addItem: (item: CartItem) => set((state) => {
-        const existingItem = state.items.find((i) => i.id === item.id);
-        if (existingItem) {
-          return {
-            items: state.items.map((i) =>
-              i.id === item.id
-                ? { ...i, quantity: i.quantity + item.quantity }
-                : i
-            ),
-          };
+      addItem: (item: CartItem) => {
+        set((state) => {
+          const existing = state.items.find((i) => i.id === item.id);
+          if (existing) {
+            return { items: state.items.map((i) => i.id === item.id ? { ...i, quantity: i.quantity + item.quantity } : i) };
+          }
+          return { items: [...state.items, item] };
+        });
+        const { _userId, items } = get();
+        if (_userId) {
+          const updated = items.find((i) => i.id === item.id);
+          if (updated) dbUpsert(_userId, updated);
         }
-        return { items: [...state.items, item] };
-      }),
+      },
 
-      removeItem: (id: string) => set((state) => ({
-        items: state.items.filter((item) => item.id !== id),
-      })),
+      removeItem: (id: string) => {
+        set((state) => ({ items: state.items.filter((i) => i.id !== id) }));
+        const { _userId } = get();
+        if (_userId) dbDelete(_userId, id);
+      },
 
-      updateQuantity: (id: string, quantity: number) => set((state) => ({
-        items: state.items.map((item) =>
-          item.id === id ? { ...item, quantity } : item
-        ),
-      })),
+      updateQuantity: (id: string, quantity: number) => {
+        set((state) => ({ items: state.items.map((i) => i.id === id ? { ...i, quantity } : i) }));
+        const { _userId, items } = get();
+        if (_userId) {
+          const updated = items.find((i) => i.id === id);
+          if (updated) dbUpsert(_userId, updated);
+        }
+      },
 
-      clearCart: () => set({ items: [] }),
+      clearCart: () => {
+        const { _userId } = get();
+        set({ items: [] });
+        if (_userId) dbClear(_userId);
+      },
 
-      syncForUser: (userId: string | null) => {
+      syncForUser: async (userId: string | null) => {
         const { items, _userId } = get();
 
         if (userId) {
-          // Same user (e.g. page refresh) — nothing to do
-          if (_userId === userId) return;
+          // Always fetch from DB — this is what makes cross-device sync work.
+          const { data: dbRows } = await supabase
+            .from('carts')
+            .select('item_id, name, price, quantity, image')
+            .eq('user_id', userId);
 
-          // A different authenticated user was previously tracked — save their cart
-          if (_userId) {
-            localStorage.setItem(USER_CART_KEY(_userId), JSON.stringify(items));
-          }
-
-          const saved = localStorage.getItem(USER_CART_KEY(userId));
-          const savedItems: CartItem[] = saved ? (JSON.parse(saved) as CartItem[]) : [];
+          const dbItems: CartItem[] = (dbRows || []).map((r) => ({
+            id: r.item_id,
+            name: r.name,
+            price: Number(r.price),
+            quantity: r.quantity,
+            image: r.image || '',
+          }));
 
           if (!_userId && items.length > 0) {
-            // Anonymous session had items — merge into the user's saved cart
-            const merged = [...savedItems];
+            // Anonymous session had items — merge into the user's DB cart.
+            const merged = [...dbItems];
             for (const anonItem of items) {
               const existing = merged.find((i) => i.id === anonItem.id);
               if (existing) {
                 existing.quantity += anonItem.quantity;
+                dbUpsert(userId, existing);
               } else {
                 merged.push(anonItem);
+                dbUpsert(userId, anonItem);
               }
             }
             set({ items: merged, _userId: userId });
           } else {
-            set({ items: savedItems, _userId: userId });
+            set({ items: dbItems, _userId: userId });
           }
         } else {
-          // Signing out — save this user's cart then clear
-          if (_userId) {
-            localStorage.setItem(USER_CART_KEY(_userId), JSON.stringify(items));
-          }
+          // Signing out — clear local cart; DB copy is preserved for next login.
           set({ items: [], _userId: null });
         }
       },
 
       itemCount: () => get().items.reduce((total, item) => total + item.quantity, 0),
-
-      calculateTotal: () =>
-        get().items.reduce((total, item) => total + item.price * item.quantity, 0),
+      calculateTotal: () => get().items.reduce((total, item) => total + item.price * item.quantity, 0),
     }),
     {
       name: 'Artyssn-cart',
