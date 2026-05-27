@@ -13,7 +13,7 @@ if (!supabaseUrl || !supabaseAnonKey) {
 // later (e.g. in main.tsx) is already too late.
 
 // 1. Clear sessions belonging to a rotated API key.
-const SESSION_VERSION = 'v1';
+const SESSION_VERSION = 'v2';
 if (localStorage.getItem('artyssn_session_version') !== SESSION_VERSION) {
   Object.keys(localStorage)
     .filter((k) => k.startsWith('sb-'))
