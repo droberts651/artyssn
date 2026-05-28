@@ -167,15 +167,8 @@ const Navbar = () => {
       <div className="container-custom flex justify-between items-center py-3">
 
         {/* Logo */}
-        <Link to="/" className="flex items-center gap-2">
-          <div className="w-9 h-9 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
-            <span className="text-white font-bold text-lg">A</span>
-          </div>
-          {(!isHome || isMenuOpen) && (
-            <span className={`text-white text-3xl font-bold ${isMenuOpen ? "block" : "hidden sm:block"}`}>
-              Artyssn
-            </span>
-          )}
+        <Link to="/" className="flex items-center">
+          <img src="/images/logo.png" alt="Artyssn" className="h-10 w-auto" />
         </Link>
 
         {/* Desktop Navigation */}
