@@ -15,12 +15,22 @@ const outputs = [
   { file: "./public/favicon-32.png",       size: 32  },
 ];
 
+// Creates a circular SVG mask at the given size
+const circleMask = (size) => Buffer.from(
+  `<svg viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="white"/>
+  </svg>`
+);
+
 await Promise.all(
-  outputs.map(({ file, size }) =>
-    sharp(src).resize(size, size).png().toFile(file).then(() =>
-      console.log(`Generated ${file}`)
-    )
-  )
+  outputs.map(async ({ file, size }) => {
+    await sharp(src)
+      .resize(size, size)
+      .composite([{ input: circleMask(size), blend: "dest-in" }])
+      .png()
+      .toFile(file);
+    console.log(`Generated ${file}`);
+  })
 );
 
 console.log("Done.");
