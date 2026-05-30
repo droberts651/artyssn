@@ -55,6 +55,7 @@ import ArtistAgreementPage from "./pages/ArtistAgreementPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import ScrollToTop from "./components/ScrollToTop";
 import ErrorBoundary from "./components/ErrorBoundary";
+import PWAInstallBanner from "./components/PWAInstallBanner";
 
 // Auth
 import { initAuth } from "./lib/auth";
@@ -227,6 +228,7 @@ const App = () => {
           </Routes>
         </BrowserRouter>
       </TooltipProvider>
+      <PWAInstallBanner />
     </QueryClientProvider>
     </ErrorBoundary>
   );
