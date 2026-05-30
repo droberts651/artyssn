@@ -147,7 +147,7 @@ const RecentItems = () => {
         )}
 
         <div className="text-center mt-12">
-          <Button className="bg-[#5B8A88] hover:bg-[#5B8A88]/90 text-white px-6 py-3 rounded-md transition duration-300" asChild>
+          <Button className="btn-primary" asChild>
             <Link to="/new-arrivals">Browse All Items</Link>
           </Button>
         </div>

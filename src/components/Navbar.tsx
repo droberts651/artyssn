@@ -168,7 +168,7 @@ const Navbar = () => {
 
         {/* Logo */}
         <Link to="/" className="flex items-center">
-          <img src="/images/logo.png" alt="Artyssn" className="h-10 w-auto" />
+          <img src="/images/logo.png" alt="Artyssn" className="h-[50px] w-auto" />
         </Link>
 
         {/* Desktop Navigation */}
