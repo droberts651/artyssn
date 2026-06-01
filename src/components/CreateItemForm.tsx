@@ -704,7 +704,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
             <label className="border-2 border-dashed border-gray-200 rounded flex flex-col items-center justify-center h-28 cursor-pointer hover:border-gray-300 transition-colors">
               <Film size={22} className="text-gray-400 mb-1" />
               <span className="text-sm text-gray-500">Add a short video</span>
-              <span className="text-xs text-gray-400">(Max 30 seconds, 20MB)</span>
+              <span className="text-xs text-gray-400">(Max 20 seconds, 20MB)</span>
               <input
                 type="file"
                 accept="video/*"
@@ -988,8 +988,6 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
     </>
   );
 };
-
-export default CreateItemForm;
 
 export default CreateItemForm;
 

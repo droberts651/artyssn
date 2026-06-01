@@ -3,7 +3,7 @@ import { FFmpeg } from "@ffmpeg/ffmpeg";
 import { fetchFile, toBlobURL } from "@ffmpeg/util";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Loader2, Play, Pause, Volume2Off } from "lucide-react";
+import { Loader2, Play, Pause, VolumeX } from "lucide-react";
 
 const MAX_SECONDS = 20;
 const CORE_VERSION = "0.12.6";
@@ -82,14 +82,18 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: Props) {
   const onPointerMove = useCallback((e: PointerEvent) => {
     if (!dragging.current || duration === 0) return;
     const t = percentFromEvent(e) * duration;
+    const v = videoRef.current;
+
     if (dragging.current === "start") {
       const next = Math.max(0, Math.min(t, endTime - 0.5));
       setStartTime(next);
       if (endTime - next > MAX_SECONDS) setEndTime(next + MAX_SECONDS);
+      if (v) v.currentTime = next;
     } else {
       const next = Math.min(duration, Math.max(t, startTime + 0.5));
       setEndTime(next);
       if (next - startTime > MAX_SECONDS) setStartTime(next - MAX_SECONDS);
+      if (v) v.currentTime = next;
     }
   }, [duration, startTime, endTime, percentFromEvent]);
 
@@ -128,7 +132,8 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: Props) {
         "-i", "input.mp4",
         "-ss", startTime.toFixed(3),
         "-t",  clipDuration.toFixed(3),
-        "-an",                   // strip audio
+        "-an",                              // strip audio
+        "-vf", "scale=min(1920\\,iw):-2",  // cap at 1080p width, maintain ratio, never upscale
         "-c:v", "libx264",
         "-preset", "ultrafast",
         "-crf", "23",
@@ -206,7 +211,11 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: Props) {
                 <div
                   className="absolute top-0 h-full flex items-center justify-center w-5 -translate-x-1/2 cursor-ew-resize z-10"
                   style={{ left: `${leftPct}%` }}
-                  onPointerDown={(e) => { e.preventDefault(); dragging.current = "start"; }}
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    dragging.current = "start";
+                    if (videoRef.current) { videoRef.current.pause(); setIsPlaying(false); }
+                  }}
                 >
                   <div className="w-3 h-8 bg-[#4A90A4] rounded shadow-md flex flex-col items-center justify-center gap-[3px]">
                     {[0,1,2].map(i => <div key={i} className="w-1 h-1 bg-white rounded-full" />)}
@@ -217,7 +226,11 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: Props) {
                 <div
                   className="absolute top-0 h-full flex items-center justify-center w-5 -translate-x-1/2 cursor-ew-resize z-10"
                   style={{ left: `${leftPct + widthPct}%` }}
-                  onPointerDown={(e) => { e.preventDefault(); dragging.current = "end"; }}
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    dragging.current = "end";
+                    if (videoRef.current) { videoRef.current.pause(); setIsPlaying(false); }
+                  }}
                 >
                   <div className="w-3 h-8 bg-[#4A90A4] rounded shadow-md flex flex-col items-center justify-center gap-[3px]">
                     {[0,1,2].map(i => <div key={i} className="w-1 h-1 bg-white rounded-full" />)}
@@ -238,7 +251,7 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: Props) {
 
           {/* Audio strip note */}
           <div className="flex items-center gap-2 text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2">
-            <Volume2Off size={14} className="flex-shrink-0 text-gray-400" />
+            <VolumeX size={14} className="flex-shrink-0 text-gray-400" />
             Audio is automatically removed — product videos are stored without sound.
           </div>
 

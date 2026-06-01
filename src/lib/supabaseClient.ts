@@ -36,9 +36,16 @@ try {
   }
 } catch { /* corrupt data is left for supabase-js to handle */ }
 
-// Wrap fetch with a 15-second timeout as a safety net for any other
-// hung Supabase network requests.
-const fetchWithTimeout = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+// Apply a 15-second timeout only to auth requests (token refresh, getSession).
+// Data queries (/rest/v1/) are left untouched — applying a global timeout to
+// those can abort Supabase's internal init and break subsequent queries.
+const fetchWithAuthTimeout = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const url = typeof input === 'string' ? input
+    : input instanceof URL ? input.href
+    : (input as Request).url;
+
+  if (!url.includes('/auth/')) return fetch(input, init);
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
   return fetch(input, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
@@ -51,6 +58,6 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     autoRefreshToken: true,
   },
   global: {
-    fetch: fetchWithTimeout,
+    fetch: fetchWithAuthTimeout,
   },
 });

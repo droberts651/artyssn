@@ -17,22 +17,27 @@ import { authQuotes } from "@/data/authQuotes";
 const AuthPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, signup, signInWithGoogle, isLoading, profile } = useAuthStore();
+  const { login, signup, signInWithGoogle, profile } = useAuthStore();
   const [activeTab, setActiveTab] = useState<string>("login");
-  const [panelImage, setPanelImage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [panelImage, setPanelImage] = useState<string>("/images/hero.jpg");
   const [quote] = useState(() => authQuotes[Math.floor(Math.random() * authQuotes.length)]);
 
   useEffect(() => {
     const fetchImage = async () => {
-      const { data } = await supabase
-        .from("items")
-        .select("image_url")
-        .eq("status", "active")
-        .not("image_url", "is", null)
-        .limit(50);
-      if (data && data.length > 0) {
-        const random = data[Math.floor(Math.random() * data.length)];
-        setPanelImage(random.image_url);
+      try {
+        const { data } = await supabase
+          .from("items")
+          .select("image_url")
+          .eq("status", "active")
+          .not("image_url", "is", null)
+          .limit(50);
+        if (data && data.length > 0) {
+          const random = data[Math.floor(Math.random() * data.length)];
+          setPanelImage(random.image_url);
+        }
+      } catch {
+        // keep the default hero.jpg already set in state
       }
     };
     fetchImage();
@@ -59,19 +64,31 @@ const AuthPage = () => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    await login(loginEmail, loginPassword);
-    // redirect handled by useEffect above
+    setIsSubmitting(true);
+    try {
+      await login(loginEmail, loginPassword);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
-    await signup(signupEmail, signupPassword, role, fullName);
-    // redirect handled by useEffect above
+    setIsSubmitting(true);
+    try {
+      await signup(signupEmail, signupPassword, role, fullName);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleGoogleSignIn = async () => {
-    await signInWithGoogle();
-    // redirect handled by AuthCallback for OAuth
+    setIsSubmitting(true);
+    try {
+      await signInWithGoogle();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -91,16 +108,12 @@ const AuthPage = () => {
                     </p>
                   </div>
 
-                  <div className="my-6 rounded-xl overflow-hidden shadow-lg flex-1 max-h-64">
-                    {panelImage ? (
-                      <img
-                        src={panelImage}
-                        alt="Handmade craft"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-full bg-white/10 rounded-xl" />
-                    )}
+                  <div className="my-6 rounded-xl overflow-hidden shadow-lg flex-1 min-h-[200px] max-h-64">
+                    <img
+                      src={panelImage}
+                      alt="Handmade craft"
+                      className="w-full h-full object-cover"
+                    />
                   </div>
 
                   <div className="border-l-2 border-white/30 pl-4">
@@ -165,10 +178,10 @@ const AuthPage = () => {
                       <Button 
                         type="submit" 
                         className="w-full bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
-                        disabled={isLoading}
+                        disabled={isSubmitting}
                       >
-                        {isLoading ? "Signing In..." : "Sign In"}
-                        {!isLoading && <ArrowRight className="ml-2" size={16} />}
+                        {isSubmitting ? "Signing In..." : "Sign In"}
+                        {!isSubmitting && <ArrowRight className="ml-2" size={16} />}
                       </Button>
                     </form>
                   </TabsContent>
@@ -251,10 +264,10 @@ const AuthPage = () => {
                       <Button 
                         type="submit" 
                         className="w-full bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
-                        disabled={isLoading}
+                        disabled={isSubmitting}
                       >
-                        {isLoading ? "Creating Account..." : "Create Account"}
-                        {!isLoading && <ArrowRight className="ml-2" size={16} />}
+                        {isSubmitting ? "Creating Account..." : "Create Account"}
+                        {!isSubmitting && <ArrowRight className="ml-2" size={16} />}
                       </Button>
                     </form>
                   </TabsContent>

@@ -64,66 +64,38 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
 
   login: async (email: string, password: string) => {
     try {
-      set({ isLoading: true, error: null });
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-
+      set({ error: null });
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
       set({ user: data.user, session: data.session });
-      
-      // Fetch profile after successful login
       await get().fetchProfile();
-      
-      toast({
-        title: "Login successful",
-        description: "Welcome back!",
-      });
+      toast({ title: "Login successful", description: "Welcome back!" });
     } catch (error: any) {
       console.error("[Auth] Login error:", error);
-      const userMessage = getAuthErrorMessage(error, "login");
       set({ error: error.message });
-      toast({ title: "Login failed", description: userMessage, variant: "destructive" });
-    } finally {
-      set({ isLoading: false });
+      toast({ title: "Login failed", description: getAuthErrorMessage(error, "login"), variant: "destructive" });
     }
   },
 
   signInWithGoogle: async () => {
     try {
-      set({ isLoading: true, error: null });
+      set({ error: null });
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
-        },
+        options: { redirectTo: `${window.location.origin}/auth/callback` },
       });
-
       if (error) throw error;
-      
-      // Note: We don't set user/session here as the redirect will happen
-      // and onAuthStateChange will handle setting the user on return
-      
-      toast({
-        title: "Redirecting to Google",
-        description: "Please complete the authentication process.",
-      });
+      toast({ title: "Redirecting to Google", description: "Please complete the authentication process." });
     } catch (error: any) {
       console.error("[Auth] Google sign-in error:", error);
-      const userMessage = getAuthErrorMessage(error, "google");
       set({ error: error.message });
-      toast({ title: "Google login failed", description: userMessage, variant: "destructive" });
-    } finally {
-      set({ isLoading: false });
+      toast({ title: "Google login failed", description: getAuthErrorMessage(error, "google"), variant: "destructive" });
     }
   },
 
   signup: async (email: string, password: string, role: UserRole, full_name: string) => {
     try {
-      set({ isLoading: true, error: null });
-      
-      // Sign up the user
+      set({ error: null });
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -155,31 +127,22 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
       });
     } catch (error: any) {
       console.error("[Auth] Signup error:", error);
-      const userMessage = getAuthErrorMessage(error, "signup");
       set({ error: error.message });
-      toast({ title: "Registration failed", description: userMessage, variant: "destructive" });
-    } finally {
-      set({ isLoading: false });
+      toast({ title: "Registration failed", description: getAuthErrorMessage(error, "signup"), variant: "destructive" });
     }
   },
 
   logout: async () => {
     try {
-      set({ isLoading: true, error: null });
+      set({ error: null });
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
       set({ user: null, profile: null, session: null });
-      toast({
-        title: "Logout successful",
-        description: "You have been logged out.",
-      });
+      toast({ title: "Logout successful", description: "You have been logged out." });
     } catch (error: any) {
       console.error("[Auth] Logout error:", error);
-      const userMessage = getAuthErrorMessage(error, "logout");
       set({ error: error.message });
-      toast({ title: "Logout failed", description: userMessage, variant: "destructive" });
-    } finally {
-      set({ isLoading: false });
+      toast({ title: "Logout failed", description: getAuthErrorMessage(error, "logout"), variant: "destructive" });
     }
   },
 
@@ -188,7 +151,6 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
     if (!user) return;
 
     try {
-      set({ isLoading: true });
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
@@ -201,20 +163,18 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
       }
 
       if (data) {
-        set({ 
+        set({
           profile: {
             id: data.id,
             username: data.username,
             full_name: data.full_name,
             avatar_url: data.avatar_url,
             role: data.role
-          } 
+          }
         });
       }
     } catch (error) {
       console.error('Profile fetch error:', error);
-    } finally {
-      set({ isLoading: false });
     }
   },
 
@@ -254,7 +214,17 @@ export const initAuth = () => {
 
   (async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      // Race getSession() against a 10-second timeout. supabase-js awaits an
+      // internal initializePromise that can hang indefinitely if a token-refresh
+      // request is aborted or stalled — the race guarantees isLoading resolves.
+      const timeout = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("getSession timeout")), 10000)
+      );
+      const { data: { session } } = await Promise.race([
+        supabase.auth.getSession(),
+        timeout,
+      ]);
+
       useAuthStore.setState({
         user: session?.user || null,
         session,
@@ -266,8 +236,7 @@ export const initAuth = () => {
         useCartStore.getState().syncForUser(session.user.id);
       }
     } catch {
-      // getSession() can throw if the underlying network request is aborted
-      // (e.g. expired-session refresh timed out). Treat as logged-out.
+      // Timeout or any other error — treat as logged-out so the UI unblocks.
       useAuthStore.setState({ user: null, session: null, isLoading: false });
     }
   })();

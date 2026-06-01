@@ -20,6 +20,11 @@ import {
   Leaf,
   RotateCcw,
   ScrollText,
+  Layers,
+  ImageIcon,
+  Film,
+  Wand2,
+  BookOpen,
 } from "lucide-react";
 
 // Pricing Calculator
@@ -551,6 +556,110 @@ const AIGuide = () => {
   );
 };
 
+const SectionHeader = ({ icon: Icon, label }: { icon: React.ElementType; label: string }) => (
+  <div className="flex items-center gap-2 mb-3 mt-5 first:mt-0">
+    <Icon size={16} className="text-[#4A90A4] flex-shrink-0" />
+    <p className="text-sm font-semibold text-gray-800">{label}</p>
+    <div className="flex-1 h-px bg-gray-100" />
+  </div>
+);
+
+const EditingToolsGuide = () => (
+  <div className="space-y-1">
+    <p className="text-sm text-gray-500 mb-4">
+      Every tool described below is built directly into your listing workflow — no third-party apps or software needed. They're designed to save time and raise the quality of how your work is presented.
+    </p>
+
+    {/* Image Editor */}
+    <SectionHeader icon={ImageIcon} label="Image Editor" />
+    <TipItem
+      title="How to open it"
+      body="When adding or editing a listing, upload a photo and click the pencil icon that appears on the image thumbnail. The editor opens as a full overlay directly in the form."
+    />
+    <TipItem
+      title="Crop & reframe"
+      body="Drag the crop handles to reframe your shot without leaving the listing form. Useful if you photographed with extra background space or want to highlight a specific area."
+    />
+    <TipItem
+      title="Brightness, contrast & saturation"
+      body="Adjust lighting and color with three sliders. These are the most impactful quick edits — a slightly brighter, higher-contrast photo looks more professional in search results and on your shop page."
+    />
+    <TipItem
+      title="Vignette"
+      body="Adds a subtle darkening around the edges of the photo, which draws the eye toward the center — particularly effective for close-up detail shots."
+    />
+    <TipItem
+      title="AI background removal"
+      body="Click 'Remove Background' to strip the background from your photo using AI. Works best on items photographed against a plain surface. The result is a transparent-background PNG — clean and professional, especially for jewelry, small crafts, and flat lay items."
+    />
+    <TipItem
+      title="Photo order"
+      body="Drag photos to reorder them after upload. The first image is your primary listing photo — it's what customers see in search results, on your shop page, and when sharing. Put your best shot first."
+    />
+    <TipItem
+      title="Automatic compression"
+      body="Every image is automatically compressed before upload — large phone camera files are resized and re-encoded to reduce storage and load time. This happens invisibly and has no visible effect on quality at normal display sizes."
+    />
+
+    {/* Video Trimmer */}
+    <SectionHeader icon={Film} label="Video Trimmer" />
+    <TipItem
+      title="How to add a video"
+      body="In the listing form, scroll to the Video section and click the video upload area. A trim tool opens automatically once the video loads."
+    />
+    <TipItem
+      title="Selecting your clip"
+      body="Drag the two handles on the timeline to set your start and end points. The selection is locked to a maximum of 20 seconds. Click the play button in the preview area to watch the selected clip loop so you can audition it before confirming."
+    />
+    <TipItem
+      title="Audio is always removed"
+      body="Product videos on Artyssn are stored without audio. This is handled automatically when you confirm your clip — no action needed on your part. Background music, ambient noise, and incidental conversation are all stripped before upload."
+    />
+    <TipItem
+      title="What makes a good 20-second product video"
+      body="Show the item being held or used, rotate it slowly to reveal all sides, and end on a clean static shot. Good lighting matters as much as it does for photos. Avoid shaky handheld movement — prop your phone or use a mini tripod for a steady result."
+    />
+
+    {/* AI Listing Assistant */}
+    <SectionHeader icon={Wand2} label="AI Listing Assistant" />
+    <TipItem
+      title="How to use it"
+      body="In the Add Listing form, upload at least one photo, then click the 'AI Assist' button (the sparkle icon near the top). The AI analyzes the photo and fills in the title, description, category, and tags. Review everything before publishing — the suggestions are a strong starting point, not a final draft."
+    />
+    <TipItem
+      title="What it generates"
+      body="Title: up to 80 characters, front-loaded with the most searchable phrase. Description: 3–4 sentences covering material, technique, size, and ideal buyer. Category: the single best match from Artyssn's category list. Tags: 8–12 search phrases mixing item type, material, style, color, and gift occasions."
+    />
+    <TipItem
+      title="Why the tags include gift occasions"
+      body="Searches like 'housewarming gift' and 'unique birthday gift' drive a large share of handmade marketplace traffic. Most sellers don't think to include them — the AI does. Keep these even if they feel obvious."
+    />
+    <TipItem
+      title="Usage limits"
+      body="The listing assistant is limited to 10 uses per hour per account. This covers the cost of running the AI model and keeps the feature sustainable. In practice this is rarely a constraint for normal listing activity."
+    />
+
+    {/* AI Story Writer */}
+    <SectionHeader icon={BookOpen} label="AI Story Writer" />
+    <TipItem
+      title="What stories are"
+      body="Stories are rich content blocks you attach to listings — they let you share the process behind a piece, its materials, how to care for it, or the inspiration behind a collection. They appear on the product page and give buyers context that photos alone can't provide."
+    />
+    <TipItem
+      title="How to generate a story"
+      body="Go to your Story Library (Artist menu → Story Library), create a new story, and click 'Write with AI'. Choose a story type (process, materials, care instructions, etc.) and a tone (warm and personal, poetic, clear and practical, heritage-focused, or playful). Add a few notes about the piece or process, then click Generate."
+    />
+    <TipItem
+      title="Story types available"
+      body="Process notes (how it was made), material source (where materials come from), care instructions, display suggestions, collection notes, and source story. Care instructions and process stories are formatted as numbered steps automatically."
+    />
+    <TipItem
+      title="Editing generated stories"
+      body="Stories are made of blocks — text paragraphs, pull quotes, and numbered steps. Each block is individually editable after generation. You can reorder blocks, delete ones you don't need, and add new ones manually. The AI gives you a structure — you refine it."
+    />
+  </div>
+);
+
 // Main page
 const ArtistToolsPage = () => {
   const [openSection, setOpenSection] = useState<string | null>(null);
@@ -569,6 +678,13 @@ const ArtistToolsPage = () => {
       title: "Photography Tips",
       description: "Shoot professional photos with your phone",
       content: <PhotographyGuide />,
+    },
+    {
+      id: "editing-tools",
+      icon: Layers,
+      title: "Image, Video & AI Tools",
+      description: "Built-in editing tools and AI features in your listing workflow",
+      content: <EditingToolsGuide />,
     },
     {
       id: "tax",
