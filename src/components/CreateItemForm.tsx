@@ -17,6 +17,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { X, Image, Film, Loader2, GripVertical, Sparkles, BookOpen, Plus, Check, Pencil } from "lucide-react";
 import ImageEditor from "@/components/ImageEditor";
+import VideoTrimmer from "@/components/VideoTrimmer";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
@@ -206,6 +207,7 @@ const SortableImage = ({
 const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   const [images, setImages] = useState<ImageItem[]>([]);
   const [video, setVideo] = useState<{ file: File; preview: string } | null>(null);
+  const [pendingVideoFile, setPendingVideoFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [editingImage, setEditingImage] = useState<ImageItem | null>(null);
@@ -524,9 +526,14 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
 
   const handleVideoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files?.[0]) {
-      const file = e.target.files[0];
-      setVideo({ file, preview: URL.createObjectURL(file) });
+      setPendingVideoFile(e.target.files[0]);
+      e.target.value = "";
     }
+  };
+
+  const handleTrimConfirm = (processed: File) => {
+    setPendingVideoFile(null);
+    setVideo({ file: processed, preview: URL.createObjectURL(processed) });
   };
 
   const removeImage = (id: string) => {
@@ -576,6 +583,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   };
 
   return (
+    <>
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 p-4 bg-slate-100 rounded-xl">
 
@@ -970,8 +978,18 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
         onApply={handleEditApply}
       />
     </Form>
+    {pendingVideoFile && (
+      <VideoTrimmer
+        file={pendingVideoFile}
+        onConfirm={handleTrimConfirm}
+        onCancel={() => setPendingVideoFile(null)}
+      />
+    )}
+    </>
   );
 };
+
+export default CreateItemForm;
 
 export default CreateItemForm;
 
