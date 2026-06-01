@@ -76,7 +76,7 @@ const RecentItems = () => {
   return (
     <section className="py-16 bg-neutral-300">
       <div className="container-custom">
-        <h2 className="section-title font-fraunces text-center md:text-[54px] !text-[#2E7D7A] [filter:drop-shadow(2px_3px_4px_rgba(0,0,0,0.30))]">Recently Added</h2>
+        <h2 className="section-title font-fraunces text-center md:text-[54px] !text-[#4A90A4] [filter:drop-shadow(2px_3px_4px_rgba(0,0,0,0.30))]">Recently Added</h2>
         <p className="text-center text-gray-600 max-w-2xl mx-auto mb-12 md:text-2xl [filter:drop-shadow(1px_2px_3px_rgba(0,0,0,0.25))]">
           Discover our newest handcrafted items from talented local artisans.
         </p>

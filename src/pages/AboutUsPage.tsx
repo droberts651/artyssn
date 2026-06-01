@@ -26,7 +26,7 @@ const AboutUsPage = () => {
             <div>
               <h2 className="text-2xl font-semibold text-[#4A90A4] mb-4">Our Story</h2>
               <p className="text-gray-600 mb-4">
-                Artyssn was founded in 2025 with a simple belief: handmade things matter. Not just as objects, but as proof that someone spent time, learned a skill, and made something with their hands that didn't exist before.
+                Artyssn was founded in 2026 with a simple belief: handmade things matter. Not just as objects, but as proof that someone spent time, learned a skill, and made something with their hands that didn't exist before.
               </p>
               <p className="text-gray-600 mb-4">
                 Artisans have always struggled with the gap between making things and reaching people who want them. Big platforms designed for high-volume sellers don't fit the rhythm of a small studio. We built Artyssn to close that gap — a place that takes the work seriously and makes it easier to share.

@@ -339,11 +339,11 @@ const ArtistShopPage = () => {
                   </p>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="bg-white rounded-lg p-3 text-center border border-gray-100">
-                      <p className="text-2xl font-bold text-[#2E7D7A]">{items.length}</p>
+                      <p className="text-2xl font-bold text-[#4A90A4]">{items.length}</p>
                       <p className="text-xs text-gray-500 mt-0.5">Item{items.length !== 1 ? "s" : ""}</p>
                     </div>
                     <div className="bg-white rounded-lg p-3 text-center border border-gray-100">
-                      <p className="text-2xl font-bold text-[#2E7D7A]">
+                      <p className="text-2xl font-bold text-[#4A90A4]">
                         {new Set(items.map((i) => i.category).filter(Boolean)).size}
                       </p>
                       <p className="text-xs text-gray-500 mt-0.5">
@@ -393,7 +393,7 @@ const ArtistShopPage = () => {
                         {(reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)} avg rating
                       </span>
                     </div>
-                    <span className="text-xs text-[#2E7D7A] group-hover:underline">
+                    <span className="text-xs text-[#4A90A4] group-hover:underline">
                       {reviews.length} {reviews.length === 1 ? "review" : "reviews"} &rarr;
                     </span>
                   </a>
@@ -449,7 +449,7 @@ const ArtistShopPage = () => {
                       </div>
                     </div>
                     <div className="p-4">
-                      <h3 className="font-semibold text-craft-navy hover:text-[#2E7D7A] transition-colors">
+                      <h3 className="font-semibold text-craft-navy hover:text-[#4A90A4] transition-colors">
                         <Link to={`/product/${item.id}`}>{item.title}</Link>
                       </h3>
                       <div className="mt-3 flex justify-between items-center">

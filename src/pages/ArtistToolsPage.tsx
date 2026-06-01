@@ -527,11 +527,11 @@ const AIGuide = () => {
           <p className="text-sm font-medium text-gray-700 mb-3">Your AI usage</p>
           <div className="grid grid-cols-2 gap-4">
             <div className="text-center">
-              <p className="text-2xl font-bold text-[#2E7D7A]">{usageCount}</p>
+              <p className="text-2xl font-bold text-[#4A90A4]">{usageCount}</p>
               <p className="text-xs text-gray-500 mt-0.5">AI assists used</p>
             </div>
             <div className="text-center">
-              <p className="text-2xl font-bold text-[#2E7D7A]">{totalGrams?.toFixed(1)}g</p>
+              <p className="text-2xl font-bold text-[#4A90A4]">{totalGrams?.toFixed(1)}g</p>
               <p className="text-xs text-gray-500 mt-0.5">estimated COâ‚‚</p>
             </div>
           </div>

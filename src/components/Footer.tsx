@@ -12,10 +12,8 @@ const Footer = () => {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           {/* Logo and About */}
           <div className="md:col-span-1">
-            <div className="flex items-center mb-4">
-              <div className="w-10 h-10 bg-craft-slateblue rounded-full flex items-center justify-center mr-2">
-                <span className="text-white font-bold text-xl">A</span>
-              </div>
+            <div className="flex items-center gap-2 mb-4">
+              <img src="/images/logo.png" alt="Artyssn" className="h-10 w-10 rounded-full object-cover" />
               <h3 className="text-craft-navy text-xl font-bold">Artyssn</h3>
             </div>
             <p className="text-gray-600 mb-4">
