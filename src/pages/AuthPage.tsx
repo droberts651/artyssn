@@ -20,7 +20,7 @@ const AuthPage = () => {
   const { login, signup, signInWithGoogle, profile } = useAuthStore();
   const [activeTab, setActiveTab] = useState<string>("login");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [panelImage, setPanelImage] = useState<string>("/images/hero.jpg");
+  const [panelImage, setPanelImage] = useState<string | null>(null);
   const [quote] = useState(() => authQuotes[Math.floor(Math.random() * authQuotes.length)]);
 
   useEffect(() => {
@@ -37,7 +37,7 @@ const AuthPage = () => {
           setPanelImage(random.image_url);
         }
       } catch {
-        // keep the default hero.jpg already set in state
+        // leave panelImage null — box stays as subtle placeholder
       }
     };
     fetchImage();
@@ -109,11 +109,15 @@ const AuthPage = () => {
                   </div>
 
                   <div className="my-6 rounded-xl overflow-hidden shadow-lg flex-1 min-h-[200px] max-h-64">
-                    <img
-                      src={panelImage}
-                      alt="Handmade craft"
-                      className="w-full h-full object-cover"
-                    />
+                    {panelImage ? (
+                      <img
+                        src={panelImage}
+                        alt="Handmade craft"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-white/10 animate-pulse" />
+                    )}
                   </div>
 
                   <div className="border-l-2 border-white/30 pl-4">

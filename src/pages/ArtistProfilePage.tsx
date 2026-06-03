@@ -11,7 +11,8 @@ import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { compressImage } from "@/lib/imageUtils";
-import { Loader2, Camera, User } from "lucide-react";
+import { Loader2, Camera } from "lucide-react";
+import { FaInstagram, FaPinterest, FaFacebook, FaTiktok, FaYoutube } from "react-icons/fa";
 
 const ArtistProfilePage = () => {
   const { user, profile, fetchProfile } = useAuthStore();
@@ -27,6 +28,11 @@ const ArtistProfilePage = () => {
     location: "",
     store_name: "",
     accepts_custom_orders: false,
+    instagram: "",
+    pinterest: "",
+    facebook: "",
+    tiktok: "",
+    youtube: "",
     ship_from_name: "",
     ship_from_street1: "",
     ship_from_city: "",
@@ -53,11 +59,12 @@ const ArtistProfilePage = () => {
         // Fetch artist account
         const { data: accountData } = await supabase
           .from("artist_accounts")
-          .select("store_name, ship_from_address")
+          .select("store_name, ship_from_address, social_links")
           .eq("user_id", user.id)
           .single();
 
         const sfa = accountData?.ship_from_address || {};
+        const sl = accountData?.social_links || {};
 
         setFormData({
           full_name: profileData?.full_name || "",
@@ -65,6 +72,11 @@ const ArtistProfilePage = () => {
           location: profileData?.location || "",
           store_name: accountData?.store_name || "",
           accepts_custom_orders: profileData?.accepts_custom_orders ?? false,
+          instagram: sl.instagram || "",
+          pinterest: sl.pinterest || "",
+          facebook: sl.facebook || "",
+          tiktok: sl.tiktok || "",
+          youtube: sl.youtube || "",
           ship_from_name: sfa.name || "",
           ship_from_street1: sfa.street1 || "",
           ship_from_city: sfa.city || "",
@@ -151,12 +163,20 @@ const ArtistProfilePage = () => {
         email: formData.ship_from_email,
       } : null;
 
+      const socialLinks: Record<string, string> = {};
+      if (formData.instagram.trim()) socialLinks.instagram = formData.instagram.trim();
+      if (formData.pinterest.trim()) socialLinks.pinterest = formData.pinterest.trim();
+      if (formData.facebook.trim())  socialLinks.facebook  = formData.facebook.trim();
+      if (formData.tiktok.trim())    socialLinks.tiktok    = formData.tiktok.trim();
+      if (formData.youtube.trim())   socialLinks.youtube   = formData.youtube.trim();
+
       const { error: accountError } = await supabase
         .from("artist_accounts")
         .upsert({
           user_id: user.id,
           store_name: formData.store_name,
           ship_from_address: shipFromAddress,
+          social_links: socialLinks,
           updated_at: new Date().toISOString(),
         }, { onConflict: "user_id" });
 
@@ -298,6 +318,36 @@ const ArtistProfilePage = () => {
               <p className="text-xs text-gray-500">
                 A good bio helps customers connect with you and your work.
               </p>
+            </div>
+
+            {/* Social Media */}
+            <div className="space-y-4 pt-4 border-t border-gray-100">
+              <div>
+                <h2 className="text-base font-semibold text-gray-800">Social Media</h2>
+                <p className="text-xs text-gray-500 mt-0.5">Only links you fill in will appear on your shop page. Leave blank to hide.</p>
+              </div>
+              {[
+                { name: "instagram", label: "Instagram", icon: FaInstagram, placeholder: "https://instagram.com/yourname", color: "text-pink-500" },
+                { name: "pinterest", label: "Pinterest", icon: FaPinterest, placeholder: "https://pinterest.com/yourname", color: "text-red-500" },
+                { name: "facebook",  label: "Facebook",  icon: FaFacebook,  placeholder: "https://facebook.com/yourpage", color: "text-blue-600" },
+                { name: "tiktok",    label: "TikTok",    icon: FaTiktok,    placeholder: "https://tiktok.com/@yourname",  color: "text-gray-800" },
+                { name: "youtube",   label: "YouTube",   icon: FaYoutube,   placeholder: "https://youtube.com/@yourchannel", color: "text-red-600" },
+              ].map(({ name, label, icon: Icon, placeholder, color }) => (
+                <div key={name} className="flex items-center gap-3">
+                  <Icon size={20} className={`${color} flex-shrink-0`} />
+                  <div className="flex-1 space-y-1">
+                    <Label htmlFor={name} className="text-sm">{label}</Label>
+                    <Input
+                      id={name}
+                      name={name}
+                      value={formData[name as keyof typeof formData] as string}
+                      onChange={handleChange}
+                      placeholder={placeholder}
+                      type="url"
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
 
             {/* Custom Orders */}

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { MapPin, ShoppingCart, ArrowLeft, MessageCircle, Star, Loader2, Pencil } from "lucide-react";
+import { FaInstagram, FaPinterest, FaFacebook, FaTiktok, FaYoutube } from "react-icons/fa";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -23,7 +24,7 @@ type ArtistProfile = {
   bio: string | null;
   location: string | null;
   accepts_custom_orders: boolean;
-  artist_accounts: { store_name: string | null; banner_image_url: string | null } | null;
+  artist_accounts: { store_name: string | null; banner_image_url: string | null; social_links: Record<string, string> | null } | null;
 };
 
 type Item = {
@@ -125,7 +126,7 @@ const ArtistShopPage = () => {
         const [profileRes, itemsRes] = await Promise.all([
           supabase
             .from("profiles")
-            .select("id, full_name, avatar_url, bio, location, accepts_custom_orders, artist_accounts(store_name, banner_image_url)")
+            .select("id, full_name, avatar_url, bio, location, accepts_custom_orders, artist_accounts(store_name, banner_image_url, social_links)")
             .eq("id", id)
             .eq("role", "artist")
             .single(),
@@ -296,6 +297,33 @@ const ArtistShopPage = () => {
                     <MapPin size={13} /> {artist.location}
                   </p>
                 )}
+                {(() => {
+                  const sl = artist.artist_accounts?.social_links || {};
+                  const links = [
+                    { key: "instagram", icon: FaInstagram, label: "Instagram" },
+                    { key: "pinterest", icon: FaPinterest, label: "Pinterest" },
+                    { key: "facebook",  icon: FaFacebook,  label: "Facebook"  },
+                    { key: "tiktok",    icon: FaTiktok,    label: "TikTok"    },
+                    { key: "youtube",   icon: FaYoutube,   label: "YouTube"   },
+                  ].filter(({ key }) => sl[key]);
+                  if (!links.length) return null;
+                  return (
+                    <div className="flex items-center gap-3 mt-2">
+                      {links.map(({ key, icon: Icon, label }) => (
+                        <a
+                          key={key}
+                          href={sl[key]}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={label}
+                          className="text-white/60 hover:text-white transition-colors"
+                        >
+                          <Icon size={18} />
+                        </a>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>
