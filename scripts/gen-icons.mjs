@@ -3,7 +3,7 @@ import toIco from "to-ico";
 import { existsSync, readFileSync, writeFileSync } from "fs";
 
 const src = "./public/images/logo.png";
-const BG_COLOR = { r: 44, g: 62, b: 76, alpha: 1 }; // #2C3E4C — matches the navbar
+const BG_COLOR = { r: 65, g: 91, b: 110, alpha: 1 }; // #415b6e
 
 if (!existsSync(src)) {
   console.error("Error: public/images/logo.png not found.");
@@ -25,15 +25,24 @@ const resizeCircular = (size) =>
     .png()
     .toBuffer();
 
-// Solid-background version for PWA/home-screen icons — circle on BG_COLOR square
-// so iOS rounded corners show a uniform background color instead of white corners
+// Solid-background version for PWA/home-screen icons.
+// Uses the full unmasked logo (preserving any bleed elements outside the circle)
+// inset with padding so the design has breathing room inside the icon square.
 const resizeOnBackground = async (size) => {
-  const circle = await resizeCircular(size);
+  const padding = Math.round(size * 0.08); // 8% padding on each side
+  const logoSize = size - padding * 2;
+
+  const logo = await sharp(src)
+    .resize(logoSize, logoSize, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png()
+    .toBuffer();
+
   const bg = await sharp({
     create: { width: size, height: size, channels: 4, background: BG_COLOR },
   }).png().toBuffer();
+
   return sharp(bg)
-    .composite([{ input: circle, blend: "over" }])
+    .composite([{ input: logo, blend: "over", left: padding, top: padding }])
     .png()
     .toBuffer();
 };
