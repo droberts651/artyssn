@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "gen-icons": "node scripts/gen-icons.mjs",
-    "build": "vite build",
+    "build": "npm audit --audit-level=high --omit=dev && vite build",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "preview": "vite preview"
