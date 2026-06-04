@@ -3,6 +3,7 @@ import toIco from "to-ico";
 import { existsSync, readFileSync, writeFileSync } from "fs";
 
 const src = "./public/images/logo.png";
+const BG_COLOR = { r: 44, g: 62, b: 76, alpha: 1 }; // #2C3E4C — matches the navbar
 
 if (!existsSync(src)) {
   console.error("Error: public/images/logo.png not found.");
@@ -16,6 +17,7 @@ const circleMask = (size) => Buffer.from(
   </svg>`
 );
 
+// Circular logo with transparent background (for favicons / CSS-clipped uses)
 const resizeCircular = (size) =>
   sharp(src)
     .resize(size, size)
@@ -23,22 +25,42 @@ const resizeCircular = (size) =>
     .png()
     .toBuffer();
 
-// PNG icon sizes
-const pngOutputs = [
+// Solid-background version for PWA/home-screen icons — circle on BG_COLOR square
+// so iOS rounded corners show a uniform background color instead of white corners
+const resizeOnBackground = async (size) => {
+  const circle = await resizeCircular(size);
+  const bg = await sharp({
+    create: { width: size, height: size, channels: 4, background: BG_COLOR },
+  }).png().toBuffer();
+  return sharp(bg)
+    .composite([{ input: circle, blend: "over" }])
+    .png()
+    .toBuffer();
+};
+
+// PWA / home-screen icons — solid background so corners aren't white on iOS
+const pwaOutputs = [
   { file: "./public/icon-512.png",         size: 512 },
   { file: "./public/icon-192.png",         size: 192 },
   { file: "./public/apple-touch-icon.png", size: 180 },
-  { file: "./public/favicon-32.png",       size: 32  },
 ];
 
-// Generate PNG icons
+// Favicon — keep transparent (browser tabs, CSS clips)
+const faviconOutput = { file: "./public/favicon-32.png", size: 32 };
+
+// Generate PWA icons (with background)
 await Promise.all(
-  pngOutputs.map(async ({ file, size }) => {
-    const buf = await resizeCircular(size);
+  pwaOutputs.map(async ({ file, size }) => {
+    const buf = await resizeOnBackground(size);
     writeFileSync(file, buf);
     console.log(`Generated ${file}`);
   })
 );
+
+// Generate favicon-32 (transparent)
+const favicon32 = await resizeCircular(faviconOutput.size);
+writeFileSync(faviconOutput.file, favicon32);
+console.log(`Generated ${faviconOutput.file}`);
 
 // Generate favicon.ico (multi-size: 16, 32, 48)
 const icoSizes = [16, 32, 48];

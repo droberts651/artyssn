@@ -1,6 +1,7 @@
 // import { Facebook, Instagram, Twitter } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuthStore } from "@/lib/auth";
+import PWAInstallButton from "@/components/PWAInstallButton";
 
 const Footer = () => {
   const { profile } = useAuthStore();
@@ -19,6 +20,7 @@ const Footer = () => {
             <p className="text-gray-600 mb-4">
               Connecting local artisans with people who appreciate handcrafted quality and unique items.
             </p>
+            <PWAInstallButton />
             {/* Social icons — uncomment when social accounts are live
             <div className="flex space-x-4">
               <a href="#" className="text-craft-navy hover:text-craft-slateblue transition-colors">
