@@ -25,17 +25,49 @@ const resizeCircular = (size) =>
     .png()
     .toBuffer();
 
+// Replaces pixels close to `from` color with `to` color (within tolerance per channel).
+// Used to swap the logo's navbar-colored corners to match the icon background.
+const replaceColor = async (inputBuffer, from, to, tolerance = 20) => {
+  const { data, info } = await sharp(inputBuffer)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
+  const buf = Buffer.from(data);
+  const channels = info.channels; // 4 (RGBA)
+
+  for (let i = 0; i < buf.length; i += channels) {
+    const r = buf[i], g = buf[i + 1], b = buf[i + 2];
+    if (
+      Math.abs(r - from.r) <= tolerance &&
+      Math.abs(g - from.g) <= tolerance &&
+      Math.abs(b - from.b) <= tolerance
+    ) {
+      buf[i]     = to.r;
+      buf[i + 1] = to.g;
+      buf[i + 2] = to.b;
+      // alpha unchanged
+    }
+  }
+
+  return sharp(buf, { raw: { width: info.width, height: info.height, channels } })
+    .png()
+    .toBuffer();
+};
+
 // Solid-background version for PWA/home-screen icons.
-// Uses the full unmasked logo (preserving any bleed elements outside the circle)
-// inset with padding so the design has breathing room inside the icon square.
+// Full unmasked logo with corner color replaced to blend with BG_COLOR.
 const resizeOnBackground = async (size) => {
-  const padding = Math.round(size * 0.08); // 8% padding on each side
+  const padding = Math.round(size * 0.08);
   const logoSize = size - padding * 2;
 
-  const logo = await sharp(src)
+  let logo = await sharp(src)
     .resize(logoSize, logoSize, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .png()
     .toBuffer();
+
+  // Replace #2C3E4C (navbar color used as camouflage in logo corners) with BG_COLOR
+  logo = await replaceColor(logo, { r: 44, g: 62, b: 76 }, BG_COLOR, 20);
 
   const bg = await sharp({
     create: { width: size, height: size, channels: 4, background: BG_COLOR },
