@@ -3,6 +3,7 @@ import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { z } from "https://esm.sh/zod@3.22.4";
 import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
+import { sendOrderEmails } from "../_shared/orderEmails.ts";
 
 const PaymentRequestSchema = z.object({
   items: z.array(
@@ -213,8 +214,71 @@ serve(async (req) => {
       }
     }
 
-    if (orderItems.length > 0) {
+   if (orderItems.length > 0) {
       await supabaseAdmin.from("order_items").insert(orderItems);
+    }
+
+    // Send order confirmation emails to customer and artist(s).
+    // Promise.allSettled ensures a failed email never breaks the order.
+    try {
+      const artistIds = [...new Set(orderItems.map((oi) => oi.artist_id))];
+
+      const { data: artistProfiles } = await supabaseAdmin
+        .from("profiles")
+        .select("id, email, username")
+        .in("id", artistIds);
+
+      const profileMap = new Map(
+        (artistProfiles ?? []).map((p: any) => [p.id, p])
+      );
+
+      const shippingAddr =
+        typeof order.shipping_address === "string"
+          ? JSON.parse(order.shipping_address)
+          : order.shipping_address;
+
+      const emailPromises = artistIds.map((artistId) => {
+        const artist = profileMap.get(artistId);
+        if (!artist?.email) return Promise.resolve();
+
+        const artistItems = orderItems
+          .filter((oi) => oi.artist_id === artistId)
+          .map((oi) => ({
+            name: oi.item_title ?? "Item",
+            quantity: oi.quantity,
+            price: oi.item_price,
+          }));
+
+        const artistSubtotal = artistItems.reduce(
+          (sum, i) => sum + i.price * i.quantity,
+          0
+        );
+
+        return sendOrderEmails({
+          orderId: order.id,
+          customerName: shippingInfo.name,
+          customerEmail: shippingInfo.email,
+          artistName: artist.username ?? "Artist",
+          artistEmail: artist.email,
+          items: artistItems,
+          shippingAddress: {
+            name: shippingAddr.name,
+            address: shippingAddr.address,
+            city: shippingAddr.city,
+            state: shippingAddr.state,
+            zipCode: shippingAddr.zipCode,
+          },
+          subtotalCents: artistSubtotal,
+          shippingCents: shippingAmount,
+          totalCents: grandTotal,
+          notes: notes ?? undefined,
+        });
+      });
+
+      await Promise.allSettled(emailPromises);
+
+    } catch (emailError) {
+      console.error("Order email error (non-fatal):", emailError);
     }
 
     // Return client secret to frontend
