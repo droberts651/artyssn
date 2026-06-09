@@ -228,8 +228,13 @@ serve(async (req) => {
         .select("id, email, username")
         .in("id", artistIds);
 
-      const profileMap = new Map(
-        (artistProfiles ?? []).map((p: any) => [p.id, p])
+      interface ArtistProfile {
+        id: string;
+        email: string;
+        username: string;
+      }
+      const profileMap = new Map<string, ArtistProfile>(
+        (artistProfiles ?? []).map((p: ArtistProfile) => [p.id, p])
       );
 
       const shippingAddr =
@@ -294,9 +299,12 @@ serve(async (req) => {
     );
 
   } catch (error) {
+    const message = error instanceof Error
+      ? error.message
+      : "An unexpected error occurred";
     console.error("process-payment error:", error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: message }),
       {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 400,
