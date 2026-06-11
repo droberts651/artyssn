@@ -115,15 +115,6 @@ serve(async (req) => {
       if (salesError) {
         console.error("Failed to insert sales records:", salesError.message);
       }
-
-      // Decrement item quantities atomically; mark sold_out if quantity hits 0
-      for (const oi of orderItems) {
-        const { error: qtyError } = await supabase.rpc("decrement_item_quantity", {
-          p_item_id: oi.product_id,
-          p_qty: oi.quantity,
-        });
-        if (qtyError) console.error("Failed to decrement quantity for item:", oi.product_id, qtyError.message);
-      }
     }
 
     console.log(`Order ${order.id} marked as paid for payment intent ${paymentIntent.id}`);
