@@ -102,22 +102,12 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
         options: {
           data: {
             full_name,
+            role,
           },
         },
       });
 
       if (error) throw error;
-      
-      // Set the role in the profiles table
-      if (data.user) {
-        const { error: updateError } = await supabase
-          .from('profiles')
-          .update({ role, full_name })
-          .eq('id', data.user.id);
-          
-        if (updateError) throw updateError;
-      }
-      
       set({ user: data.user, session: data.session });
       await get().fetchProfile();
       
