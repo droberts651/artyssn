@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { captureException } from "../_shared/sentry.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { sendEmail } from "../_shared/resend.ts";
 import { newListingEmail } from "../_shared/newListingEmail.ts";
@@ -66,6 +67,7 @@ serve(async (req) => {
       status: 200,
     });
   } catch (err: any) {
+    await captureException(err, { function: "notify-new-listing" });
     console.error("notify-new-listing error:", err.message);
     return new Response(JSON.stringify({ error: err.message }), { status: 500 });
   }

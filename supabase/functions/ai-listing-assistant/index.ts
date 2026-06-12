@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { captureException } from "../_shared/sentry.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
 
@@ -131,6 +132,7 @@ Respond with ONLY a valid JSON object. No markdown, no code block, no explanatio
     });
 
   } catch (error) {
+    await captureException(error, { function: "ai-listing-assistant" });
     console.error("ai-listing-assistant error:", error);
     return new Response(
       JSON.stringify({ error: error.message }),

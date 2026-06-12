@@ -5,6 +5,7 @@ import { z } from "https://esm.sh/zod@3.22.4";
 import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
 import { sendOrderEmails } from "../_shared/orderEmails.ts";
 import { priceToCents, platformFeeCents, artistPayoutCents, resolveShippingCents } from "../_shared/currency.ts";
+import { captureException } from "../_shared/sentry.ts";
 
 const PaymentRequestSchema = z.object({
   items: z.array(
@@ -307,6 +308,7 @@ serve(async (req) => {
     );
 
   } catch (error) {
+    await captureException(error, { function: "process-payment" });
     const message = error instanceof Error
       ? error.message
       : "An unexpected error occurred";

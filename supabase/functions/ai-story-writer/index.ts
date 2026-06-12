@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { captureException } from "../_shared/sentry.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
 
@@ -142,6 +143,7 @@ Return ONLY a valid JSON object â€” no markdown, no code block, no explanation â
       status: 200,
     });
   } catch (error) {
+    await captureException(error, { function: "ai-story-writer" });
     console.error("ai-story-writer error:", error);
     return new Response(JSON.stringify({ error: (error as Error).message }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

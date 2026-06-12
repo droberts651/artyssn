@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { captureException } from "../_shared/sentry.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
@@ -120,6 +121,7 @@ serve(async (req) => {
     console.log(`Order ${order.id} marked as paid for payment intent ${paymentIntent.id}`);
   } catch (err) {
     // Log but still return 200 — Stripe retries on non-2xx which can cause duplicates
+    await captureException(err, { function: "stripe-webhook" });
     console.error("Error processing payment_intent.succeeded:", err.message);
   }
 
