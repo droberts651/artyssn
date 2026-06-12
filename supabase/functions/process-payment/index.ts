@@ -77,7 +77,7 @@ serve(async (req) => {
     const itemIds = items.map((item) => item.id);
     const { data: dbItems, error: itemsError } = await supabaseAdmin
       .from("items")
-      .select("id, artist_id, price, quantity, title, image_url")
+      .select("id, artist_id, price, quantity, title, image_url, free_shipping")
       .in("id", itemIds);
 
     if (itemsError) throw new Error(`Failed to fetch items: ${itemsError.message}`);
@@ -140,6 +140,19 @@ serve(async (req) => {
         artistId: dbItem.artist_id,
         dbPrice: dbItem.price,
       });
+    }
+
+    // If the client claims free shipping (shippingCents === 0), verify server-side that
+    // every item in the order actually has free_shipping = true. This prevents a direct
+    // API call from skipping shipping charges on paid items.
+    if (shippingCents === 0) {
+      const nonFreeItem = items.find((cartItem) => {
+        const dbItem = dbItems.find((p) => p.id === cartItem.id);
+        return dbItem && !dbItem.free_shipping;
+      });
+      if (nonFreeItem) {
+        throw new Error("Shipping cost cannot be zero — not all items in this order offer free shipping.");
+      }
     }
 
     // Use client-provided shipping (validated by calculate-shipping function); fallback to $7.00

@@ -190,7 +190,7 @@ const CheckoutPage = () => {
       });
 
       let calculatedShipping: number | null = null;
-      if (!shippingError && shippingData?.shippingCents) {
+      if (!shippingError && shippingData && typeof shippingData.shippingCents === "number") {
         calculatedShipping = shippingData.shippingCents;
         setShippingCents(calculatedShipping);
       }

@@ -154,10 +154,10 @@ describe("resolveShippingCents", () => {
     expect(resolveShippingCents(undefined)).toBe(DEFAULT_SHIPPING_CENTS);
   });
 
-  it("falls back to the default when the value is 0 (free shipping not signalled this way)", () => {
-    // Callers cannot signal free shipping by passing 0 — that falls through to the $7 default.
-    // Free-shipping items should omit shippingCents entirely or handle it upstream.
-    expect(resolveShippingCents(0)).toBe(DEFAULT_SHIPPING_CENTS);
+  it("passes through 0 as valid (free shipping)", () => {
+    // 0 means all items offer free shipping. process-payment independently verifies
+    // this against free_shipping flags in the DB before accepting it.
+    expect(resolveShippingCents(0)).toBe(0);
   });
 
   it("falls back to the default when the value is negative", () => {

@@ -44,14 +44,14 @@ export function payoutEligibleAt(from: Date = new Date()): Date {
 
 /**
  * Resolves the shipping amount to charge.
- * Falls back to DEFAULT_SHIPPING_CENTS when the provided value is absent,
- * zero, or outside the accepted range (1–9999 cents).
- *
- * Note: shippingCents === 0 is intentionally treated as "not provided" —
- * callers must pass a positive value to override the default.
+ * Falls back to DEFAULT_SHIPPING_CENTS when the provided value is absent
+ * or out of the accepted range (0–9999 cents).
+ * Zero is valid — it means all items in the order offer free shipping.
+ * process-payment must separately verify that shippingCents === 0 is legitimate
+ * by checking free_shipping flags on the DB items.
  */
 export function resolveShippingCents(shippingCents: number | undefined): number {
-  if (typeof shippingCents === "number" && shippingCents > 0 && shippingCents < 10000) {
+  if (typeof shippingCents === "number" && shippingCents >= 0 && shippingCents < 10000) {
     return shippingCents;
   }
   return DEFAULT_SHIPPING_CENTS;

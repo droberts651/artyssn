@@ -31,7 +31,7 @@ export function payoutEligibleAt(from: Date = new Date()): Date {
 }
 
 export function resolveShippingCents(shippingCents: number | undefined): number {
-  if (typeof shippingCents === "number" && shippingCents > 0 && shippingCents < 10000) {
+  if (typeof shippingCents === "number" && shippingCents >= 0 && shippingCents < 10000) {
     return shippingCents;
   }
   return DEFAULT_SHIPPING_CENTS;
