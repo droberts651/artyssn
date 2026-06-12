@@ -1,0 +1,357 @@
+import { useState, useCallback, useEffect } from "react";
+import { supabase } from "@/lib/supabaseClient";
+import { formatMonthYear } from "@/lib/dateUtils";
+import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
+
+export type Tab = "overview" | "revenue" | "orders" | "listings" | "artists" | "reviews" | "feature-requests" | "bug-reports" | "returns";
+
+export type Order = {
+  id: string;
+  created_at: string;
+  status: string;
+  total_amount: number;
+  user_id: string;
+  tracking_number: string | null;
+  customer_name: string | null;
+};
+
+export type RevenueBreakdown = { weekly: number; monthly: number; ytd: number; allTime: number };
+export type RevenueFilter = "weekly" | "monthly" | "ytd" | "allTime";
+export type ArtistSortField = "name" | "revenue" | "listings" | "rating" | "lastSale" | "joined";
+
+export type Artist = {
+  id: string;
+  full_name: string | null;
+  created_at: string;
+  store_name: string | null;
+  item_count: number;
+  revenue: RevenueBreakdown;
+  rating: number | null;
+  lastSaleAt: string | null;
+};
+
+export type Review = {
+  id: string;
+  created_at: string;
+  rating: number;
+  comment: string | null;
+  reviewer_name: string | null;
+  item_title: string | null;
+  item_id: string;
+};
+
+export type FeedbackSubmission = {
+  id: string;
+  created_at: string;
+  submitter_name: string | null;
+  title: string;
+  description: string;
+  status: string;
+  user_id: string | null;
+};
+
+export type Listing = {
+  id: string;
+  title: string;
+  price: number;
+  category: string | null;
+  created_at: string;
+  artist_id: string;
+  artist_name: string | null;
+  image_url: string | null;
+};
+
+export type FeatureRequest = {
+  id: string;
+  title: string;
+  content: string;
+  created_at: string;
+  author_name: string | null;
+  vote_count: number;
+};
+
+export type ReturnRecord = {
+  id: string;
+  order_id: string;
+  created_at: string;
+  reason: string;
+  status: string;
+  is_full_refund: boolean;
+  carrier_claim_needed: boolean;
+  dispute_flagged: boolean;
+  customer_photo_url: string | null;
+  artist_condition: string | null;
+  artist_condition_photo_url: string | null;
+  label_cost_cents: number;
+  refund_amount_cents: number | null;
+  customer_name: string | null;
+};
+
+export type Stats = {
+  totalRevenueCents: number;
+  orderCount: number;
+  artistCount: number;
+  listingCount: number;
+  reviewCount: number;
+  feedbackCount: number;
+  featureRequestCount: number;
+  returnCount: number;
+};
+
+export const fmt = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+export const STATUS_BADGE: Record<string, string> = {
+  pending:          "bg-amber-50 text-amber-700 border-amber-200",
+  paid:             "bg-amber-50 text-amber-700 border-amber-200",
+  processing:       "bg-amber-50 text-amber-700 border-amber-200",
+  shipped:          "bg-blue-50 text-blue-700 border-blue-200",
+  delivered:        "bg-emerald-50 text-emerald-700 border-emerald-200",
+  completed:        "bg-green-50 text-green-700 border-green-200",
+  cancelled:        "bg-red-50 text-red-700 border-red-200",
+  return_requested: "bg-purple-50 text-purple-700 border-purple-200",
+  return_received:  "bg-violet-50 text-violet-700 border-violet-200",
+};
+
+export const FEEDBACK_BADGE: Record<string, string> = {
+  open:      "bg-amber-50 text-amber-700 border-amber-200",
+  in_review: "bg-blue-50 text-blue-700 border-blue-200",
+  resolved:  "bg-green-50 text-green-700 border-green-200",
+};
+
+export const ORDER_STATUSES = ["pending", "paid", "processing", "shipped", "delivered", "completed", "cancelled", "return_requested", "return_received"];
+
+export const useAdminData = () => {
+  const [isLoading, setIsLoading] = useState(true);
+  const [stats, setStats] = useState<Stats>({
+    totalRevenueCents: 0, orderCount: 0, artistCount: 0,
+    listingCount: 0, reviewCount: 0, feedbackCount: 0, featureRequestCount: 0, returnCount: 0,
+  });
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [artists, setArtists] = useState<Artist[]>([]);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [feedbacks, setFeedbacks] = useState<FeedbackSubmission[]>([]);
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [featureRequests, setFeatureRequests] = useState<FeatureRequest[]>([]);
+  const [returns, setReturns] = useState<ReturnRecord[]>([]);
+  const [orderFilter, setOrderFilter] = useState("all");
+  const [revenueFilter, setRevenueFilter] = useState<RevenueFilter>("allTime");
+  const [artistSort, setArtistSort] = useState<{ field: ArtistSortField; dir: "asc" | "desc" }>({ field: "revenue", dir: "desc" });
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+
+  const fetchAll = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes] = await Promise.all([
+        supabase.from("orders").select("id, created_at, status, total_amount, user_id, tracking_number").order("created_at", { ascending: false }),
+        supabase.from("profiles").select("id, full_name, created_at, artist_accounts(store_name)").eq("role", "artist").order("created_at", { ascending: false }),
+        supabase.from("product_reviews").select("id, created_at, rating, comment, reviewer_name, item_id, items(title)").order("created_at", { ascending: false }),
+        supabase.from("items").select("id, title, price, category, created_at, image_url, artist_id").eq("status", "active").order("created_at", { ascending: false }),
+        supabase.from("feedback_submissions").select("id, created_at, submitter_name, title, description, status, user_id").order("created_at", { ascending: false }),
+        supabase.from("forum_posts").select("id, title, content, created_at, author_id, author:profiles(full_name)").eq("is_feature_request", true).order("created_at", { ascending: false }),
+        supabase.from("order_items").select("price, quantity, items(artist_id), orders(created_at, status)"),
+        supabase.from("return_requests").select("id, order_id, created_at, reason, status, is_full_refund, carrier_claim_needed, dispute_flagged, customer_photo_url, artist_condition, artist_condition_photo_url, label_cost_cents, refund_amount_cents, user_id").order("created_at", { ascending: false }),
+      ]);
+
+      const rawOrders = (ordersRes.data || []) as Omit<Order, "customer_name">[];
+      const uniqueUserIds = [...new Set(rawOrders.map((o) => o.user_id))];
+      const profilesData = uniqueUserIds.length > 0
+        ? (await supabase.from("profiles").select("id, full_name").in("id", uniqueUserIds)).data || []
+        : [];
+      const profileMap = new Map(profilesData.map((p: { id: string; full_name: string | null }) => [p.id, p.full_name]));
+      const enrichedOrders: Order[] = rawOrders.map((o) => ({ ...o, customer_name: profileMap.get(o.user_id) ?? null }));
+
+      const countMap: Record<string, number> = {};
+      for (const item of (itemsRes.data || []) as { artist_id: string }[]) {
+        countMap[item.artist_id] = (countMap[item.artist_id] || 0) + 1;
+      }
+
+      const now = new Date();
+      const weekAgo  = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      const monthAgo = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
+      const yearStart = new Date(now.getFullYear(), 0, 1);
+      const revenueMap: Record<string, RevenueBreakdown> = {};
+      const lastSaleMap: Record<string, string> = {};
+
+      for (const oi of (orderItemsRes.data || []) as {
+        price: number; quantity: number;
+        items: { artist_id: string }[] | null;
+        orders: { created_at: string; status: string }[] | null;
+      }[]) {
+        const item0 = oi.items?.[0];
+        const order0 = oi.orders?.[0];
+        if (!item0?.artist_id || !order0 || order0.status === "cancelled") continue;
+        const aid = item0.artist_id;
+        const d = new Date(order0.created_at);
+        const amt = oi.price * oi.quantity;
+        if (!revenueMap[aid]) revenueMap[aid] = { weekly: 0, monthly: 0, ytd: 0, allTime: 0 };
+        revenueMap[aid].allTime += amt;
+        if (d >= yearStart) revenueMap[aid].ytd     += amt;
+        if (d >= monthAgo)  revenueMap[aid].monthly += amt;
+        if (d >= weekAgo)   revenueMap[aid].weekly  += amt;
+        if (!lastSaleMap[aid] || order0.created_at > lastSaleMap[aid]) lastSaleMap[aid] = order0.created_at;
+      }
+
+      const itemArtistMap = new Map<string, string>(
+        (itemsRes.data || []).map((item: { id: string; artist_id: string }) => [item.id, item.artist_id])
+      );
+      const ratingAccum: Record<string, { sum: number; count: number }> = {};
+      for (const review of (reviewsRes.data || []) as { item_id: string; rating: number }[]) {
+        const aid = itemArtistMap.get(review.item_id);
+        if (!aid) continue;
+        if (!ratingAccum[aid]) ratingAccum[aid] = { sum: 0, count: 0 };
+        ratingAccum[aid].sum += review.rating;
+        ratingAccum[aid].count += 1;
+      }
+
+      const enrichedArtists: Artist[] = ((artistsRes.data || []) as {
+        id: string; full_name: string | null; created_at: string;
+        artist_accounts: { store_name: string | null }[] | null;
+      }[]).map((a) => ({
+        id: a.id, full_name: a.full_name, created_at: a.created_at,
+        store_name: a.artist_accounts?.[0]?.store_name ?? null,
+        item_count: countMap[a.id] || 0,
+        revenue: revenueMap[a.id] ?? { weekly: 0, monthly: 0, ytd: 0, allTime: 0 },
+        rating: ratingAccum[a.id] ? ratingAccum[a.id].sum / ratingAccum[a.id].count : null,
+        lastSaleAt: lastSaleMap[a.id] ?? null,
+      }));
+
+      const enrichedReviews: Review[] = ((reviewsRes.data || []) as {
+        id: string; created_at: string; rating: number; comment: string | null;
+        reviewer_name: string | null; item_id: string; items: { title: string }[] | null;
+      }[]).map((r) => ({
+        id: r.id, created_at: r.created_at, rating: r.rating, comment: r.comment,
+        reviewer_name: r.reviewer_name, item_id: r.item_id, item_title: r.items?.[0]?.title ?? null,
+      }));
+
+      const artistNameMap = new Map(enrichedArtists.map((a) => [a.id, a.full_name]));
+      const enrichedListings: Listing[] = ((itemsRes.data || []) as {
+        id: string; title: string; price: number; category: string | null;
+        created_at: string; image_url: string | null; artist_id: string;
+      }[]).map((item) => ({ ...item, artist_name: artistNameMap.get(item.artist_id) ?? null }));
+
+      const rawFeatureReqs = (featureReqRes.data || []) as {
+        id: string; title: string; content: string; created_at: string;
+        author_id: string | null; author: { full_name: string | null }[] | null;
+      }[];
+      const featureIds = rawFeatureReqs.map((p) => p.id);
+      const voteMap: Record<string, number> = {};
+      if (featureIds.length > 0) {
+        const { data: votes } = await supabase.from("forum_votes").select("post_id").in("post_id", featureIds);
+        for (const v of (votes || []) as { post_id: string }[]) {
+          voteMap[v.post_id] = (voteMap[v.post_id] || 0) + 1;
+        }
+      }
+      const enrichedFeatureReqs: FeatureRequest[] = rawFeatureReqs.map((p) => ({
+        id: p.id, title: p.title, content: p.content, created_at: p.created_at,
+        author_name: p.author?.[0]?.full_name ?? null,
+        vote_count: voteMap[p.id] || 0,
+      })).sort((a, b) => b.vote_count - a.vote_count);
+
+      const enrichedFeedbacks = (feedbackRes.data || []) as FeedbackSubmission[];
+
+      const rawReturns = (returnsRes.data || []) as (ReturnRecord & { user_id: string | null })[];
+      const returnUserIds = [...new Set(rawReturns.map((r) => r.user_id).filter(Boolean))] as string[];
+      const returnProfilesData = returnUserIds.length > 0
+        ? (await supabase.from("profiles").select("id, full_name").in("id", returnUserIds)).data || []
+        : [];
+      const returnProfileMap = new Map(returnProfilesData.map((p: { id: string; full_name: string | null }) => [p.id, p.full_name]));
+      const enrichedReturns: ReturnRecord[] = rawReturns.map((r) => ({
+        ...r,
+        customer_name: r.user_id ? (returnProfileMap.get(r.user_id) ?? null) : null,
+      }));
+
+      const revenue = enrichedOrders.filter((o) => o.status !== "cancelled").reduce((s, o) => s + o.total_amount, 0);
+      setStats({
+        totalRevenueCents: revenue,
+        orderCount: enrichedOrders.length, artistCount: enrichedArtists.length,
+        listingCount: enrichedListings.length, reviewCount: enrichedReviews.length,
+        feedbackCount: enrichedFeedbacks.length, featureRequestCount: enrichedFeatureReqs.length,
+        returnCount: enrichedReturns.length,
+      });
+      setOrders(enrichedOrders);
+      setArtists(enrichedArtists);
+      setReviews(enrichedReviews);
+      setFeedbacks(enrichedFeedbacks);
+      setListings(enrichedListings);
+      setFeatureRequests(enrichedFeatureReqs);
+      setReturns(enrichedReturns);
+    } catch (err) {
+      toast({ title: "Failed to load dashboard", description: getErrorMessage(err), variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchAll(); }, [fetchAll]);
+
+  const updateOrderStatus = async (orderId: string, status: string) => {
+    setUpdatingOrderId(orderId);
+    const { error } = await supabase.from("orders").update({ status }).eq("id", orderId);
+    setUpdatingOrderId(null);
+    if (error) {
+      toast({ title: "Failed to update status", variant: "destructive" });
+    } else {
+      setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, status } : o));
+    }
+  };
+
+  const updateFeedbackStatus = async (feedbackId: string, status: string) => {
+    const { error } = await supabase.from("feedback_submissions").update({ status }).eq("id", feedbackId);
+    if (error) {
+      toast({ title: "Failed to update status", variant: "destructive" });
+    } else {
+      setFeedbacks((prev) => prev.map((f) => f.id === feedbackId ? { ...f, status } : f));
+    }
+  };
+
+  const deleteReview = async (reviewId: string) => {
+    const { error } = await supabase.from("product_reviews").delete().eq("id", reviewId);
+    if (error) {
+      toast({ title: "Failed to delete review", variant: "destructive" });
+    } else {
+      setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+      toast({ title: "Review removed" });
+    }
+  };
+
+  const toggleArtistSort = (field: ArtistSortField) => {
+    setArtistSort((prev) =>
+      prev.field === field ? { field, dir: prev.dir === "asc" ? "desc" : "asc" } : { field, dir: "desc" }
+    );
+  };
+
+  const filteredOrders = orderFilter === "all" ? orders : orders.filter((o) => o.status === orderFilter);
+
+  const sortedArtists = [...artists].sort((a, b) => {
+    const { field, dir } = artistSort;
+    let cmp = 0;
+    if (field === "name")     cmp = (a.full_name || "").localeCompare(b.full_name || "");
+    if (field === "revenue")  cmp = a.revenue[revenueFilter] - b.revenue[revenueFilter];
+    if (field === "listings") cmp = a.item_count - b.item_count;
+    if (field === "rating")   cmp = (a.rating ?? -1) - (b.rating ?? -1);
+    if (field === "lastSale") cmp = (a.lastSaleAt ?? "").localeCompare(b.lastSaleAt ?? "");
+    if (field === "joined")   cmp = a.created_at.localeCompare(b.created_at);
+    return dir === "asc" ? cmp : -cmp;
+  });
+
+  const monthlyRevenue = Object.entries(
+    orders
+      .filter((o) => o.status !== "cancelled")
+      .reduce((acc: Record<string, number>, o) => {
+        const key = formatMonthYear(o.created_at);
+        acc[key] = (acc[key] || 0) + o.total_amount;
+        return acc;
+      }, {})
+  ).sort((a, b) => new Date(b[0]).getTime() - new Date(a[0]).getTime());
+
+  return {
+    isLoading, stats, orders, artists, reviews, feedbacks, listings, featureRequests, returns,
+    filteredOrders, sortedArtists, monthlyRevenue,
+    orderFilter, setOrderFilter,
+    revenueFilter, setRevenueFilter,
+    artistSort, toggleArtistSort,
+    updatingOrderId,
+    updateOrderStatus, updateFeedbackStatus, deleteReview, fetchAll,
+  };
+};

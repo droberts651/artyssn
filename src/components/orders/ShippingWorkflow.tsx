@@ -1,0 +1,145 @@
+import { X, Loader2, CheckCircle, Download, ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ParcelState, LabelResult } from "@/hooks/useShippingWorkflow";
+
+const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+type Props = {
+  orderId: string;
+  shippingStep: "parcel" | "rates" | "label";
+  setShippingStep: (s: "parcel" | "rates" | "label") => void;
+  parcel: ParcelState;
+  setParcel: (fn: (p: ParcelState) => ParcelState) => void;
+  rates: any[];
+  selectedRateId: string;
+  setSelectedRateId: (id: string) => void;
+  isLoadingRates: boolean;
+  labelResult: LabelResult | null;
+  isUpdating: boolean;
+  onClose: () => void;
+  onGetRates: (orderId: string) => void;
+  onBuyLabel: (orderId: string) => void;
+};
+
+const ShippingWorkflow = ({
+  orderId, shippingStep, setShippingStep,
+  parcel, setParcel, rates, selectedRateId, setSelectedRateId,
+  isLoadingRates, labelResult, isUpdating,
+  onClose, onGetRates, onBuyLabel,
+}: Props) => (
+  <div className="mb-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
+    <div className="flex items-center justify-between mb-4">
+      <p className="text-sm font-semibold text-gray-700">
+        {shippingStep === "parcel" && "Package Details"}
+        {shippingStep === "rates" && "Select a Rate"}
+        {shippingStep === "label" && "Label Ready"}
+      </p>
+      <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+        <X size={16} />
+      </button>
+    </div>
+
+    {shippingStep === "parcel" && (
+      <>
+        <div className="grid grid-cols-2 gap-3 mb-4">
+          <div>
+            <Label className="text-xs text-gray-500">Weight (oz)</Label>
+            <Input value={parcel.weight} onChange={(e) => setParcel(p => ({ ...p, weight: e.target.value }))} onFocus={(e) => e.target.select()} placeholder="e.g. 12" className="mt-1" />
+          </div>
+          <div>
+            <Label className="text-xs text-gray-500">Length (in)</Label>
+            <Input value={parcel.length} onChange={(e) => setParcel(p => ({ ...p, length: e.target.value }))} onFocus={(e) => e.target.select()} placeholder="e.g. 10" className="mt-1" />
+          </div>
+          <div>
+            <Label className="text-xs text-gray-500">Width (in)</Label>
+            <Input value={parcel.width} onChange={(e) => setParcel(p => ({ ...p, width: e.target.value }))} onFocus={(e) => e.target.select()} placeholder="e.g. 8" className="mt-1" />
+          </div>
+          <div>
+            <Label className="text-xs text-gray-500">Height (in)</Label>
+            <Input value={parcel.height} onChange={(e) => setParcel(p => ({ ...p, height: e.target.value }))} onFocus={(e) => e.target.select()} placeholder="e.g. 4" className="mt-1" />
+          </div>
+        </div>
+        <div className="mb-4">
+          <Label className="text-xs text-gray-500">Declared value ($) <span className="text-gray-400 font-normal">(optional)</span></Label>
+          <Input value={parcel.declaredValue} onChange={(e) => setParcel(p => ({ ...p, declaredValue: e.target.value }))} onFocus={(e) => e.target.select()} placeholder="e.g. 45.00" className="mt-1" />
+          <p className="text-xs text-gray-400 mt-1">EasyPost insures the shipment for this amount (~1% premium). Recommended for fragile or high-value items.</p>
+        </div>
+        <Button
+          onClick={() => onGetRates(orderId)}
+          disabled={isLoadingRates || !parcel.weight || !parcel.length || !parcel.width || !parcel.height}
+          className="w-full bg-[#4A90A4] hover:bg-[#62A8BC]"
+        >
+          {isLoadingRates && <Loader2 size={16} className="animate-spin mr-2" />}
+          {isLoadingRates ? "Fetching Rates..." : "Get Shipping Rates"}
+        </Button>
+      </>
+    )}
+
+    {shippingStep === "rates" && (
+      <>
+        <div className="space-y-2 mb-4 max-h-48 overflow-y-auto">
+          {rates.map((rate) => (
+            <button
+              key={rate.rate_id}
+              onClick={() => setSelectedRateId(rate.rate_id)}
+              className={`w-full text-left p-3 rounded-lg border transition-colors ${
+                selectedRateId === rate.rate_id ? "border-[#4A90A4] bg-[#EEF5F8]" : "border-gray-200 hover:border-gray-300 bg-white"
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-800">{rate.provider} — {rate.servicelevel_name}</p>
+                  {rate.estimated_days != null && (
+                    <p className="text-xs text-gray-500">{rate.estimated_days} business day{rate.estimated_days !== 1 ? "s" : ""}</p>
+                  )}
+                </div>
+                <p className="text-sm font-semibold text-[#1A4A5C]">${parseFloat(rate.amount).toFixed(2)}</p>
+              </div>
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShippingStep("parcel")}>Back</Button>
+          <Button
+            className="flex-1 bg-[#4A90A4] hover:bg-[#62A8BC] font-semibold"
+            style={{ color: "#1A4A5C" }}
+            disabled={!selectedRateId || isUpdating}
+            onClick={() => onBuyLabel(orderId)}
+          >
+            {isUpdating && <Loader2 size={16} className="animate-spin mr-2" />}
+            {isUpdating ? "Purchasing..." : "Buy Label & Ship"}
+          </Button>
+        </div>
+      </>
+    )}
+
+    {shippingStep === "label" && labelResult && (
+      <div className="text-center py-2 space-y-3">
+        <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center mx-auto">
+          <CheckCircle size={20} className="text-green-600" />
+        </div>
+        <div>
+          <p className="text-sm font-medium text-gray-800">Label purchased!</p>
+          <p className="text-xs text-gray-400 font-mono mt-0.5">{labelResult.tracking_number}</p>
+          {labelResult.insurance_amount_cents ? (
+            <p className="text-xs text-emerald-700 font-medium mt-1.5 flex items-center gap-1">
+              <ShieldCheck size={12} /> Insured for {formatCents(labelResult.insurance_amount_cents)}
+            </p>
+          ) : null}
+        </div>
+        <a
+          href={labelResult.label_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 bg-[#4A90A4] hover:bg-[#62A8BC] text-white text-sm font-medium px-4 py-2 rounded-md transition-colors"
+        >
+          <Download size={14} /> Download Label
+        </a>
+      </div>
+    )}
+  </div>
+);
+
+export default ShippingWorkflow;

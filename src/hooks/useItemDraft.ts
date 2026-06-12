@@ -1,0 +1,50 @@
+import { useState, useEffect } from "react";
+import { useWatch, UseFormReturn } from "react-hook-form";
+
+export const useItemDraft = (userId: string | undefined, form: UseFormReturn<any>) => {
+  const [hasDraft, setHasDraft] = useState(false);
+
+  // Restore draft on mount
+  useEffect(() => {
+    if (!userId) return;
+    try {
+      const saved = localStorage.getItem(`artyssn_draft_${userId}`);
+      if (saved) {
+        const draft = JSON.parse(saved);
+        if (draft.title || draft.description) {
+          form.reset({
+            title: draft.title || "",
+            description: draft.description || "",
+            price: draft.price || 0,
+            freeShipping: draft.freeShipping || false,
+            weightOz: draft.weightOz || 8,
+            lengthIn: draft.lengthIn || 12,
+            widthIn: draft.widthIn || 9,
+            heightIn: draft.heightIn || 4,
+            quantity: draft.quantity || 1,
+            category: draft.category || "",
+            tags: draft.tags || "",
+          });
+          setHasDraft(true);
+        }
+      }
+    } catch {}
+  }, [userId]);
+
+  // Auto-save with 1.5s debounce — useWatch avoids re-rendering the parent component
+  const watchedValues = useWatch({ control: form.control });
+  useEffect(() => {
+    if (!userId) return;
+    const timer = setTimeout(() => {
+      localStorage.setItem(`artyssn_draft_${userId}`, JSON.stringify({ ...watchedValues, savedAt: Date.now() }));
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [watchedValues, userId]);
+
+  const clearDraft = () => {
+    if (userId) localStorage.removeItem(`artyssn_draft_${userId}`);
+    setHasDraft(false);
+  };
+
+  return { hasDraft, clearDraft };
+};
