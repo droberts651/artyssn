@@ -14,6 +14,7 @@ import { useAuthStore } from "@/lib/auth";
 import { supabase } from "@/lib/supabaseClient";
 import ProductFeedback, { FeedbackItem } from "@/components/ProductFeedback";
 import FeedbackForm from "@/components/FeedbackForm";
+import { WishlistButton } from "@/components/WishlistButton";
 
 type Product = {
   id: string;
@@ -483,9 +484,10 @@ const ProductDetailsPage = () => {
 
               {/* Save / Share */}
               <div className="flex items-center gap-4 text-gray-400">
-                <button className="flex items-center gap-1 hover:text-[#4A90A4] transition-colors text-sm">
-                  <Heart size={16} /> Save
-                </button>
+                <WishlistButton
+                  itemId={product!.id}
+                  className="flex items-center gap-1 text-sm px-0 w-auto h-auto"
+                />
                 <button
                   className="flex items-center gap-1 hover:text-[#4A90A4] transition-colors text-sm"
                   onClick={handleShare}

@@ -49,6 +49,7 @@ import MessagesPage from "./pages/MessagesPage";
 import ArtistMessagesPage from "./pages/ArtistMessagesPage";
 import ArtistFeedbackPage from "./pages/ArtistFeedbackPage";
 import ArtistAgreementPage from "./pages/ArtistAgreementPage";
+import AccountWishlistPage from "./pages/AccountWishlistPage";
 
 
 // Components
@@ -161,6 +162,11 @@ const App = () => {
             <Route path="/account/orders" element={
               <ProtectedRoute allowedRoles={["customer", "artist", "admin"]}>
                 <CustomerOrdersPage />
+              </ProtectedRoute>
+            } />
+            <Route path="/account/wishlist" element={
+              <ProtectedRoute allowedRoles={["customer", "artist", "admin"]}>
+                <AccountWishlistPage />
               </ProtectedRoute>
             } />
             <Route path="/messages" element={

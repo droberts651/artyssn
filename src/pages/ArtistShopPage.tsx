@@ -16,6 +16,8 @@ import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import ProductFeedback, { FeedbackItem } from "@/components/ProductFeedback";
+import { FollowButton } from "@/components/FollowButton";
+import { WishlistButton } from "@/components/WishlistButton";
 
 type ArtistProfile = {
   id: string;
@@ -398,6 +400,12 @@ const ArtistShopPage = () => {
                   Message {artist.artist_accounts?.store_name || artist.full_name || "Artist"}
                 </Button>
 
+                {/* Follow artist */}
+                <FollowButton
+                  artistId={id!}
+                  artistName={artist.artist_accounts?.store_name || artist.full_name || undefined}
+                />
+
                 {/* Custom orders */}
                 {artist.accepts_custom_orders && (
                   <Button
@@ -464,7 +472,7 @@ const ArtistShopPage = () => {
                         </div>
                       )}
                       <div className="absolute inset-0 bg-black bg-opacity-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center pointer-events-none">
-                        <div className="pointer-events-auto">
+                        <div className="pointer-events-auto flex gap-2">
                           <Button
                             size="icon"
                             variant="secondary"
@@ -473,6 +481,7 @@ const ArtistShopPage = () => {
                           >
                             <ShoppingCart size={18} />
                           </Button>
+                          <WishlistButton itemId={item.id} className="bg-white/90 hover:bg-white" />
                         </div>
                       </div>
                     </div>

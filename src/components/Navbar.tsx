@@ -1,4 +1,4 @@
-﻿import { Search, ShoppingCart, User, Menu, X, LayoutDashboard, Package, BarChart2, MessageSquare, MessageCircle, LogOut, LogIn, BookOpen, ShoppingBag, Wrench, ExternalLink, Flag } from "lucide-react";
+﻿import { Search, ShoppingCart, User, Menu, X, LayoutDashboard, Package, BarChart2, MessageSquare, MessageCircle, LogOut, LogIn, BookOpen, ShoppingBag, Wrench, ExternalLink, Flag, Heart } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
@@ -141,6 +141,9 @@ const Navbar = () => {
         </div>
         <Link to="/account/orders" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
           <Package size={16} /> My Orders
+        </Link>
+        <Link to="/account/wishlist" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
+          <Heart size={16} /> My Saves
         </Link>
         <Link to="/messages" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
           <MessageCircle size={16} /> Messages

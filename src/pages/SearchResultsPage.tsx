@@ -5,10 +5,11 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ShoppingCart, Heart } from "lucide-react";
+import { ShoppingCart, Heart, BookmarkPlus, BookmarkCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useCartStore, CartItem } from "@/store/cartStore";
 import { toast } from "@/hooks/use-toast";
+import { useSavedSearches } from "@/hooks/useSavedSearches";
 
 // Mock products database - in a real app would come from an API
 const allProducts = [
@@ -91,6 +92,7 @@ const SearchResultsPage = () => {
   const query = searchParams.get("q") || "";
   const [results, setResults] = useState<typeof allProducts>([]);
   const { addItem } = useCartStore();
+  const { saveSearch, isAlreadySaved } = useSavedSearches();
 
   // Run search on mount and when query changes
   useEffect(() => {
@@ -133,12 +135,29 @@ const SearchResultsPage = () => {
       <main className="flex-grow py-12">
         <div className="container-custom">
           <div className="mb-8">
-            <h1 className="text-3xl font-bold text-craft-navy mb-4">
+            <h1 className="text-3xl font-bold text-craft-navy mb-2">
               Search Results for "{query}"
             </h1>
-            <p className="text-gray-600">
-              {results.length} {results.length === 1 ? 'result' : 'results'} found
-            </p>
+            <div className="flex items-center gap-4">
+              <p className="text-gray-600">
+                {results.length} {results.length === 1 ? 'result' : 'results'} found
+              </p>
+              {query.trim() && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-[#4A90A4] hover:bg-[#EEF5F8] h-7 px-2 text-xs gap-1.5"
+                  onClick={() => saveSearch(query)}
+                  disabled={isAlreadySaved(query)}
+                >
+                  {isAlreadySaved(query) ? (
+                    <><BookmarkCheck size={13} /> Saved</>
+                  ) : (
+                    <><BookmarkPlus size={13} /> Save search</>
+                  )}
+                </Button>
+              )}
+            </div>
           </div>
 
           {results.length > 0 ? (
