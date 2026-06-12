@@ -4,6 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { z } from "https://esm.sh/zod@3.22.4";
 import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
 import { sendOrderEmails } from "../_shared/orderEmails.ts";
+import { priceToCents, platformFeeCents, artistPayoutCents, resolveShippingCents } from "../_shared/currency.ts";
 
 const PaymentRequestSchema = z.object({
   items: z.array(
@@ -28,8 +29,6 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
-
-const PLATFORM_FEE_PERCENT = 15;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -129,8 +128,7 @@ serve(async (req) => {
       const dbItem = dbItems.find((p) => p.id === cartItem.id);
       if (!dbItem) continue;
 
-      // Convert price to cents via string to avoid floating-point drift (e.g. 10.99 * 100 = 1098.9999...)
-      const priceInCents = Math.round(Number(dbItem.price.toFixed(2)) * 100);
+      const priceInCents = priceToCents(dbItem.price);
       const itemTotal = priceInCents * cartItem.quantity;
       totalAmount += itemTotal;
 
@@ -145,10 +143,7 @@ serve(async (req) => {
     }
 
     // Use client-provided shipping (validated by calculate-shipping function); fallback to $7.00
-    const shippingAmount =
-      typeof shippingCents === "number" && shippingCents > 0 && shippingCents < 10000
-        ? shippingCents
-        : 700;
+    const shippingAmount = resolveShippingCents(shippingCents);
     const grandTotal = totalAmount + shippingAmount;
 
     // Create Stripe payment intent
@@ -183,8 +178,8 @@ serve(async (req) => {
     if (orderError) throw new Error(`Failed to create order: ${orderError.message}`);
 
     // Create transaction record
-    const platformFee = Math.round((totalAmount * PLATFORM_FEE_PERCENT) / 100);
-    const artistPayout = totalAmount - platformFee;
+    const platformFee = platformFeeCents(totalAmount);
+    const artistPayout = artistPayoutCents(totalAmount);
 
     await supabaseAdmin.from("transactions").insert({
       order_id: order.id,
@@ -207,7 +202,7 @@ serve(async (req) => {
           product_id: item.id,
           artist_id: artistId,
           quantity: item.quantity,
-          item_price: Math.round(item.dbPrice * 100),
+          item_price: priceToCents(item.dbPrice),
           item_title: dbItem?.title ?? null,
           item_image_url: dbItem?.image_url ?? null,
         });

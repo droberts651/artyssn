@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { payoutEligibleAt } from "@/lib/currency";
 
 export type OrderItem = {
   id: string;
@@ -105,11 +106,11 @@ export const useArtistOrders = (userId: string | undefined) => {
     if (!confirm("Mark this order as completed?")) return;
     setIsUpdating(true);
     try {
-      const payoutEligibleAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const eligibleAt = payoutEligibleAt().toISOString();
       const { error } = await supabase.from("orders").update({
         status: "completed",
         updated_at: new Date().toISOString(),
-        payout_eligible_at: payoutEligibleAt,
+        payout_eligible_at: eligibleAt,
       }).eq("id", orderId);
       if (error) throw error;
       toast({ title: "Order marked as completed!" });

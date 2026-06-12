@@ -1,0 +1,38 @@
+// Shared financial calculations — identical to src/lib/currency.ts.
+// Keep both files in sync; the Deno runtime cannot import from src/.
+
+export const PLATFORM_FEE_PERCENT = 15;
+export const PAYOUT_HOLD_DAYS = 7;
+export const DEFAULT_SHIPPING_CENTS = 700;
+
+export function priceToCents(price: number): number {
+  return Math.round(Number(price.toFixed(2)) * 100);
+}
+
+export function platformFeeCents(subtotalCents: number, feePercent = PLATFORM_FEE_PERCENT): number {
+  return Math.round((subtotalCents * feePercent) / 100);
+}
+
+export function artistPayoutCents(subtotalCents: number, feePercent = PLATFORM_FEE_PERCENT): number {
+  return subtotalCents - platformFeeCents(subtotalCents, feePercent);
+}
+
+export function labelShareCents(
+  labelCost: number,
+  artistItemsCents: number,
+  totalItemsCents: number,
+): number {
+  if (totalItemsCents <= 0) return 0;
+  return Math.round(labelCost * (artistItemsCents / totalItemsCents));
+}
+
+export function payoutEligibleAt(from: Date = new Date()): Date {
+  return new Date(from.getTime() + PAYOUT_HOLD_DAYS * 24 * 60 * 60 * 1000);
+}
+
+export function resolveShippingCents(shippingCents: number | undefined): number {
+  if (typeof shippingCents === "number" && shippingCents > 0 && shippingCents < 10000) {
+    return shippingCents;
+  }
+  return DEFAULT_SHIPPING_CENTS;
+}
