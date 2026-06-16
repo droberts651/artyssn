@@ -5,13 +5,12 @@ import App from './App.tsx';
 import './index.css';
 import { ParallaxProvider } from 'react-scroll-parallax';
 
-if (import.meta.env.VITE_SENTRY_DSN) {
-  Sentry.init({
-    dsn: import.meta.env.VITE_SENTRY_DSN,
-    environment: import.meta.env.MODE,
-    tracesSampleRate: 0, // errors only — keeps usage well within free tier
-  });
-}
+Sentry.init({
+  dsn: import.meta.env.VITE_SENTRY_DSN ?? "",
+  environment: import.meta.env.MODE,
+  enabled: !!import.meta.env.VITE_SENTRY_DSN,
+  tracesSampleRate: 0,
+});
 
 const ErrorFallback = ({ error, resetError }: { error: Error; resetError: () => void }) => (
   <div className="min-h-screen bg-neutral-200 flex items-center justify-center p-8">
