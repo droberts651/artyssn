@@ -12,8 +12,56 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // ── Signature verification ─────────────────────────────────────────────────
+  // Raw body must be read as text before any JSON parsing — HMAC is computed
+  // over the exact bytes EasyPost sent, not a re-serialized object.
+  //
+  // EasyPost V1 scheme: X-Hmac-Signature: hmac-sha256-hex=<64-char hex>
+  // EasyPost V2 scheme: x-hmac-signature-v2 (adds a timestamp field for replay
+  // protection and must be enabled per-endpoint in the EasyPost dashboard).
+  // This function uses V1. To upgrade: opt in via the EasyPost dashboard, then
+  // also verify the timestamp field is within an acceptable window (e.g. 5 min).
+  const rawBody = await req.text();
+
+  const secret = Deno.env.get("EASYPOST_WEBHOOK_SECRET");
+  if (!secret) {
+    // Misconfiguration — fail closed so unverified events are never processed.
+    console.error("EASYPOST_WEBHOOK_SECRET is not set");
+    return new Response("Webhook secret not configured", { status: 500 });
+  }
+
+  const sigHeader = req.headers.get("X-Hmac-Signature");
+  if (!sigHeader || !sigHeader.startsWith("hmac-sha256-hex=")) {
+    return new Response("Missing or malformed X-Hmac-Signature", { status: 401 });
+  }
+
+  const receivedHex = sigHeader.slice("hmac-sha256-hex=".length);
+  // SHA-256 always produces 32 bytes = 64 hex chars; reject anything else early.
+  if (receivedHex.length !== 64 || !/^[0-9a-f]+$/i.test(receivedHex)) {
+    return new Response("Invalid signature format", { status: 401 });
+  }
+
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["verify"],
+  );
+  // crypto.subtle.verify on an HMAC key is timing-safe by the Web Crypto spec.
+  const receivedBytes = new Uint8Array(
+    receivedHex.match(/.{2}/g)!.map((b) => parseInt(b, 16)),
+  );
+  const valid = await crypto.subtle.verify("HMAC", key, receivedBytes, encoder.encode(rawBody));
+
+  if (!valid) {
+    return new Response("Invalid signature", { status: 401 });
+  }
+
+  // ── Event processing ───────────────────────────────────────────────────────
   try {
-    const body = await req.json();
+    const body = JSON.parse(rawBody);
     console.log("EasyPost webhook event:", body.description, "| status:", body.result?.status, "| tracking:", body.result?.tracking_code);
 
     if (body.description !== "tracker.updated") {
