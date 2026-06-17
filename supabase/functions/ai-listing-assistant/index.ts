@@ -60,6 +60,25 @@ serve(async (req) => {
     const { imageBase64, mimeType } = await req.json();
     if (!imageBase64) throw new Error("No image provided");
 
+    const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+    type AllowedMimeType = typeof ALLOWED_MIME_TYPES[number];
+    const resolvedMimeType: AllowedMimeType = ALLOWED_MIME_TYPES.includes(mimeType)
+      ? mimeType
+      : null;
+    if (!resolvedMimeType) {
+      throw new Error(
+        `Unsupported image type "${mimeType}". Allowed types: ${ALLOWED_MIME_TYPES.join(", ")}.`
+      );
+    }
+
+    // ~6.7MB base64 encodes ~5MB decoded
+    const MAX_BASE64_BYTES = 6_700_000;
+    if (imageBase64.length > MAX_BASE64_BYTES) {
+      throw new Error(
+        `Image too large (${(imageBase64.length / 1_000_000).toFixed(1)} MB base64). Maximum is 5 MB.`
+      );
+    }
+
     const prompt = `You are an SEO copywriter specializing in handmade goods marketplaces. Your job is to write listing copy that ranks well in search engines and converts browsers into buyers.
 
 Analyze this photo of a handmade item and return a JSON object with exactly these fields:
@@ -92,7 +111,7 @@ Respond with ONLY a valid JSON object. No markdown, no code block, no explanatio
                 type: "image",
                 source: {
                   type: "base64",
-                  media_type: mimeType || "image/jpeg",
+                  media_type: resolvedMimeType,
                   data: imageBase64,
                 },
               },
