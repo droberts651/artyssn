@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { captureException } from "../_shared/sentry.ts";
+import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -13,17 +14,44 @@ serve(async (req) => {
   }
 
   try {
-    const { order_id, artist_id, weight, length, width, height } = await req.json();
-
-    // ── EasyPost ──────────────────────────────────────────────────────────────
-    const EASYPOST_API_KEY = Deno.env.get("EASYPOST_API_KEY")!;
-    const supabase = createClient(
+    // ── Clients ───────────────────────────────────────────────────────────────
+    const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
       { auth: { persistSession: false } }
     );
+    const supabaseClient = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+    );
 
-    const { data: order, error: orderError } = await supabase
+    // ── Auth ──────────────────────────────────────────────────────────────────
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) throw new Error("Missing authorization header");
+    const token = authHeader.replace("Bearer ", "");
+    const { data: { user }, error: userError } = await supabaseClient.auth.getUser(token);
+    if (userError || !user) throw new Error("Unauthorized");
+
+    if (!await checkRateLimit(supabaseAdmin, user.id, "get-shipping-rates")) {
+      return rateLimitResponse(corsHeaders);
+    }
+
+    // ── Body ──────────────────────────────────────────────────────────────────
+    // artist_id is not destructured — we use user.id from the verified JWT instead
+    // of trusting the client to self-report which artist they are.
+    const { order_id, weight, length, width, height } = await req.json();
+
+    if (!order_id) {
+      return new Response(JSON.stringify({ error: "Missing required field: order_id" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // ── EasyPost ──────────────────────────────────────────────────────────────
+    const EASYPOST_API_KEY = Deno.env.get("EASYPOST_API_KEY")!;
+
+    const { data: order, error: orderError } = await supabaseAdmin
       .from("orders")
       .select("shipping_address")
       .eq("id", order_id)
@@ -31,10 +59,26 @@ serve(async (req) => {
 
     if (orderError || !order) throw new Error("Order not found");
 
-    const { data: account, error: accountError } = await supabase
+    // Ownership check: caller must be an artist with items in this order.
+    // This also prevents leaking the customer's shipping_address to non-participants.
+    const { data: ownerCheck } = await supabaseAdmin
+      .from("order_items")
+      .select("id")
+      .eq("order_id", order_id)
+      .eq("artist_id", user.id)
+      .limit(1);
+
+    if (!ownerCheck || ownerCheck.length === 0) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const { data: account, error: accountError } = await supabaseAdmin
       .from("artist_accounts")
       .select("ship_from_address")
-      .eq("user_id", artist_id)
+      .eq("user_id", user.id)
       .single();
 
     if (accountError || !account?.ship_from_address) {

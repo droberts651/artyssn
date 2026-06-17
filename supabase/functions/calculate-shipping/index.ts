@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { captureException } from "../_shared/sentry.ts";
+import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -15,20 +16,38 @@ serve(async (req) => {
   }
 
   try {
+    // ── Clients ───────────────────────────────────────────────────────────────
+    const supabaseAdmin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      { auth: { persistSession: false } }
+    );
+    const supabaseClient = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+    );
+
+    // ── Auth ──────────────────────────────────────────────────────────────────
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) throw new Error("Missing authorization header");
+    const token = authHeader.replace("Bearer ", "");
+    const { data: { user }, error: userError } = await supabaseClient.auth.getUser(token);
+    if (userError || !user) throw new Error("Unauthorized");
+
+    if (!await checkRateLimit(supabaseAdmin, user.id, "calculate-shipping")) {
+      return rateLimitResponse(corsHeaders);
+    }
+
+    // ── Body ──────────────────────────────────────────────────────────────────
     const { items, shippingInfo } = await req.json();
     if (!items || items.length === 0) throw new Error("No items provided");
     if (!shippingInfo) throw new Error("No shipping info provided");
 
     const EASYPOST_API_KEY = Deno.env.get("EASYPOST_API_KEY")!;
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-      { auth: { persistSession: false } }
-    );
 
     // Fetch item dimensions from DB
     const itemIds = items.map((i: any) => i.id);
-    const { data: dbItems, error: itemsError } = await supabase
+    const { data: dbItems, error: itemsError } = await supabaseAdmin
       .from("items")
       .select("id, artist_id, free_shipping, weight_oz, length_in, width_in, height_in")
       .in("id", itemIds);
@@ -72,7 +91,7 @@ serve(async (req) => {
         continue;
       }
 
-      const { data: account, error: accountError } = await supabase
+      const { data: account, error: accountError } = await supabaseAdmin
         .from("artist_accounts")
         .select("ship_from_address")
         .eq("user_id", artistId)
