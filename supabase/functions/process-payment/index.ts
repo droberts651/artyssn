@@ -243,15 +243,17 @@ serve(async (req) => {
     try {
       const artistIds = [...new Set(orderItems.map((oi) => oi.artist_id))];
 
+      // profiles.username holds the auth email (set by the original signup
+      // trigger). profiles.email does not exist as a column.
       const { data: artistProfiles } = await supabaseAdmin
         .from("profiles")
-        .select("id, email, username")
+        .select("id, full_name, username")
         .in("id", artistIds);
 
       interface ArtistProfile {
         id: string;
-        email: string;
-        username: string;
+        full_name: string | null;
+        username: string | null;
       }
       const profileMap = new Map<string, ArtistProfile>(
         (artistProfiles ?? []).map((p: ArtistProfile) => [p.id, p])
@@ -264,7 +266,7 @@ serve(async (req) => {
 
       const emailPromises = artistIds.map((artistId) => {
         const artist = profileMap.get(artistId);
-        if (!artist?.email) return Promise.resolve();
+        if (!artist?.username) return Promise.resolve();
 
         const artistItems = orderItems
           .filter((oi) => oi.artist_id === artistId)
@@ -283,8 +285,8 @@ serve(async (req) => {
           orderId: order.id,
           customerName: shippingInfo.name,
           customerEmail: shippingInfo.email,
-          artistName: artist.username ?? "Artist",
-          artistEmail: artist.email,
+          artistName: artist.full_name ?? "Artist",
+          artistEmail: artist.username,
           items: artistItems,
           shippingAddress: {
             name: shippingAddr.name,

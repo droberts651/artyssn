@@ -18,8 +18,8 @@ function addBusinessDays(start: Date, days: number): Date {
 
 interface ArtistProfile {
   id: string;
-  email: string;
-  username: string;
+  full_name: string | null;
+  username: string | null; // holds auth email for existing artists
 }
 
 interface OrderItem {
@@ -112,7 +112,7 @@ serve(async (req) => {
 
   const { data: profiles } = await supabase
     .from("profiles")
-    .select("id, email, username")
+    .select("id, full_name, username")
     .in("id", artistIds);
 
   const profileMap = new Map<string, ArtistProfile>(
@@ -140,15 +140,15 @@ serve(async (req) => {
 
     for (const [artistId, items] of itemsByArtist) {
       const artist = profileMap.get(artistId);
-      if (!artist?.email) continue;
+      if (!artist?.username) continue;
 
       emailPromises.push(
         sendEmail({
-          to: artist.email,
+          to: artist.username,
           subject: `Action Required — Order #${order.id.replace(/-/g, "").slice(0, 8).toUpperCase()} needs to ship`,
           html: overdueShipmentEmail({
             orderId: order.id,
-            artistName: artist.username ?? "Artist",
+            artistName: artist.full_name ?? "Artist",
             items: items.map((i) => ({
               name: i.item_title ?? "Item",
               quantity: i.quantity,

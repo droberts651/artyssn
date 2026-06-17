@@ -8,7 +8,6 @@ type UserRole = "admin" | "artist" | "customer";
 
 export type UserProfile = {
   id: string;
-  username: string | null;
   full_name: string | null;
   avatar_url: string | null;
   role: UserRole;
@@ -143,7 +142,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('*')
+        .select('id, full_name, avatar_url, role')
         .eq('id', user.id)
         .single();
 
@@ -156,10 +155,9 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
         set({
           profile: {
             id: data.id,
-            username: data.username,
             full_name: data.full_name,
             avatar_url: data.avatar_url,
-            role: data.role
+            role: data.role,
           }
         });
       }
