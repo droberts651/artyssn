@@ -14,7 +14,9 @@ const CategoryList: React.FC = () => {
   return (
     <div className="flex flex-wrap gap-2">
       {categories.map((category) => {
-        const LucideIcon = category.icon ? (Icons as any)[category.icon] : null;
+        const LucideIcon = category.icon
+          ? (Icons as Record<string, React.ComponentType<{ className?: string }>>)[category.icon]
+          : null;
 
         return (
           <Button asChild key={category.id} variant="outline"

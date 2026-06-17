@@ -170,9 +170,9 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
       setWorkingPreview(newUrl);
       setHasTransparency(true);
       setBgFill("#ffffff");
-    } catch (err: any) {
+    } catch (err) {
       console.error("Background removal failed:", err);
-      setBgError(err?.message || "Background removal failed. Check the browser console for details.");
+      setBgError(err instanceof Error ? err.message : "Background removal failed. Check the browser console for details.");
     } finally {
       setBgRemoving(false);
       setBgProgress("");

@@ -14,7 +14,7 @@ export const useCategorySuggestions = (userId: string | undefined): string[] => 
       .not("category", "is", null)
       .then(({ data }) => {
         if (data && data.length > 0) {
-          const existing = Array.from(new Set(data.map((r: any) => r.category).filter(Boolean)));
+          const existing = Array.from(new Set(data.map((r) => r.category).filter(Boolean)));
           setCategorySuggestions(Array.from(new Set([...existing, ...STARTER_CATEGORIES])));
         }
       });

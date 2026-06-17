@@ -27,7 +27,7 @@ export const useItemStories = (userId: string | undefined, itemId?: string) => {
             .from("item_stories")
             .select("story_id")
             .eq("item_id", itemId);
-          setAttachedStoryIds(new Set((attached || []).map((a: any) => a.story_id)));
+          setAttachedStoryIds(new Set((attached || []).map((a) => a.story_id)));
         }
       } catch (err) {
         console.error("Failed to load stories:", getErrorMessage(err));
@@ -59,7 +59,7 @@ export const useItemStories = (userId: string | undefined, itemId?: string) => {
     }
     setAttachedStoryIds(prev => {
       const next = new Set(prev);
-      next.has(story.id) ? next.delete(story.id) : next.add(story.id);
+      if (next.has(story.id)) { next.delete(story.id); } else { next.add(story.id); }
       return next;
     });
   };

@@ -103,7 +103,7 @@ const ArtistShopPage = () => {
       toast({ title: "Inquiry sent!", description: "The artist will be in touch via messages." });
       setInquiryOpen(false);
       setInquiryForm({ description: "", dimensions: "", timeline: "", budget: "" });
-    } catch (err: any) {
+    } catch (err) {
       toast({ title: "Failed to send inquiry", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsSubmittingInquiry(false);
@@ -162,7 +162,7 @@ const ArtistShopPage = () => {
           .eq("is_featured", true);
 
         if (featuredData && featuredData.length > 0) {
-          const orderMap = new Map(featuredData.map((i: any) => [i.id, i.featured_order ?? 9999]));
+          const orderMap = new Map(featuredData.map((i) => [i.id, i.featured_order ?? 9999]));
           const featured = allItems
             .filter((i) => orderMap.has(i.id))
             .sort((a, b) => (orderMap.get(a.id) ?? 9999) - (orderMap.get(b.id) ?? 9999));

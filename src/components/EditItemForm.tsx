@@ -294,7 +294,7 @@ const EditItemForm = ({ item, onSuccess }: { item: Item; onSuccess?: () => void 
 
       toast({ title: "Listing updated!", description: "Your changes have been saved." });
       onSuccess?.();
-    } catch (err: any) {
+    } catch (err) {
       toast({ title: "Failed to update listing", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsSubmitting(false);

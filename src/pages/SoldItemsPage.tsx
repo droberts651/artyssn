@@ -47,8 +47,8 @@ const SoldItemsPage = () => {
         const { data, error } = await supabase.functions.invoke("sold-items-feed");
         if (error) throw error;
         setSoldItems(data || []);
-      } catch (err: any) {
-        console.error("Failed to fetch sold items:", err.message);
+      } catch (err) {
+        console.error("Failed to fetch sold items:", err instanceof Error ? err.message : err);
       } finally {
         setIsLoading(false);
       }

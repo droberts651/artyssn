@@ -189,7 +189,8 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
       });
       if (error) {
         let msg = error.message;
-        try { const body = await (error as any).context?.json?.(); if (body?.error) msg = body.error; } catch {}
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        try { const body = await (error as any).context?.json?.(); if (body?.error) msg = body.error; } catch { /* ignore */ }
         throw new Error(msg);
       }
       if (data.title)       form.setValue("title", data.title, { shouldValidate: true });
@@ -198,7 +199,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
       if (data.tags)        form.setValue("tags", data.tags, { shouldValidate: true });
       if (user) supabase.from("ai_usage").insert({ artist_id: user.id, estimated_grams_co2: 2.0 }).then(() => {});
       toast({ title: "Listing details filled in!", description: "AI suggestions applied — review and edit before posting." });
-    } catch (err: any) {
+    } catch (err) {
       toast({ title: "AI assist failed", description: getErrorMessage(err, "Could not analyze your image. Please fill in details manually."), variant: "destructive" });
     } finally {
       setIsAnalyzing(false);
@@ -247,7 +248,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
       setImages([]);
       setVideo(null);
       onSuccess?.();
-    } catch (err: any) {
+    } catch (err) {
       toast({ title: "Failed to create listing", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsSubmitting(false);

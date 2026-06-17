@@ -153,12 +153,12 @@ const ArtistDashboard = () => {
           .eq("artist_id", user.id);
 
         const pendingOrders = (orderItems || []).filter(
-          (oi: any) => ["pending", "paid", "processing"].includes(oi.orders?.status)
+          (oi) => ["pending", "paid", "processing"].includes((oi.orders as { status: string } | null)?.status ?? "")
         ).length;
         setStats((prev) => ({ ...prev, pendingOrders }));
 
-      } catch (err: any) {
-        console.error("Dashboard fetch error:", err.message);
+      } catch (err) {
+        console.error("Dashboard fetch error:", err instanceof Error ? err.message : err);
         toast({ title: "Could not load dashboard data", description: getErrorMessage(err), variant: "destructive" });
       } finally {
         setIsLoading(false);
@@ -182,7 +182,7 @@ const ArtistDashboard = () => {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       if (data?.url) window.location.href = data.url;
-    } catch (err: any) {
+    } catch (err) {
       toast({ title: "Failed to connect Stripe", description: getErrorMessage(err, "Could not start the Stripe connection. Please try again."), variant: "destructive" });
     } finally {
       setIsConnectingStripe(false);

@@ -461,7 +461,7 @@ const StoryBlockEditor = ({
       );
 
       toast({ title: `${type === "image" ? "Image" : "Video"} uploaded!` });
-    } catch (err: any) {
+    } catch (err) {
       toast({
         title: "Upload failed",
         description: getErrorMessage(err),

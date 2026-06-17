@@ -49,7 +49,7 @@ type Order = {
   id: string;
   status: string;
   total_amount: number;
-  shipping_address: any;
+  shipping_address: Record<string, unknown>;
   tracking_number: string | null;
   carrier: string | null;
   shipped_at: string | null;
@@ -82,7 +82,7 @@ function trackingUrl(carrier: string, trackingNumber: string): string {
   return `https://www.17track.net/en/track#nums=${trackingNumber}`;
 }
 
-const formatAddress = (address: any): string => {
+const formatAddress = (address: unknown): string => {
   if (!address) return "No address provided";
   try {
     const a = typeof address === "string" ? JSON.parse(address) : address;
@@ -155,12 +155,12 @@ const CustomerOrdersPage = () => {
           .eq("user_id", user.id),
       ]);
 
-      setReviewedItemIds(new Set((reviewsResult.data || []).map((r: any) => r.item_id)));
+      setReviewedItemIds(new Set((reviewsResult.data || []).map((r) => r.item_id)));
 
       if (itemsResult.error) throw itemsResult.error;
 
       const returnsMap = new Map<string, ReturnRequest>(
-        (returnsResult.data || []).map((r: any) => [r.order_id, r as ReturnRequest])
+        (returnsResult.data || []).map((r) => [r.order_id, r as ReturnRequest])
       );
 
       const enriched: Order[] = ordersData.map((order) => ({
@@ -170,7 +170,7 @@ const CustomerOrdersPage = () => {
       }));
 
       setOrders(enriched);
-    } catch (err: any) {
+    } catch (err) {
       toast({ title: "Failed to load orders", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsLoading(false);
@@ -227,7 +227,7 @@ const CustomerOrdersPage = () => {
       );
       setReturningOrderId(null);
       toast({ title: "Return label created", description: "Your prepaid return label is ready to download." });
-    } catch (err: any) {
+    } catch (err) {
       toast({ title: "Could not create return label", description: getErrorMessage(err, "Please try again or contact support."), variant: "destructive" });
     } finally {
       setIsSubmittingReturn(false);

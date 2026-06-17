@@ -72,7 +72,7 @@ const FeedbackForm = ({
       setComment("");
       onOpenChange(false);
       onFeedbackSubmitted?.();
-    } catch (err: any) {
+    } catch (err) {
       toast({ title: "Failed to submit review", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsSubmitting(false);

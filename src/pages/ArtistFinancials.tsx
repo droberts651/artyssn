@@ -72,7 +72,7 @@ const ArtistFinancials = () => {
           return;
         }
 
-        const orderIds = [...new Set(orderItems.map((i: any) => i.order_id))];
+        const orderIds = [...new Set(orderItems.map((i) => i.order_id))];
 
         const { data: orders, error: ordersError } = await supabase
           .from("orders")
@@ -83,12 +83,12 @@ const ArtistFinancials = () => {
         if (ordersError) throw ordersError;
 
         const orderMap = new Map(
-          (orders || []).map((o: any) => [o.id, { status: o.status, created_at: o.created_at }])
+          (orders || []).map((o) => [o.id, { status: o.status, created_at: o.created_at }])
         );
 
         const enriched: SaleItem[] = orderItems
-          .filter((i: any) => orderMap.has(i.order_id))
-          .map((i: any) => ({
+          .filter((i) => orderMap.has(i.order_id))
+          .map((i) => ({
             order_id: i.order_id,
             product_id: i.product_id,
             item_title: i.item_title || "Unknown item",

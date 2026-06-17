@@ -60,7 +60,7 @@ const ArtistAgreementPage = () => {
       if (isCustomer) await fetchProfile();
       toast({ title: "Agreement recorded", description: "You can now set up your shop." });
       navigate("/artist/dashboard");
-    } catch (err: any) {
+    } catch (err) {
       toast({ title: "Failed to record agreement", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsSubmitting(false);

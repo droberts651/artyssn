@@ -89,8 +89,8 @@ const ArtistProfilePage = () => {
         if (profileData?.avatar_url) {
           setAvatarPreview(profileData.avatar_url);
         }
-      } catch (err: any) {
-        console.error("Failed to load profile:", err.message);
+      } catch (err) {
+        console.error("Failed to load profile:", err instanceof Error ? err.message : err);
       } finally {
         setIsLoading(false);
       }
@@ -136,7 +136,7 @@ const ArtistProfilePage = () => {
       }
 
       // Update profiles table
-      const profileUpdate: any = {
+      const profileUpdate: Record<string, unknown> = {
         full_name: formData.full_name,
         bio: formData.bio,
         location: formData.location,
@@ -189,7 +189,7 @@ const ArtistProfilePage = () => {
         title: "Profile updated!",
         description: "Your artist profile has been saved.",
       });
-    } catch (err: any) {
+    } catch (err) {
       toast({
         title: "Failed to save profile",
         description: getErrorMessage(err),

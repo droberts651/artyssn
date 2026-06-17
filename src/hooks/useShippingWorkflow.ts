@@ -18,13 +18,23 @@ export type LabelResult = {
   insurance_amount_cents?: number;
 };
 
+export type ShippingRate = {
+  rate_id: string;
+  shipment_id: string;
+  provider: string;
+  servicelevel_name: string;
+  amount: number;
+  currency: string;
+  estimated_days: number | null;
+};
+
 const DEFAULT_PARCEL: ParcelState = { weight: "", length: "", width: "", height: "", declaredValue: "" };
 
 export const useShippingWorkflow = (userId: string | undefined, onSuccess: () => void) => {
   const [shippingOrderId, setShippingOrderId] = useState<string | null>(null);
   const [shippingStep, setShippingStep] = useState<"parcel" | "rates" | "label">("parcel");
   const [parcel, setParcel] = useState<ParcelState>(DEFAULT_PARCEL);
-  const [rates, setRates] = useState<any[]>([]);
+  const [rates, setRates] = useState<ShippingRate[]>([]);
   const [selectedRateId, setSelectedRateId] = useState("");
   const [isLoadingRates, setIsLoadingRates] = useState(false);
   const [labelResult, setLabelResult] = useState<LabelResult | null>(null);
@@ -62,7 +72,7 @@ export const useShippingWorkflow = (userId: string | undefined, onSuccess: () =>
       if (data.error) throw new Error(data.error);
       setRates(data.rates);
       setShippingStep("rates");
-    } catch (err: any) {
+    } catch (err) {
       toast({ title: "Failed to fetch rates", description: getErrorMessage(err, "Could not retrieve shipping rates. Please try again."), variant: "destructive" });
     } finally {
       setIsLoadingRates(false);
@@ -82,7 +92,7 @@ export const useShippingWorkflow = (userId: string | undefined, onSuccess: () =>
       setLabelResult(data);
       setShippingStep("label");
       onSuccess();
-    } catch (err: any) {
+    } catch (err) {
       toast({ title: "Failed to purchase label", description: getErrorMessage(err, "Could not purchase the shipping label. Please try again."), variant: "destructive" });
     } finally {
       setIsUpdating(false);

@@ -135,7 +135,7 @@ const ArtistAnalytics = () => {
           const monthlyData = processMonthlyData(processedSales);
           setMonthlySales(monthlyData);
         }
-      } catch (error: any) {
+      } catch (error) {
         console.error("Error fetching data:", error);
         toast({
           title: "Error loading data",
@@ -440,7 +440,7 @@ const ArtistAnalytics = () => {
                         <XAxis dataKey="month" />
                         <YAxis />
                         <Tooltip 
-                          formatter={(value: any) => [`$${value}`, 'Revenue']}
+                          formatter={(value: number | string) => [`$${value}`, 'Revenue']}
                         />
                         <Legend />
                         <Line 

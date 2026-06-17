@@ -53,7 +53,7 @@ const ArtistListings = () => {
 
       if (error) throw new Error(error.message);
       setListings(data || []);
-    } catch (err: any) {
+    } catch (err) {
       toast({
         title: "Failed to load listings",
         description: getErrorMessage(err),

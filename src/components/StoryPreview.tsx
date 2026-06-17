@@ -1,4 +1,4 @@
-﻿import { StoryBlock } from "@/components/StoryBlockEditor";
+﻿import { StoryBlock, StepBlock } from "@/components/StoryBlockEditor";
 import { X, ArrowLeft } from "lucide-react";
 
 type PreviewProps = {
@@ -42,37 +42,37 @@ const NarrativeBlock = ({
   if (block.type === "text") {
     return (
       <p className="text-gray-700 leading-relaxed text-base whitespace-pre-wrap mb-5">
-        {(block as any).content}
+        {block.content}
       </p>
     );
   }
-  if (block.type === "image" && (block as any).url) {
+  if (block.type === "image" && block.url) {
     return (
       <figure className="my-6">
         <img
-          src={(block as any).url}
-          alt={(block as any).caption || ""}
+          src={block.url}
+          alt={block.caption || ""}
           className="w-full rounded-lg object-cover"
         />
-        {(block as any).caption && (
+        {block.caption && (
           <figcaption className="text-sm text-gray-400 text-center mt-2 italic">
-            {(block as any).caption}
+            {block.caption}
           </figcaption>
         )}
       </figure>
     );
   }
-  if (block.type === "video" && (block as any).url) {
+  if (block.type === "video" && block.url) {
     return (
       <figure className="my-6">
         <video
-          src={(block as any).url}
+          src={block.url}
           controls
           className="w-full rounded-lg"
         />
-        {(block as any).caption && (
+        {block.caption && (
           <figcaption className="text-sm text-gray-400 text-center mt-2 italic">
-            {(block as any).caption}
+            {block.caption}
           </figcaption>
         )}
       </figure>
@@ -84,7 +84,7 @@ const NarrativeBlock = ({
         className="border-l-4 pl-4 italic text-lg text-gray-600 leading-relaxed my-6"
         style={{ borderColor: accentColor, borderRadius: 0 }}
       >
-        {(block as any).content}
+        {block.content}
       </blockquote>
     );
   }
@@ -104,7 +104,7 @@ const StepCard = ({
   block,
   number,
 }: {
-  block: StoryBlock;
+  block: StepBlock;
   number: number;
 }) => (
   <div className="bg-white rounded-lg p-4 border border-gray-100 flex gap-3 items-start">
@@ -115,8 +115,8 @@ const StepCard = ({
       <span className="text-white text-xs font-medium">{number}</span>
     </div>
     <div>
-      <p className="text-sm font-medium text-gray-800 mb-1">{(block as any).title}</p>
-      <p className="text-xs text-gray-500 leading-relaxed">{(block as any).description}</p>
+      <p className="text-sm font-medium text-gray-800 mb-1">{block.title}</p>
+      <p className="text-xs text-gray-500 leading-relaxed">{block.description}</p>
     </div>
   </div>
 );

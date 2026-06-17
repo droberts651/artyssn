@@ -1,7 +1,13 @@
 // Singleton that captures the beforeinstallprompt event once at module load.
 // Both PWAInstallBanner and PWAInstallButton share this so the event isn't lost.
 
-let _deferredPrompt: any = null;
+// BeforeInstallPromptEvent is a PWA API not yet in lib.dom.d.ts
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+let _deferredPrompt: BeforeInstallPromptEvent | null = null;
 const _listeners = new Set<() => void>();
 
 if (typeof window !== "undefined") {
@@ -20,11 +26,12 @@ export const onPromptReady = (cb: () => void) => {
 };
 
 export const isIOS = () =>
-  /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
+  /iPad|iPhone|iPod/.test(navigator.userAgent) &&
+  !(window as Window & { MSStream?: unknown }).MSStream;
 
 export const isStandalone = () =>
   window.matchMedia("(display-mode: standalone)").matches ||
-  (window.navigator as any).standalone === true;
+  (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 export const isMobileDevice = () =>
   isIOS() || /Android/.test(navigator.userAgent);

@@ -75,37 +75,39 @@ const AccountWishlistPage = () => {
     ]);
 
     // Wishlist items
-    const rawWishlist = (wishlistRes.data ?? []) as any[];
+    type WishlistRow = { id: string; items: Omit<WishlistItem, "wishlistRowId"> | null };
+    const rawWishlist = (wishlistRes.data ?? []) as WishlistRow[];
     setWishlistItems(
       rawWishlist
         .filter((r) => r.items)
-        .map((r) => ({ wishlistRowId: r.id, ...r.items }))
+        .map((r) => ({ wishlistRowId: r.id, ...r.items! }))
     );
 
     // Followed artists — fetch profiles separately to avoid FK ambiguity
-    const artistIds = (followsRes.data ?? []).map((r: any) => r.artist_id);
+    const artistIds = (followsRes.data ?? []).map((r) => r.artist_id);
     if (artistIds.length > 0) {
       const { data: profileData } = await supabase
         .from("profiles")
         .select("id, full_name, avatar_url, artist_accounts(store_name)")
         .in("id", artistIds);
 
-      const profileMap = new Map(
-        (profileData ?? []).map((p: any) => [
+      type ProfileRow = { id: string; full_name: string | null; avatar_url: string | null; store_name: string | null };
+      const profileMap = new Map<string, ProfileRow>(
+        (profileData ?? []).map((p) => [
           p.id,
-          { ...p, store_name: p.artist_accounts?.[0]?.store_name ?? null },
+          { id: p.id, full_name: p.full_name, avatar_url: p.avatar_url, store_name: (p.artist_accounts as { store_name: string | null }[] | null)?.[0]?.store_name ?? null },
         ])
       );
 
       setFollowedArtists(
-        (followsRes.data ?? []).map((r: any) => {
-          const p = profileMap.get(r.artist_id) ?? {};
+        (followsRes.data ?? []).map((r) => {
+          const p = profileMap.get(r.artist_id);
           return {
             followRowId: r.id,
             id: r.artist_id,
-            full_name: (p as any).full_name ?? null,
-            avatar_url: (p as any).avatar_url ?? null,
-            store_name: (p as any).store_name ?? null,
+            full_name: p?.full_name ?? null,
+            avatar_url: p?.avatar_url ?? null,
+            store_name: p?.store_name ?? null,
           };
         })
       );

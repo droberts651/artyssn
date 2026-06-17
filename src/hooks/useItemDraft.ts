@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useWatch, UseFormReturn } from "react-hook-form";
 
-export const useItemDraft = (userId: string | undefined, form: UseFormReturn<any>) => {
+export const useItemDraft = (userId: string | undefined, form: UseFormReturn<Record<string, unknown>>) => {
   const [hasDraft, setHasDraft] = useState(false);
 
   // Restore draft on mount
@@ -28,7 +28,7 @@ export const useItemDraft = (userId: string | undefined, form: UseFormReturn<any
           setHasDraft(true);
         }
       }
-    } catch {}
+    } catch { /* ignore stale/malformed draft */ }
   }, [userId]);
 
   // Auto-save with 1.5s debounce — useWatch avoids re-rendering the parent component

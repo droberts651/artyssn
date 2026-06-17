@@ -210,7 +210,7 @@ const StoryPage = () => {
           .eq("story_id", data.id);
 
         if (itemStories && itemStories.length > 0) {
-          const itemIds = itemStories.map((is: any) => is.item_id);
+          const itemIds = itemStories.map((is) => is.item_id);
           const { data: items } = await supabase
             .from("items")
             .select("id, title, price, image_url, category")
@@ -227,8 +227,8 @@ const StoryPage = () => {
             .limit(6);
           setRelatedItems(items || []);
         }
-      } catch (err: any) {
-        console.error("Failed to load story:", err.message);
+      } catch (err) {
+        console.error("Failed to load story:", err instanceof Error ? err.message : err);
         setNotFound(true);
       } finally {
         setIsLoading(false);

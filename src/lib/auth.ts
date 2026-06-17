@@ -32,8 +32,8 @@ export type AuthActions = {
   isCustomer: () => boolean;
 };
 
-function getAuthErrorMessage(error: any, context: "login" | "signup" | "logout" | "google"): string {
-  const msg = error?.message ?? "";
+function getAuthErrorMessage(error: unknown, context: "login" | "signup" | "logout" | "google"): string {
+  const msg = error instanceof Error ? error.message : "";
   if (msg.includes("fetch") || msg.includes("network") || msg.toLowerCase().includes("network")) {
     return "Network error. Please check your connection and try again.";
   }
@@ -69,9 +69,9 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
       set({ user: data.user, session: data.session });
       await get().fetchProfile();
       toast({ title: "Login successful", description: "Welcome back!" });
-    } catch (error: any) {
+    } catch (error) {
       console.error("[Auth] Login error:", error);
-      set({ error: error.message });
+      set({ error: error instanceof Error ? error.message : "An unexpected error occurred" });
       toast({ title: "Login failed", description: getAuthErrorMessage(error, "login"), variant: "destructive" });
     }
   },
@@ -85,9 +85,9 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
       });
       if (error) throw error;
       toast({ title: "Redirecting to Google", description: "Please complete the authentication process." });
-    } catch (error: any) {
+    } catch (error) {
       console.error("[Auth] Google sign-in error:", error);
-      set({ error: error.message });
+      set({ error: error instanceof Error ? error.message : "An unexpected error occurred" });
       toast({ title: "Google login failed", description: getAuthErrorMessage(error, "google"), variant: "destructive" });
     }
   },
@@ -114,9 +114,9 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
         title: "Registration successful",
         description: "Your account has been created successfully.",
       });
-    } catch (error: any) {
+    } catch (error) {
       console.error("[Auth] Signup error:", error);
-      set({ error: error.message });
+      set({ error: error instanceof Error ? error.message : "An unexpected error occurred" });
       toast({ title: "Registration failed", description: getAuthErrorMessage(error, "signup"), variant: "destructive" });
     }
   },
@@ -128,9 +128,9 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
       if (error) throw error;
       set({ user: null, profile: null, session: null });
       toast({ title: "Logout successful", description: "You have been logged out." });
-    } catch (error: any) {
+    } catch (error) {
       console.error("[Auth] Logout error:", error);
-      set({ error: error.message });
+      set({ error: error instanceof Error ? error.message : "An unexpected error occurred" });
       toast({ title: "Logout failed", description: getAuthErrorMessage(error, "logout"), variant: "destructive" });
     }
   },

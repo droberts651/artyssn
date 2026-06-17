@@ -2,7 +2,7 @@ import { X, Loader2, CheckCircle, Download, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ParcelState, LabelResult } from "@/hooks/useShippingWorkflow";
+import { ParcelState, LabelResult, ShippingRate } from "@/hooks/useShippingWorkflow";
 
 const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
@@ -12,7 +12,7 @@ type Props = {
   setShippingStep: (s: "parcel" | "rates" | "label") => void;
   parcel: ParcelState;
   setParcel: (fn: (p: ParcelState) => ParcelState) => void;
-  rates: any[];
+  rates: ShippingRate[];
   selectedRateId: string;
   setSelectedRateId: (id: string) => void;
   isLoadingRates: boolean;

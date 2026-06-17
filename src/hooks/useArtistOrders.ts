@@ -32,7 +32,7 @@ export type Order = {
   id: string;
   status: string;
   total_amount: number;
-  shipping_address: any;
+  shipping_address: Record<string, unknown>;
   tracking_number: string | null;
   carrier: string | null;
   label_cost_cents: number | null;
@@ -72,7 +72,7 @@ export const useArtistOrders = (userId: string | undefined) => {
         return;
       }
 
-      const orderIds = [...new Set(orderItems.map((i: any) => i.order_id))];
+      const orderIds = [...new Set(orderItems.map((i) => i.order_id))];
       const [ordersResult, returnsResult] = await Promise.all([
         supabase.from("orders").select("*").in("id", orderIds).order("created_at", { ascending: false }),
         supabase.from("return_requests")
@@ -83,17 +83,17 @@ export const useArtistOrders = (userId: string | undefined) => {
       if (ordersResult.error) throw ordersResult.error;
 
       const returnsMap = new Map<string, ReturnRequest>(
-        (returnsResult.data || []).map((r: any) => [r.order_id, r as ReturnRequest])
+        (returnsResult.data || []).map((r) => [r.order_id, r as ReturnRequest])
       );
 
       const enriched: Order[] = (ordersResult.data || []).map((order) => ({
         ...order,
-        order_items: orderItems.filter((i: any) => i.order_id === order.id),
+        order_items: orderItems.filter((i) => i.order_id === order.id),
         return_request: returnsMap.get(order.id) ?? null,
       }));
 
       setOrders(enriched);
-    } catch (err: any) {
+    } catch (err) {
       toast({ title: "Failed to load orders", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsLoading(false);
@@ -115,7 +115,7 @@ export const useArtistOrders = (userId: string | undefined) => {
       if (error) throw error;
       toast({ title: "Order marked as completed!" });
       fetchOrders();
-    } catch (err: any) {
+    } catch (err) {
       toast({ title: "Failed to update order", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsUpdating(false);

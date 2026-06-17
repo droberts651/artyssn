@@ -52,7 +52,7 @@ const MessagesPage = () => {
       .select(`id, artist_id, last_message, last_message_at, artist:artist_id (full_name, avatar_url, artist_accounts(store_name))`)
       .eq("customer_id", user.id)
       .order("last_message_at", { ascending: false });
-    setConversations((data as any) || []);
+    setConversations((data as Conversation[]) || []);
     setIsLoadingConvs(false);
   };
 
@@ -171,7 +171,7 @@ const MessagesPage = () => {
                     No conversations yet
                   </div>
                 ) : conversations.map((conv) => {
-                  const name = (conv.artist?.artist_accounts as any)?.[0]?.store_name || conv.artist?.full_name || "Artist";
+                  const name = conv.artist?.artist_accounts?.[0]?.store_name || conv.artist?.full_name || "Artist";
                   const isActive = conv.id === activeConvId;
                   return (
                     <button key={conv.id} onClick={() => setActiveConvId(conv.id)}

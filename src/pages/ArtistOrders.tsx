@@ -9,7 +9,7 @@ import { formatDate } from "@/lib/dateUtils";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import {
-  Package, Truck, CheckCircle, Clock, AlertCircle, RotateCcw, ShieldCheck,
+  Package, Truck, CheckCircle, Clock, AlertCircle, RotateCcw, ShieldCheck, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useArtistOrders, Order, PENDING_STATUSES } from "@/hooks/useArtistOrders";
@@ -17,7 +17,7 @@ import { useShippingWorkflow } from "@/hooks/useShippingWorkflow";
 import ShippingWorkflow from "@/components/orders/ShippingWorkflow";
 import ConditionReportForm, { CONDITION_OPTIONS } from "@/components/orders/ConditionReportForm";
 
-const STATUS_CONFIG: Record<string, { label: string; icon: any; badge: string }> = {
+const STATUS_CONFIG: Record<string, { label: string; icon: LucideIcon; badge: string }> = {
   pending:          { label: "Pending",          icon: Clock,        badge: "bg-amber-50 text-amber-700 border-amber-200" },
   paid:             { label: "Pending",          icon: Clock,        badge: "bg-amber-50 text-amber-700 border-amber-200" },
   processing:       { label: "Pending",          icon: Clock,        badge: "bg-amber-50 text-amber-700 border-amber-200" },
@@ -28,7 +28,7 @@ const STATUS_CONFIG: Record<string, { label: string; icon: any; badge: string }>
   return_requested: { label: "Return Requested", icon: RotateCcw,    badge: "bg-purple-50 text-purple-700 border-purple-200" },
 };
 
-const formatAddress = (address: any): string => {
+const formatAddress = (address: unknown): string => {
   if (!address) return "No address provided";
   try {
     const a = typeof address === "string" ? JSON.parse(address) : address;
@@ -94,7 +94,7 @@ const ArtistOrders = () => {
       setConditionReportOrderId(null);
       setConditionPhotoFile(null);
       fetchOrders();
-    } catch (err: any) {
+    } catch (err) {
       toast({ title: "Failed to submit report", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsSubmittingConditionReport(false);
