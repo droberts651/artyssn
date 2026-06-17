@@ -4,7 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { platformFeeCents, labelShareCents } from "../_shared/currency.ts";
 import { captureException } from "../_shared/sentry.ts";
 
-serve(async (req) => {
+export async function handler(req: Request): Promise<Response> {
   // Only callable with the cron secret — prevents public invocation
   const cronSecret = req.headers.get("x-cron-secret");
   if (cronSecret !== Deno.env.get("CRON_SECRET")) {
@@ -149,4 +149,6 @@ serve(async (req) => {
     JSON.stringify({ message: "Payout run complete", ...results }),
     { headers: { "Content-Type": "application/json" }, status: 200 }
   );
-});
+}
+
+serve(handler);

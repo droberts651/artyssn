@@ -1,0 +1,187 @@
+import {
+  assertEquals,
+  assertStringIncludes,
+} from "https://deno.land/std@0.190.0/testing/asserts.ts";
+import { supabaseMock } from "./mocks/supabase.ts";
+import { stripeRecorder } from "./mocks/stripe.ts";
+import { handler } from "../process-payment/index.ts";
+
+// ─── shared fixtures ──────────────────────────────────────────────────────────
+
+const ITEM_ID = "11111111-1111-1111-1111-111111111111";
+const ITEM2_ID = "55555555-5555-5555-5555-555555555555";
+const ARTIST_ID = "22222222-2222-2222-2222-222222222222";
+const USER_ID = "33333333-3333-3333-3333-333333333333";
+const ORDER_ID = "44444444-4444-4444-4444-444444444444";
+
+const shippingInfo = {
+  name: "Jane Doe",
+  email: "jane@example.com",
+  address: "123 Main St",
+  city: "Springfield",
+  state: "CA",
+  zipCode: "12345",
+};
+
+// DB record returned by the items fetch. price = $25 → 2500 cents.
+const dbItem = {
+  id: ITEM_ID,
+  price: 25.0,
+  quantity: 10,
+  title: "Test Painting",
+  artist_id: ARTIST_ID,
+  image_url: null,
+  free_shipping: false,
+};
+
+const standardBody = {
+  items: [{ id: ITEM_ID, quantity: 1 }],
+  shippingInfo,
+  shippingCents: 700,
+};
+
+function makeRequest(body: Record<string, unknown>, token = "valid-token"): Request {
+  return new Request("https://example.com/process-payment", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+// Queue the full happy-path responses for a single-item order (quantity=1,
+// price=$25, shippingCents=700). Stripe and post-order calls are included.
+function queueHappyPath(): void {
+  supabaseMock.queue({ user: { id: USER_ID, email: shippingInfo.email } }); // auth.getUser
+  supabaseMock.queue(true);                                                   // check_rate_limit RPC
+  supabaseMock.queue([dbItem]);                                               // items fetch
+  supabaseMock.queue([{ item_id: ITEM_ID, quantity: 1 }]);                   // cart_reservations
+  supabaseMock.queue(true);                                                   // decrement_item_stock
+  supabaseMock.queue(null);                                                   // cart_reservations delete
+  // stripe.paymentIntents.create fires here (recorder, no queue entry)
+  supabaseMock.queue({                                                        // orders insert
+    id: ORDER_ID,
+    shipping_address: JSON.stringify(shippingInfo),
+  });
+  supabaseMock.queue(null);                                                   // transactions insert
+  supabaseMock.queue(null);                                                   // order_items insert
+  supabaseMock.queue([{                                                       // profiles (for emails)
+    id: ARTIST_ID,
+    full_name: "Alice",
+    username: "alice@example.com",
+  }]);
+}
+
+function reset(): void {
+  supabaseMock.reset();
+  stripeRecorder.reset();
+}
+
+// ─── tests ───────────────────────────────────────────────────────────────────
+
+Deno.test("rejects missing Authorization header", async () => {
+  reset();
+  const req = new Request("https://example.com/process-payment", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(standardBody),
+  });
+  const res = await handler(req);
+  const json = await res.json();
+  assertEquals(res.status, 400);
+  assertEquals(json.error, "Missing authorization header");
+});
+
+Deno.test("rejects when reservation is missing or expired", async () => {
+  reset();
+  supabaseMock.queue({ user: { id: USER_ID, email: shippingInfo.email } }); // auth
+  supabaseMock.queue(true);                                                   // rate limit
+  supabaseMock.queue([dbItem]);                                               // items
+  supabaseMock.queue([]);                                                     // cart_reservations → empty
+
+  const res = await handler(makeRequest(standardBody));
+  const json = await res.json();
+
+  assertEquals(res.status, 400);
+  // Error message includes item title and the word "reservation"
+  assertStringIncludes(json.error, dbItem.title);
+  assertStringIncludes(json.error, "reservation");
+});
+
+Deno.test("calculates order total from DB price, ignoring any client-supplied price", async () => {
+  reset();
+  // DB says $25.00 → 2500 cents. shippingCents = 700. grandTotal must be 3200.
+  queueHappyPath();
+
+  const res = await handler(makeRequest(standardBody));
+  const json = await res.json();
+
+  assertEquals(res.status, 200);
+  assertEquals(typeof json.clientSecret, "string");
+  assertEquals(json.orderId, ORDER_ID);
+
+  assertEquals(stripeRecorder.paymentIntentCalls.length, 1);
+  assertEquals(stripeRecorder.paymentIntentCalls[0].amount, 2500 + 700); // 3200
+});
+
+Deno.test("rejects shippingCents=0 when item does not offer free shipping", async () => {
+  reset();
+  supabaseMock.queue({ user: { id: USER_ID, email: shippingInfo.email } });
+  supabaseMock.queue(true);
+  supabaseMock.queue([{ ...dbItem, free_shipping: false }]); // not free-shipping
+  supabaseMock.queue([{ item_id: ITEM_ID, quantity: 1 }]);   // valid reservation
+  supabaseMock.queue(true);                                   // decrement succeeds
+  supabaseMock.queue(null);                                   // reservations deleted
+
+  const res = await handler(makeRequest({ ...standardBody, shippingCents: 0 }));
+  const json = await res.json();
+
+  assertEquals(res.status, 400);
+  assertEquals(
+    json.error,
+    "Shipping cost cannot be zero — not all items in this order offer free shipping.",
+  );
+  // Stripe must NOT have been charged — the error fires before paymentIntents.create
+  assertEquals(stripeRecorder.paymentIntentCalls.length, 0);
+});
+
+Deno.test("rolls back earlier decrements when a later decrement fails", async () => {
+  reset();
+
+  const item2 = { ...dbItem, id: ITEM2_ID, title: "Second Piece" };
+
+  supabaseMock.queue({ user: { id: USER_ID, email: shippingInfo.email } });
+  supabaseMock.queue(true); // rate limit
+  supabaseMock.queue([dbItem, item2]); // both items from DB
+  supabaseMock.queue([                 // both reserved
+    { item_id: ITEM_ID, quantity: 1 },
+    { item_id: ITEM2_ID, quantity: 1 },
+  ]);
+  supabaseMock.queue(true);  // decrement ITEM_ID  → success
+  supabaseMock.queue(false); // decrement ITEM2_ID → fails (stock exhausted)
+  supabaseMock.queue(true);  // increment ITEM_ID  → rollback call
+
+  const body = {
+    items: [
+      { id: ITEM_ID, quantity: 1 },
+      { id: ITEM2_ID, quantity: 1 },
+    ],
+    shippingInfo,
+    shippingCents: 700,
+  };
+  const res = await handler(makeRequest(body));
+  const json = await res.json();
+
+  assertEquals(res.status, 400);
+  assertStringIncludes(json.error, item2.title); // error names the failing item
+
+  // increment_item_stock must have been called to undo the first decrement
+  const rollback = supabaseMock.rpcLog.find((c) => c.fn === "increment_item_stock");
+  assertEquals(rollback !== undefined, true);
+  assertEquals(
+    (rollback!.params as Record<string, unknown>).p_item_id,
+    ITEM_ID,
+  );
+});

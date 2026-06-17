@@ -1,0 +1,131 @@
+import { assertEquals } from "https://deno.land/std@0.190.0/testing/asserts.ts";
+import { supabaseMock } from "./mocks/supabase.ts";
+import { stripeRecorder } from "./mocks/stripe.ts";
+import { handler } from "../process-payouts/index.ts";
+
+// The handler checks req.headers["x-cron-secret"] === Deno.env.get("CRON_SECRET").
+// Set it once at module level so every test's makeRequest() passes the auth check.
+Deno.env.set("CRON_SECRET", "test-cron-secret");
+
+const ORDER_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+const ARTIST_ID = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+
+function makeRequest(): Request {
+  return new Request("https://example.com/process-payouts", {
+    method: "POST",
+    headers: { "x-cron-secret": "test-cron-secret" },
+  });
+}
+
+function reset(): void {
+  supabaseMock.reset();
+  stripeRecorder.reset();
+}
+
+// A minimal eligible order with a single item from one artist.
+const eligibleOrder = {
+  id: ORDER_ID,
+  label_cost_cents: 0,
+  order_items: [{ artist_id: ARTIST_ID, item_price: 2000, quantity: 1 }],
+};
+
+// ─── tests ───────────────────────────────────────────────────────────────────
+
+Deno.test("skips order already claimed by a concurrent cron run", async () => {
+  reset();
+
+  supabaseMock.queue([eligibleOrder]); // fetch eligible orders → 1 found
+  supabaseMock.queue([]);              // conditional UPDATE returns [] → lock failed
+
+  const res = await handler(makeRequest());
+  const json = await res.json();
+
+  assertEquals(res.status, 200);
+  assertEquals(json.skipped, [ORDER_ID]);
+  assertEquals(json.processed, []);
+  // No Stripe transfer should have been attempted
+  assertEquals(stripeRecorder.transferCalls.length, 0);
+});
+
+Deno.test("transfers correct amount after platform fee and proportional label share", async () => {
+  reset();
+
+  // itemsCents = 2000 (1 item × $20)
+  // platformFee = Math.round(2000 × 15 / 100) = 300
+  // labelShare  = Math.round(200 × (2000 / 2000)) = 200
+  // transferAmount = 2000 - 300 - 200 = 1500
+  const orderWithLabel = {
+    ...eligibleOrder,
+    label_cost_cents: 200,
+  };
+
+  supabaseMock.queue([orderWithLabel]);   // eligible orders
+  supabaseMock.queue([{ id: ORDER_ID }]); // lock succeeds (UPDATE returned a row)
+  supabaseMock.queue([{                   // artist_accounts
+    user_id: ARTIST_ID,
+    stripe_connect_id: "acct_test123",
+    payout_enabled: true,
+  }]);
+  // stripe.transfers.create fires here (recorder)
+  supabaseMock.queue(null); // orders.update({ payout_status: "paid" })  — Promise.all[0]
+  supabaseMock.queue(null); // transactions.update({ payout_status: "paid" }) — Promise.all[1]
+
+  const res = await handler(makeRequest());
+  const json = await res.json();
+
+  assertEquals(res.status, 200);
+  assertEquals(json.processed, [ORDER_ID]);
+  assertEquals(json.failed, []);
+
+  assertEquals(stripeRecorder.transferCalls.length, 1);
+  const transfer = stripeRecorder.transferCalls[0];
+  assertEquals(transfer.params.amount, 1500);
+  assertEquals(transfer.params.destination, "acct_test123");
+  assertEquals(transfer.idempotencyKey, `payout-${ORDER_ID}-${ARTIST_ID}`);
+});
+
+Deno.test("splits label cost proportionally when order has two artists", async () => {
+  reset();
+
+  const ARTIST2_ID = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+
+  // Artist A: 3000 cents, Artist B: 1000 cents, total = 4000
+  // label_cost_cents = 400
+  // Artist A labelShare = Math.round(400 × (3000/4000)) = Math.round(300) = 300
+  // Artist B labelShare = Math.round(400 × (1000/4000)) = Math.round(100) = 100
+  // Artist A platform fee = Math.round(3000 × 0.15) = 450
+  // Artist B platform fee = Math.round(1000 × 0.15) = 150
+  // Artist A transfer = 3000 - 450 - 300 = 2250
+  // Artist B transfer = 1000 - 150 - 100 = 750
+  const multiArtistOrder = {
+    id: ORDER_ID,
+    label_cost_cents: 400,
+    order_items: [
+      { artist_id: ARTIST_ID, item_price: 3000, quantity: 1 },
+      { artist_id: ARTIST2_ID, item_price: 1000, quantity: 1 },
+    ],
+  };
+
+  supabaseMock.queue([multiArtistOrder]);
+  supabaseMock.queue([{ id: ORDER_ID }]); // lock
+  supabaseMock.queue([                    // artist accounts for both
+    { user_id: ARTIST_ID, stripe_connect_id: "acct_A", payout_enabled: true },
+    { user_id: ARTIST2_ID, stripe_connect_id: "acct_B", payout_enabled: true },
+  ]);
+  // Two stripe.transfers.create calls follow
+  supabaseMock.queue(null); // orders.update paid
+  supabaseMock.queue(null); // transactions.update paid
+
+  const res = await handler(makeRequest());
+  const json = await res.json();
+
+  assertEquals(res.status, 200);
+  assertEquals(json.processed, [ORDER_ID]);
+  assertEquals(stripeRecorder.transferCalls.length, 2);
+
+  const byDest = Object.fromEntries(
+    stripeRecorder.transferCalls.map((t) => [t.params.destination, t.params.amount]),
+  );
+  assertEquals(byDest["acct_A"], 2250);
+  assertEquals(byDest["acct_B"], 750);
+});

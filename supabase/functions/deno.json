@@ -1,5 +1,8 @@
 {
   "compilerOptions": {
     "lib": ["deno.window"]
+  },
+  "tasks": {
+    "test": "deno test --allow-env --allow-net --no-check --import-map=_tests/import_map.json _tests/"
   }
 }
