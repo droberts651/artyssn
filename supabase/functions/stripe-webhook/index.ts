@@ -49,7 +49,66 @@ serve(async (req) => {
     });
   }
 
-  // Only handle successful payment confirmations beyond this point
+  // ── payment_intent.payment_failed / payment_intent.canceled ─────────────────
+  if (event.type === "payment_intent.payment_failed" || event.type === "payment_intent.canceled") {
+    const paymentIntent = event.data.object as Stripe.PaymentIntent;
+    const newStatus = event.type === "payment_intent.payment_failed" ? "payment_failed" : "canceled";
+
+    try {
+      const { data: order, error: orderFetchError } = await supabase
+        .from("orders")
+        .select("id, status")
+        .eq("stripe_payment_intent_id", paymentIntent.id)
+        .single();
+
+      if (orderFetchError || !order) {
+        console.error(`Order not found for payment intent: ${paymentIntent.id}`);
+        return new Response(JSON.stringify({ received: true }), { status: 200 });
+      }
+
+      // Idempotency guard: only act on pending orders.
+      // If already payment_failed/canceled: duplicate delivery, skip.
+      // If already paid: never undo a successful payment.
+      if (order.status !== "pending") {
+        console.log(`Order ${order.id} is already '${order.status}', skipping stock restore`);
+        return new Response(JSON.stringify({ received: true }), { status: 200 });
+      }
+
+      // Restore stock for every item in the order
+      const { data: orderItems, error: itemsError } = await supabase
+        .from("order_items")
+        .select("product_id, quantity")
+        .eq("order_id", order.id);
+
+      if (itemsError) {
+        console.error("Failed to fetch order items for stock restore:", itemsError.message);
+      } else if (orderItems && orderItems.length > 0) {
+        for (const oi of orderItems as any[]) {
+          const { error: incrErr } = await supabase.rpc("increment_item_stock", {
+            p_item_id: oi.product_id,
+            p_quantity: oi.quantity,
+          });
+          if (incrErr) {
+            console.error(`Failed to restore stock for item ${oi.product_id}:`, incrErr.message);
+          }
+        }
+      }
+
+      await Promise.all([
+        supabase.from("orders").update({ status: newStatus }).eq("id", order.id),
+        supabase.from("transactions").update({ status: newStatus }).eq("stripe_payment_intent_id", paymentIntent.id),
+      ]);
+
+      console.log(`Order ${order.id} marked '${newStatus}', stock restored`);
+    } catch (err) {
+      await captureException(err, { function: "stripe-webhook" });
+      console.error(`Error processing ${event.type}:`, (err as Error).message);
+    }
+
+    return new Response(JSON.stringify({ received: true }), { status: 200 });
+  }
+
+  // ── payment_intent.succeeded ──────────────────────────────────────────────
   if (event.type !== "payment_intent.succeeded") {
     return new Response(JSON.stringify({ received: true }), {
       headers: { "Content-Type": "application/json" },
@@ -122,7 +181,7 @@ serve(async (req) => {
   } catch (err) {
     // Log but still return 200 — Stripe retries on non-2xx which can cause duplicates
     await captureException(err, { function: "stripe-webhook" });
-    console.error("Error processing payment_intent.succeeded:", err.message);
+    console.error("Error processing payment_intent.succeeded:", (err as Error).message);
   }
 
   return new Response(JSON.stringify({ received: true }), {

@@ -85,6 +85,7 @@ export type ReturnRecord = {
   artist_condition_photo_url: string | null;
   label_cost_cents: number;
   refund_amount_cents: number | null;
+  claimed_refund_amount_cents: number | null;
   customer_name: string | null;
 };
 
@@ -111,6 +112,10 @@ export const STATUS_BADGE: Record<string, string> = {
   cancelled:        "bg-red-50 text-red-700 border-red-200",
   return_requested: "bg-purple-50 text-purple-700 border-purple-200",
   return_received:  "bg-violet-50 text-violet-700 border-violet-200",
+  label_issued:     "bg-blue-50 text-blue-700 border-blue-200",
+  pending_review:   "bg-orange-50 text-orange-700 border-orange-200",
+  approved:         "bg-emerald-50 text-emerald-700 border-emerald-200",
+  denied:           "bg-red-50 text-red-700 border-red-200",
 };
 
 export const FEEDBACK_BADGE: Record<string, string> = {
@@ -150,7 +155,7 @@ export const useAdminData = () => {
         supabase.from("feedback_submissions").select("id, created_at, submitter_name, title, description, status, user_id").order("created_at", { ascending: false }),
         supabase.from("forum_posts").select("id, title, content, created_at, author_id, author:profiles(full_name)").eq("is_feature_request", true).order("created_at", { ascending: false }),
         supabase.from("order_items").select("price, quantity, items(artist_id), orders(created_at, status)"),
-        supabase.from("return_requests").select("id, order_id, created_at, reason, status, is_full_refund, carrier_claim_needed, dispute_flagged, customer_photo_url, artist_condition, artist_condition_photo_url, label_cost_cents, refund_amount_cents, user_id").order("created_at", { ascending: false }),
+        supabase.from("return_requests").select("id, order_id, created_at, reason, status, is_full_refund, carrier_claim_needed, dispute_flagged, customer_photo_url, artist_condition, artist_condition_photo_url, label_cost_cents, refund_amount_cents, claimed_refund_amount_cents, user_id").order("created_at", { ascending: false }),
       ]);
 
       const rawOrders = (ordersRes.data || []) as Omit<Order, "customer_name">[];
@@ -315,6 +320,36 @@ export const useAdminData = () => {
     }
   };
 
+  const approveDamageClaim = async (returnId: string, claimedAmountCents: number) => {
+    const { error } = await supabase
+      .from("return_requests")
+      .update({ status: "approved", refund_amount_cents: claimedAmountCents })
+      .eq("id", returnId);
+    if (error) {
+      toast({ title: "Failed to approve claim", variant: "destructive" });
+    } else {
+      setReturns((prev) => prev.map((r) =>
+        r.id === returnId ? { ...r, status: "approved", refund_amount_cents: claimedAmountCents } : r
+      ));
+      toast({ title: "Damage claim approved" });
+    }
+  };
+
+  const denyDamageClaim = async (returnId: string) => {
+    const { error } = await supabase
+      .from("return_requests")
+      .update({ status: "denied" })
+      .eq("id", returnId);
+    if (error) {
+      toast({ title: "Failed to deny claim", variant: "destructive" });
+    } else {
+      setReturns((prev) => prev.map((r) =>
+        r.id === returnId ? { ...r, status: "denied" } : r
+      ));
+      toast({ title: "Damage claim denied" });
+    }
+  };
+
   const toggleArtistSort = (field: ArtistSortField) => {
     setArtistSort((prev) =>
       prev.field === field ? { field, dir: prev.dir === "asc" ? "desc" : "asc" } : { field, dir: "desc" }
@@ -352,6 +387,6 @@ export const useAdminData = () => {
     revenueFilter, setRevenueFilter,
     artistSort, toggleArtistSort,
     updatingOrderId,
-    updateOrderStatus, updateFeedbackStatus, deleteReview, fetchAll,
+    updateOrderStatus, updateFeedbackStatus, deleteReview, approveDamageClaim, denyDamageClaim, fetchAll,
   };
 };

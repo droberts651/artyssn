@@ -54,7 +54,7 @@ const AdminDashboard = () => {
     revenueFilter, setRevenueFilter,
     artistSort, toggleArtistSort,
     updatingOrderId,
-    updateOrderStatus, updateFeedbackStatus, deleteReview,
+    updateOrderStatus, updateFeedbackStatus, deleteReview, approveDamageClaim, denyDamageClaim,
   } = useAdminData();
 
   useEffect(() => {
@@ -138,6 +138,8 @@ const AdminDashboard = () => {
             <AdminReturnsTab
               returns={returns}
               onViewOrder={() => { setTab("orders"); setOrderFilter("return_requested"); }}
+              onApproveClaim={approveDamageClaim}
+              onDenyClaim={denyDamageClaim}
             />
           )}
 

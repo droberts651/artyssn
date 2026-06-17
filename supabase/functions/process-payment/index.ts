@@ -107,6 +107,9 @@ serve(async (req) => {
 
     // Atomically decrement stock for each item. Uses a Postgres function with
     // a conditional UPDATE so stock can never go negative.
+    // Track successfully decremented items so we can roll back on partial failure.
+    const decrementedItems: Array<{ id: string; quantity: number }> = [];
+
     for (const cartItem of items) {
       const dbItem = dbItems.find((p) => p.id === cartItem.id)!;
       const { data: decremented, error: decrErr } = await supabaseAdmin.rpc("decrement_item_stock", {
@@ -114,8 +117,16 @@ serve(async (req) => {
         p_quantity: cartItem.quantity,
       });
       if (decrErr || !decremented) {
+        // Restore all items decremented earlier in this loop before surfacing the error.
+        for (const rolled of decrementedItems) {
+          await supabaseAdmin.rpc("increment_item_stock", {
+            p_item_id: rolled.id,
+            p_quantity: rolled.quantity,
+          });
+        }
         throw new Error(`"${dbItem.title}" is no longer available in the requested quantity.`);
       }
+      decrementedItems.push({ id: cartItem.id, quantity: cartItem.quantity });
     }
 
     // Clear this user's reservations — stock is now committed

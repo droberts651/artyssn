@@ -17,7 +17,13 @@ serve(async (req) => {
   try {
     const { order_id, reason, is_damaged_in_transit, customer_photo_url } = await req.json();
     if (!order_id || !reason) throw new Error("order_id and reason are required");
-    const isFullRefund = is_damaged_in_transit === true;
+    const isDamageClaim = is_damaged_in_transit === true;
+    if (isDamageClaim && !customer_photo_url) {
+      return new Response(
+        JSON.stringify({ error: "A photo is required for damage-in-transit claims" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
     const EASYPOST_API_KEY = Deno.env.get("EASYPOST_API_KEY")!;
     const supabase = createClient(
@@ -159,11 +165,17 @@ serve(async (req) => {
     const rawLabelCostCents = bought.selected_rate?.rate
       ? Math.round(parseFloat(bought.selected_rate.rate) * 100)
       : Math.round(parseFloat(groundRate.rate) * 100);
-    // Full refund for carrier-damage claims — customer pays nothing
-    const labelCostCents    = isFullRefund ? 0 : rawLabelCostCents;
-    const refundAmountCents = isFullRefund
-      ? order.total_amount
+
+    // Damage claims go to pending_review — the label is provided free of charge
+    // but refund_amount_cents is left null until an admin approves the claim.
+    // The claimed amount is stored separately so admins can see what's being requested.
+    // Standard returns settle immediately: refund = order total minus label cost.
+    const labelCostCents          = isDamageClaim ? 0 : rawLabelCostCents;
+    const claimedRefundAmountCents = isDamageClaim ? order.total_amount : null;
+    const refundAmountCents        = isDamageClaim
+      ? null
       : Math.max(0, order.total_amount - rawLabelCostCents);
+    const returnStatus             = isDamageClaim ? "pending_review" : "label_issued";
 
     // Save return request record
     const { error: insertError } = await supabase
@@ -172,13 +184,14 @@ serve(async (req) => {
         order_id,
         user_id: user.id,
         reason,
-        status: "label_issued",
+        status: returnStatus,
         return_label_url: labelUrl,
         return_tracking_number: trackingNumber,
         label_cost_cents: labelCostCents,
         refund_amount_cents: refundAmountCents,
-        is_full_refund: isFullRefund,
-        carrier_claim_needed: isFullRefund,
+        claimed_refund_amount_cents: claimedRefundAmountCents,
+        is_full_refund: isDamageClaim,
+        carrier_claim_needed: isDamageClaim,
         customer_photo_url: customer_photo_url ?? null,
       });
 
@@ -188,7 +201,16 @@ serve(async (req) => {
     await supabase.from("orders").update({ status: "return_requested" }).eq("id", order_id);
 
     return new Response(
-      JSON.stringify({ label_url: labelUrl, tracking_number: trackingNumber, label_cost_cents: labelCostCents, refund_amount_cents: refundAmountCents, is_full_refund: isFullRefund, carrier_claim_needed: isFullRefund }),
+      JSON.stringify({
+        label_url: labelUrl,
+        tracking_number: trackingNumber,
+        label_cost_cents: labelCostCents,
+        refund_amount_cents: refundAmountCents,
+        claimed_refund_amount_cents: claimedRefundAmountCents,
+        is_full_refund: isDamageClaim,
+        carrier_claim_needed: isDamageClaim,
+        pending_review: isDamageClaim,
+      }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
 
