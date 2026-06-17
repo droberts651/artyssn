@@ -13,16 +13,66 @@ serve(async (req) => {
   }
 
   try {
-    // ── EasyPost ──────────────────────────────────────────────────────────────
-    const { rate_id, shipment_id, order_id, carrier, declared_value } = await req.json();
-    console.log("Input:", { rate_id, shipment_id, order_id, carrier, declared_value });
-
-    const EASYPOST_API_KEY = Deno.env.get("EASYPOST_API_KEY")!;
+    // ── Auth ──────────────────────────────────────────────────────────────────
+    const supabaseClient = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+    );
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
       { auth: { persistSession: false } }
     );
+
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: "Missing authorization header" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const token = authHeader.replace("Bearer ", "");
+    const { data: { user }, error: userError } = await supabaseClient.auth.getUser(token);
+    if (userError || !user) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // ── Parse & validate body ─────────────────────────────────────────────────
+    const { rate_id, shipment_id, order_id, carrier, declared_value } = await req.json();
+    console.log("Input:", { rate_id, shipment_id, order_id, carrier, declared_value });
+
+    if (!order_id || !rate_id || !shipment_id) {
+      return new Response(JSON.stringify({ error: "Missing required fields: order_id, rate_id, shipment_id" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const EASYPOST_API_KEY = Deno.env.get("EASYPOST_API_KEY")!;
+
+    // ── Ownership check ───────────────────────────────────────────────────────
+    // TODO: shipment_id/rate_id are not verified to belong to this order — they
+    // come from get-shipping-rates which also lacks an ownership check. Once that
+    // function is hardened, revisit whether cross-order shipment IDs are a real
+    // attack surface (EasyPost IDs are non-guessable, so risk is low today).
+    // Confirm the caller is an artist who has items in this order.
+    const { data: ownerCheck } = await supabase
+      .from("order_items")
+      .select("id")
+      .eq("order_id", order_id)
+      .eq("artist_id", user.id)
+      .limit(1);
+
+    if (!ownerCheck || ownerCheck.length === 0) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const res = await fetch(`https://api.easypost.com/v2/shipments/${shipment_id}/buy`, {
       method: "POST",
