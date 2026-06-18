@@ -2,7 +2,6 @@
 import * as SliderPrimitive from "@radix-ui/react-slider";
 import ReactCrop, { Crop, PixelCrop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
-import { removeBackground } from "@imgly/background-removal";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -152,6 +151,7 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
     setBgProgress("Loading model…");
     setBgError("");
     try {
+      const { removeBackground } = await import("@imgly/background-removal");
       const resultBlob = await removeBackground(workingPreview, {
         progress: (key: string, current: number, total: number) => {
           if (key.includes("fetch")) {
