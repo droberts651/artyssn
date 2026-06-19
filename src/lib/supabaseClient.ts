@@ -1,14 +1,14 @@
 
 import { createClient } from '@supabase/supabase-js';
 
-// Hardcoded values match src/integrations/supabase/client.ts (the generated client).
-// VITE_ env vars override for local dev if set; Vercel deployments fall back to
-// these constants so auth works without manual env var configuration.
-const FALLBACK_URL = "https://xxlqgljqtwmygexgwmny.supabase.co";
-const FALLBACK_ANON_KEY = "sb_publishable_MYrxRxVRuudL9m31e9sgHw_eCB3Jqzd";
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL ?? FALLBACK_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY ?? FALLBACK_ANON_KEY;
+if (!supabaseUrl || !supabaseAnonKey) {
+  throw new Error(
+    "Missing Supabase configuration. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your environment."
+  );
+}
 
 // These checks MUST run before createClient() — supabase-js starts _initialize()
 // the moment the client is created, so any stale/expired session cleanup done
