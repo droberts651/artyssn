@@ -40,10 +40,18 @@ import {
   rectSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useItemDraft } from "@/hooks/useItemDraft";
 import { useItemStories } from "@/hooks/useItemStories";
 import { useCategorySuggestions } from "@/hooks/useCategorySuggestions";
 import ItemStoriesSection from "@/components/items/ItemStoriesSection";
+import { TAX_CATEGORIES } from "@/lib/taxCategories";
 
 const formSchema = z.object({
   title: z.string().min(3, { message: "Title must be at least 3 characters" }).max(100),
@@ -56,6 +64,7 @@ const formSchema = z.object({
   heightIn: z.coerce.number().min(0.1, { message: "Height must be greater than 0" }),
   quantity: z.coerce.number().int().positive(),
   category: z.string().min(1, { message: "Please select a category" }),
+  taxCategory: z.string().default('general'),
   tags: z.string().optional(),
 });
 
@@ -123,7 +132,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
     defaultValues: {
       title: "", description: "", price: 0, freeShipping: false,
       weightOz: 8, lengthIn: 12, widthIn: 9, heightIn: 4,
-      quantity: 1, category: "", tags: "",
+      quantity: 1, category: "", taxCategory: "general", tags: "",
     },
   });
 
@@ -193,10 +202,11 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
         try { const body = await (error as any).context?.json?.(); if (body?.error) msg = body.error; } catch { /* ignore */ }
         throw new Error(msg);
       }
-      if (data.title)       form.setValue("title", data.title, { shouldValidate: true });
-      if (data.description) form.setValue("description", data.description, { shouldValidate: true });
-      if (data.category)    form.setValue("category", data.category, { shouldValidate: true });
-      if (data.tags)        form.setValue("tags", data.tags, { shouldValidate: true });
+      if (data.title)        form.setValue("title", data.title, { shouldValidate: true });
+      if (data.description)  form.setValue("description", data.description, { shouldValidate: true });
+      if (data.category)     form.setValue("category", data.category, { shouldValidate: true });
+      if (data.tags)         form.setValue("tags", data.tags, { shouldValidate: true });
+      if (data.tax_category) form.setValue("taxCategory", data.tax_category, { shouldValidate: true });
       if (user) supabase.from("ai_usage").insert({ artist_id: user.id, estimated_grams_co2: 2.0 }).then(() => {});
       toast({ title: "Listing details filled in!", description: "AI suggestions applied — review and edit before posting." });
     } catch (err) {
@@ -226,6 +236,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
           width_in: data.freeShipping ? null : data.widthIn,
           height_in: data.freeShipping ? null : data.heightIn,
           quantity: data.quantity, category: data.category,
+          tax_category: data.taxCategory,
           tags: data.tags || null, image_url: imageUrls[0], status: "active",
         })
         .select().single();
@@ -430,6 +441,33 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
             </FormItem>
           )} />
         </div>
+
+        {/* Tax Category */}
+        <FormField control={form.control} name="taxCategory" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Tax Category</FormLabel>
+            <Select onValueChange={field.onChange} value={field.value}>
+              <FormControl>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a tax category" />
+                </SelectTrigger>
+              </FormControl>
+              <SelectContent>
+                {TAX_CATEGORIES.map(cat => (
+                  <SelectItem key={cat.key} value={cat.key}>
+                    <span className="font-medium">{cat.label}</span>
+                    <span className="text-xs text-gray-500 ml-2">{cat.description}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FormDescription>
+              Determines sales tax treatment when Artyssn collects tax on your behalf.
+              If unsure, "General / Other" is always safe.
+            </FormDescription>
+            <FormMessage />
+          </FormItem>
+        )} />
 
         {/* Shipping */}
         <div className="space-y-4">

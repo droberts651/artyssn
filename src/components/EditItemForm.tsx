@@ -39,9 +39,17 @@ import {
   rectSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useItemStories } from "@/hooks/useItemStories";
 import { useCategorySuggestions } from "@/hooks/useCategorySuggestions";
 import ItemStoriesSection from "@/components/items/ItemStoriesSection";
+import { TAX_CATEGORIES } from "@/lib/taxCategories";
 
 const formSchema = z.object({
   title: z.string().min(3).max(100),
@@ -54,6 +62,7 @@ const formSchema = z.object({
   heightIn: z.coerce.number().min(0.1),
   quantity: z.coerce.number().int().positive(),
   category: z.string().min(1, { message: "Please select a category" }),
+  taxCategory: z.string().default('general'),
   tags: z.string().optional(),
   status: z.string(),
 });
@@ -77,6 +86,7 @@ type Item = {
   width_in?: number;
   height_in?: number;
   tags?: string;
+  tax_category?: string | null;
 };
 
 type SortableImageItem = {
@@ -161,6 +171,7 @@ const EditItemForm = ({ item, onSuccess }: { item: Item; onSuccess?: () => void 
       heightIn: item.height_in || 4,
       quantity: item.quantity,
       category: item.category,
+      taxCategory: item.tax_category || "general",
       tags: item.tags || "",
       status: item.status,
     },
@@ -276,6 +287,7 @@ const EditItemForm = ({ item, onSuccess }: { item: Item; onSuccess?: () => void 
           width_in: data.freeShipping ? null : data.widthIn,
           height_in: data.freeShipping ? null : data.heightIn,
           quantity: data.quantity, category: data.category,
+          tax_category: data.taxCategory,
           tags: data.tags || null,
           status: data.status === "sold_out" && data.quantity > 0 ? "active" : data.status,
           image_url: resolvedImages[0].url,
@@ -433,6 +445,33 @@ const EditItemForm = ({ item, onSuccess }: { item: Item; onSuccess?: () => void 
             <FormLabel>Tags</FormLabel>
             <FormControl><Input placeholder="handmade, sustainable, vintage (comma separated)" {...field} /></FormControl>
             <FormDescription>Help buyers find your item with relevant tags.</FormDescription>
+            <FormMessage />
+          </FormItem>
+        )} />
+
+        {/* Tax Category */}
+        <FormField control={form.control} name="taxCategory" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Tax Category</FormLabel>
+            <Select onValueChange={field.onChange} value={field.value}>
+              <FormControl>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a tax category" />
+                </SelectTrigger>
+              </FormControl>
+              <SelectContent>
+                {TAX_CATEGORIES.map(cat => (
+                  <SelectItem key={cat.key} value={cat.key}>
+                    <span className="font-medium">{cat.label}</span>
+                    <span className="text-xs text-gray-500 ml-2">{cat.description}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FormDescription>
+              Determines sales tax treatment when Artyssn collects tax on your behalf.
+              If unsure, "General / Other" is always safe.
+            </FormDescription>
             <FormMessage />
           </FormItem>
         )} />

@@ -91,6 +91,8 @@ Analyze this photo of a handmade item and return a JSON object with exactly thes
 
 - "tags": 8-12 comma-separated search terms. Mix these types: (1) exact item phrases buyers search e.g. "handmade ceramic mug", (2) material + technique e.g. "wheel thrown pottery", (3) style or aesthetic e.g. "rustic", "minimalist", "bohemian", (4) color descriptors e.g. "teal glaze", "natural wood", (5) gift occasions e.g. "gift for potter", "housewarming gift", "unique birthday gift", (6) use case e.g. "coffee lover gift", "home decor". Prioritize phrases over single words.
 
+- "tax_category": Choose exactly one of these keys based on what the item is. Use "general" if uncertain — it is always safe. Keys: general, clothing, art_original, art_print, jewelry, home_decor, candle, soap_cosmetic, food, toy_game. Rules: use "clothing" for any wearable garment or textile (scarves, hats, shirts, fiber art worn on the body); "art_original" for unique one-of-a-kind paintings, drawings, or sculptures; "art_print" for printed reproductions or editions; "jewelry" for rings, necklaces, earrings, bracelets; "candle" for candles or wax melts; "soap_cosmetic" for soap, lotion, or bath products; "food" for any edible item; "toy_game" for toys or games; "home_decor" for decorative or functional objects used in the home (bowls, vases, wall hangings, ceramics not worn).
+
 Respond with ONLY a valid JSON object. No markdown, no code block, no explanation.`;
 
     const response = await fetch("https://api.anthropic.com/v1/messages", {
@@ -143,6 +145,15 @@ Respond with ONLY a valid JSON object. No markdown, no code block, no explanatio
     // Ensure category is valid
     if (!CATEGORIES.includes(parsed.category)) {
       parsed.category = "Mixed Media & Contemporary Craft";
+    }
+
+    // Ensure tax_category is a recognised key; fall back to 'general' if not
+    const VALID_TAX_KEYS = [
+      "general", "clothing", "art_original", "art_print", "jewelry",
+      "home_decor", "candle", "soap_cosmetic", "food", "toy_game",
+    ];
+    if (!VALID_TAX_KEYS.includes(parsed.tax_category)) {
+      parsed.tax_category = "general";
     }
 
     return new Response(JSON.stringify(parsed), {
