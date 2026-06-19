@@ -1,131 +1,143 @@
-
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ShoppingCart, Heart, BookmarkPlus, BookmarkCheck } from "lucide-react";
+import { ShoppingCart, BookmarkPlus, BookmarkCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useCartStore, CartItem } from "@/store/cartStore";
 import { toast } from "@/hooks/use-toast";
 import { useSavedSearches } from "@/hooks/useSavedSearches";
+import { supabase } from "@/lib/supabaseClient";
 
-// Mock products database - in a real app would come from an API
-const allProducts = [
-  {
-    id: 101,
-    name: "Abstract Landscape",
-    artist: "Emma Thompson",
-    price: 185.00,
-    image: "https://images.unsplash.com/photo-1432386171343-3d183a83e2df?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2670&q=80",
-    category: "Painting"
-  },
-  {
-    id: 102,
-    name: "Urban Cityscape",
-    artist: "Marcus Rivera",
-    price: 220.00,
-    image: "https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2670&q=80",
-    category: "Painting"
-  },
-  {
-    id: 201,
-    name: "Silver Leaf Earrings",
-    artist: "David Chen",
-    price: 32.00,
-    image: "https://images.unsplash.com/photo-1630019852942-7a3592370ba9?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=3087&q=80",
-    category: "Jewelry"
-  },
-  {
-    id: 301,
-    name: "Hand-Woven Wall Hanging",
-    artist: "Aisha Johnson",
-    price: 75.00,
-    image: "https://images.unsplash.com/photo-1615529328331-f8917597711f?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2670&q=80",
-    category: "Textiles"
-  },
-  {
-    id: 401,
-    name: "Handcrafted Ceramic Mug",
-    artist: "Emma Thompson",
-    price: 28.00,
-    image: "https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2670&q=80",
-    category: "Ceramics"
-  },
-  {
-    id: 501,
-    name: "Hand-Dyed Cotton Shirt",
-    artist: "Sofia Martinez",
-    price: 55.00,
-    image: "https://images.unsplash.com/photo-1523381210434-271e8be1f52b?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2670&q=80",
-    category: "Apparel"
-  },
-  {
-    id: 601,
-    name: "Wooden Serving Board",
-    artist: "Marcus Rivera",
-    price: 45.00,
-    image: "https://images.unsplash.com/photo-1605433247501-698405495b9d?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2680&q=80",
-    category: "Woodwork"
-  },
-  {
-    id: 701,
-    name: "Botanical Art Print",
-    artist: "Sofia Martinez",
-    price: 24.00,
-    image: "https://images.unsplash.com/photo-1561347981-969c80cf4463?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2574&q=80",
-    category: "Illustration"
-  },
-  {
-    id: 801,
-    name: "Leather-Bound Journal",
-    artist: "Emma Thompson",
-    price: 42.00,
-    image: "https://images.unsplash.com/photo-1544947950-fa07a98d237f?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2574&q=80",
-    category: "Bookbinding"
-  }
-];
+type SearchResult = {
+  id: string;
+  title: string;
+  price: number;
+  category: string;
+  quantity: number;
+  status: string;
+  image_url: string | null;
+  artist_id: string;
+  profiles: { full_name: string | null } | null;
+};
 
 const SearchResultsPage = () => {
   const [searchParams] = useSearchParams();
   const query = searchParams.get("q") || "";
-  const [results, setResults] = useState<typeof allProducts>([]);
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
   const { addItem } = useCartStore();
   const { saveSearch, isAlreadySaved } = useSavedSearches();
 
-  // Run search on mount and when query changes
-  useEffect(() => {
-    if (query.trim()) {
-      console.log("Searching for:", query);
-      const lowercaseQuery = query.toLowerCase().trim();
-      
-      const searchResults = allProducts.filter(product => 
-        product.name.toLowerCase().includes(lowercaseQuery) ||
-        product.artist.toLowerCase().includes(lowercaseQuery) ||
-        product.category.toLowerCase().includes(lowercaseQuery)
-      );
-      
-      console.log("Found results:", searchResults.length);
-      setResults(searchResults);
-    } else {
-      setResults([]);
-    }
-  }, [query]);
+  // Tracks the query that triggered the in-flight fetch so stale responses
+  // from a previous query don't overwrite results from a newer one.
+  const activeQueryRef = useRef<string>("");
 
-  const handleAddToCart = (product: typeof allProducts[0]) => {
-    const cartItem: CartItem = {
-      id: String(product.id),
-      name: product.name,
-      price: product.price,
-      quantity: 1,
-      image: product.image
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setResults([]);
+      return;
+    }
+
+    activeQueryRef.current = trimmed;
+    setIsLoading(true);
+
+    const run = async () => {
+      const pattern = `%${trimmed}%`;
+
+      // Query 1: items whose own fields match
+      const itemsPromise = supabase
+        .from("items")
+        .select(`
+          id,
+          title,
+          price,
+          category,
+          quantity,
+          status,
+          image_url,
+          artist_id,
+          profiles:artist_id ( full_name )
+        `)
+        .eq("status", "active")
+        .gt("quantity", 0)
+        .or(`title.ilike.${pattern},description.ilike.${pattern},category.ilike.${pattern}`)
+        .limit(50);
+
+      // Query 2: profiles whose full_name matches — then fetch those artists' items
+      const profilesPromise = supabase
+        .from("profiles")
+        .select("id")
+        .ilike("full_name", pattern);
+
+      const [itemsResult, profilesResult] = await Promise.all([itemsPromise, profilesPromise]);
+
+      // Bail out if a newer query has already taken over
+      if (activeQueryRef.current !== trimmed) return;
+
+      let artistItems: SearchResult[] = [];
+      if (profilesResult.data && profilesResult.data.length > 0) {
+        const artistIds = profilesResult.data.map((p) => p.id);
+        const { data } = await supabase
+          .from("items")
+          .select(`
+            id,
+            title,
+            price,
+            category,
+            quantity,
+            status,
+            image_url,
+            artist_id,
+            profiles:artist_id ( full_name )
+          `)
+          .eq("status", "active")
+          .gt("quantity", 0)
+          .in("artist_id", artistIds)
+          .limit(50);
+        artistItems = (data as SearchResult[]) ?? [];
+      }
+
+      if (activeQueryRef.current !== trimmed) return;
+
+      // Merge both result sets, deduplicate by id
+      const seen = new Set<string>();
+      const merged = [
+        ...((itemsResult.data as SearchResult[]) ?? []),
+        ...artistItems,
+      ].filter((item) => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+      });
+
+      setResults(merged);
+      setIsLoading(false);
     };
 
+    run().catch((err) => {
+      if (activeQueryRef.current !== trimmed) return;
+      console.error("Search failed:", err);
+      setIsLoading(false);
+    });
+  }, [query]);
+
+  const handleAddToCart = (item: SearchResult) => {
+    const cartItem: CartItem = {
+      id: item.id,
+      name: item.title,
+      price: item.price,
+      quantity: 1,
+      image: item.image_url ?? "",
+    };
     addItem(cartItem);
     toast({
       title: "Added to cart",
-      description: `${product.name} has been added to your cart.`
+      description: `${item.title} has been added to your cart.`,
     });
   };
 
@@ -140,7 +152,9 @@ const SearchResultsPage = () => {
             </h1>
             <div className="flex items-center gap-4">
               <p className="text-gray-600">
-                {results.length} {results.length === 1 ? 'result' : 'results'} found
+                {isLoading
+                  ? "Searching…"
+                  : `${results.length} ${results.length === 1 ? "result" : "results"} found`}
               </p>
               {query.trim() && (
                 <Button
@@ -160,30 +174,31 @@ const SearchResultsPage = () => {
             </div>
           </div>
 
-          {results.length > 0 ? (
+          {isLoading ? (
+            <div className="flex justify-center py-24">
+              <LoadingSpinner />
+            </div>
+          ) : results.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {results.map(product => (
-                <Card key={product.id} className="overflow-hidden h-full flex flex-col">
+              {results.map((item) => (
+                <Card key={item.id} className="overflow-hidden h-full flex flex-col">
                   <div className="relative h-48 overflow-hidden group">
-                    <Link to={`/product/${product.id}`}>
+                    <Link to={`/product/${item.id}`}>
                       <img
-                        src={product.image}
-                        alt={product.name}
+                        src={item.image_url ?? ""}
+                        alt={item.title}
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                       />
                     </Link>
                     <div className="absolute inset-0 bg-black bg-opacity-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center pointer-events-none">
-                      <div className="flex gap-3 pointer-events-auto">
-                        <Button size="icon" variant="secondary" className="rounded-full bg-white text-craft-navy hover:bg-white/90">
-                          <Heart size={18} />
-                        </Button>
-                        <Button 
-                          size="icon" 
-                          variant="secondary" 
+                      <div className="pointer-events-auto">
+                        <Button
+                          size="icon"
+                          variant="secondary"
                           className="rounded-full bg-craft-navy text-white hover:bg-craft-navy/90"
                           onClick={(e) => {
                             e.preventDefault();
-                            handleAddToCart(product);
+                            handleAddToCart(item);
                           }}
                         >
                           <ShoppingCart size={18} />
@@ -193,17 +208,21 @@ const SearchResultsPage = () => {
                   </div>
                   <CardContent className="p-4 flex-grow">
                     <h3 className="text-lg font-semibold text-craft-navy hover:text-craft-slateblue transition-colors duration-300">
-                      <Link to={`/product/${product.id}`}>{product.name}</Link>
+                      <Link to={`/product/${item.id}`}>{item.title}</Link>
                     </h3>
-                    <p className="text-gray-600 text-sm">by {product.artist}</p>
+                    <p className="text-gray-600 text-sm">
+                      by {item.profiles?.full_name ?? "Artyssn Artist"}
+                    </p>
                   </CardContent>
                   <CardFooter className="border-t p-4 flex justify-between items-center">
-                    <span className="text-craft-navy font-semibold">${product.price.toFixed(2)}</span>
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
+                    <span className="text-craft-navy font-semibold">
+                      ${item.price.toFixed(2)}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       className="text-craft-navy hover:text-craft-slateblue"
-                      onClick={() => handleAddToCart(product)}
+                      onClick={() => handleAddToCart(item)}
                     >
                       Add to Cart
                     </Button>
