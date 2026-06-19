@@ -469,8 +469,10 @@ const EditItemForm = ({ item, onSuccess }: { item: Item; onSuccess?: () => void 
               </SelectContent>
             </Select>
             <FormDescription>
-              Determines sales tax treatment when Artyssn collects tax on your behalf.
-              If unsure, "General / Other" is always safe.
+              This helps Artyssn charge your buyers the correct sales tax automatically — some
+              categories, like clothing, are tax-exempt in certain states, which can mean a
+              lower total for your buyer. This doesn't affect your payout either way. If
+              you're not sure, "General / Other" is a safe default.
             </FormDescription>
             <FormMessage />
           </FormItem>

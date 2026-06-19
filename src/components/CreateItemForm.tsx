@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import {
   Form,
   FormControl,
@@ -15,7 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { X, Image, Film, Loader2, GripVertical, Sparkles, Pencil } from "lucide-react";
+import { X, Image, Film, Loader2, GripVertical, Sparkles, Pencil, Check, RotateCcw, Camera } from "lucide-react";
 import ImageEditor from "@/components/ImageEditor";
 import VideoTrimmer from "@/components/VideoTrimmer";
 import { toast } from "@/hooks/use-toast";
@@ -71,11 +71,21 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>;
 
 const MAX_IMAGES = 10;
+type UploadStatus = 'pending' | 'uploading' | 'done' | 'error';
 
 type ImageItem = {
   id: string;
   file: File;
   preview: string;
+  uploadStatus: UploadStatus;
+  uploadedUrl?: string;
+};
+
+type VideoItem = {
+  file: File;
+  preview: string;
+  uploadStatus: UploadStatus;
+  uploadedUrl?: string;
 };
 
 const SortableImage = ({
@@ -83,11 +93,13 @@ const SortableImage = ({
   index,
   onRemove,
   onEdit,
+  onRetry,
 }: {
   image: ImageItem;
   index: number;
   onRemove: (id: string) => void;
   onEdit: (image: ImageItem) => void;
+  onRetry: (id: string) => void;
 }) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: image.id });
   const style = {
@@ -106,6 +118,31 @@ const SortableImage = ({
       {index === 0 && (
         <div className="absolute bottom-0 left-0 right-0 bg-[#4A90A4] text-white text-xs text-center py-0.5">Cover</div>
       )}
+      {/* Upload status indicator — hidden while pending (not yet attempted) */}
+      {image.uploadStatus !== 'pending' && (
+        <div className="absolute bottom-5 right-1">
+          {image.uploadStatus === 'uploading' && (
+            <div className="bg-black/50 rounded-full p-0.5">
+              <Loader2 size={12} className="text-white animate-spin" />
+            </div>
+          )}
+          {image.uploadStatus === 'done' && (
+            <div className="bg-green-500 rounded-full p-0.5">
+              <Check size={12} className="text-white" />
+            </div>
+          )}
+          {image.uploadStatus === 'error' && (
+            <button
+              type="button"
+              onClick={() => onRetry(image.id)}
+              title="Retry upload"
+              className="bg-red-500 rounded-full p-0.5 hover:bg-red-600 transition-colors"
+            >
+              <RotateCcw size={12} className="text-white" />
+            </button>
+          )}
+        </div>
+      )}
       <div className="absolute top-1 right-1 flex gap-1">
         <button type="button" onClick={() => onEdit(image)} className="bg-white rounded-full p-0.5 shadow text-[#4A90A4] hover:text-[#4A90A4]/70">
           <Pencil size={13} />
@@ -120,11 +157,13 @@ const SortableImage = ({
 
 const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   const [images, setImages] = useState<ImageItem[]>([]);
-  const [video, setVideo] = useState<{ file: File; preview: string } | null>(null);
+  const [video, setVideo] = useState<VideoItem | null>(null);
   const [pendingVideoFile, setPendingVideoFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [editingImage, setEditingImage] = useState<ImageItem | null>(null);
+  // Holds validated form data between a partial-failure submit and the final retry-based creation
+  const pendingFormDataRef = useRef<FormValues | null>(null);
   const { user } = useAuthStore();
 
   const form = useForm<FormValues>({
@@ -216,20 +255,15 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
     }
   };
 
-  const onSubmit = async (data: FormValues) => {
-    if (!user) { toast({ title: "Not logged in", variant: "destructive" }); return; }
-    if (images.length === 0) { toast({ title: "Please add at least one image", variant: "destructive" }); return; }
-
-    setIsSubmitting(true);
+  // Creates the item record once all uploads are confirmed done.
+  const createItemRecord = async (data: FormValues, imageUrls: string[]) => {
     try {
-      const imageUrls = await Promise.all(images.map(img => uploadFile(img.file, "images")));
-      let videoUrl: string | null = null;
-      if (video) videoUrl = await uploadFile(video.file, "videos");
+      setIsSubmitting(true);
 
       const { data: newItem, error: itemError } = await supabase
         .from("items")
         .insert({
-          artist_id: user.id, title: data.title, description: data.description,
+          artist_id: user!.id, title: data.title, description: data.description,
           price: data.price, free_shipping: data.freeShipping,
           weight_oz: data.freeShipping ? null : data.weightOz,
           length_in: data.freeShipping ? null : data.lengthIn,
@@ -258,6 +292,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
       form.reset();
       setImages([]);
       setVideo(null);
+      pendingFormDataRef.current = null;
       onSuccess?.();
     } catch (err) {
       toast({ title: "Failed to create listing", description: getErrorMessage(err), variant: "destructive" });
@@ -266,25 +301,179 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
     }
   };
 
+  const onSubmit = async (data: FormValues) => {
+    if (!user) { toast({ title: "Not logged in", variant: "destructive" }); return; }
+    if (images.length === 0) { toast({ title: "Please add at least one image", variant: "destructive" }); return; }
+
+    setIsSubmitting(true);
+    pendingFormDataRef.current = data;
+
+    // Build URL map, pre-seeding any images already successfully uploaded from a prior attempt
+    const urlMap: Record<string, string> = {};
+    images.forEach(img => {
+      if (img.uploadStatus === 'done' && img.uploadedUrl) urlMap[img.id] = img.uploadedUrl;
+    });
+
+    // Upload images that aren't already done
+    const toUpload = images.filter(img => img.uploadStatus !== 'done');
+    if (toUpload.length > 0) {
+      setImages(prev => prev.map(img =>
+        img.uploadStatus !== 'done' ? { ...img, uploadStatus: 'uploading' } : img
+      ));
+
+      const results = await Promise.allSettled(
+        toUpload.map(img => uploadFile(img.file, "images"))
+      );
+
+      let failCount = 0;
+      toUpload.forEach((img, i) => {
+        const r = results[i];
+        if (r.status === 'fulfilled') {
+          urlMap[img.id] = r.value;
+        } else {
+          failCount++;
+        }
+      });
+
+      setImages(prev => prev.map(img => {
+        if (urlMap[img.id] && img.uploadStatus === 'uploading') {
+          return { ...img, uploadStatus: 'done', uploadedUrl: urlMap[img.id] };
+        }
+        if (img.uploadStatus === 'uploading') {
+          return { ...img, uploadStatus: 'error' };
+        }
+        return img;
+      }));
+
+      if (failCount > 0) {
+        toast({
+          title: `${toUpload.length - failCount} of ${toUpload.length} photos uploaded`,
+          description: "Tap the retry icon on the failed ones",
+          variant: "destructive",
+        });
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
+    // Video upload
+    if (video && video.uploadStatus !== 'done') {
+      setVideo(prev => prev ? { ...prev, uploadStatus: 'uploading' } : prev);
+      try {
+        const url = await uploadFile(video.file, "videos");
+        setVideo(prev => prev ? { ...prev, uploadStatus: 'done', uploadedUrl: url } : prev);
+      } catch (err) {
+        setVideo(prev => prev ? { ...prev, uploadStatus: 'error' } : prev);
+        toast({
+          title: "Video upload failed",
+          description: "Tap the retry icon on the video to try again",
+          variant: "destructive",
+        });
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
+    // All uploads succeeded — build ordered URL list and create the item record
+    const imageUrls = images.map(img => urlMap[img.id] ?? '').filter(Boolean);
+    await createItemRecord(data, imageUrls);
+  };
+
+  // Retries a single failed image upload. If this completes the last failure,
+  // auto-proceeds to item creation using the stored form data.
+  const handleRetryImage = async (id: string) => {
+    const img = images.find(i => i.id === id);
+    if (!img || !pendingFormDataRef.current) return;
+
+    setImages(prev => prev.map(i => i.id === id ? { ...i, uploadStatus: 'uploading' } : i));
+
+    try {
+      const url = await uploadFile(img.file, "images");
+
+      let shouldProceed = false;
+      let finalImages: ImageItem[] = [];
+      setImages(prev => {
+        const next = prev.map(i =>
+          i.id === id ? { ...i, uploadStatus: 'done' as const, uploadedUrl: url } : i
+        );
+        if (next.every(i => i.uploadStatus === 'done')) {
+          shouldProceed = true;
+          finalImages = next;
+        }
+        return next;
+      });
+
+      if (shouldProceed && (!video || video.uploadStatus === 'done')) {
+        const imageUrls = finalImages.map(i => i.uploadedUrl ?? '').filter(Boolean);
+        await createItemRecord(pendingFormDataRef.current!, imageUrls);
+      }
+    } catch (err) {
+      setImages(prev => prev.map(i => i.id === id ? { ...i, uploadStatus: 'error' } : i));
+      toast({ title: "Retry failed", description: getErrorMessage(err), variant: "destructive" });
+    }
+  };
+
+  // Retries the video upload. If images are already all done, auto-proceeds to item creation.
+  const handleRetryVideo = async () => {
+    if (!video || !pendingFormDataRef.current) return;
+
+    setVideo(prev => prev ? { ...prev, uploadStatus: 'uploading' } : prev);
+    try {
+      const url = await uploadFile(video.file, "videos");
+      setVideo(prev => prev ? { ...prev, uploadStatus: 'done', uploadedUrl: url } : prev);
+
+      if (images.every(i => i.uploadStatus === 'done')) {
+        const imageUrls = images.map(i => i.uploadedUrl ?? '').filter(Boolean);
+        await createItemRecord(pendingFormDataRef.current!, imageUrls);
+      }
+    } catch (err) {
+      setVideo(prev => prev ? { ...prev, uploadStatus: 'error' } : prev);
+      toast({ title: "Video retry failed", description: getErrorMessage(err), variant: "destructive" });
+    }
+  };
+
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       const remaining = MAX_IMAGES - images.length;
-      const newFiles = Array.from(e.target.files).slice(0, remaining).map(file => ({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-        file,
-        preview: URL.createObjectURL(file),
-      }));
-      setImages(prev => [...prev, ...newFiles]);
+      const accepted: ImageItem[] = [];
+      Array.from(e.target.files).slice(0, remaining).forEach(file => {
+        if (file.size > 25 * 1024 * 1024) {
+          toast({
+            title: "Photo too large",
+            description: `"${file.name}" exceeds 25 MB. Try a smaller file or export at lower resolution.`,
+            variant: "destructive",
+          });
+          return;
+        }
+        accepted.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          file,
+          preview: URL.createObjectURL(file),
+          uploadStatus: 'pending',
+        });
+      });
+      if (accepted.length > 0) setImages(prev => [...prev, ...accepted]);
     }
   };
 
   const handleVideoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files?.[0]) { setPendingVideoFile(e.target.files[0]); e.target.value = ""; }
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 50 * 1024 * 1024) {
+      toast({
+        title: "Video too large",
+        description: "Source video must be under 50 MB. Trim it in your camera app first, or export at a lower resolution.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setPendingVideoFile(file);
   };
 
   const handleTrimConfirm = (processed: File) => {
     setPendingVideoFile(null);
-    setVideo({ file: processed, preview: URL.createObjectURL(processed) });
+    setVideo({ file: processed, preview: URL.createObjectURL(processed), uploadStatus: 'pending' });
   };
 
   const removeImage = (id: string) => {
@@ -300,7 +489,10 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   };
 
   const handleEditApply = (updated: ImageItem) => {
-    setImages(prev => prev.map(img => img.id === updated.id ? updated : img));
+    // File content changed — reset upload status so it re-uploads on next submit
+    setImages(prev => prev.map(img =>
+      img.id === updated.id ? { ...updated, uploadStatus: 'pending', uploadedUrl: undefined } : img
+    ));
     setEditingImage(null);
   };
 
@@ -332,14 +524,25 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
             <SortableContext items={images.map(img => img.id)} strategy={rectSortingStrategy}>
               <div className="grid grid-cols-4 gap-2 mb-2">
                 {images.map((img, index) => (
-                  <SortableImage key={img.id} image={img} index={index} onRemove={removeImage} onEdit={setEditingImage} />
+                  <SortableImage key={img.id} image={img} index={index} onRemove={removeImage} onEdit={setEditingImage} onRetry={handleRetryImage} />
                 ))}
                 {images.length < MAX_IMAGES && (
-                  <label className="border-2 border-dashed border-gray-200 rounded flex flex-col items-center justify-center aspect-square cursor-pointer hover:border-gray-300 transition-colors">
-                    <Image size={20} className="text-gray-400 mb-1" />
-                    <span className="text-xs text-gray-400">Add</span>
-                    <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
-                  </label>
+                  <>
+                    {/* Library picker — all devices */}
+                    <label className="border-2 border-dashed border-gray-200 rounded flex flex-col items-center justify-center aspect-square cursor-pointer hover:border-gray-300 transition-colors">
+                      <Image size={20} className="text-gray-400 mb-1" />
+                      <span className="text-xs text-gray-400">Library</span>
+                      <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
+                    </label>
+                    {/* Camera capture — mobile/tablet only; desktops hide this tile.
+                        `capture` is ignored on devices that don't support it, falling
+                        back to the normal file picker, so no feature-detection needed. */}
+                    <label className="md:hidden border-2 border-dashed border-gray-200 rounded flex flex-col items-center justify-center aspect-square cursor-pointer hover:border-gray-300 transition-colors">
+                      <Camera size={20} className="text-gray-400 mb-1" />
+                      <span className="text-xs text-gray-400">Take Photo</span>
+                      <input type="file" accept="image/*" capture="environment" className="hidden" onChange={handleImageUpload} />
+                    </label>
+                  </>
                 )}
               </div>
             </SortableContext>
@@ -368,6 +571,26 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
           {video ? (
             <div className="relative rounded overflow-hidden border border-gray-200">
               <video src={video.preview} controls className="w-full h-auto max-h-40 object-contain bg-gray-50" />
+              {video.uploadStatus === 'uploading' && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/30 pointer-events-none">
+                  <Loader2 size={24} className="text-white animate-spin" />
+                </div>
+              )}
+              {video.uploadStatus === 'error' && (
+                <button
+                  type="button"
+                  onClick={handleRetryVideo}
+                  title="Retry video upload"
+                  className="absolute top-2 left-2 flex items-center gap-1 bg-red-500 hover:bg-red-600 text-white text-xs px-2 py-1 rounded-full transition-colors"
+                >
+                  <RotateCcw size={12} /> Retry
+                </button>
+              )}
+              {video.uploadStatus === 'done' && (
+                <div className="absolute top-2 left-2 flex items-center gap-1 bg-green-500 text-white text-xs px-2 py-1 rounded-full pointer-events-none">
+                  <Check size={12} /> Uploaded
+                </div>
+              )}
               <button type="button" onClick={removeVideo} className="absolute top-2 right-2 bg-white rounded-full p-1 shadow text-red-500">
                 <X size={16} />
               </button>
@@ -462,8 +685,10 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
               </SelectContent>
             </Select>
             <FormDescription>
-              Determines sales tax treatment when Artyssn collects tax on your behalf.
-              If unsure, "General / Other" is always safe.
+              This helps Artyssn charge your buyers the correct sales tax automatically — some
+              categories, like clothing, are tax-exempt in certain states, which can mean a
+              lower total for your buyer. This doesn't affect your payout either way. If
+              you're not sure, "General / Other" is a safe default.
             </FormDescription>
             <FormMessage />
           </FormItem>

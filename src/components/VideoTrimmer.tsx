@@ -5,6 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Loader2, Play, Pause, VolumeX } from "lucide-react";
 
+// Duration enforcement is UI-only — there is no server-side counterpart.
+// Listing creation uploads directly to Supabase Storage from the browser with no
+// edge function in the path, so there is nowhere server-side to re-validate duration.
+// See supabase/migrations/20260619000000_document_storage_buckets.sql for the full
+// rationale and a concrete path to harden this if it becomes a requirement.
 const MAX_SECONDS = 20;
 const CORE_VERSION = "0.12.6";
 const CORE_BASE = `https://unpkg.com/@ffmpeg/core@${CORE_VERSION}/dist/umd`;
