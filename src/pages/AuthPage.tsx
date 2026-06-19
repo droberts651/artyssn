@@ -49,9 +49,18 @@ const AuthPage = () => {
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<"artist" | "customer">("customer");
 
-  // Redirect once profile is loaded after login
+  // Only allow internal paths as redirect targets to prevent open-redirect.
+  const rawRedirect = new URLSearchParams(location.search).get("redirect");
+  const redirectTo = rawRedirect?.startsWith("/") ? rawRedirect : null;
+
+  // Redirect once profile is loaded after login/signup.
+  // Honor ?redirect= first; fall back to role-based destination.
   useEffect(() => {
     if (profile) {
+      if (redirectTo) {
+        navigate(redirectTo);
+        return;
+      }
       if (profile.role === "artist") {
         navigate("/artist/dashboard");
       } else if (profile.role === "admin") {
@@ -60,7 +69,7 @@ const AuthPage = () => {
         navigate("/");
       }
     }
-  }, [profile, navigate]);
+  }, [profile, navigate, redirectTo]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -5,11 +5,13 @@ import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useCartStore } from "@/store/cartStore";
+import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
 
 const CartPage = () => {
   const navigate = useNavigate();
   const { items, removeItem, updateQuantity, clearCart, calculateTotal } = useCartStore();
+  const { user } = useAuthStore();
 
   const handleRemoveItem = (id: string) => {
     removeItem(id);
@@ -163,7 +165,17 @@ const CartPage = () => {
 
                   <Button
                     className="w-full bg-craft-slateblue hover:bg-craft-slateblue/90 mb-2 text-white"
-                    onClick={() => navigate("/checkout")}
+                    onClick={() => {
+                      if (!user) {
+                        toast({
+                          title: "Sign in to continue",
+                          description: "Please sign in to complete your purchase.",
+                        });
+                        navigate("/auth?redirect=/checkout");
+                        return;
+                      }
+                      navigate("/checkout");
+                    }}
                   >
                     Proceed to Checkout
                   </Button>
