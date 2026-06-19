@@ -47,9 +47,22 @@ export default defineConfig(() => ({
         ],
       },
       workbox: {
-        // Cache the app shell (JS, CSS, HTML) — never cache API calls
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+        // Precache JS/CSS/images only — NOT html. index.html is handled by
+        // NetworkFirst below so a new deployment is picked up immediately without
+        // requiring the user to close all tabs and reopen.
+        globPatterns: ["**/*.{js,css,ico,png,svg,woff2}"],
         runtimeCaching: [
+          {
+            // Navigation requests (HTML) — always try network first so a fresh
+            // deployment is reflected on the next page load, with cached fallback
+            // for offline use.
+            urlPattern: ({ request }) => request.mode === "navigate",
+            handler: "NetworkFirst",
+            options: {
+              cacheName: "html-cache",
+              networkTimeoutSeconds: 3,
+            },
+          },
           {
             // Supabase API calls — network only, no caching
             urlPattern: /^https:\/\/.*\.supabase\.co\//,
