@@ -149,28 +149,28 @@ const CartPage = () => {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-600">Shipping</span>
-                      <span>$5.00</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-600">Tax</span>
-                      <span>${(calculateTotal() * 0.07).toFixed(2)}</span>
+                      <span className="text-gray-400 italic">Calculated at checkout</span>
                     </div>
                     <div className="border-t pt-3 mt-3">
                       <div className="flex justify-between font-bold">
-                        <span>Total</span>
+                        <span>Subtotal</span>
                         <span className="text-craft-navy">
-                          ${(calculateTotal() + 5 + calculateTotal() * 0.07).toFixed(2)}
+                          ${calculateTotal().toFixed(2)}
                         </span>
                       </div>
                     </div>
                   </div>
 
                   <Button
-                    className="w-full bg-craft-slateblue hover:bg-craft-slateblue/90 mb-3 text-white"
+                    className="w-full bg-craft-slateblue hover:bg-craft-slateblue/90 mb-2 text-white"
                     onClick={() => navigate("/checkout")}
                   >
                     Proceed to Checkout
                   </Button>
+
+                  <p className="text-xs text-center text-gray-400 mb-3">
+                    Shipping calculated at next step.
+                  </p>
 
                   <Button
                     variant="outline"
