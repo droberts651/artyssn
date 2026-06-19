@@ -18,7 +18,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' https://js.stripe.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://phdixypytjgwcelamfdp.supabase.co; connect-src 'self' https://phdixypytjgwcelamfdp.supabase.co wss://phdixypytjgwcelamfdp.supabase.co https://api.stripe.com https://m.stripe.network https://*.stripe.network https://r.stripe.com https://q.stripe.com https://errors.stripe.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://staticimgly.com; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' https://js.stripe.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://xxlqgljqtwmygexgwmny.supabase.co; connect-src 'self' https://xxlqgljqtwmygexgwmny.supabase.co wss://xxlqgljqtwmygexgwmny.supabase.co https://api.stripe.com https://m.stripe.network https://*.stripe.network https://r.stripe.com https://q.stripe.com https://errors.stripe.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://staticimgly.com; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'"
         }
       ]
     }
