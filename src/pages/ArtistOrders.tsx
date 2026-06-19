@@ -12,15 +12,15 @@ import {
   Package, Truck, CheckCircle, Clock, AlertCircle, RotateCcw, ShieldCheck, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useArtistOrders, Order, PENDING_STATUSES } from "@/hooks/useArtistOrders";
+import { useArtistOrders, Order, PENDING_STATUSES, READY_STATUSES } from "@/hooks/useArtistOrders";
 import { useShippingWorkflow } from "@/hooks/useShippingWorkflow";
 import ShippingWorkflow from "@/components/orders/ShippingWorkflow";
 import ConditionReportForm, { CONDITION_OPTIONS } from "@/components/orders/ConditionReportForm";
 
 const STATUS_CONFIG: Record<string, { label: string; icon: LucideIcon; badge: string }> = {
   pending:          { label: "Pending",          icon: Clock,        badge: "bg-amber-50 text-amber-700 border-amber-200" },
-  paid:             { label: "Pending",          icon: Clock,        badge: "bg-amber-50 text-amber-700 border-amber-200" },
-  processing:       { label: "Pending",          icon: Clock,        badge: "bg-amber-50 text-amber-700 border-amber-200" },
+  paid:             { label: "Ready to Ship",    icon: Package,      badge: "bg-green-50 text-green-700 border-green-200" },
+  processing:       { label: "Ready to Ship",    icon: Package,      badge: "bg-green-50 text-green-700 border-green-200" },
   shipped:          { label: "Shipped",          icon: Truck,        badge: "bg-blue-50 text-blue-700 border-blue-200" },
   completed:        { label: "Completed",        icon: CheckCircle,  badge: "bg-green-50 text-green-700 border-green-200" },
   delivered:        { label: "Delivered",        icon: CheckCircle,  badge: "bg-emerald-50 text-emerald-700 border-emerald-200" },
@@ -113,17 +113,20 @@ const ArtistOrders = () => {
           </div>
 
           <div className="flex gap-2 flex-wrap mb-6">
-            {(["all", "pending", "shipped", "completed", "returns"] as const).map((status) => (
+            {(["all", "pending", "ready", "shipped", "completed", "returns"] as const).map((status) => (
               <button
                 key={status}
                 onClick={() => setStatusFilter(status)}
-                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors capitalize ${
+                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
                   statusFilter === status
                     ? "bg-[#4A90A4] text-white hover:bg-[#62A8BC]"
                     : "bg-white text-gray-600 border hover:bg-[#EEF5F8] hover:text-[#4A90A4] hover:border-[#4A90A4]"
                 }`}
               >
-                {status === "returns" ? "Returns" : status === "all" ? "All" : STATUS_CONFIG[status]?.label}
+                {status === "all" ? "All"
+                  : status === "returns" ? "Returns"
+                  : status === "ready" ? "Ready to Ship"
+                  : STATUS_CONFIG[status]?.label}
                 {counts[status] > 0 && (
                   <span className={`ml-1.5 text-xs ${statusFilter === status ? "text-white/70" : "text-gray-400"}`}>
                     {counts[status]}

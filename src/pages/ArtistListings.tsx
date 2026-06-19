@@ -39,6 +39,7 @@ const ArtistListings = () => {
   const [createSheetOpen, setCreateSheetOpen] = useState(false);
   const [editSheetOpen, setEditSheetOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Item | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const { user } = useAuthStore();
 
   const fetchListings = async () => {
@@ -74,7 +75,6 @@ const ArtistListings = () => {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this listing?")) return;
     const { error } = await supabase.from("items").delete().eq("id", id);
     if (error) {
       toast({ title: "Delete failed", description: getErrorMessage(error), variant: "destructive" });
@@ -82,6 +82,7 @@ const ArtistListings = () => {
       toast({ title: "Listing deleted" });
       setListings((prev) => prev.filter((item) => item.id !== id));
     }
+    setPendingDeleteId(null);
   };
 
   const handleToggleFeatured = async (item: Item) => {
@@ -415,14 +416,34 @@ const ArtistListings = () => {
                           <Button variant="outline" size="sm" onClick={() => handleEdit(item)}>
                             Edit
                           </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600"
-                            onClick={() => handleDelete(item.id)}
-                          >
-                            Delete
-                          </Button>
+                          {pendingDeleteId === item.id ? (
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-gray-500">Are you sure?</span>
+                              <Button
+                                size="sm"
+                                className="bg-red-500 hover:bg-red-600 text-white"
+                                onClick={() => handleDelete(item.id)}
+                              >
+                                Delete
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setPendingDeleteId(null)}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600"
+                              onClick={() => setPendingDeleteId(item.id)}
+                            >
+                              Delete
+                            </Button>
+                          )}
                         </div>
                       </div>
                     </div>

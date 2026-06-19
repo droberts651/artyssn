@@ -346,7 +346,8 @@ const ArtistDashboard = () => {
               </div>
               <div>
                 <p className="text-2xl font-bold text-[#4A90A4]">${stats.totalRevenue.toFixed(2)}</p>
-                <p className="text-sm text-gray-500">Revenue</p>
+                <p className="text-sm text-gray-500">Gross Sales</p>
+                <p className="text-xs text-gray-400">before platform fees</p>
               </div>
             </Link>
 

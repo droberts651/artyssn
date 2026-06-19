@@ -49,6 +49,7 @@ export type Order = {
 };
 
 export const PENDING_STATUSES = ["pending", "paid", "processing"];
+export const READY_STATUSES = ["paid", "processing"];
 
 export const useArtistOrders = (userId: string | undefined) => {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -124,7 +125,8 @@ export const useArtistOrders = (userId: string | undefined) => {
 
   const filteredOrders = orders.filter((o) => {
     if (statusFilter === "all") return true;
-    if (statusFilter === "pending") return PENDING_STATUSES.includes(o.status);
+    if (statusFilter === "pending") return o.status === "pending";
+    if (statusFilter === "ready") return READY_STATUSES.includes(o.status);
     if (statusFilter === "completed") return ["completed", "delivered"].includes(o.status);
     if (statusFilter === "returns") return o.status === "return_requested";
     return o.status === statusFilter;
@@ -132,7 +134,8 @@ export const useArtistOrders = (userId: string | undefined) => {
 
   const counts = {
     all: orders.length,
-    pending: orders.filter((o) => PENDING_STATUSES.includes(o.status)).length,
+    pending: orders.filter((o) => o.status === "pending").length,
+    ready: orders.filter((o) => READY_STATUSES.includes(o.status)).length,
     shipped: orders.filter((o) => o.status === "shipped").length,
     completed: orders.filter((o) => ["completed", "delivered"].includes(o.status)).length,
     returns: orders.filter((o) => o.status === "return_requested").length,
