@@ -1,10 +1,11 @@
 
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { CheckCircle, ArrowRight } from "lucide-react";
+import { CheckCircle, Clock, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useCartStore } from "@/store/cartStore";
+import { useAuthStore } from "@/lib/auth";
 import { formatDate } from "@/lib/dateUtils";
 import { useEffect } from "react";
 import { supabase } from "@/lib/supabaseClient";
@@ -16,6 +17,9 @@ const OrderConfirmationPage = () => {
 
   const orderId = searchParams.get("order_id");
   const redirectStatus = searchParams.get("redirect_status");
+  const isProcessing = redirectStatus === "processing";
+
+  const { user } = useAuthStore();
 
   useEffect(() => {
     clearCart();
@@ -54,15 +58,25 @@ const OrderConfirmationPage = () => {
         <div className="container-custom max-w-3xl">
           <div className="bg-white rounded-lg shadow-sm p-8 text-center">
             <div className="flex justify-center mb-6">
-              <CheckCircle size={64} className="text-green-500" />
+              {isProcessing
+                ? <Clock size={64} className="text-amber-500" />
+                : <CheckCircle size={64} className="text-green-500" />}
             </div>
-            
+
             <h1 className="text-2xl md:text-3xl font-bold text-craft-navy mb-4">
-              Thank You for Your Order!
+              {isProcessing ? "Your Order is Being Processed" : "Thank You for Your Order!"}
             </h1>
-            
+
             <p className="text-gray-600 mb-6">
-              Your order has been received and is being processed. An email confirmation has been sent to your email address.
+              {isProcessing
+                ? "Your payment is being processed — this can take a few minutes to several business days depending on your payment method."
+                : "Your order has been placed and is being prepared."}
+              {user?.email && (
+                <> {isProcessing
+                  ? <>We'll send a confirmation to <span className="font-medium">{user.email}</span> once your payment clears.</>
+                  : <>A confirmation has been sent to <span className="font-medium">{user.email}</span>.</>}
+                </>
+              )}
             </p>
             
             <div className="bg-gray-50 rounded-lg p-6 mb-8">
@@ -86,7 +100,9 @@ const OrderConfirmationPage = () => {
             
             <div className="space-y-4">
               <p className="text-gray-600">
-                We'll notify you once your order has shipped. For any questions or concerns, please contact our customer support.
+                {isProcessing
+                  ? "We'll notify you once your payment is confirmed and your order is ready to ship. For questions, please contact our customer support."
+                  : "We'll notify you once your order has shipped. For any questions or concerns, please contact our customer support."}
               </p>
               
               <div className="flex flex-col sm:flex-row gap-4 justify-center mt-6">
