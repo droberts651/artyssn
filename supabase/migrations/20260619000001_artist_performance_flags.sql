@@ -202,7 +202,8 @@ CREATE INDEX IF NOT EXISTS order_items_artist_id_idx
 -- skips scheduling — add the job manually via the Supabase dashboard in that case.
 -- ─────────────────────────────────────────────────────────────────────────────
 
-DO $$
+-- Use a named tag $do$ so inner $$ string literals don't terminate the outer block.
+DO $do$
 DECLARE
   v_secret     TEXT;
   v_raw_cmd    TEXT;
@@ -214,13 +215,11 @@ BEGIN
   LIMIT  1;
 
   IF v_raw_cmd IS NULL THEN
-    RAISE NOTICE 'evaluate-artist-performance cron job NOT scheduled — '
-                 'release-payouts-daily job not found. '
-                 'Add manually: SELECT cron.schedule(''evaluate-artist-performance-daily'', ''30 10 * * *'', $cmd$SELECT net.http_post(url:=''https://xxlqgljqtwmygexgwmny.supabase.co/functions/v1/evaluate-artist-performance'', headers:=jsonb_build_object(''Content-Type'',''application/json'',''x-cron-secret'',''<CRON_SECRET>''), body:=''{}'');$cmd$);';
+    RAISE NOTICE 'evaluate-artist-performance cron job NOT scheduled: release-payouts-daily job not found. Add the cron job manually via the Supabase dashboard.';
     RETURN;
   END IF;
 
-  -- Extract the secret value: it appears as  'x-cron-secret', '<SECRET>'  in the SQL string
+  -- Extract the secret: it appears as  'x-cron-secret', '<SECRET>'  in the command string.
   v_secret := split_part(
     split_part(v_raw_cmd, $$'x-cron-secret', '$$, 2),
     $$'$$,
@@ -236,22 +235,17 @@ BEGIN
     'evaluate-artist-performance-daily',
     '30 10 * * *',
     format(
-      $$
-      SELECT net.http_post(
+      $$SELECT net.http_post(
         url     := 'https://xxlqgljqtwmygexgwmny.supabase.co/functions/v1/evaluate-artist-performance',
-        headers := jsonb_build_object(
-          'Content-Type',  'application/json',
-          'x-cron-secret', %L
-        ),
+        headers := jsonb_build_object('Content-Type','application/json','x-cron-secret',%L),
         body    := '{}'::jsonb
-      );
-      $$,
+      )$$,
       v_secret
     )
   );
 
   RAISE NOTICE 'Scheduled evaluate-artist-performance-daily at 10:30 UTC';
 EXCEPTION WHEN others THEN
-  RAISE NOTICE 'Could not schedule cron job (%%): %%', SQLSTATE, SQLERRM;
+  RAISE NOTICE 'Could not schedule cron job (%): %', SQLSTATE, SQLERRM;
 END;
-$$;
+$do$;
