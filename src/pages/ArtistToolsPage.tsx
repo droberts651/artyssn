@@ -263,7 +263,7 @@ const AccordionItem = ({
 }) => {
   const Icon = section.icon;
   return (
-    <div className="bg-white rounded-lg shadow-sm overflow-hidden">
+    <div id={section.id} className="bg-white rounded-lg shadow-sm overflow-hidden">
       <button
         className="w-full flex items-center justify-between p-5 text-left hover:bg-gray-50 transition-colors"
         onClick={onToggle}
@@ -392,6 +392,10 @@ const TaxGuide = () => (
 
 const ShippingGuide = () => (
   <div className="space-y-4">
+    <TipItem
+      title="Pricing for free shipping"
+      body="Free-shipping listings tend to perform better because customers see one final price with no surprise added at checkout. If you enable free shipping, build your typical shipping cost into the item price — for example, if you usually spend $7 shipping a piece, price the item $7 higher than you otherwise would. Keep in mind that Artyssn's 15% platform fee is calculated on the full item price. There's no way to carve out a shipping component from the fee — whatever you've built into the price to cover shipping is part of the total the fee applies to, the same as any other portion of the listed price. That's not a reason to avoid free shipping, but it is worth factoring into how you calculate the price you set."
+    />
     <TipItem
       title="Ship directly from your Orders page"
       body="Artyssn's integrated shipping lets you get live rates from USPS, UPS, and FedEx without leaving the platform. Open any pending order, click 'Ship This Order', enter the parcel dimensions and weight, and select a rate. The label is purchased instantly and the tracking number is recorded on the order automatically."
@@ -663,6 +667,18 @@ const EditingToolsGuide = () => (
 // Main page
 const ArtistToolsPage = () => {
   const [openSection, setOpenSection] = useState<string | null>(null);
+
+  // Auto-expand and scroll to a section when arriving via a hash link (e.g. /artist/tools#shipping)
+  useEffect(() => {
+    const hash = window.location.hash.slice(1);
+    if (hash) {
+      setOpenSection(hash);
+      // Let the DOM expand before scrolling so the element has its full height
+      setTimeout(() => {
+        document.getElementById(hash)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 120);
+    }
+  }, []);
 
   const sections: AccordionSection[] = [
     {

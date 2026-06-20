@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import {
   Form,
   FormControl,
@@ -416,7 +417,12 @@ const EditItemForm = ({ item, onSuccess }: { item: Item; onSuccess?: () => void 
               </FormControl>
               <div>
                 <FormLabel className="text-sm font-medium cursor-pointer">Offer free shipping</FormLabel>
-                <FormDescription className="text-xs mt-0.5">You absorb the shipping cost — customers pay nothing to ship this item.</FormDescription>
+                <FormDescription className="text-xs mt-0.5">
+                  Items with free shipping tend to get more views and sell faster. Build your typical shipping cost into your item price if you turn this on.
+                </FormDescription>
+                <Link to="/artist/tools#shipping" className="text-xs text-blue-600 hover:underline">
+                  Learn more about pricing for free shipping →
+                </Link>
               </div>
             </FormItem>
           )} />
