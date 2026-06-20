@@ -47,15 +47,18 @@ export default defineConfig(() => ({
         ],
       },
       workbox: {
-        // Precache JS/CSS/images only — NOT html. index.html is handled by
-        // NetworkFirst below so a new deployment is picked up immediately without
-        // requiring the user to close all tabs and reopen.
+        // Precache JS/CSS/images only — NOT html.
         globPatterns: ["**/*.{js,css,ico,png,svg,woff2}"],
+        // Disable the default NavigationRoute that serves index.html from the
+        // precache. Without this, Workbox intercepts every navigation request
+        // and returns the CACHED index.html, meaning users continue running old
+        // JS after a deploy until they manually clear their browser cache.
+        // NetworkFirst below handles navigation instead, so new deploys are
+        // picked up on the next page load with a 3-second network timeout
+        // fallback to cache for offline use.
+        navigateFallback: null,
         runtimeCaching: [
           {
-            // Navigation requests (HTML) — always try network first so a fresh
-            // deployment is reflected on the next page load, with cached fallback
-            // for offline use.
             urlPattern: ({ request }) => request.mode === "navigate",
             handler: "NetworkFirst",
             options: {

@@ -12,6 +12,19 @@ Sentry.init({
   tracesSampleRate: 0,
 });
 
+// When a new service worker takes control (new deploy), reload once so the
+// page runs the fresh JS instead of whatever the old SW had cached.
+// The `reloading` guard prevents an infinite reload loop.
+if ("serviceWorker" in navigator) {
+  let reloading = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!reloading) {
+      reloading = true;
+      window.location.reload();
+    }
+  });
+}
+
 const ErrorFallback = ({ error, resetError }: { error: Error; resetError: () => void }) => (
   <div className="min-h-screen bg-neutral-200 flex items-center justify-center p-8">
     <div className="bg-white rounded-xl shadow-sm border border-red-100 p-8 max-w-md w-full text-center space-y-4">
