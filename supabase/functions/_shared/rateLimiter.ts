@@ -12,12 +12,13 @@
 export type RateLimitConfig = { maxRequests: number; windowSeconds: number };
 
 export const RATE_LIMITS: Record<string, RateLimitConfig> = {
-  "ai-story-writer":      { maxRequests: 10, windowSeconds: 3600 },
-  "ai-listing-assistant": { maxRequests: 10, windowSeconds: 3600 },
-  "process-payment":      { maxRequests: 10, windowSeconds: 3600 },
-  "calculate-shipping":   { maxRequests: 30, windowSeconds: 3600 },
-  "get-shipping-rates":   { maxRequests: 20, windowSeconds: 3600 },
-  "buy-shipping-label":   { maxRequests: 20, windowSeconds: 3600 },
+  "ai-story-writer":      { maxRequests: 10,  windowSeconds: 3600 },
+  "ai-listing-assistant": { maxRequests: 10,  windowSeconds: 3600 },
+  "process-payment":      { maxRequests: 10,  windowSeconds: 3600 },
+  "calculate-shipping":   { maxRequests: 30,  windowSeconds: 3600 },
+  "get-shipping-rates":   { maxRequests: 20,  windowSeconds: 3600 },
+  "buy-shipping-label":   { maxRequests: 20,  windowSeconds: 3600 },
+  "estimate-shipping":    { maxRequests: 120, windowSeconds: 3600 }, // keyed by IP, no auth
 };
 
 /**

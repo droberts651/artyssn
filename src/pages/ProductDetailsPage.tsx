@@ -1,8 +1,8 @@
-﻿import { useState, useEffect, useCallback } from "react";
+﻿import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   Heart, ShoppingCart, Share2, ArrowLeft,
-  ChevronDown, ChevronUp, ArrowRight, Star
+  ChevronDown, ChevronUp, ArrowRight, Star, Loader2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
@@ -94,6 +94,14 @@ const ProductDetailsPage = () => {
   const [canReview, setCanReview] = useState(false);
   const [userHasReviewed, setUserHasReviewed] = useState(false);
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
+
+  // Shipping estimator state (non-free-shipping items only)
+  const [zipInput, setZipInput] = useState("");
+  const [zipExpanded, setZipExpanded] = useState(false);
+  const [estimateCents, setEstimateCents] = useState<number | null>(null);
+  const [estimateLoading, setEstimateLoading] = useState(false);
+  const [estimateError, setEstimateError] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const fetchProduct = async () => {
@@ -240,6 +248,54 @@ const ProductDetailsPage = () => {
   useEffect(() => {
     fetchReviews();
   }, [fetchReviews]);
+
+  // Pre-fill zip from the customer's most recent order when logged in
+  useEffect(() => {
+    if (!user || !product || product.free_shipping) return;
+    supabase
+      .from("orders")
+      .select("shipping_address")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .single()
+      .then(({ data }) => {
+        const addr = data?.shipping_address as Record<string, string> | null;
+        const zip = addr?.zipCode || addr?.zip;
+        if (zip && /^\d{5}$/.test(zip)) {
+          setZipInput(zip);
+          setZipExpanded(true);
+        }
+      });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, product?.id]);
+
+  // Debounced estimate: fires 600 ms after the user stops typing a full zip
+  useEffect(() => {
+    if (!zipInput || !/^\d{5}$/.test(zipInput) || !productId) return;
+
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(async () => {
+      setEstimateLoading(true);
+      setEstimateError(false);
+      try {
+        const { data, error } = await supabase.functions.invoke("estimate-shipping", {
+          body: { item_id: productId, zip: zipInput },
+        });
+        if (error || data?.error) throw new Error(error?.message || data?.error);
+        setEstimateCents(data.estimatedCents as number);
+      } catch {
+        setEstimateError(true);
+        setEstimateCents(null);
+      } finally {
+        setEstimateLoading(false);
+      }
+    }, 600);
+
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [zipInput, productId]);
 
   const handleAddToCart = () => {
     if (!product) return;
@@ -411,10 +467,65 @@ const ProductDetailsPage = () => {
               <p className="text-2xl font-semibold text-[#4A90A4] mb-2">
                 ${product.price.toFixed(2)}
               </p>
-              {product.free_shipping
-                ? <p className="text-sm text-green-600 font-medium mb-6">Free shipping</p>
-                : <p className="text-sm text-gray-400 mb-6">Shipping calculated at checkout</p>
-              }
+              {product.free_shipping ? (
+                <p className="text-sm text-green-600 font-medium mb-6">Free shipping</p>
+              ) : (
+                <div className="mb-6">
+                  {!zipExpanded ? (
+                    <button
+                      type="button"
+                      onClick={() => setZipExpanded(true)}
+                      className="text-sm text-[#4A90A4] hover:underline"
+                    >
+                      See shipping estimate →
+                    </button>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <label className="text-sm text-gray-500 shrink-0">Zip:</label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={5}
+                          value={zipInput}
+                          onChange={(e) => {
+                            const v = e.target.value.replace(/\D/g, "").slice(0, 5);
+                            setZipInput(v);
+                            setEstimateCents(null);
+                            setEstimateError(false);
+                          }}
+                          placeholder="12345"
+                          className="w-24 border border-gray-200 rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-[#4A90A4]"
+                          // eslint-disable-next-line jsx-a11y/no-autofocus
+                          autoFocus={!zipInput}
+                        />
+                        {estimateLoading && (
+                          <Loader2 size={14} className="text-gray-400 animate-spin" />
+                        )}
+                      </div>
+                      {estimateCents !== null && !estimateLoading && (
+                        <div>
+                          <p className="text-sm text-gray-700">
+                            Estimated shipping to {zipInput}:{" "}
+                            <span className="font-medium">
+                              {estimateCents === 0 ? "Free" : `$${(estimateCents / 100).toFixed(2)}`}
+                            </span>
+                          </p>
+                          <p className="text-xs text-gray-400">Final cost confirmed at checkout</p>
+                        </div>
+                      )}
+                      {estimateError && !estimateLoading && (
+                        <p className="text-sm text-gray-400">
+                          Shipping cost will be calculated at checkout
+                        </p>
+                      )}
+                      {estimateCents === null && !estimateLoading && !estimateError && zipInput.length < 5 && (
+                        <p className="text-xs text-gray-400">Enter a 5-digit US zip code</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Details */}
               <div className="bg-gray-50 p-4 rounded-lg mb-6">
