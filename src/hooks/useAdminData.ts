@@ -18,7 +18,17 @@ export type Order = {
 
 export type RevenueBreakdown = { weekly: number; monthly: number; ytd: number; allTime: number };
 export type RevenueFilter = "weekly" | "monthly" | "ytd" | "allTime";
-export type ArtistSortField = "name" | "revenue" | "listings" | "rating" | "lastSale" | "joined";
+export type ArtistSortField = "name" | "revenue" | "listings" | "rating" | "lastSale" | "joined" | "flagged";
+
+export type PerformanceFlag = {
+  id: string;
+  flag_type: "low_rating" | "slow_response" | "high_dispute_rate";
+  metric_value: number;
+  threshold_value: number;
+  status: "open" | "reviewed" | "dismissed";
+  created_at: string;
+  admin_notes: string | null;
+};
 
 export type Artist = {
   id: string;
@@ -29,6 +39,7 @@ export type Artist = {
   revenue: RevenueBreakdown;
   rating: number | null;
   lastSaleAt: string | null;
+  flags: PerformanceFlag[];
 };
 
 export type Review = {
@@ -147,7 +158,7 @@ export const useAdminData = () => {
   const fetchAll = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes] = await Promise.all([
+      const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes, flagsRes] = await Promise.all([
         supabase.from("orders").select("id, created_at, status, total_amount, user_id, tracking_number").order("created_at", { ascending: false }),
         supabase.from("profiles").select("id, full_name, created_at, artist_accounts(store_name)").eq("role", "artist").order("created_at", { ascending: false }),
         supabase.from("product_reviews").select("id, created_at, rating, comment, reviewer_name, item_id, items(title)").order("created_at", { ascending: false }),
@@ -156,6 +167,7 @@ export const useAdminData = () => {
         supabase.from("forum_posts").select("id, title, content, created_at, author_id, author:profiles(full_name)").eq("is_feature_request", true).order("created_at", { ascending: false }),
         supabase.from("order_items").select("price, quantity, items(artist_id), orders(created_at, status)"),
         supabase.from("return_requests").select("id, order_id, created_at, reason, status, is_full_refund, carrier_claim_needed, dispute_flagged, customer_photo_url, artist_condition, artist_condition_photo_url, label_cost_cents, refund_amount_cents, claimed_refund_amount_cents, user_id").order("created_at", { ascending: false }),
+        supabase.from("artist_performance_flags").select("id, artist_id, flag_type, metric_value, threshold_value, status, created_at, admin_notes").eq("status", "open").order("created_at", { ascending: false }),
       ]);
 
       const rawOrders = (ordersRes.data || []) as Omit<Order, "customer_name">[];
@@ -209,6 +221,13 @@ export const useAdminData = () => {
         ratingAccum[aid].count += 1;
       }
 
+      const flagsByArtist: Record<string, PerformanceFlag[]> = {};
+      for (const flag of (flagsRes.data || []) as PerformanceFlag & { artist_id: string }[]) {
+        const aid = (flag as unknown as { artist_id: string }).artist_id;
+        if (!flagsByArtist[aid]) flagsByArtist[aid] = [];
+        flagsByArtist[aid].push(flag as unknown as PerformanceFlag);
+      }
+
       const enrichedArtists: Artist[] = ((artistsRes.data || []) as {
         id: string; full_name: string | null; created_at: string;
         artist_accounts: { store_name: string | null }[] | null;
@@ -219,6 +238,7 @@ export const useAdminData = () => {
         revenue: revenueMap[a.id] ?? { weekly: 0, monthly: 0, ytd: 0, allTime: 0 },
         rating: ratingAccum[a.id] ? ratingAccum[a.id].sum / ratingAccum[a.id].count : null,
         lastSaleAt: lastSaleMap[a.id] ?? null,
+        flags: flagsByArtist[a.id] ?? [],
       }));
 
       const enrichedReviews: Review[] = ((reviewsRes.data || []) as {
@@ -350,6 +370,30 @@ export const useAdminData = () => {
     }
   };
 
+  const resolveFlag = async (flagId: string, status: "reviewed" | "dismissed", notes?: string) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    const { error } = await supabase
+      .from("artist_performance_flags")
+      .update({
+        status,
+        reviewed_at: new Date().toISOString(),
+        reviewed_by: user?.id ?? null,
+        admin_notes: notes ?? null,
+      })
+      .eq("id", flagId);
+    if (error) {
+      toast({ title: "Failed to resolve flag", description: error.message, variant: "destructive" });
+    } else {
+      setArtists((prev) =>
+        prev.map((a) => ({
+          ...a,
+          flags: a.flags.filter((f) => f.id !== flagId),
+        }))
+      );
+      toast({ title: status === "reviewed" ? "Flag marked as reviewed" : "Flag dismissed" });
+    }
+  };
+
   const toggleArtistSort = (field: ArtistSortField) => {
     setArtistSort((prev) =>
       prev.field === field ? { field, dir: prev.dir === "asc" ? "desc" : "asc" } : { field, dir: "desc" }
@@ -367,6 +411,7 @@ export const useAdminData = () => {
     if (field === "rating")   cmp = (a.rating ?? -1) - (b.rating ?? -1);
     if (field === "lastSale") cmp = (a.lastSaleAt ?? "").localeCompare(b.lastSaleAt ?? "");
     if (field === "joined")   cmp = a.created_at.localeCompare(b.created_at);
+    if (field === "flagged")  cmp = a.flags.length - b.flags.length;
     return dir === "asc" ? cmp : -cmp;
   });
 
@@ -387,6 +432,6 @@ export const useAdminData = () => {
     revenueFilter, setRevenueFilter,
     artistSort, toggleArtistSort,
     updatingOrderId,
-    updateOrderStatus, updateFeedbackStatus, deleteReview, approveDamageClaim, denyDamageClaim, fetchAll,
+    updateOrderStatus, updateFeedbackStatus, deleteReview, approveDamageClaim, denyDamageClaim, fetchAll, resolveFlag,
   };
 };

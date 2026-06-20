@@ -54,7 +54,7 @@ const AdminDashboard = () => {
     revenueFilter, setRevenueFilter,
     artistSort, toggleArtistSort,
     updatingOrderId,
-    updateOrderStatus, updateFeedbackStatus, deleteReview, approveDamageClaim, denyDamageClaim,
+    updateOrderStatus, updateFeedbackStatus, deleteReview, approveDamageClaim, denyDamageClaim, resolveFlag,
   } = useAdminData();
 
   useEffect(() => {
@@ -123,6 +123,7 @@ const AdminDashboard = () => {
               onToggleSort={toggleArtistSort}
               revenueFilter={revenueFilter}
               setRevenueFilter={setRevenueFilter}
+              onResolveFlag={resolveFlag}
             />
           )}
           {tab === "reviews" && (
