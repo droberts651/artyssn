@@ -108,7 +108,7 @@ const FeedbackForm = ({
                     className={`h-8 w-8 transition-colors ${
                       i <= activeRating
                         ? "fill-yellow-400 text-yellow-400"
-                        : "text-gray-300 hover:text-yellow-300"
+                        : "text-gray-500 hover:text-yellow-400"
                     }`}
                   />
                 </button>
@@ -119,7 +119,7 @@ const FeedbackForm = ({
           {/* Comment */}
           <div>
             <p className="text-sm font-medium text-gray-700 mb-2">
-              Your Review <span className="text-gray-400 font-normal">(optional)</span>
+              Your Review <span className="text-gray-600 font-normal">(optional)</span>
             </p>
             <Textarea
               value={comment}

@@ -160,13 +160,13 @@ const MessagesPage = () => {
             {/* Conversation list */}
             <div className="w-72 border-r border-gray-100 flex flex-col flex-shrink-0">
               <div className="p-4 border-b border-gray-100">
-                <p className="text-xs font-medium text-gray-400 uppercase tracking-wider">Conversations</p>
+                <p className="text-xs font-medium text-gray-600 uppercase tracking-wider">Conversations</p>
               </div>
               <div className="flex-1 overflow-y-auto">
                 {isLoadingConvs ? (
                   <div className="flex justify-center py-8"><LoadingSpinner size="sm" /></div>
                 ) : conversations.length === 0 ? (
-                  <div className="p-6 text-center text-gray-400 text-sm">
+                  <div className="p-6 text-center text-gray-600 text-sm">
                     <MessageCircle size={32} className="mx-auto mb-2 text-gray-300" />
                     No conversations yet
                   </div>
@@ -184,8 +184,8 @@ const MessagesPage = () => {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-gray-800 truncate">{name}</p>
-                        {conv.last_message && <p className="text-xs text-gray-400 truncate mt-0.5">{conv.last_message}</p>}
-                        <p className="text-xs text-gray-300 mt-0.5">{formatMessageTime(conv.last_message_at)}</p>
+                        {conv.last_message && <p className="text-xs text-gray-600 truncate mt-0.5">{conv.last_message}</p>}
+                        <p className="text-xs text-gray-500 mt-0.5">{formatMessageTime(conv.last_message_at)}</p>
                       </div>
                     </button>
                   );
@@ -209,14 +209,14 @@ const MessagesPage = () => {
                   {isLoadingMsgs ? (
                     <div className="flex justify-center py-8"><LoadingSpinner size="sm" /></div>
                   ) : messages.length === 0 ? (
-                    <p className="text-center text-gray-400 text-sm py-8">No messages yet. Say hello!</p>
+                    <p className="text-center text-gray-600 text-sm py-8">No messages yet. Say hello!</p>
                   ) : messages.map((msg) => {
                     const isOwn = msg.sender_id === user?.id;
                     return (
                       <div key={msg.id} className={`flex ${isOwn ? "justify-end" : "justify-start"}`}>
                         <div className={`max-w-xs lg:max-w-md px-4 py-2 rounded-2xl text-sm ${isOwn ? "bg-[#4A90A4] text-white rounded-br-sm" : "bg-gray-100 text-gray-800 rounded-bl-sm"}`}>
                           <p className="whitespace-pre-wrap">{msg.body}</p>
-                          <p className={`text-xs mt-1 ${isOwn ? "text-white/60" : "text-gray-400"}`}>{formatMessageTime(msg.created_at)}</p>
+                          <p className={`text-xs mt-1 ${isOwn ? "text-white/80" : "text-gray-600"}`}>{formatMessageTime(msg.created_at)}</p>
                         </div>
                       </div>
                     );
@@ -239,7 +239,7 @@ const MessagesPage = () => {
               </div>
             ) : (
               <div className="flex-1 flex items-center justify-center">
-                <div className="text-center text-gray-400">
+                <div className="text-center text-gray-600">
                   <MessageCircle size={48} className="mx-auto mb-3 text-gray-300" />
                   <p className="text-sm">Select a conversation to start messaging</p>
                 </div>

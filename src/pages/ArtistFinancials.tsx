@@ -180,13 +180,13 @@ const ArtistFinancials = () => {
 
           {/* Header */}
           <div className="flex items-center gap-4 mb-8">
-            <Button variant="ghost" size="sm" asChild className="text-gray-500 hover:text-[#1A4A5C]">
+            <Button variant="ghost" size="sm" asChild className="text-gray-700 hover:text-[#1A4A5C]">
               <Link to="/artist/dashboard"><ArrowLeft size={16} className="mr-1" /> Dashboard</Link>
             </Button>
           </div>
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-[#1A4A5C]">Financials</h1>
-            <p className="text-gray-500 mt-1">Revenue from paid and completed orders</p>
+            <p className="text-gray-700 mt-1">Revenue from paid and completed orders</p>
           </div>
 
           {isLoading ? (

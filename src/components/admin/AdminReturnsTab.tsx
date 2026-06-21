@@ -37,14 +37,14 @@ const AdminReturnsTab = ({ returns, onViewOrder, onApproveClaim, onDenyClaim }: 
           { label: "Carrier Claims",  value: returns.filter((r) => r.carrier_claim_needed).length, color: "text-amber-600" },
         ].map(({ label, value, color }) => (
           <div key={label} className="bg-white rounded-xl border border-gray-100 px-5 py-4">
-            <p className="text-xs text-gray-400 mb-1">{label}</p>
+            <p className="text-xs text-gray-600 mb-1">{label}</p>
             <p className={`text-2xl font-bold ${color}`}>{value}</p>
           </div>
         ))}
       </div>
 
       {returns.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-100 py-16 text-center text-gray-400 text-sm">No returns yet.</div>
+        <div className="bg-white rounded-xl border border-gray-100 py-16 text-center text-gray-600 text-sm">No returns yet.</div>
       ) : (
         <div className="space-y-3">
           {returns.map((r) => {
@@ -76,7 +76,7 @@ const AdminReturnsTab = ({ returns, onViewOrder, onApproveClaim, onDenyClaim }: 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-4 mb-1">
                       <p className="text-sm font-medium text-gray-800">{r.customer_name || "Unknown customer"}</p>
-                      <span className="text-xs text-gray-400 whitespace-nowrap">{formatDate(r.created_at)}</span>
+                      <span className="text-xs text-gray-600 whitespace-nowrap">{formatDate(r.created_at)}</span>
                     </div>
                     <p className="text-sm text-gray-600 mb-1">{r.reason}</p>
                     <div className="flex gap-4 text-xs text-gray-500">
@@ -90,8 +90,8 @@ const AdminReturnsTab = ({ returns, onViewOrder, onApproveClaim, onDenyClaim }: 
                       )}
                     </div>
                     {r.artist_condition && (
-                      <p className="text-xs text-gray-400 mt-1">
-                        Artist report: <span className="text-gray-600">{r.artist_condition.replace(/_/g, " ")}</span>
+                      <p className="text-xs text-gray-600 mt-1">
+                        Artist report: <span className="text-gray-700">{r.artist_condition.replace(/_/g, " ")}</span>
                       </p>
                     )}
 

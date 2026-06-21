@@ -279,9 +279,9 @@ const ArtistListings = () => {
                     <div className="flex items-center gap-2">
                       <Star size={16} className="text-[#4A90A4] fill-[#4A90A4]" />
                       <h2 className="text-lg font-semibold text-[#4A90A4]">Featured Items Order</h2>
-                      <span className="text-sm text-gray-400">({featuredCount}/8)</span>
+                      <span className="text-sm text-gray-600">({featuredCount}/8)</span>
                     </div>
-                    {featuredOpen ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
+                    {featuredOpen ? <ChevronUp size={16} className="text-gray-600" /> : <ChevronDown size={16} className="text-gray-600" />}
                   </button>
 
                   {featuredOpen && (
@@ -397,7 +397,7 @@ const ArtistListings = () => {
                         >
                           <Star
                             size={16}
-                            className={item.is_featured ? "text-[#4A90A4] fill-[#4A90A4]" : "text-gray-400"}
+                            className={item.is_featured ? "text-[#4A90A4] fill-[#4A90A4]" : "text-gray-500"}
                           />
                           {item.is_featured && item.featured_order != null && (
                             <span className="text-xs font-semibold text-craft-slateblue leading-none pr-0.5">

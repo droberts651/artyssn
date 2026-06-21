@@ -47,7 +47,7 @@ const AboutUsPage = () => {
           {/* Core Values */}
           <div>
             <h2 className="text-2xl font-semibold text-[#4A90A4] mb-2">What We Stand For</h2>
-            <p className="text-gray-500 mb-8">Three ideas that shape every decision we make.</p>
+            <p className="text-gray-700 mb-8">Three ideas that shape every decision we make.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               <div className="bg-[#D1E8E2] p-6 rounded-xl">
                 <Heart size={28} className="text-[#4A90A4] mb-3" />

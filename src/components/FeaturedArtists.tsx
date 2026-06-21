@@ -91,7 +91,7 @@ const FeaturedArtists = () => {
             <LoadingSpinner />
           </div>
         ) : artists.length === 0 ? (
-          <div className="text-center py-24 text-gray-500">
+          <div className="text-center py-24 text-gray-300">
             <p className="text-lg">No artists have joined yet — check back soon!</p>
           </div>
         ) : (
@@ -127,7 +127,7 @@ const FeaturedArtists = () => {
                       {artist.categories.slice(0, 2).join(" · ")}
                     </p>
                   )}
-                  <p className="text-gray-400 text-sm mt-1">
+                  <p className="text-gray-600 text-sm mt-1">
                     {artist.itemCount} item{artist.itemCount !== 1 ? "s" : ""} listed
                   </p>
                   <div className="flex justify-end items-center mt-4">

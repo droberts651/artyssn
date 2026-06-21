@@ -269,7 +269,7 @@ const CustomerOrdersPage = () => {
       <div className="min-h-screen bg-neutral-200 py-12">
         <div className="container-custom max-w-3xl">
           <h1 className="text-3xl font-bold text-[#4A90A4] mb-2">My Orders</h1>
-          <p className="text-gray-500 mb-8">Track your purchases and view order details</p>
+          <p className="text-gray-700 mb-8">Track your purchases and view order details</p>
 
           {/* Filter tabs */}
           <div className="flex gap-2 mb-6 flex-wrap">
@@ -294,7 +294,7 @@ const CustomerOrdersPage = () => {
               <h3 className="text-lg font-semibold text-gray-700 mb-2">
                 {statusFilter === "all" ? "No orders yet" : `No ${statusFilter} orders`}
               </h3>
-              <p className="text-gray-400 mb-6 text-sm">
+              <p className="text-gray-600 mb-6 text-sm">
                 {statusFilter === "all"
                   ? "When you place an order, it'll show up here."
                   : "Try a different filter to see other orders."}
@@ -328,7 +328,7 @@ const CustomerOrdersPage = () => {
                         <Package className="h-5 w-5 text-[#4A90A4] shrink-0" />
                         <div>
                           <p className="font-medium text-gray-800 text-sm">{formatDate(order.created_at)}</p>
-                          <p className="text-xs text-gray-400">
+                          <p className="text-xs text-gray-600">
                             {itemCount} {itemCount === 1 ? "item" : "items"} · {formatCents(order.total_amount)}
                           </p>
                         </div>
@@ -337,7 +337,7 @@ const CustomerOrdersPage = () => {
                           {cfg.label}
                         </span>
                       </div>
-                      {isExpanded ? <ChevronUp className="h-4 w-4 text-gray-400 shrink-0" /> : <ChevronDown className="h-4 w-4 text-gray-400 shrink-0" />}
+                      {isExpanded ? <ChevronUp className="h-4 w-4 text-gray-600 shrink-0" /> : <ChevronDown className="h-4 w-4 text-gray-600 shrink-0" />}
                     </button>
 
                     {/* Expanded detail */}
@@ -422,7 +422,7 @@ const CustomerOrdersPage = () => {
 
                         {/* Shipping address */}
                         <div className="text-sm text-gray-600 bg-gray-50 rounded-lg px-4 py-3">
-                          <p className="text-xs text-gray-400 uppercase tracking-wider mb-1">Ship to</p>
+                          <p className="text-xs text-gray-600 uppercase tracking-wider mb-1">Ship to</p>
                           {formatAddress(order.shipping_address)}
                         </div>
 
@@ -454,7 +454,7 @@ const CustomerOrdersPage = () => {
                         {/* ── Returns section ── */}
                         {(isReturnEligible(order) || showReturnForm || order.return_request) && (
                           <div className="border-t border-gray-100 pt-4">
-                            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Returns</p>
+                            <p className="text-xs font-semibold text-gray-600 uppercase tracking-wider mb-3">Returns</p>
 
                             {/* Existing return */}
                             {order.return_request && (
@@ -480,8 +480,8 @@ const CustomerOrdersPage = () => {
 
                                 {order.return_request.return_tracking_number && (
                                   <div className="flex items-center gap-2 text-sm text-gray-600 bg-gray-50 rounded-lg px-4 py-2">
-                                    <RotateCcw className="h-3.5 w-3.5 text-gray-400 shrink-0" />
-                                    <span className="text-xs text-gray-400 mr-1">Return tracking:</span>
+                                    <RotateCcw className="h-3.5 w-3.5 text-gray-600 shrink-0" />
+                                    <span className="text-xs text-gray-600 mr-1">Return tracking:</span>
                                     <span className="font-mono text-xs">{order.return_request.return_tracking_number}</span>
                                   </div>
                                 )}
@@ -517,7 +517,7 @@ const CustomerOrdersPage = () => {
                                     </span>
                                   </div>
                                 </div>
-                                <p className="text-xs text-gray-400">
+                                <p className="text-xs text-gray-600">
                                   Refund will be processed once the artist receives and inspects the item.
                                 </p>
                               </div>
@@ -530,7 +530,7 @@ const CustomerOrdersPage = () => {
                                 <div className="bg-gray-50 rounded-lg p-4 space-y-3">
                                   <div className="flex items-center justify-between">
                                     <p className="text-sm font-medium text-gray-700">Request a return</p>
-                                    <button onClick={() => setReturningOrderId(null)} className="text-gray-400 hover:text-gray-600">
+                                    <button onClick={() => setReturningOrderId(null)} className="text-gray-600 hover:text-gray-800">
                                       <X className="h-4 w-4" />
                                     </button>
                                   </div>
@@ -560,7 +560,7 @@ const CustomerOrdersPage = () => {
                                   {reasonMeta.isDamage && (
                                     <div>
                                       <label className="text-xs text-gray-500 block mb-1">
-                                        Photo of damage <span className="text-gray-400">(optional but recommended)</span>
+                                        Photo of damage <span className="text-gray-600">(optional but recommended)</span>
                                       </label>
                                       <label className="flex items-center gap-2 cursor-pointer border border-dashed border-gray-300 rounded-lg px-3 py-2 hover:border-[#4A90A4] transition-colors">
                                         <ImagePlus className="h-4 w-4 text-gray-400" />
@@ -577,7 +577,7 @@ const CustomerOrdersPage = () => {
                                     </div>
                                   )}
 
-                                  <p className="text-xs text-gray-400">
+                                  <p className="text-xs text-gray-600">
                                     {reasonMeta.isTransit
                                       ? "A prepaid return label will be issued. Please include any packaging showing carrier damage."
                                       : "A prepaid return label will be issued. The label cost will be deducted from your refund. Items must be unused and in original condition."}
@@ -607,7 +607,7 @@ const CustomerOrdersPage = () => {
                             {/* Request return button */}
                             {!order.return_request && !showReturnForm && isReturnEligible(order) && (
                               <div className="flex items-center justify-between">
-                                <p className="text-xs text-gray-400">
+                                <p className="text-xs text-gray-600">
                                   Eligible for return — prepaid label provided, cost deducted from refund.
                                 </p>
                                 <button

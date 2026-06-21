@@ -21,7 +21,7 @@ export function WishlistButton({ itemId, className }: WishlistButtonProps) {
         "rounded-full transition-colors",
         saved
           ? "text-red-500 hover:text-red-600 hover:bg-red-50"
-          : "text-gray-400 hover:text-red-500 hover:bg-red-50",
+          : "text-gray-500 hover:text-red-500 hover:bg-red-50",
         className
       )}
       onClick={(e) => {

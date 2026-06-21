@@ -32,7 +32,7 @@ const AdminOverviewTab = ({ stats, cards, onNavigate }: Props) => (
         </div>
         <p className="text-3xl font-bold text-gray-800">{value}</p>
         <div className="flex items-center justify-between mt-1">
-          <p className="text-xs text-gray-400">{note}</p>
+          <p className="text-xs text-gray-600">{note}</p>
           <ArrowRight className="h-3.5 w-3.5 text-gray-300 group-hover:text-[#4A90A4] transition-colors" />
         </div>
       </button>

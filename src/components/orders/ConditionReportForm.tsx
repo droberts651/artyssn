@@ -27,7 +27,7 @@ const ConditionReportForm = ({
     <div className="flex items-center justify-between">
       <p className="text-sm font-medium text-gray-700">Record return condition</p>
       <button onClick={onClose}>
-        <X size={14} className="text-gray-400 hover:text-gray-600" />
+        <X size={14} className="text-gray-600 hover:text-gray-800" />
       </button>
     </div>
 
@@ -46,7 +46,7 @@ const ConditionReportForm = ({
 
     <div>
       <label className="text-xs text-gray-500 block mb-1">
-        Photo of returned item <span className="text-gray-400">(optional)</span>
+        Photo of returned item <span className="text-gray-600">(optional)</span>
       </label>
       <label className="flex items-center gap-2 cursor-pointer border border-dashed border-gray-300 rounded-lg px-3 py-2 hover:border-[#4A90A4] transition-colors">
         <ImagePlus size={14} className="text-gray-400" />

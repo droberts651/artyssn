@@ -268,7 +268,7 @@ const Navbar = () => {
 
             {user && profile && (
               <div className="border-t border-white/10 pt-3 mt-2 space-y-1">
-                <p className="text-xs text-white/40 uppercase tracking-wider px-3 mb-1">My Account</p>
+                <p className="text-xs text-white/60 uppercase tracking-wider px-3 mb-1">My Account</p>
                 {profile.role === "artist" && (
                   <>
                     <Link to="/artist/dashboard" className="flex items-center gap-2 text-white/80 hover:text-white hover:bg-white/10 font-medium py-2 px-3 rounded-md" onClick={() => setIsMenuOpen(false)}><LayoutDashboard size={16} /> Dashboard</Link>

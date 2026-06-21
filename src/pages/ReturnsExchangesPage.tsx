@@ -77,7 +77,7 @@ const ReturnsExchangesPage = () => {
                     <thead className="bg-gray-50 border-b border-gray-100">
                       <tr>
                         {["Reason", "Label cost", "Refund"].map((h) => (
-                          <th key={h} className="text-left px-4 py-3 text-xs font-medium text-gray-400 uppercase tracking-wider">{h}</th>
+                          <th key={h} className="text-left px-4 py-3 text-xs font-medium text-gray-600 uppercase tracking-wider">{h}</th>
                         ))}
                       </tr>
                     </thead>
@@ -99,7 +99,7 @@ const ReturnsExchangesPage = () => {
                     </tbody>
                   </table>
                 </div>
-                <p className="text-xs text-gray-400 mt-3">
+                <p className="text-xs text-gray-600 mt-3">
                   For transit damage claims, a carrier claim is filed on your behalf to recover the cost. Attaching a photo of the damaged packaging strengthens the claim.
                 </p>
               </section>
@@ -125,7 +125,7 @@ const ReturnsExchangesPage = () => {
                     <span className="font-semibold text-gray-800">Estimated refund</span>
                     <span className="font-semibold text-emerald-600">$34.50</span>
                   </div>
-                  <p className="text-xs text-gray-400 pt-1">
+                  <p className="text-xs text-gray-600 pt-1">
                     Example only — actual label cost varies by package weight and destination.
                   </p>
                 </div>

@@ -258,7 +258,7 @@ const ArtistDashboard = () => {
               {greeting()}, {profile?.full_name?.split(" ")[0] || "Artist"}
             </h1>
             {storeName && (
-              <p className="text-gray-500 mt-1">
+              <p className="text-gray-700 mt-1">
                 Managing <span className="font-medium text-[#1A4A5C]">{storeName}</span>
               </p>
             )}
@@ -347,7 +347,7 @@ const ArtistDashboard = () => {
               <div>
                 <p className="text-2xl font-bold text-[#4A90A4]">${stats.totalRevenue.toFixed(2)}</p>
                 <p className="text-sm text-gray-500">Gross Sales</p>
-                <p className="text-xs text-gray-400">before platform fees</p>
+                <p className="text-xs text-gray-600">before platform fees</p>
               </div>
             </Link>
 
@@ -466,7 +466,7 @@ const ArtistDashboard = () => {
                 </div>
 
                 {recentListings.length === 0 ? (
-                  <div className="text-center py-8 text-gray-400">
+                  <div className="text-center py-8 text-gray-600">
                     <Package size={40} className="mx-auto mb-3 opacity-40" />
                     <p className="mb-4">No listings yet</p>
                     <Button className="bg-[#4A90A4] hover:bg-[#62A8BC]" asChild>
@@ -496,7 +496,7 @@ const ArtistDashboard = () => {
                         </div>
                         <div className="text-right flex-shrink-0">
                           <p className="font-semibold text-[#4A90A4]">${item.price.toFixed(2)}</p>
-                          <div className="flex items-center gap-1 text-xs text-gray-400 justify-end">
+                          <div className="flex items-center gap-1 text-xs text-gray-600 justify-end">
                             <Eye size={11} /> {item.view_count || 0}
                           </div>
                         </div>
@@ -516,13 +516,13 @@ const ArtistDashboard = () => {
                     <button
                       onClick={() => handleSetBanner(null)}
                       disabled={isSavingBanner}
-                      className="text-xs text-gray-400 hover:text-gray-600 disabled:opacity-50"
+                      className="text-xs text-gray-600 hover:text-gray-800 disabled:opacity-50"
                     >
                       Reset to auto
                     </button>
                   )}
                 </div>
-                <p className="text-xs text-gray-400 mb-3">
+                <p className="text-xs text-gray-600 mb-3">
                   {bannerImageUrl
                     ? "Using your selected image below."
                     : "Auto — defaults to your first featured item's image, or your most recent listing if none are featured."}
@@ -550,7 +550,7 @@ const ArtistDashboard = () => {
                 {/* Thumbnail picker */}
                 {allListingImages.length > 0 ? (
                   <>
-                    <p className="text-xs text-gray-400 mb-2">Click an image to set it as your banner</p>
+                    <p className="text-xs text-gray-600 mb-2">Click an image to set it as your banner</p>
                     <div className="flex gap-2 overflow-x-auto pb-1">
                       {allListingImages.map((item) => (
                         <button
@@ -575,7 +575,7 @@ const ArtistDashboard = () => {
                     </div>
                   </>
                 ) : (
-                  <p className="text-sm text-gray-400">Add listings to choose a banner image.</p>
+                  <p className="text-sm text-gray-600">Add listings to choose a banner image.</p>
                 )}
               </div>
 

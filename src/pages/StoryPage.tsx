@@ -89,7 +89,7 @@ const NarrativeBlock = ({
           className="w-full rounded-lg object-cover"
         />
         {block.caption && (
-          <figcaption className="text-sm text-gray-400 text-center mt-2 italic">
+          <figcaption className="text-sm text-gray-600 text-center mt-2 italic">
             {block.caption}
           </figcaption>
         )}
@@ -101,7 +101,7 @@ const NarrativeBlock = ({
       <figure className="my-6">
         <video src={block.url} controls className="w-full rounded-lg" />
         {block.caption && (
-          <figcaption className="text-sm text-gray-400 text-center mt-2 italic">
+          <figcaption className="text-sm text-gray-600 text-center mt-2 italic">
             {block.caption}
           </figcaption>
         )}
@@ -375,7 +375,7 @@ const StoryPage = () => {
                   {artistName}
                 </Link>
                 {storeName && (
-                  <p className="text-xs text-gray-400">{storeName}</p>
+                  <p className="text-xs text-gray-600">{storeName}</p>
                 )}
               </div>
             </div>
@@ -418,7 +418,7 @@ const StoryPage = () => {
                 {/* Steps */}
                 {stepBlocks.length > 0 && (
                   <div>
-                    <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-3">
+                    <p className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-3">
                       Step by step
                     </p>
                     <div
@@ -439,7 +439,7 @@ const StoryPage = () => {
                 {/* Related items */}
                 {relatedItems.length > 0 && (
                   <div>
-                    <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-3">
+                    <p className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-3">
                       {story.story_type === "source" || story.story_type === "material"
                         ? `Items from this ${story.story_type === "source" ? "source" : "material"}`
                         : `More from ${artistName}`}
@@ -486,9 +486,9 @@ const StoryPage = () => {
 
           {/* Artist footer */}
           <div className="py-10 text-center border-t border-gray-100">
-            <p className="text-sm text-gray-400 mb-3">A story by</p>
+            <p className="text-sm text-gray-600 mb-3">A story by</p>
             <p className="font-semibold text-gray-800 mb-1">{artistName}</p>
-            {storeName && <p className="text-sm text-gray-500 mb-4">{storeName}</p>}
+            {storeName && <p className="text-sm text-gray-700 mb-4">{storeName}</p>}
             <Button
               asChild
               variant="outline"
@@ -549,7 +549,7 @@ const StoryPage = () => {
                 {artistName}
               </Link>
               {storeName && (
-                <p className="text-xs text-gray-400">{storeName}</p>
+                <p className="text-xs text-gray-600">{storeName}</p>
               )}
             </div>
           </div>
@@ -582,7 +582,7 @@ const StoryPage = () => {
           {/* Related items — grid for single column */}
           {relatedItems.length > 0 && (
             <div className="mt-16 pt-10 border-t border-gray-100">
-              <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-4">
+              <p className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-4">
                 {story.story_type === "source" || story.story_type === "material"
                   ? `Items from this ${story.story_type === "source" ? "source" : "material"}`
                   : `More from ${artistName}`}
@@ -626,9 +626,9 @@ const StoryPage = () => {
 
         {/* Artist footer */}
         <div className="py-10 text-center border-t border-gray-100">
-          <p className="text-sm text-gray-400 mb-3">A story by</p>
+          <p className="text-sm text-gray-600 mb-3">A story by</p>
           <p className="font-semibold text-gray-800 mb-1">{artistName}</p>
-          {storeName && <p className="text-sm text-gray-500 mb-4">{storeName}</p>}
+          {storeName && <p className="text-sm text-gray-700 mb-4">{storeName}</p>}
           <Button
             asChild
             variant="outline"

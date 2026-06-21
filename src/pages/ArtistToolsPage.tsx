@@ -74,7 +74,7 @@ const PricingCalculator = () => {
               onChange={(e) => setMaterialCost(e.target.value)}
               onFocus={(e) => e.target.select()}
             />
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-gray-600">
               Wood, clay, fabric, hardware, packaging, etc.
             </p>
           </div>
@@ -120,7 +120,7 @@ const PricingCalculator = () => {
               onChange={(e) => setOverhead(e.target.value)}
               onFocus={(e) => e.target.select()}
             />
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-gray-600">
               Tools, studio rent, utilities — spread across items.
             </p>
           </div>
@@ -137,7 +137,7 @@ const PricingCalculator = () => {
               onChange={(e) => setMargin(e.target.value)}
               onFocus={(e) => e.target.select()}
             />
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-gray-600">
               30% is a common starting point for handmade goods.
             </p>
           </div>
@@ -176,14 +176,14 @@ const PricingCalculator = () => {
               </span>
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-white/70">Your profit per sale</span>
+              <span className="text-white">Your profit per sale</span>
               <span className={yourProfit >= 0 ? "text-white" : "text-red-300"}>
                 ${yourProfit > 0 ? yourProfit.toFixed(2) : "0.00"}
               </span>
             </div>
           </div>
 
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-gray-600">
             This is a guide — factor in your market, comparable items, and perceived value.
             Handmade goods often command a premium over mass-produced alternatives.
           </p>
@@ -234,7 +234,7 @@ const PricingCalculator = () => {
             </div>
           </div>
 
-          <p className="text-xs text-gray-400 pt-1 border-t border-gray-100">
+          <p className="text-xs text-gray-600 pt-1 border-t border-gray-100">
             Payouts are held for 7 days after delivery confirmation for buyer protection.
           </p>
         </div>
@@ -278,9 +278,9 @@ const AccordionItem = ({
           </div>
         </div>
         {isOpen ? (
-          <ChevronUp size={18} className="text-gray-400 flex-shrink-0 ml-4" />
+          <ChevronUp size={18} className="text-gray-600 flex-shrink-0 ml-4" />
         ) : (
-          <ChevronDown size={18} className="text-gray-400 flex-shrink-0 ml-4" />
+          <ChevronDown size={18} className="text-gray-600 flex-shrink-0 ml-4" />
         )}
       </button>
       {isOpen && (
@@ -748,7 +748,7 @@ const ArtistToolsPage = () => {
           {/* Header */}
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-[#4A90A4]">Artist Tools</h1>
-            <p className="text-gray-500 mt-1">
+            <p className="text-gray-700 mt-1">
               Resources to help you price, photograph, ship, and grow your shop.
             </p>
           </div>

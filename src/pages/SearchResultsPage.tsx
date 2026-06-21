@@ -233,7 +233,7 @@ const SearchResultsPage = () => {
           ) : (
             <div className="text-center py-16">
               <h2 className="text-xl font-medium text-gray-700">No results found</h2>
-              <p className="text-gray-500 mt-2">
+              <p className="text-gray-700 mt-2">
                 Try searching with different keywords or browse our categories.
               </p>
               <Button

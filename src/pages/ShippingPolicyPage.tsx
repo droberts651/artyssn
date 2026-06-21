@@ -106,7 +106,7 @@ const ShippingPolicyPage = () => {
               <p className="mb-4">
                 For platform-level shipping support, reach out to us at <a href="mailto:support@artyssn.com" className="text-[#4A90A4] underline">support@artyssn.com</a>.
               </p>
-              <p className="text-sm text-gray-400">
+              <p className="text-sm text-gray-600">
                 Last updated May 12, 2026.
               </p>
             </section>

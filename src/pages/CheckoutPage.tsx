@@ -295,7 +295,7 @@ const CheckoutPage = () => {
                     <div className="mb-6">
                       <h2 className="text-lg font-semibold mb-4 text-craft-navy">Order Notes</h2>
                       <div className="space-y-2">
-                        <Label htmlFor="notes">Note to artist <span className="text-gray-400 font-normal">(optional)</span></Label>
+                        <Label htmlFor="notes">Note to artist <span className="text-gray-600 font-normal">(optional)</span></Label>
                         <Textarea
                           id="notes"
                           name="notes"
@@ -369,7 +369,7 @@ const CheckoutPage = () => {
                       </div>
                       <div className="flex justify-between text-sm">
                         <span>Shipping:</span>
-                        <span className={shippingCents === null ? "text-gray-400 italic" : shippingCents === 0 ? "text-green-600 font-medium" : ""}>
+                        <span className={shippingCents === null ? "text-gray-600 italic" : shippingCents === 0 ? "text-green-600 font-medium" : ""}>
                           {shippingCents === null
                             ? isProcessing ? "Calculating..." : "Calculated at checkout"
                             : shippingCents === 0 ? "Free"

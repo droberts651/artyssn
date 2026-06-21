@@ -80,7 +80,7 @@ const AdminDashboard = () => {
         <div className="container-custom max-w-6xl">
 
           <h1 className="text-3xl font-bold text-[#4A90A4] mb-2">Admin Dashboard</h1>
-          <p className="text-gray-500 mb-8">Platform overview and management</p>
+          <p className="text-gray-700 mb-8">Platform overview and management</p>
 
           <div className="flex flex-wrap gap-1 mb-8 bg-white rounded-xl p-1 border border-gray-100">
             {TABS.map(({ id, label, icon: Icon }) => (

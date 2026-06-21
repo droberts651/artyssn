@@ -76,7 +76,7 @@ const ArtistFeedbackPage = () => {
         <div className="container-custom max-w-xl">
 
           <h1 className="text-3xl font-bold text-[#4A90A4] mb-2">Submit Feedback</h1>
-          <p className="text-gray-500 mb-8">Found a bug? Have an idea? Let us know.</p>
+          <p className="text-gray-700 mb-8">Found a bug? Have an idea? Let us know.</p>
 
           {/* Type toggle */}
           <div className="flex gap-3 mb-8">
@@ -91,15 +91,15 @@ const ArtistFeedbackPage = () => {
                 }`}
               >
                 {t === "bug" ? (
-                  <Bug className={`h-6 w-6 ${type === t ? "text-[#4A90A4]" : "text-gray-400"}`} />
+                  <Bug className={`h-6 w-6 ${type === t ? "text-[#4A90A4]" : "text-gray-600"}`} />
                 ) : (
-                  <Lightbulb className={`h-6 w-6 ${type === t ? "text-[#4A90A4]" : "text-gray-400"}`} />
+                  <Lightbulb className={`h-6 w-6 ${type === t ? "text-[#4A90A4]" : "text-gray-600"}`} />
                 )}
                 <div className="text-center">
                   <p className={`text-sm font-semibold ${type === t ? "text-[#4A90A4]" : "text-gray-600"}`}>
                     {t === "bug" ? "Bug Report" : "Feature Request"}
                   </p>
-                  <p className="text-xs text-gray-400 mt-0.5">
+                  <p className="text-xs text-gray-600 mt-0.5">
                     {t === "bug" ? "Something isn't working" : "An idea for something new"}
                   </p>
                 </div>

@@ -30,7 +30,7 @@ function FlagCell({ flags, onResolve }: {
   const [notes, setNotes] = useState("");
   const [resolving, setResolving] = useState<string | null>(null);
 
-  if (flags.length === 0) return <span className="text-gray-300">—</span>;
+  if (flags.length === 0) return <span className="text-gray-500">—</span>;
 
   const handleResolve = async (flagId: string, status: "reviewed" | "dismissed") => {
     setResolving(flagId);
@@ -55,7 +55,7 @@ function FlagCell({ flags, onResolve }: {
         <div className="absolute left-0 top-full mt-1 z-50 w-72 bg-white rounded-xl border border-gray-200 shadow-lg p-3 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-gray-700 uppercase tracking-wider">Open Flags</span>
-            <button type="button" onClick={() => setOpen(false)} className="text-gray-400 hover:text-gray-600">
+            <button type="button" onClick={() => setOpen(false)} className="text-gray-500 hover:text-gray-700">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -67,7 +67,7 @@ function FlagCell({ flags, onResolve }: {
                 <p className="text-xs text-amber-600 mt-0.5">
                   Value: <strong>{flag.metric_value}</strong> · Threshold: {flag.threshold_value}
                 </p>
-                <p className="text-xs text-gray-400">Flagged {formatDate(flag.created_at)}</p>
+                <p className="text-xs text-gray-600">Flagged {formatDate(flag.created_at)}</p>
               </div>
               <Textarea
                 placeholder="Optional admin note…"
@@ -164,9 +164,9 @@ const AdminArtistsTab = ({
 
       <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
         {artists.length === 0 ? (
-          <p className="text-center text-gray-400 py-16 text-sm">No artists yet.</p>
+          <p className="text-center text-gray-600 py-16 text-sm">No artists yet.</p>
         ) : displayedArtists.length === 0 ? (
-          <p className="text-center text-gray-400 py-16 text-sm">No flagged artists.</p>
+          <p className="text-center text-gray-600 py-16 text-sm">No flagged artists.</p>
         ) : (
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-100">
@@ -175,7 +175,7 @@ const AdminArtistsTab = ({
                   <th
                     key={label || "actions"}
                     onClick={field ? () => onToggleSort(field) : undefined}
-                    className={`text-left px-4 py-3 text-xs font-medium text-gray-400 uppercase tracking-wider ${field ? "cursor-pointer hover:text-gray-700 select-none" : ""}`}
+                    className={`text-left px-4 py-3 text-xs font-medium text-gray-600 uppercase tracking-wider ${field ? "cursor-pointer hover:text-gray-800 select-none" : ""}`}
                   >
                     {field ? (
                       <span className="inline-flex items-center gap-1">
@@ -199,20 +199,20 @@ const AdminArtistsTab = ({
                   <td className="px-4 py-3 text-gray-600">{artist.store_name || "—"}</td>
                   <td className="px-4 py-3 text-gray-600">{artist.item_count}</td>
                   <td className="px-4 py-3">
-                    <span className={`font-semibold ${artist.revenue[revenueFilter] > 0 ? "text-emerald-600" : "text-gray-300"}`}>
+                    <span className={`font-semibold ${artist.revenue[revenueFilter] > 0 ? "text-emerald-600" : "text-gray-500"}`}>
                       {fmt(artist.revenue[revenueFilter])}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-gray-600">
                     {artist.rating !== null
                       ? <span className="font-medium">{artist.rating.toFixed(1)} <span className="text-yellow-500">★</span></span>
-                      : <span className="text-gray-300">—</span>}
+                      : <span className="text-gray-500">—</span>}
                   </td>
                   <td className="px-4 py-3">
                     <FlagCell flags={artist.flags} onResolve={onResolveFlag} />
                   </td>
                   <td className="px-4 py-3 text-gray-500 whitespace-nowrap">
-                    {artist.lastSaleAt ? formatDate(artist.lastSaleAt) : <span className="text-gray-300">—</span>}
+                    {artist.lastSaleAt ? formatDate(artist.lastSaleAt) : <span className="text-gray-500">—</span>}
                   </td>
                   <td className="px-4 py-3 text-gray-500">{formatDate(artist.created_at)}</td>
                   <td className="px-4 py-3">

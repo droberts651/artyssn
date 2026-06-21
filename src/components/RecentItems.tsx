@@ -86,7 +86,7 @@ const RecentItems = () => {
             <LoadingSpinner />
           </div>
         ) : items.length === 0 ? (
-          <div className="text-center py-24 text-gray-500">
+          <div className="text-center py-24 text-gray-600">
             <p className="text-lg">No items listed yet — check back soon!</p>
           </div>
         ) : (

@@ -30,13 +30,13 @@ const AdminOrdersTab = ({ filteredOrders, orderFilter, setOrderFilter, updatingO
 
     <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
       {filteredOrders.length === 0 ? (
-        <p className="text-center text-gray-400 py-16 text-sm">No orders match this filter.</p>
+        <p className="text-center text-gray-600 py-16 text-sm">No orders match this filter.</p>
       ) : (
         <table className="w-full text-sm">
           <thead className="bg-gray-50 border-b border-gray-100">
             <tr>
               {["Date", "Customer", "Total", "Status", "Tracking", "Actions"].map((h) => (
-                <th key={h} className="text-left px-4 py-3 text-xs font-medium text-gray-400 uppercase tracking-wider">{h}</th>
+                <th key={h} className="text-left px-4 py-3 text-xs font-medium text-gray-600 uppercase tracking-wider">{h}</th>
               ))}
             </tr>
           </thead>
@@ -45,7 +45,7 @@ const AdminOrdersTab = ({ filteredOrders, orderFilter, setOrderFilter, updatingO
               <tr key={order.id} className="hover:bg-gray-50 transition-colors">
                 <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{formatDate(order.created_at)}</td>
                 <td className="px-4 py-3 text-gray-800 font-medium">
-                  {order.customer_name || <span className="text-gray-400 font-mono text-xs">{order.user_id.slice(0, 8)}…</span>}
+                  {order.customer_name || <span className="text-gray-600 font-mono text-xs">{order.user_id.slice(0, 8)}…</span>}
                 </td>
                 <td className="px-4 py-3 text-gray-800 font-semibold">{fmt(order.total_amount)}</td>
                 <td className="px-4 py-3">

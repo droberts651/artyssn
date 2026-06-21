@@ -23,13 +23,13 @@ const ItemStoriesSection = ({
         <BookOpen size={16} className="text-[#4A90A4]" />
         Attach Stories
       </FormLabel>
-      <p className="text-xs text-gray-400 mt-0.5">
+      <p className="text-xs text-gray-600 mt-0.5">
         Stories appear as an accordion on your product page. Only published stories are shown to customers.
       </p>
     </div>
 
     {isLoadingStories ? (
-      <div className="flex items-center gap-2 text-gray-400 py-3">
+      <div className="flex items-center gap-2 text-gray-600 py-3">
         <Loader2 size={14} className="animate-spin" />
         <span className="text-sm">Loading stories...</span>
       </div>
@@ -79,7 +79,7 @@ const ItemStoriesSection = ({
                 </div>
                 <p className="text-sm font-medium text-gray-800 truncate">{story.title}</p>
                 {story.summary && (
-                  <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{story.summary}</p>
+                  <p className="text-xs text-gray-600 mt-0.5 line-clamp-1">{story.summary}</p>
                 )}
               </div>
             </button>

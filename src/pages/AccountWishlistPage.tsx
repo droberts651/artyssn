@@ -173,7 +173,7 @@ const AccountWishlistPage = () => {
           </div>
 
           {isLoading ? (
-            <div className="py-20 text-center text-gray-400">Loading…</div>
+            <div className="py-20 text-center text-gray-600">Loading…</div>
           ) : (
             <>
               {/* ── Wishlist ── */}
@@ -182,7 +182,7 @@ const AccountWishlistPage = () => {
                   <div className="py-20 text-center">
                     <Heart size={48} className="mx-auto text-gray-200 mb-4" />
                     <p className="text-gray-500 font-medium">Your wishlist is empty</p>
-                    <p className="text-gray-400 text-sm mt-1 mb-6">Tap the heart on any item to save it here.</p>
+                    <p className="text-gray-600 text-sm mt-1 mb-6">Tap the heart on any item to save it here.</p>
                     <Button asChild className="bg-[#2E7D7A] hover:bg-[#2E7D7A]/90 text-white">
                       <Link to="/categories">Browse Items</Link>
                     </Button>
@@ -237,7 +237,7 @@ const AccountWishlistPage = () => {
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="text-gray-400 hover:text-red-500 hover:bg-red-50 px-2"
+                              className="text-gray-500 hover:text-red-500 hover:bg-red-50 px-2"
                               onClick={() => {
                                 toggleWishlist(item.id);
                                 setWishlistItems((prev) => prev.filter((i) => i.id !== item.id));
@@ -259,7 +259,7 @@ const AccountWishlistPage = () => {
                   <div className="py-20 text-center">
                     <Bell size={48} className="mx-auto text-gray-200 mb-4" />
                     <p className="text-gray-500 font-medium">You're not following any artists yet</p>
-                    <p className="text-gray-400 text-sm mt-1 mb-6">Follow artists to get notified when they list new work.</p>
+                    <p className="text-gray-600 text-sm mt-1 mb-6">Follow artists to get notified when they list new work.</p>
                     <Button asChild className="bg-[#2E7D7A] hover:bg-[#2E7D7A]/90 text-white">
                       <Link to="/artists">Browse Artists</Link>
                     </Button>
@@ -299,7 +299,7 @@ const AccountWishlistPage = () => {
                               <ExternalLink size={11} /> Shop
                             </Link>
                             <button
-                              className="text-xs text-gray-400 hover:text-red-500 transition-colors"
+                              className="text-xs text-gray-500 hover:text-red-500 transition-colors"
                               onClick={() => {
                                 toggleFollow(artist.id);
                                 setFollowedArtists((prev) => prev.filter((a) => a.id !== artist.id));
@@ -321,7 +321,7 @@ const AccountWishlistPage = () => {
                   <div className="py-20 text-center">
                     <Search size={48} className="mx-auto text-gray-200 mb-4" />
                     <p className="text-gray-500 font-medium">No saved searches yet</p>
-                    <p className="text-gray-400 text-sm mt-1 mb-6">Save searches to re-run them quickly.</p>
+                    <p className="text-gray-600 text-sm mt-1 mb-6">Save searches to re-run them quickly.</p>
                     <Button asChild className="bg-[#2E7D7A] hover:bg-[#2E7D7A]/90 text-white">
                       <Link to="/categories">Start Browsing</Link>
                     </Button>
@@ -333,7 +333,7 @@ const AccountWishlistPage = () => {
                         key={s.id}
                         className="flex items-center gap-3 bg-white border border-gray-100 rounded-lg px-4 py-3 shadow-sm"
                       >
-                        <Search size={14} className="text-gray-400 flex-shrink-0" />
+                        <Search size={14} className="text-gray-600 flex-shrink-0" />
                         <span className="flex-1 text-sm text-[#2C3E4C] font-medium truncate">
                           {s.query}
                         </span>
@@ -346,7 +346,7 @@ const AccountWishlistPage = () => {
                           Run
                         </Button>
                         <button
-                          className="text-gray-300 hover:text-red-400 transition-colors flex-shrink-0"
+                          className="text-gray-500 hover:text-red-400 transition-colors flex-shrink-0"
                           onClick={() => deleteSearch(s.id)}
                           aria-label="Delete saved search"
                         >

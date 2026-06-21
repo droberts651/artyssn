@@ -10,13 +10,13 @@ type Props = {
 const AdminBugReportsTab = ({ feedbacks, onUpdateStatus }: Props) => (
   <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
     {feedbacks.length === 0 ? (
-      <p className="text-center text-gray-400 py-16 text-sm">No bug reports yet.</p>
+      <p className="text-center text-gray-600 py-16 text-sm">No bug reports yet.</p>
     ) : (
       <table className="w-full text-sm">
         <thead className="bg-gray-50 border-b border-gray-100">
           <tr>
             {["Submitter", "Title", "Description", "Status", "Date", ""].map((h) => (
-              <th key={h} className="text-left px-4 py-3 text-xs font-medium text-gray-400 uppercase tracking-wider">{h}</th>
+              <th key={h} className="text-left px-4 py-3 text-xs font-medium text-gray-600 uppercase tracking-wider">{h}</th>
             ))}
           </tr>
         </thead>

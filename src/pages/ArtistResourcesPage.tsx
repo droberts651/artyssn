@@ -71,7 +71,7 @@ const ArtistResourcesPage = () => {
         <div className="container-custom max-w-5xl">
 
           <h1 className="text-3xl font-bold text-[#4A90A4] mb-2">Artist Resources</h1>
-          <p className="text-gray-500 mb-10">
+          <p className="text-gray-700 mb-10">
             Guides for every tool built into Artyssn — click any card to learn how it works.
           </p>
 

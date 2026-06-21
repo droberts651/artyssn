@@ -199,7 +199,7 @@ const ArtistsPage = () => {
                           {artist.categories.slice(0, 2).join(" · ")}
                         </p>
                       )}
-                      <p className="text-gray-400 text-sm mt-1 mb-4">
+                      <p className="text-gray-600 text-sm mt-1 mb-4">
                         {artist.itemCount} item{artist.itemCount !== 1 ? "s" : ""} listed
                       </p>
                       <div className="flex justify-end items-center">

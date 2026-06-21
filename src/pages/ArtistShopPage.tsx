@@ -292,10 +292,10 @@ const ArtistShopPage = () => {
                   {artist.full_name || "Artyssn Artist"}
                 </h1>
                 {storeName && (
-                  <p className="text-white/80 font-medium mt-0.5">{storeName}</p>
+                  <p className="text-white font-medium mt-0.5">{storeName}</p>
                 )}
                 {artist.location && (
-                  <p className="flex items-center gap-1 text-white/70 text-sm mt-1">
+                  <p className="flex items-center gap-1 text-white text-sm mt-1">
                     <MapPin size={13} /> {artist.location}
                   </p>
                 )}
@@ -318,7 +318,7 @@ const ArtistShopPage = () => {
                           target="_blank"
                           rel="noopener noreferrer"
                           aria-label={label}
-                          className="text-white/60 hover:text-white transition-colors"
+                          className="text-white/80 hover:text-white transition-colors"
                         >
                           <Icon size={18} />
                         </a>
@@ -353,7 +353,7 @@ const ArtistShopPage = () => {
                     ))}
                   </>
                 ) : (
-                  <p className="text-gray-400 italic">
+                  <p className="text-gray-600 italic">
                     This artist hasn't added a bio yet.
                   </p>
                 )}
@@ -364,7 +364,7 @@ const ArtistShopPage = () => {
               <div className="space-y-6">
                 {/* Quick stats */}
                 <div className="bg-[#F8FAFA] rounded-xl p-5 border border-gray-100">
-                  <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-4">
+                  <p className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-4">
                     At a glance
                   </p>
                   <div className="grid grid-cols-2 gap-3">
@@ -449,7 +449,7 @@ const ArtistShopPage = () => {
             </div>
 
             {items.length === 0 ? (
-              <div className="text-center py-16 text-gray-500">
+              <div className="text-center py-16 text-gray-700">
                 <p className="text-lg">This artist hasn't listed any items yet.</p>
               </div>
             ) : (
@@ -543,7 +543,7 @@ const ArtistShopPage = () => {
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>Size / dimensions <span className="text-gray-400 font-normal">(optional)</span></Label>
+                <Label>Size / dimensions <span className="text-gray-600 font-normal">(optional)</span></Label>
                 <Input
                   value={inquiryForm.dimensions}
                   onChange={(e) => setInquiryForm((p) => ({ ...p, dimensions: e.target.value }))}
@@ -551,7 +551,7 @@ const ArtistShopPage = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Timeline <span className="text-gray-400 font-normal">(optional)</span></Label>
+                <Label>Timeline <span className="text-gray-600 font-normal">(optional)</span></Label>
                 <Input
                   value={inquiryForm.timeline}
                   onChange={(e) => setInquiryForm((p) => ({ ...p, timeline: e.target.value }))}
@@ -561,7 +561,7 @@ const ArtistShopPage = () => {
             </div>
 
             <div className="space-y-1.5">
-              <Label>Budget <span className="text-gray-400 font-normal">(optional)</span></Label>
+              <Label>Budget <span className="text-gray-600 font-normal">(optional)</span></Label>
               <Input
                 value={inquiryForm.budget}
                 onChange={(e) => setInquiryForm((p) => ({ ...p, budget: e.target.value }))}

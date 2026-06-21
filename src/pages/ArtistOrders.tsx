@@ -109,7 +109,7 @@ const ArtistOrders = () => {
 
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-[#4A90A4]">Orders</h1>
-            <p className="text-gray-500 mt-1">Manage and fulfill orders for your items</p>
+            <p className="text-gray-700 mt-1">Manage and fulfill orders for your items</p>
           </div>
 
           <div className="flex gap-2 flex-wrap mb-6">
@@ -128,7 +128,7 @@ const ArtistOrders = () => {
                   : status === "ready" ? "Ready to Ship"
                   : STATUS_CONFIG[status]?.label}
                 {counts[status] > 0 && (
-                  <span className={`ml-1.5 text-xs ${statusFilter === status ? "text-white/70" : "text-gray-400"}`}>
+                  <span className={`ml-1.5 text-xs ${statusFilter === status ? "text-white" : "text-gray-600"}`}>
                     {counts[status]}
                   </span>
                 )}
@@ -205,8 +205,8 @@ const ArtistOrders = () => {
                               </span>
                             );
                           })()}
-                          <span className="text-sm text-gray-400 font-mono">#{order.id.slice(0, 8).toUpperCase()}</span>
-                          <span className="text-sm text-gray-400">{formatDate(order.created_at)}</span>
+                          <span className="text-sm text-gray-600 font-mono">#{order.id.slice(0, 8).toUpperCase()}</span>
+                          <span className="text-sm text-gray-600">{formatDate(order.created_at)}</span>
                         </div>
 
                         <div className="mb-4 space-y-2">
@@ -260,7 +260,7 @@ const ArtistOrders = () => {
                       <div className="px-5 pb-5 border-t border-gray-100">
 
                         <div className="bg-gray-50 rounded-lg p-4 mb-5 mt-4">
-                          <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-2">Ship to</p>
+                          <p className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-2">Ship to</p>
                           {(() => {
                             try {
                               const a = typeof order.shipping_address === "string" ? JSON.parse(order.shipping_address) : order.shipping_address;
@@ -324,14 +324,14 @@ const ArtistOrders = () => {
                           const netEarnings = itemsTotal - platformFee - labelCost;
                           return (
                             <div className="bg-gray-50 rounded-lg p-4 mb-5 text-sm space-y-1.5">
-                              <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-2">Your Earnings</p>
+                              <p className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-2">Your Earnings</p>
                               <div className="flex justify-between text-gray-600"><span>Items total</span><span>{formatCents(itemsTotal)}</span></div>
                               <div className="flex justify-between text-gray-500"><span>Platform fee (15%)</span><span>−{formatCents(platformFee)}</span></div>
                               {labelCost > 0 && (
                                 <div className="flex justify-between text-gray-500"><span>Shipping label</span><span>−{formatCents(labelCost)}</span></div>
                               )}
                               {labelCost === 0 && !PENDING_STATUSES.includes(order.status) && (
-                                <div className="flex justify-between text-gray-400 italic"><span>Shipping label</span><span>deducted when purchased</span></div>
+                                <div className="flex justify-between text-gray-600 italic"><span>Shipping label</span><span>deducted when purchased</span></div>
                               )}
                               <div className="flex justify-between font-semibold text-gray-800 border-t border-gray-200 pt-2 mt-1">
                                 <span>Net payout</span>
@@ -361,7 +361,7 @@ const ArtistOrders = () => {
                               >
                                 <CheckCircle size={14} className="mr-2" /> Mark as Completed
                               </Button>
-                              <p className="text-xs text-gray-400">Updates automatically when the carrier confirms delivery.</p>
+                              <p className="text-xs text-gray-600">Updates automatically when the carrier confirms delivery.</p>
                             </div>
                           )}
                           {order.status === "completed" && (
@@ -404,7 +404,7 @@ const ArtistOrders = () => {
 
                             {order.return_request.customer_photo_url && (
                               <div>
-                                <p className="text-xs text-gray-400 mb-1.5">Customer's photo</p>
+                                <p className="text-xs text-gray-600 mb-1.5">Customer's photo</p>
                                 <img src={order.return_request.customer_photo_url} alt="Customer damage photo" className="w-36 h-36 object-cover rounded-lg border border-gray-200" />
                               </div>
                             )}

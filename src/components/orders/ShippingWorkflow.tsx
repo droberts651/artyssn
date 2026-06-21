@@ -36,7 +36,7 @@ const ShippingWorkflow = ({
         {shippingStep === "rates" && "Select a Rate"}
         {shippingStep === "label" && "Label Ready"}
       </p>
-      <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+      <button onClick={onClose} className="text-gray-600 hover:text-gray-800">
         <X size={16} />
       </button>
     </div>
@@ -62,9 +62,9 @@ const ShippingWorkflow = ({
           </div>
         </div>
         <div className="mb-4">
-          <Label className="text-xs text-gray-500">Declared value ($) <span className="text-gray-400 font-normal">(optional)</span></Label>
+          <Label className="text-xs text-gray-500">Declared value ($) <span className="text-gray-600 font-normal">(optional)</span></Label>
           <Input value={parcel.declaredValue} onChange={(e) => setParcel(p => ({ ...p, declaredValue: e.target.value }))} onFocus={(e) => e.target.select()} placeholder="e.g. 45.00" className="mt-1" />
-          <p className="text-xs text-gray-400 mt-1">EasyPost insures the shipment for this amount (~1% premium). Recommended for fragile or high-value items.</p>
+          <p className="text-xs text-gray-600 mt-1">EasyPost insures the shipment for this amount (~1% premium). Recommended for fragile or high-value items.</p>
         </div>
         <Button
           onClick={() => onGetRates(orderId)}
@@ -122,7 +122,7 @@ const ShippingWorkflow = ({
         </div>
         <div>
           <p className="text-sm font-medium text-gray-800">Label purchased!</p>
-          <p className="text-xs text-gray-400 font-mono mt-0.5">{labelResult.tracking_number}</p>
+          <p className="text-xs text-gray-600 font-mono mt-0.5">{labelResult.tracking_number}</p>
           {labelResult.insurance_amount_cents ? (
             <p className="text-xs text-emerald-700 font-medium mt-1.5 flex items-center gap-1">
               <ShieldCheck size={12} /> Insured for {formatCents(labelResult.insurance_amount_cents)}

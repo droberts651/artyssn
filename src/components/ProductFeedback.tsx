@@ -24,7 +24,7 @@ const renderStars = (rating: number) => {
     } else if (i - rating < 1) {
       stars.push(<StarHalf key={i} className="h-4 w-4 fill-yellow-400 text-yellow-400" />);
     } else {
-      stars.push(<Star key={i} className="h-4 w-4 text-gray-300" />);
+      stars.push(<Star key={i} className="h-4 w-4 text-gray-500" />);
     }
   }
   return stars;
@@ -61,7 +61,7 @@ const ProductFeedback = ({ feedback, showTitle = true }: ProductFeedbackProps) =
                   <span className="font-medium text-sm text-gray-800">
                     {item.reviewer_name || "Verified Buyer"}
                   </span>
-                  <p className="text-xs text-gray-400">
+                  <p className="text-xs text-gray-600">
                     {formatDate(item.created_at)}
                   </p>
                 </div>

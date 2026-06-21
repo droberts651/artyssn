@@ -281,7 +281,7 @@ const ArtistStoriesPage = () => {
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
             <div>
               <h1 className="text-3xl font-bold text-[#4A90A4]">Story Library</h1>
-              <p className="text-gray-500 mt-1">
+              <p className="text-gray-700 mt-1">
                 Write once, attach to any listing. Each story gets its own page.
               </p>
             </div>
@@ -338,9 +338,9 @@ const ArtistStoriesPage = () => {
                     </div>
                   ) : (
                     <label className="border-2 border-dashed border-gray-200 rounded-lg flex flex-col items-center justify-center h-36 cursor-pointer hover:border-gray-300 transition-colors">
-                      <Upload size={24} className="text-gray-400 mb-2" />
+                      <Upload size={24} className="text-gray-600 mb-2" />
                       <span className="text-sm text-gray-500">Upload a cover image</span>
-                      <span className="text-xs text-gray-400 mt-1">Appears at the top of your story page</span>
+                      <span className="text-xs text-gray-600 mt-1">Appears at the top of your story page</span>
                       <input type="file" accept="image/*" className="hidden" onChange={handleCoverUpload} />
                     </label>
                   )}
@@ -362,10 +362,10 @@ const ArtistStoriesPage = () => {
                 <div className="space-y-2">
                   <Label htmlFor="slug">
                     Page URL
-                    <span className="text-gray-400 font-normal ml-2 text-xs">auto-generated from title</span>
+                    <span className="text-gray-600 font-normal ml-2 text-xs">auto-generated from title</span>
                   </Label>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-gray-400 whitespace-nowrap">/stories/</span>
+                    <span className="text-sm text-gray-600 whitespace-nowrap">/stories/</span>
                     <Input
                       id="slug"
                       name="slug"
@@ -381,7 +381,7 @@ const ArtistStoriesPage = () => {
                 <div className="space-y-2">
                   <Label htmlFor="summary">
                     Short Summary
-                    <span className="text-gray-400 font-normal ml-2 text-xs">shown in the accordion on product pages</span>
+                    <span className="text-gray-600 font-normal ml-2 text-xs">shown in the accordion on product pages</span>
                   </Label>
                   <Textarea
                     id="summary"
@@ -392,10 +392,10 @@ const ArtistStoriesPage = () => {
                     className="min-h-20"
                   />
                   <div className="flex justify-between">
-                    <p className="text-xs text-gray-400">
+                    <p className="text-xs text-gray-600">
                       Keep this to 1–2 sentences. Customers click through for the full story.
                     </p>
-                    <p className="text-xs text-gray-400">{formData.summary.length} chars</p>
+                    <p className="text-xs text-gray-600">{formData.summary.length} chars</p>
                   </div>
                 </div>
 
@@ -415,7 +415,7 @@ const ArtistStoriesPage = () => {
                 <div className="space-y-2">
                   <Label>
                     Story Content
-                    <span className="text-gray-400 font-normal ml-2 text-xs">shown on your story page — add blocks below</span>
+                    <span className="text-gray-600 font-normal ml-2 text-xs">shown on your story page — add blocks below</span>
                   </Label>
                   <StoryBlockEditor blocks={blocks} onChange={setBlocks} />
                 </div>
@@ -558,7 +558,7 @@ const ArtistStoriesPage = () => {
                             </span>
                           )}
                           {story.blocks && story.blocks.length > 0 && (
-                            <span className="text-xs text-gray-400">
+                            <span className="text-xs text-gray-600">
                               {story.blocks.length} block{story.blocks.length !== 1 ? "s" : ""}
                             </span>
                           )}
@@ -567,9 +567,9 @@ const ArtistStoriesPage = () => {
                       </div>
                       <div className="flex items-center gap-1 ml-4 flex-shrink-0">
                         {expandedId === story.id ? (
-                          <ChevronUp size={18} className="text-gray-400" />
+                          <ChevronUp size={18} className="text-gray-600" />
                         ) : (
-                          <ChevronDown size={18} className="text-gray-400" />
+                          <ChevronDown size={18} className="text-gray-600" />
                         )}
                       </div>
                     </div>
@@ -584,7 +584,7 @@ const ArtistStoriesPage = () => {
 
                         {story.summary && (
                           <div className="mb-3">
-                            <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-1">Accordion summary</p>
+                            <p className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-1">Accordion summary</p>
                             <div className="bg-gray-50 rounded-lg p-3">
                               <p className="text-sm text-gray-600 italic">"{story.summary}"</p>
                             </div>
@@ -593,7 +593,7 @@ const ArtistStoriesPage = () => {
 
                         {story.blocks && story.blocks.length > 0 && (
                           <div className="mb-4">
-                            <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-1">Content blocks</p>
+                            <p className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-1">Content blocks</p>
                             <div className="bg-gray-50 rounded-lg p-3 space-y-1">
                               {story.blocks.map((block, i) => (
                                 <p key={i} className="text-xs text-gray-500">
@@ -610,11 +610,11 @@ const ArtistStoriesPage = () => {
                         )}
 
                         {story.slug && (
-                          <p className="text-xs text-gray-400 mb-4 font-mono">/stories/{story.slug}</p>
+                          <p className="text-xs text-gray-600 mb-4 font-mono">/stories/{story.slug}</p>
                         )}
 
                         <div className="flex items-center justify-between">
-                          <p className="text-xs text-gray-400">
+                          <p className="text-xs text-gray-600">
                             Updated {formatLongDate(story.updated_at)}
                           </p>
                           <div className="flex gap-2">

@@ -42,7 +42,7 @@ export default function PWAInstallButton() {
     <div className="relative">
       <button
         onClick={handleClick}
-        className="flex items-center gap-2 text-sm text-gray-500 hover:text-[#4A90A4] transition-colors"
+        className="flex items-center gap-2 text-sm text-gray-600 hover:text-[#4A90A4] transition-colors"
       >
         {ios ? <Smartphone size={15} /> : <Download size={15} />}
         Add to Home Screen

@@ -12,13 +12,13 @@ type Props = {
 const AdminReviewsTab = ({ reviews, onDelete }: Props) => (
   <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
     {reviews.length === 0 ? (
-      <p className="text-center text-gray-400 py-16 text-sm">No reviews yet.</p>
+      <p className="text-center text-gray-600 py-16 text-sm">No reviews yet.</p>
     ) : (
       <table className="w-full text-sm">
         <thead className="bg-gray-50 border-b border-gray-100">
           <tr>
             {["Reviewer", "Item", "Rating", "Comment", "Date", ""].map((h) => (
-              <th key={h} className="text-left px-4 py-3 text-xs font-medium text-gray-400 uppercase tracking-wider">{h}</th>
+              <th key={h} className="text-left px-4 py-3 text-xs font-medium text-gray-600 uppercase tracking-wider">{h}</th>
             ))}
           </tr>
         </thead>
@@ -33,12 +33,12 @@ const AdminReviewsTab = ({ reviews, onDelete }: Props) => (
               </td>
               <td className="px-4 py-3"><span className="font-semibold text-yellow-500">{review.rating}★</span></td>
               <td className="px-4 py-3 text-gray-600 max-w-xs truncate">
-                {review.comment || <span className="text-gray-300 italic">No comment</span>}
+                {review.comment || <span className="text-gray-500 italic">No comment</span>}
               </td>
               <td className="px-4 py-3 text-gray-500 whitespace-nowrap">{formatDate(review.created_at)}</td>
               <td className="px-4 py-3">
                 <Button variant="ghost" size="sm" onClick={() => onDelete(review.id)}
-                  className="h-7 w-7 p-0 text-gray-300 hover:text-red-500 hover:bg-red-50">
+                  className="h-7 w-7 p-0 text-gray-500 hover:text-red-500 hover:bg-red-50">
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </td>

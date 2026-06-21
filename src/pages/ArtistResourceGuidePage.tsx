@@ -401,7 +401,7 @@ const ArtistResourceGuidePage = () => {
           {/* Back link */}
           <Link
             to="/artist/resources"
-            className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-[#4A90A4] mb-6 transition-colors"
+            className="inline-flex items-center gap-1.5 text-sm text-gray-700 hover:text-[#4A90A4] mb-6 transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> All Resources
           </Link>
@@ -414,7 +414,7 @@ const ArtistResourceGuidePage = () => {
               </div>
               <div>
                 <h1 className="text-2xl font-bold text-[#4A90A4]">{title}</h1>
-                <p className="text-gray-500 text-sm mt-0.5">{intro}</p>
+                <p className="text-gray-700 text-sm mt-0.5">{intro}</p>
               </div>
             </div>
             <Button asChild className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white flex-shrink-0">

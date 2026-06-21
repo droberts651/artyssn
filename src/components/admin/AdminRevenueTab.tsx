@@ -17,7 +17,7 @@ const AdminRevenueTab = ({ stats, orders, monthlyRevenue }: Props) => (
         <div key={label} className="bg-white rounded-xl border border-gray-100 p-6">
           <p className="text-sm font-medium text-gray-500 mb-2">{label}</p>
           <p className="text-3xl font-bold text-gray-800">{value}</p>
-          <p className="text-xs text-gray-400 mt-1">{note}</p>
+          <p className="text-xs text-gray-600 mt-1">{note}</p>
         </div>
       ))}
     </div>
@@ -27,13 +27,13 @@ const AdminRevenueTab = ({ stats, orders, monthlyRevenue }: Props) => (
         <p className="text-sm font-semibold text-gray-700">Monthly Breakdown</p>
       </div>
       {monthlyRevenue.length === 0 ? (
-        <p className="text-center text-gray-400 py-16 text-sm">No revenue data yet.</p>
+        <p className="text-center text-gray-600 py-16 text-sm">No revenue data yet.</p>
       ) : (
         <table className="w-full text-sm">
           <thead className="bg-gray-50 border-b border-gray-100">
             <tr>
               {["Month", "Orders", "Gross", "Artyssn Fee", "Artist Payout"].map((h) => (
-                <th key={h} className="text-left px-5 py-3 text-xs font-medium text-gray-400 uppercase tracking-wider">{h}</th>
+                <th key={h} className="text-left px-5 py-3 text-xs font-medium text-gray-600 uppercase tracking-wider">{h}</th>
               ))}
             </tr>
           </thead>

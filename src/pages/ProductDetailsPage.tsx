@@ -440,7 +440,7 @@ const ProductDetailsPage = () => {
                 <div>
                   <p className="text-sm font-medium text-[#4A90A4]">{artistName}</p>
                   {storeName && (
-                    <p className="text-xs text-gray-400">{storeName}</p>
+                    <p className="text-xs text-gray-600">{storeName}</p>
                   )}
                 </div>
               </div>
@@ -511,16 +511,16 @@ const ProductDetailsPage = () => {
                               {estimateCents === 0 ? "Free" : `$${(estimateCents / 100).toFixed(2)}`}
                             </span>
                           </p>
-                          <p className="text-xs text-gray-400">Final cost confirmed at checkout</p>
+                          <p className="text-xs text-gray-600">Final cost confirmed at checkout</p>
                         </div>
                       )}
                       {estimateError && !estimateLoading && (
-                        <p className="text-sm text-gray-400">
+                        <p className="text-sm text-gray-600">
                           Shipping cost will be calculated at checkout
                         </p>
                       )}
                       {estimateCents === null && !estimateLoading && !estimateError && zipInput.length < 5 && (
-                        <p className="text-xs text-gray-400">Enter a 5-digit US zip code</p>
+                        <p className="text-xs text-gray-600">Enter a 5-digit US zip code</p>
                       )}
                     </div>
                   )}
@@ -594,7 +594,7 @@ const ProductDetailsPage = () => {
               </div>
 
               {/* Save / Share */}
-              <div className="flex items-center gap-4 text-gray-400">
+              <div className="flex items-center gap-4 text-gray-600">
                 <WishlistButton
                   itemId={product!.id}
                   className="flex items-center gap-1 text-sm px-0 w-auto h-auto"
@@ -612,7 +612,7 @@ const ProductDetailsPage = () => {
           {/* Stories accordion */}
           {stories.length > 0 && (
             <div className="mt-16 max-w-2xl">
-              <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-4">
+              <p className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-4">
                 From the artist
               </p>
               <div className="space-y-3">
@@ -643,9 +643,9 @@ const ProductDetailsPage = () => {
                           </span>
                         </div>
                         {isExpanded ? (
-                          <ChevronUp size={16} className="text-gray-400 flex-shrink-0 ml-2" />
+                          <ChevronUp size={16} className="text-gray-600 flex-shrink-0 ml-2" />
                         ) : (
-                          <ChevronDown size={16} className="text-gray-400 flex-shrink-0 ml-2" />
+                          <ChevronDown size={16} className="text-gray-600 flex-shrink-0 ml-2" />
                         )}
                       </button>
 
@@ -657,7 +657,7 @@ const ProductDetailsPage = () => {
                               {story.summary}
                             </p>
                           ) : (
-                            <p className="text-sm text-gray-400 italic mt-3">
+                            <p className="text-sm text-gray-600 italic mt-3">
                               No summary available.
                             </p>
                           )}
@@ -685,7 +685,7 @@ const ProductDetailsPage = () => {
               <div className="flex items-center gap-3">
                 <h2 className="text-lg font-semibold text-gray-800">Reviews</h2>
                 {reviews.length > 0 && (
-                  <span className="text-sm text-gray-400">({reviews.length})</span>
+                  <span className="text-sm text-gray-600">({reviews.length})</span>
                 )}
               </div>
               {user && canReview && !userHasReviewed && (
@@ -700,7 +700,7 @@ const ProductDetailsPage = () => {
             </div>
 
             {reviews.length === 0 ? (
-              <p className="text-sm text-gray-400">No reviews yet. Be the first!</p>
+              <p className="text-sm text-gray-600">No reviews yet. Be the first!</p>
             ) : (
               <ProductFeedback feedback={reviews} showTitle={false} />
             )}

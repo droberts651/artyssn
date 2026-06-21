@@ -92,7 +92,7 @@ const CartDropdown = () => {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-7 w-7 ml-auto text-gray-400 hover:text-red-500"
+                      className="h-7 w-7 ml-auto text-gray-600 hover:text-red-500"
                       onClick={() => handleRemoveItem(item.id)}
                     >
                       <Trash2 size={16} />

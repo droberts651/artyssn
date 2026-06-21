@@ -198,7 +198,7 @@ const ArtistAgreementPage = () => {
                     { label: "Dispute rate", value: "Under 5%", note: "Of total orders in any 90-day period" },
                   ].map(({ label, value, note }) => (
                     <div key={label} className="bg-neutral-50 rounded-lg p-3 text-center">
-                      <p className="text-xs text-gray-400 uppercase tracking-wider mb-1">{label}</p>
+                      <p className="text-xs text-gray-600 uppercase tracking-wider mb-1">{label}</p>
                       <p className="text-lg font-bold text-[#4A90A4]">{value}</p>
                       <p className="text-xs text-gray-500 mt-1">{note}</p>
                     </div>
@@ -230,7 +230,7 @@ const ArtistAgreementPage = () => {
                   <div className="flex justify-between font-semibold text-gray-800 border-t border-[#C8DFE8] pt-2 mt-1">
                     <span>Your payout</span><span className="text-emerald-600">$25.04</span>
                   </div>
-                  <p className="text-xs text-gray-400 pt-1">Example only — actual amounts vary by sale price and shipping destination.</p>
+                  <p className="text-xs text-gray-600 pt-1">Example only — actual amounts vary by sale price and shipping destination.</p>
                 </div>
 
                 <div className="bg-white border border-gray-200 rounded-lg px-4 py-3 space-y-2 text-sm text-gray-600 mb-3">
@@ -321,7 +321,7 @@ const ArtistAgreementPage = () => {
               <Section title="Artyssn's Right to Moderate">
                 <div className="bg-gray-50 border border-gray-200 rounded-lg px-4 py-4 text-sm text-gray-700 leading-relaxed">
                   <div className="flex items-start gap-2">
-                    <AlertCircle size={15} className="text-gray-400 mt-0.5 shrink-0" />
+                    <AlertCircle size={15} className="text-gray-600 mt-0.5 shrink-0" />
                     <p>
                       Artyssn reserves the right to remove any listing, suspend, or permanently close any shop that conflicts with the platform's values, community standards, or the experience we are committed to providing buyers — even if no specific written rule is explicitly violated. We do not exercise this lightly, but we will exercise it when the integrity of the platform requires it.
                     </p>

@@ -151,7 +151,7 @@ const CartPage = () => {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-600">Shipping</span>
-                      <span className="text-gray-400 italic">Calculated at checkout</span>
+                      <span className="text-gray-600 italic">Calculated at checkout</span>
                     </div>
                     <div className="border-t pt-3 mt-3">
                       <div className="flex justify-between font-bold">
@@ -180,7 +180,7 @@ const CartPage = () => {
                     Proceed to Checkout
                   </Button>
 
-                  <p className="text-xs text-center text-gray-400 mb-3">
+                  <p className="text-xs text-center text-gray-600 mb-3">
                     Shipping calculated at next step.
                   </p>
 

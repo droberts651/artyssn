@@ -342,7 +342,7 @@ const CategoryPage = () => {
                 </div>
                 <div>
                   <h1 className="text-2xl font-bold text-gray-800">{label}</h1>
-                  <p className="text-sm text-gray-400">{items.length} {items.length === 1 ? "item" : "items"}</p>
+                  <p className="text-sm text-gray-600">{items.length} {items.length === 1 ? "item" : "items"}</p>
                 </div>
               </div>
             </div>
@@ -388,7 +388,7 @@ const CategoryPage = () => {
                       <Link to={`/product/${item.id}`} className="font-semibold text-gray-800 hover:text-[#4A90A4] transition-colors line-clamp-2 block mb-1">
                         {item.title}
                       </Link>
-                      <p className="text-xs text-gray-400 mb-3">
+                      <p className="text-xs text-gray-600 mb-3">
                         by {item.profiles?.full_name || "Artyssn Artist"}
                       </p>
                       <div className="flex items-center justify-between">
@@ -416,13 +416,13 @@ const CategoryPage = () => {
       <main className="flex-grow bg-neutral-200 py-12">
         <div className="container-custom">
           <h1 className="text-3xl md:text-4xl font-bold text-[#4A90A4] mb-2">Browse by Category</h1>
-          <p className="text-gray-500 mb-10">Explore handmade goods from independent artists</p>
+          <p className="text-gray-700 mb-10">Explore handmade goods from independent artists</p>
 
           {visibleCategories.length === 0 ? (
             <div className="bg-white rounded-xl border border-gray-100 py-20 text-center">
               <Package className="mx-auto h-12 w-12 text-gray-300 mb-4" />
               <p className="text-lg font-semibold text-gray-600 mb-2">No listings yet</p>
-              <p className="text-gray-400 text-sm">Categories will appear here once artists start listing items.</p>
+              <p className="text-gray-600 text-sm">Categories will appear here once artists start listing items.</p>
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
