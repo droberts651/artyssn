@@ -14,59 +14,34 @@ Sentry.init({
 });
 
 if ("serviceWorker" in navigator) {
-  // Reload once after a new SW takes control. Guard prevents infinite loop.
   let reloading = false;
+
+  // When a new SW takes control after a deploy, reload so the page runs fresh
+  // JS. With registerType:"autoUpdate", skipWaiting()+clientsClaim() fire
+  // automatically, so controllerchange is the reliable signal.
+  //
+  // The reload is deferred (not immediate) while the user is in a sensitive
+  // flow — checkout or an active upload. The SW itself activates freely; only
+  // the page reload is gated so we never interrupt a payment or lose media.
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (!reloading) {
+    if (reloading) return;
+    if (useUpdateGuardStore.getState().lockCount === 0) {
       reloading = true;
       window.location.reload();
-    }
-  });
-
-  // Tell the waiting SW to activate. The SW listens for SKIP_WAITING because
-  // registerType:"prompt" does not inject skipWaiting() automatically.
-  const activateWaiting = (reg: ServiceWorkerRegistration) => {
-    reg.waiting?.postMessage({ type: "SKIP_WAITING" });
-  };
-
-  // Check the guard and either activate immediately or defer until safe.
-  const onUpdateReady = (reg: ServiceWorkerRegistration) => {
-    if (useUpdateGuardStore.getState().lockCount === 0) {
-      activateWaiting(reg);
-      return;
-    }
-    const unsub = useUpdateGuardStore.subscribe(state => {
-      if (state.lockCount === 0) {
-        // Defer one tick so any same-tick re-locks settle before we activate.
-        setTimeout(() => {
-          if (useUpdateGuardStore.getState().lockCount === 0) {
-            unsub();
-            activateWaiting(reg);
-          }
-        }, 0);
-      }
-    });
-  };
-
-  // Watch the registration for a new SW entering the waiting state.
-  const watchRegistration = (reg: ServiceWorkerRegistration) => {
-    if (reg.waiting) {
-      onUpdateReady(reg);
-      return;
-    }
-    reg.addEventListener("updatefound", () => {
-      const sw = reg.installing;
-      if (!sw) return;
-      sw.addEventListener("statechange", () => {
-        // 'installed' + existing controller = new SW waiting, not first install.
-        if (sw.state === "installed" && navigator.serviceWorker.controller) {
-          onUpdateReady(reg);
+    } else {
+      const unsub = useUpdateGuardStore.subscribe(state => {
+        if (state.lockCount === 0) {
+          setTimeout(() => {
+            if (!reloading && useUpdateGuardStore.getState().lockCount === 0) {
+              reloading = true;
+              unsub();
+              window.location.reload();
+            }
+          }, 0);
         }
       });
-    });
-  };
-
-  navigator.serviceWorker.ready.then(watchRegistration);
+    }
+  });
 
   // Poll so idle tabs discover new deploys without requiring navigation.
   const checkForUpdate = () =>
