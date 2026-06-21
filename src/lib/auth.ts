@@ -187,14 +187,20 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
 export const initAuth = () => {
   const { data: { subscription } } = supabase.auth.onAuthStateChange(
     async (event, session) => {
+      const prevUserId = useAuthStore.getState().user?.id;
       useAuthStore.setState({ user: session?.user || null, session });
 
       if (session?.user) {
-        if (event !== "TOKEN_REFRESHED") {
-          await useAuthStore.getState().fetchProfile();
-        }
-        if (event === "SIGNED_IN") {
-          useCartStore.getState().syncForUser(session.user.id);
+        // SIGNED_IN fires on every tab focus (supabase's _recoverAndRefresh re-notifies
+        // subscribers even without an actual refresh). The callback is awaited by supabase
+        // while it holds the auth navigator lock, so any supabase request here would
+        // deadlock for up to 5 seconds. Only do work when the user actually changed.
+        const userChanged = session.user.id !== prevUserId;
+        if (userChanged) {
+          useAuthStore.getState().fetchProfile().catch(console.error);
+          if (event === "SIGNED_IN") {
+            useCartStore.getState().syncForUser(session.user.id);
+          }
         }
       } else if (event === "SIGNED_OUT") {
         useCartStore.getState().syncForUser(null);
