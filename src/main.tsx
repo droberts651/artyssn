@@ -13,45 +13,8 @@ Sentry.init({
   tracesSampleRate: 0,
 });
 
-if ("serviceWorker" in navigator) {
-  let reloading = false;
-
-  // When a new SW takes control after a deploy, reload so the page runs fresh
-  // JS. With registerType:"autoUpdate", skipWaiting()+clientsClaim() fire
-  // automatically, so controllerchange is the reliable signal.
-  //
-  // The reload is deferred (not immediate) while the user is in a sensitive
-  // flow — checkout or an active upload. The SW itself activates freely; only
-  // the page reload is gated so we never interrupt a payment or lose media.
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (reloading) return;
-    if (useUpdateGuardStore.getState().lockCount === 0) {
-      reloading = true;
-      window.location.reload();
-    } else {
-      const unsub = useUpdateGuardStore.subscribe(state => {
-        if (state.lockCount === 0) {
-          setTimeout(() => {
-            if (!reloading && useUpdateGuardStore.getState().lockCount === 0) {
-              reloading = true;
-              unsub();
-              window.location.reload();
-            }
-          }, 0);
-        }
-      });
-    }
-  });
-
-  // Poll so idle tabs discover new deploys without requiring navigation.
-  const checkForUpdate = () =>
-    navigator.serviceWorker.getRegistration().then(reg => reg?.update());
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") checkForUpdate();
-  });
-  setInterval(checkForUpdate, 60_000);
-}
+// SW code disabled for diagnostics — restore once spinner issue is isolated
+// if ("serviceWorker" in navigator) { ... }
 
 const ErrorFallback = ({ error, resetError }: { error: Error; resetError: () => void }) => (
   <div className="min-h-screen bg-neutral-200 flex items-center justify-center p-8">
