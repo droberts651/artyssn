@@ -21,6 +21,7 @@ import ImageEditor from "@/components/ImageEditor";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
+import { useUpdateGuardStore } from "@/store/updateGuardStore";
 import { compressImage } from "@/lib/imageUtils";
 import { getErrorMessage } from "@/lib/errorUtils";
 import {
@@ -150,6 +151,16 @@ const EditItemForm = ({ item, onSuccess }: { item: Item; onSuccess?: () => void 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingImage, setEditingImage] = useState<{ id: string; file: File; preview: string } | null>(null);
   const { user } = useAuthStore();
+  const { addLock, removeLock } = useUpdateGuardStore();
+
+  // Block SW updates while images are uploading (covered by isSubmitting) or editor is open.
+  useEffect(() => {
+    const busy = isSubmitting || !!editingImage;
+    if (busy) {
+      addLock();
+      return () => removeLock();
+    }
+  }, [isSubmitting, editingImage]);
 
   const { availableStories, attachedStoryIds, isLoadingStories, toggleStory } = useItemStories(user?.id, item.id);
   const categorySuggestions = useCategorySuggestions(user?.id);

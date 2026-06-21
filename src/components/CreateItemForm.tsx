@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
   Form,
@@ -22,6 +22,7 @@ import VideoTrimmer from "@/components/VideoTrimmer";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
+import { useUpdateGuardStore } from "@/store/updateGuardStore";
 import { compressImage } from "@/lib/imageUtils";
 import { getErrorMessage } from "@/lib/errorUtils";
 import {
@@ -166,6 +167,19 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   // Holds validated form data between a partial-failure submit and the final retry-based creation
   const pendingFormDataRef = useRef<FormValues | null>(null);
   const { user } = useAuthStore();
+  const { addLock, removeLock } = useUpdateGuardStore();
+
+  // Block SW updates while any image/video is uploading or an editor is open.
+  useEffect(() => {
+    const busy = images.some(i => i.uploadStatus === 'uploading') ||
+                 video?.uploadStatus === 'uploading' ||
+                 !!editingImage ||
+                 !!pendingVideoFile;
+    if (busy) {
+      addLock();
+      return () => removeLock();
+    }
+  }, [images, video?.uploadStatus, editingImage, pendingVideoFile]);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),

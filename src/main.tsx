@@ -4,6 +4,7 @@ import * as Sentry from '@sentry/react';
 import App from './App.tsx';
 import './index.css';
 import { ParallaxProvider } from 'react-scroll-parallax';
+import { useUpdateGuardStore } from './store/updateGuardStore';
 
 Sentry.init({
   dsn: import.meta.env.VITE_SENTRY_DSN ?? "",
@@ -13,8 +14,7 @@ Sentry.init({
 });
 
 if ("serviceWorker" in navigator) {
-  // When a new SW takes control (new deploy detected), reload once so the
-  // page runs fresh JS. The `reloading` guard prevents an infinite loop.
+  // Reload once after a new SW takes control. Guard prevents infinite loop.
   let reloading = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!reloading) {
@@ -23,18 +23,58 @@ if ("serviceWorker" in navigator) {
     }
   });
 
-  // Actively check for a new SW so idle tabs pick up deploys without the
-  // user having to navigate. The browser only checks on its own when a
-  // navigation occurs; open tabs that never navigate would stay stale forever.
+  // Tell the waiting SW to activate. The SW listens for SKIP_WAITING because
+  // registerType:"prompt" does not inject skipWaiting() automatically.
+  const activateWaiting = (reg: ServiceWorkerRegistration) => {
+    reg.waiting?.postMessage({ type: "SKIP_WAITING" });
+  };
+
+  // Check the guard and either activate immediately or defer until safe.
+  const onUpdateReady = (reg: ServiceWorkerRegistration) => {
+    if (useUpdateGuardStore.getState().lockCount === 0) {
+      activateWaiting(reg);
+      return;
+    }
+    const unsub = useUpdateGuardStore.subscribe(state => {
+      if (state.lockCount === 0) {
+        // Defer one tick so any same-tick re-locks settle before we activate.
+        setTimeout(() => {
+          if (useUpdateGuardStore.getState().lockCount === 0) {
+            unsub();
+            activateWaiting(reg);
+          }
+        }, 0);
+      }
+    });
+  };
+
+  // Watch the registration for a new SW entering the waiting state.
+  const watchRegistration = (reg: ServiceWorkerRegistration) => {
+    if (reg.waiting) {
+      onUpdateReady(reg);
+      return;
+    }
+    reg.addEventListener("updatefound", () => {
+      const sw = reg.installing;
+      if (!sw) return;
+      sw.addEventListener("statechange", () => {
+        // 'installed' + existing controller = new SW waiting, not first install.
+        if (sw.state === "installed" && navigator.serviceWorker.controller) {
+          onUpdateReady(reg);
+        }
+      });
+    });
+  };
+
+  navigator.serviceWorker.ready.then(watchRegistration);
+
+  // Poll so idle tabs discover new deploys without requiring navigation.
   const checkForUpdate = () =>
     navigator.serviceWorker.getRegistration().then(reg => reg?.update());
 
-  // Check when the tab comes back to the foreground.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") checkForUpdate();
   });
-
-  // Also poll every 60 s for tabs that stay in the foreground.
   setInterval(checkForUpdate, 60_000);
 }
 

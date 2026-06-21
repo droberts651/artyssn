@@ -1,6 +1,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { useUpdateGuardStore } from "@/store/updateGuardStore";
 import { ChevronLeft, CreditCard, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,11 +38,13 @@ const PaymentForm = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const navigate = useNavigate();
   const { clearCart } = useCartStore();
+  const { addLock, removeLock } = useUpdateGuardStore();
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!stripe || !elements) return;
     setIsProcessing(true);
+    addLock();
 
     const { error } = await stripe.confirmPayment({
       elements,
@@ -54,9 +57,11 @@ const PaymentForm = ({
     if (error) {
       toast({ title: "Payment failed", description: getErrorMessage(error, "An unexpected error occurred. Please try again."), variant: "destructive" });
       setIsProcessing(false);
+      removeLock();
     } else {
       onSuccess();
       clearCart();
+      removeLock();
       toast({ title: "Order placed successfully!", description: "Thank you for shopping with Artyssn" });
       navigate("/order-confirmation?order_id=" + orderId);
     }
@@ -81,6 +86,15 @@ const CheckoutPage = () => {
   const { user } = useAuthStore();
   const { items, clearCart, calculateTotal } = useCartStore();
   const [isProcessing, setIsProcessing] = useState(false);
+  const { addLock, removeLock } = useUpdateGuardStore();
+
+  // Block SW updates for the entire checkout session — a forced reload mid-checkout
+  // could lose cart state, confuse the user about payment status, or interrupt
+  // an in-flight Stripe confirmation.
+  useEffect(() => {
+    addLock();
+    return () => removeLock();
+  }, []);
   const [clientSecret, setClientSecret] = useState("");
   const [orderId, setOrderId] = useState("");
   const [shippingCents, setShippingCents] = useState<number | null>(null);
