@@ -212,7 +212,7 @@ const ArtistFinancials = () => {
                   <p className="text-2xl font-bold text-[#1A4A5C]">{fmtMoney(thisMonthRevenue)}</p>
                   <p className="text-sm text-gray-500 mt-0.5">This Month</p>
                   {lastMonthRevenue > 0 && (
-                    <p className={`text-xs mt-1 font-medium ${thisMonthRevenue >= lastMonthRevenue ? "text-[#4A90A4]" : "text-gray-400"}`}>
+                    <p className={`text-xs mt-1 font-medium ${thisMonthRevenue >= lastMonthRevenue ? "text-[#4A90A4]" : "text-gray-600"}`}>
                       {thisMonthRevenue >= lastMonthRevenue ? "▲" : "▼"}{" "}
                       {Math.abs(((thisMonthRevenue - lastMonthRevenue) / lastMonthRevenue) * 100).toFixed(0)}% vs last month
                     </p>
@@ -233,7 +233,7 @@ const ArtistFinancials = () => {
                   </div>
                   <p className="text-2xl font-bold text-[#1A4A5C]">{fmtMoney(avgOrderValue)}</p>
                   <p className="text-sm text-gray-500 mt-0.5">Avg Order Value</p>
-                  <p className="text-xs text-gray-400 mt-0.5">{uniqueOrders} order{uniqueOrders !== 1 ? "s" : ""}</p>
+                  <p className="text-xs text-gray-600 mt-0.5">{uniqueOrders} order{uniqueOrders !== 1 ? "s" : ""}</p>
                 </div>
               </div>
 
@@ -244,7 +244,7 @@ const ArtistFinancials = () => {
                   <div className="bg-white rounded-lg shadow-sm p-6">
                     <h2 className="text-[1.7rem] font-semibold text-[#4A90A4] mb-6">Monthly Revenue</h2>
                     {totalRevenue === 0 ? (
-                      <p className="text-gray-400 text-sm py-6 text-center">No revenue data yet.</p>
+                      <p className="text-gray-600 text-sm py-6 text-center">No revenue data yet.</p>
                     ) : (
                       <div className="space-y-3">
                         {monthlyRevenue.map((m) => (
@@ -276,7 +276,7 @@ const ArtistFinancials = () => {
                       </Button>
                     </div>
                     {recentOrders.length === 0 ? (
-                      <p className="text-gray-400 text-sm text-center py-6">No transactions yet.</p>
+                      <p className="text-gray-600 text-sm text-center py-6">No transactions yet.</p>
                     ) : (
                       <div className="divide-y divide-gray-50">
                         {recentOrders.map((order) => (
@@ -288,7 +288,7 @@ const ArtistFinancials = () => {
                               <p className="text-xs text-gray-500 mt-0.5 truncate">
                                 {order.titles.join(", ")}
                               </p>
-                              <p className="text-xs text-gray-400 mt-0.5">
+                              <p className="text-xs text-gray-600 mt-0.5">
                                 {new Date(order.date).toLocaleDateString("en-US", {
                                   month: "short", day: "numeric", year: "numeric",
                                 })} · {order.units} item{order.units !== 1 ? "s" : ""}
@@ -310,7 +310,7 @@ const ArtistFinancials = () => {
                   <div className="bg-white rounded-lg shadow-sm p-6">
                     <h2 className="text-[1.7rem] font-semibold text-[#4A90A4] mb-6">Top Items</h2>
                     {topItems.length === 0 ? (
-                      <p className="text-gray-400 text-sm text-center py-6">No sales data yet.</p>
+                      <p className="text-gray-600 text-sm text-center py-6">No sales data yet.</p>
                     ) : (
                       <div className="space-y-4">
                         {topItems.map((item, i) => (
@@ -320,7 +320,7 @@ const ArtistFinancials = () => {
                             </div>
                             <div className="flex-1 min-w-0">
                               <p className="text-sm font-medium text-gray-800 truncate">{item.title}</p>
-                              <p className="text-xs text-gray-400 mt-0.5">{item.units} unit{item.units !== 1 ? "s" : ""} sold</p>
+                              <p className="text-xs text-gray-600 mt-0.5">{item.units} unit{item.units !== 1 ? "s" : ""} sold</p>
                             </div>
                             <p className="text-sm font-semibold text-[#1A4A5C] flex-shrink-0">{fmtMoney(item.revenue)}</p>
                           </div>
@@ -336,7 +336,7 @@ const ArtistFinancials = () => {
                       Direct payouts via Stripe Connect are coming soon. You'll be able to set up your bank account and track disbursements here.
                     </p>
                     <div className="bg-white/10 rounded-lg px-4 py-3 text-center">
-                      <p className="text-xs text-white/50 uppercase tracking-wider mb-1">Lifetime Earnings</p>
+                      <p className="text-xs text-white/70 uppercase tracking-wider mb-1">Lifetime Earnings</p>
                       <p className="text-2xl font-bold">{fmtMoney(totalRevenue)}</p>
                     </div>
                   </div>
