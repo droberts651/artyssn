@@ -120,7 +120,7 @@ const CustomerOrdersPage = () => {
   useEffect(() => {
     if (!user) return;
     fetchOrders();
-  }, [user]);
+  }, [user?.id]);
 
   const fetchOrders = async () => {
     if (!user) return;

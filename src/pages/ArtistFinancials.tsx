@@ -105,7 +105,7 @@ const ArtistFinancials = () => {
     };
 
     fetchData();
-  }, [user]);
+  }, [user?.id]);
 
   // Revenue per item row = item_price * quantity / 100 (item_price stored in cents)
   const revenue = (item: SaleItem) => (item.item_price * item.quantity) / 100;

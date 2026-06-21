@@ -504,7 +504,7 @@ const AIGuide = () => {
           setTotalGrams(data.reduce((sum, r) => sum + Number(r.estimated_grams_co2), 0));
         }
       });
-  }, [user]);
+  }, [user?.id]);
 
   return (
     <div className="space-y-5">

@@ -190,7 +190,9 @@ export const initAuth = () => {
       useAuthStore.setState({ user: session?.user || null, session });
 
       if (session?.user) {
-        await useAuthStore.getState().fetchProfile();
+        if (event !== "TOKEN_REFRESHED") {
+          await useAuthStore.getState().fetchProfile();
+        }
         if (event === "SIGNED_IN") {
           useCartStore.getState().syncForUser(session.user.id);
         }

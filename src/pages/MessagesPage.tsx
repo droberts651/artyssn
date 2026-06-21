@@ -82,7 +82,7 @@ const MessagesPage = () => {
     }
   };
 
-  useEffect(() => { fetchConversations(); }, [user]);
+  useEffect(() => { fetchConversations(); }, [user?.id]);
 
   useEffect(() => {
     if (toArtistId && !isLoadingConvs) openOrCreate(toArtistId);

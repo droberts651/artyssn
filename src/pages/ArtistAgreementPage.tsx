@@ -42,7 +42,7 @@ const ArtistAgreementPage = () => {
         if (data?.terms_agreed_at) setAgreedAt(data.terms_agreed_at);
         if (data?.role === "customer") setIsCustomer(true);
       });
-  }, [user]);
+  }, [user?.id]);
 
   const handleAgree = async () => {
     if (!user) return;

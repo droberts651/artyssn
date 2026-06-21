@@ -139,7 +139,7 @@ const CheckoutPage = () => {
         supabase.from("cart_reservations").delete().eq("user_id", user.id).then(() => {});
       }
     };
-  }, [user]);
+  }, [user?.id]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;

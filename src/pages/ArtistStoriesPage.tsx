@@ -107,7 +107,7 @@ const ArtistStoriesPage = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [user]);
+  }, [user?.id]);
 
   useEffect(() => {
     fetchStories();

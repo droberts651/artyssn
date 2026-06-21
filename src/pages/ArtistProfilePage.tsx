@@ -97,7 +97,7 @@ const ArtistProfilePage = () => {
     };
 
     fetchData();
-  }, [user]);
+  }, [user?.id]);
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files?.[0]) {

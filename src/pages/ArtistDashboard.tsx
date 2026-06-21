@@ -166,7 +166,7 @@ const ArtistDashboard = () => {
     };
 
     fetchDashboardData();
-  }, [user]);
+  }, [user?.id]);
 
   const handleConnectStripe = async () => {
     if (!user) return;

@@ -49,7 +49,7 @@ const AccountWishlistPage = () => {
   useEffect(() => {
     if (!user) { navigate("/auth"); return; }
     fetchAll();
-  }, [user]);
+  }, [user?.id]);
 
   // Re-sync lists when wishlist/follow state changes (cover external navigations)
   useEffect(() => {

@@ -67,7 +67,7 @@ const ArtistListings = () => {
 
   useEffect(() => {
     fetchListings();
-  }, [user]);
+  }, [user?.id]);
 
   const handleEdit = (item: Item) => {
     setEditingItem(item);
