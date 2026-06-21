@@ -12,10 +12,9 @@ Sentry.init({
   tracesSampleRate: 0,
 });
 
-// When a new service worker takes control (new deploy), reload once so the
-// page runs the fresh JS instead of whatever the old SW had cached.
-// The `reloading` guard prevents an infinite reload loop.
 if ("serviceWorker" in navigator) {
+  // When a new SW takes control (new deploy detected), reload once so the
+  // page runs fresh JS. The `reloading` guard prevents an infinite loop.
   let reloading = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!reloading) {
@@ -23,6 +22,20 @@ if ("serviceWorker" in navigator) {
       window.location.reload();
     }
   });
+
+  // Actively check for a new SW so idle tabs pick up deploys without the
+  // user having to navigate. The browser only checks on its own when a
+  // navigation occurs; open tabs that never navigate would stay stale forever.
+  const checkForUpdate = () =>
+    navigator.serviceWorker.getRegistration().then(reg => reg?.update());
+
+  // Check when the tab comes back to the foreground.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkForUpdate();
+  });
+
+  // Also poll every 60 s for tabs that stay in the foreground.
+  setInterval(checkForUpdate, 60_000);
 }
 
 const ErrorFallback = ({ error, resetError }: { error: Error; resetError: () => void }) => (
