@@ -30,8 +30,8 @@ import {
   EyeOff,
   Leaf,
   Heart,
-  Frame,
-  Hammer,
+  LayoutGrid,
+  Wrench,
   Layers,
   MoreHorizontal,
   type LucideIcon,
@@ -52,13 +52,13 @@ type Story = {
 };
 
 const STORY_TYPES: { value: string; label: string; description: string; color: string; icon: LucideIcon }[] = [
-  { value: "material",   label: "Material source",    description: "Where your materials come from",    color: "bg-[#1A4A5C] text-white",      icon: Leaf },
-  { value: "care",       label: "Care instructions",  description: "How to care for the item",          color: "bg-[#D8ECF2] text-[#1A4A5C]", icon: Heart },
-  { value: "display",    label: "Display suggestions",description: "How to display or use the item",    color: "bg-[#3D6B7A] text-white",      icon: Frame },
-  { value: "process",    label: "Process notes",      description: "How the item was made",             color: "bg-[#1A4A5C] text-white",      icon: Hammer },
-  { value: "collection", label: "Collection notes",   description: "About a series or collection",      color: "bg-[#D8ECF2] text-[#1A4A5C]", icon: Layers },
-  { value: "source",     label: "Source story",       description: "The story behind the raw materials",color: "bg-[#3D6B7A] text-white",      icon: BookOpen },
-  { value: "other",      label: "Other",              description: "Anything else you'd like to share", color: "bg-[#EEF5F8] text-[#2C3E4C]",  icon: MoreHorizontal },
+  { value: "material",   label: "Material source",    description: "Where your materials come from",    color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: Leaf },
+  { value: "display",    label: "Display suggestions",description: "How to display or use the item",    color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: LayoutGrid },
+  { value: "collection", label: "Collection notes",   description: "About a series or collection",      color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: Layers },
+  { value: "care",       label: "Care instructions",  description: "How to care for the item",          color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: Heart },
+  { value: "process",    label: "Process notes",      description: "How the item was made",             color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: Wrench },
+  { value: "source",     label: "Source story",       description: "The story behind the raw materials",color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: BookOpen },
+  { value: "other",      label: "Other",              description: "Anything else you'd like to share", color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: MoreHorizontal },
 ];
 
 const getType = (value: string) =>
@@ -88,7 +88,7 @@ const ArtistStoriesPage = () => {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [filterType, setFilterType] = useState("all");
+  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [formData, setFormData] = useState(emptyForm);
   const [blocks, setBlocks] = useState<StoryBlock[]>([]);
   const [coverFile, setCoverFile] = useState<File | null>(null);
@@ -272,9 +272,9 @@ const ArtistStoriesPage = () => {
     }
   };
 
-  const filteredStories = stories.filter(
-    (s) => filterType === "all" || s.story_type === filterType
-  );
+  const filteredStories = selectedTypes.length === 0
+    ? stories
+    : stories.filter((s) => selectedTypes.includes(s.story_type));
 
   const groupedStories = STORY_TYPES
     .map((t) => ({ type: t, stories: filteredStories.filter((s) => s.story_type === t.value) }))
@@ -490,14 +490,15 @@ const ArtistStoriesPage = () => {
 
           {/* Filter Bar */}
           {stories.length > 0 && (
-            <div className="flex gap-2 flex-wrap mb-6">
+            <div className="flex gap-3 flex-wrap mb-6">
               <button
-                onClick={() => setFilterType("all")}
-                className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors border bg-[#4A90A4] text-white border-[#4A90A4] ${
-                  filterType === "all" ? "ring-2 ring-offset-1 ring-[#4A90A4]" : ""
+                onClick={() => setSelectedTypes([])}
+                className={`flex items-center justify-center gap-2 w-32 px-3 py-2.5 rounded-lg font-medium transition-colors border bg-[#4A90A4] text-white border-[#4A90A4] ${
+                  selectedTypes.length === 0 ? "ring-2 ring-offset-1 ring-[#4A90A4]" : ""
                 }`}
               >
-                All ({stories.length})
+                <span className="text-sm leading-none">All</span>
+                <span className="text-xs opacity-75">({stories.length})</span>
               </button>
               {STORY_TYPES.filter((t) =>
                 stories.some((s) => s.story_type === t.value)
@@ -506,13 +507,19 @@ const ArtistStoriesPage = () => {
                 return (
                   <button
                     key={type.value}
-                    onClick={() => setFilterType(type.value)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors border border-transparent ${type.color} ${
-                      filterType === type.value ? "ring-2 ring-offset-1 ring-[#1A4A5C]" : ""
+                    onClick={() => setSelectedTypes((prev) =>
+                      prev.includes(type.value)
+                        ? prev.filter((v) => v !== type.value)
+                        : [...prev, type.value]
+                    )}
+                    className={`flex items-center gap-2 w-32 px-3 py-2.5 rounded-lg text-xs font-medium transition-colors border border-transparent ${type.color} ${
+                      selectedTypes.includes(type.value)
+                        ? "!bg-[#1A4A5C] !text-white ring-2 ring-offset-1 ring-[#1A4A5C]"
+                        : "hover:bg-[#D8ECF2]"
                     }`}
                   >
-                    <TypeIcon size={12} strokeWidth={2} />
-                    {type.label} ({stories.filter((s) => s.story_type === type.value).length})
+                    <TypeIcon size={24} strokeWidth={1.75} className="flex-shrink-0" />
+                    <span className="leading-tight text-left">{type.label}</span>
                   </button>
                 );
               })}
@@ -544,110 +551,65 @@ const ArtistStoriesPage = () => {
                 </Button>
               )}
             </div>
-          ) : filterType !== "all" ? (
-            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-4 items-start">
+          ) : selectedTypes.length === 1 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {filteredStories.map((story) => {
                 const type = getType(story.story_type);
                 const TypeIcon = type.icon;
                 return (
-                  <div key={story.id} className="bg-neutral-100 rounded-lg shadow-sm overflow-hidden">
+                  <div key={story.id} className="bg-white rounded-lg border border-gray-100 overflow-hidden">
                     <div
-                      className="p-5 flex items-start justify-between cursor-pointer hover:bg-neutral-50 transition-colors"
+                      className="px-3 py-2 flex items-center gap-2 cursor-pointer hover:bg-[#EEF5F8] transition-colors"
                       onClick={() => setExpandedId(expandedId === story.id ? null : story.id)}
                     >
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1 flex-wrap">
-                          <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full ${type.color}`}>
-                            <TypeIcon size={11} strokeWidth={2} />
-                            {type.label}
-                          </span>
-                          {story.is_published ? (
-                            <span className="text-xs font-medium px-2 py-0.5 rounded-full border border-[#2D6A4F] text-[#2D6A4F]">
-                              Published
-                            </span>
-                          ) : (
-                            <span className="text-xs font-medium px-2 py-0.5 rounded-full border border-amber-700 text-amber-700">
-                              Draft
-                            </span>
-                          )}
-                          {story.blocks && story.blocks.length > 0 && (
-                            <span className="text-xs text-gray-600">
-                              {story.blocks.length} block{story.blocks.length !== 1 ? "s" : ""}
-                            </span>
-                          )}
-                        </div>
-                        <h3 className="font-semibold text-gray-800 text-lg">{story.title}</h3>
-                      </div>
-                      <div className="flex items-center gap-1 ml-4 flex-shrink-0">
-                        {expandedId === story.id ? (
-                          <ChevronUp size={18} className="text-gray-600" />
-                        ) : (
-                          <ChevronDown size={18} className="text-gray-600" />
-                        )}
-                      </div>
+                      <TypeIcon size={12} className="text-[#4A90A4] flex-shrink-0" />
+                      <span className="flex-1 text-sm font-medium text-gray-800 truncate min-w-0">{story.title}</span>
+                      {story.is_published ? (
+                        <span className="text-xs font-medium px-1.5 py-0.5 rounded-full border border-[#2D6A4F] text-[#2D6A4F] flex-shrink-0">Published</span>
+                      ) : (
+                        <span className="text-xs font-medium px-1.5 py-0.5 rounded-full border border-amber-600 text-amber-700 flex-shrink-0">Draft</span>
+                      )}
+                      {expandedId === story.id
+                        ? <ChevronUp size={13} className="text-gray-400 flex-shrink-0" />
+                        : <ChevronDown size={13} className="text-gray-400 flex-shrink-0" />}
                     </div>
-
                     {expandedId === story.id && (
-                      <div className="px-5 pb-5">
+                      <div className="px-3 pb-3 pt-2 border-t border-gray-100 space-y-3">
                         {story.cover_image_url && (
-                          <div className="w-full h-40 rounded-lg overflow-hidden mb-4 bg-gray-100">
+                          <div className="w-full h-32 rounded overflow-hidden bg-gray-100">
                             <img src={story.cover_image_url} alt="Cover" loading="lazy" className="w-full h-full object-cover" />
                           </div>
                         )}
-
                         {story.summary && (
-                          <div className="mb-3">
-                            <p className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-1">Accordion summary</p>
-                            <div className="bg-white rounded-lg p-3">
-                              <p className="text-sm text-gray-600 italic">"{story.summary}"</p>
-                            </div>
-                          </div>
+                          <p className="text-xs text-gray-600 italic">"{story.summary}"</p>
                         )}
-
                         {story.blocks && story.blocks.length > 0 && (
-                          <div className="mb-4">
-                            <p className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-1">Content blocks</p>
-                            <div className="bg-white rounded-lg p-3 space-y-1">
-                              {story.blocks.map((block, i) => (
-                                <p key={i} className="text-xs text-gray-500">
-                                  {block.type === "text" && `Text — "${(block as TextBlock).content?.slice(0, 60)}..."`}
-                                  {block.type === "image" && "Image block"}
-                                  {block.type === "video" && "Video block"}
-                                  {block.type === "step" && `Step — "${(block as StepBlock).title}"`}
-                                  {block.type === "quote" && `Pull quote — "${(block as QuoteBlock).content?.slice(0, 60)}..."`}
-                                  {block.type === "divider" && "— Divider —"}
-                                </p>
-                              ))}
-                            </div>
+                          <div className="space-y-0.5">
+                            {story.blocks.map((block, i) => (
+                              <p key={i} className="text-xs text-gray-400">
+                                {block.type === "text" && `Text — "${(block as TextBlock).content?.slice(0, 60)}..."`}
+                                {block.type === "image" && "Image block"}
+                                {block.type === "video" && "Video block"}
+                                {block.type === "step" && `Step — "${(block as StepBlock).title}"`}
+                                {block.type === "quote" && `Pull quote — "${(block as QuoteBlock).content?.slice(0, 60)}..."`}
+                                {block.type === "divider" && "— Divider —"}
+                              </p>
+                            ))}
                           </div>
                         )}
-
-                        {story.slug && (
-                          <p className="text-xs text-gray-600 mb-4 font-mono">/stories/{story.slug}</p>
-                        )}
-
-                        <div className="flex items-center justify-between">
-                          <p className="text-xs text-gray-600">
-                            Updated {formatLongDate(story.updated_at)}
-                          </p>
-                          <div className="flex gap-2 flex-wrap">
-                            <Button variant="outline" size="sm" onClick={() => handleTogglePublish(story)}>
-                              {story.is_published ? (
-                                <><EyeOff size={14} className="mr-1" /> Unpublish</>
-                              ) : (
-                                <><Eye size={14} className="mr-1" /> Publish</>
-                              )}
-                            </Button>
-                            <Button variant="outline" size="sm" onClick={() => handleEdit(story)}>
-                              <Pencil size={14} className="mr-1" /> Edit
-                            </Button>
-                            <Button
-                              variant="outline" size="sm"
-                              className="text-red-500 border-red-200 hover:bg-red-50"
-                              onClick={() => handleDelete(story.id)}
-                            >
-                              <Trash2 size={14} className="mr-1" /> Delete
-                            </Button>
+                        {story.slug && <p className="text-xs text-gray-400 font-mono">/stories/{story.slug}</p>}
+                        <div className="flex items-center justify-between pt-1">
+                          <p className="text-xs text-gray-400">Updated {formatLongDate(story.updated_at)}</p>
+                          <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+                            <button onClick={() => handleTogglePublish(story)} className="p-1 rounded text-gray-400 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title={story.is_published ? "Unpublish" : "Publish"}>
+                              {story.is_published ? <EyeOff size={13} /> : <Eye size={13} />}
+                            </button>
+                            <button onClick={() => handleEdit(story)} className="p-1 rounded text-gray-400 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title="Edit">
+                              <Pencil size={13} />
+                            </button>
+                            <button onClick={() => handleDelete(story.id)} className="p-1 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors" title="Delete">
+                              <Trash2 size={13} />
+                            </button>
                           </div>
                         </div>
                       </div>
@@ -661,62 +623,49 @@ const ArtistStoriesPage = () => {
               {groupedStories.map(({ type, stories: group }) => {
                 const SectionIcon = type.icon;
                 return (
-                <div key={type.value}>
-                  <div className="flex items-center gap-3 mb-3">
-                    <span className={`inline-flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-full ${type.color}`}>
-                      <SectionIcon size={14} strokeWidth={2} />
-                      {type.label}
-                    </span>
-                    <span className="text-sm text-gray-500">{group.length} {group.length === 1 ? "story" : "stories"}</span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-4 items-start">
-                    {group.map((story) => (
-                        <div key={story.id} className="bg-neutral-100 rounded-lg shadow-sm overflow-hidden">
-                          <div
-                            className="p-5 flex items-start justify-between cursor-pointer hover:bg-neutral-50 transition-colors"
-                            onClick={() => setExpandedId(expandedId === story.id ? null : story.id)}
-                          >
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2 mb-1 flex-wrap">
-                                {story.is_published ? (
-                                  <span className="text-xs font-medium px-2 py-0.5 rounded-full border border-[#2D6A4F] text-[#2D6A4F]">Published</span>
-                                ) : (
-                                  <span className="text-xs font-medium px-2 py-0.5 rounded-full border border-amber-700 text-amber-700">Draft</span>
+                  <div key={type.value}>
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className={`inline-flex items-center gap-2 text-xs font-medium px-3 py-2.5 rounded-lg ${type.color}`}>
+                        <SectionIcon size={24} strokeWidth={1.75} />
+                        {type.label}
+                      </span>
+                      <span className="text-xs text-gray-500">{group.length} {group.length === 1 ? "story" : "stories"}</span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pl-4 border-l-2 border-gray-100">
+                      {group.map((story) => {
+                        const t = getType(story.story_type);
+                        const TIcon = t.icon;
+                        return (
+                          <div key={story.id} className="bg-white rounded-lg border border-gray-100 overflow-hidden">
+                            <div
+                              className="px-3 py-2 flex items-center gap-2 cursor-pointer hover:bg-[#EEF5F8] transition-colors"
+                              onClick={() => setExpandedId(expandedId === story.id ? null : story.id)}
+                            >
+                              <TIcon size={12} className="text-[#4A90A4] flex-shrink-0" />
+                              <span className="flex-1 text-sm font-medium text-gray-800 truncate min-w-0">{story.title}</span>
+                              {story.is_published ? (
+                                <span className="text-xs font-medium px-1.5 py-0.5 rounded-full border border-[#2D6A4F] text-[#2D6A4F] flex-shrink-0">Published</span>
+                              ) : (
+                                <span className="text-xs font-medium px-1.5 py-0.5 rounded-full border border-amber-600 text-amber-700 flex-shrink-0">Draft</span>
+                              )}
+                              {expandedId === story.id
+                                ? <ChevronUp size={13} className="text-gray-400 flex-shrink-0" />
+                                : <ChevronDown size={13} className="text-gray-400 flex-shrink-0" />}
+                            </div>
+                            {expandedId === story.id && (
+                              <div className="px-3 pb-3 pt-2 border-t border-gray-100 space-y-3">
+                                {story.cover_image_url && (
+                                  <div className="w-full h-32 rounded overflow-hidden bg-gray-100">
+                                    <img src={story.cover_image_url} alt="Cover" loading="lazy" className="w-full h-full object-cover" />
+                                  </div>
+                                )}
+                                {story.summary && (
+                                  <p className="text-xs text-gray-600 italic">"{story.summary}"</p>
                                 )}
                                 {story.blocks && story.blocks.length > 0 && (
-                                  <span className="text-xs text-gray-600">{story.blocks.length} block{story.blocks.length !== 1 ? "s" : ""}</span>
-                                )}
-                              </div>
-                              <h3 className="font-semibold text-gray-800 text-lg">{story.title}</h3>
-                            </div>
-                            <div className="flex items-center gap-1 ml-4 flex-shrink-0">
-                              {expandedId === story.id
-                                ? <ChevronUp size={18} className="text-gray-600" />
-                                : <ChevronDown size={18} className="text-gray-600" />}
-                            </div>
-                          </div>
-
-                          {expandedId === story.id && (
-                            <div className="px-5 pb-5">
-                              {story.cover_image_url && (
-                                <div className="w-full h-40 rounded-lg overflow-hidden mb-4 bg-gray-100">
-                                  <img src={story.cover_image_url} alt="Cover" loading="lazy" className="w-full h-full object-cover" />
-                                </div>
-                              )}
-                              {story.summary && (
-                                <div className="mb-3">
-                                  <p className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-1">Accordion summary</p>
-                                  <div className="bg-white rounded-lg p-3">
-                                    <p className="text-sm text-gray-600 italic">"{story.summary}"</p>
-                                  </div>
-                                </div>
-                              )}
-                              {story.blocks && story.blocks.length > 0 && (
-                                <div className="mb-4">
-                                  <p className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-1">Content blocks</p>
-                                  <div className="bg-white rounded-lg p-3 space-y-1">
+                                  <div className="space-y-0.5">
                                     {story.blocks.map((block, i) => (
-                                      <p key={i} className="text-xs text-gray-500">
+                                      <p key={i} className="text-xs text-gray-400">
                                         {block.type === "text" && `Text — "${(block as TextBlock).content?.slice(0, 60)}..."`}
                                         {block.type === "image" && "Image block"}
                                         {block.type === "video" && "Video block"}
@@ -726,32 +675,30 @@ const ArtistStoriesPage = () => {
                                       </p>
                                     ))}
                                   </div>
-                                </div>
-                              )}
-                              {story.slug && (
-                                <p className="text-xs text-gray-600 mb-4 font-mono">/stories/{story.slug}</p>
-                              )}
-                              <div className="flex items-center justify-between">
-                                <p className="text-xs text-gray-600">Updated {formatLongDate(story.updated_at)}</p>
-                                <div className="flex gap-2 flex-wrap">
-                                  <Button variant="outline" size="sm" onClick={() => handleTogglePublish(story)}>
-                                    {story.is_published ? <><EyeOff size={14} className="mr-1" /> Unpublish</> : <><Eye size={14} className="mr-1" /> Publish</>}
-                                  </Button>
-                                  <Button variant="outline" size="sm" onClick={() => handleEdit(story)}>
-                                    <Pencil size={14} className="mr-1" /> Edit
-                                  </Button>
-                                  <Button variant="outline" size="sm" className="text-red-500 border-red-200 hover:bg-red-50" onClick={() => handleDelete(story.id)}>
-                                    <Trash2 size={14} className="mr-1" /> Delete
-                                  </Button>
+                                )}
+                                {story.slug && <p className="text-xs text-gray-400 font-mono">/stories/{story.slug}</p>}
+                                <div className="flex items-center justify-between pt-1">
+                                  <p className="text-xs text-gray-400">Updated {formatLongDate(story.updated_at)}</p>
+                                  <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+                                    <button onClick={() => handleTogglePublish(story)} className="p-1 rounded text-gray-400 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title={story.is_published ? "Unpublish" : "Publish"}>
+                                      {story.is_published ? <EyeOff size={13} /> : <Eye size={13} />}
+                                    </button>
+                                    <button onClick={() => handleEdit(story)} className="p-1 rounded text-gray-400 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title="Edit">
+                                      <Pencil size={13} />
+                                    </button>
+                                    <button onClick={() => handleDelete(story.id)} className="p-1 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors" title="Delete">
+                                      <Trash2 size={13} />
+                                    </button>
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                          )}
-                        </div>
-                    ))}
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              );
+                );
               })}
             </div>
           )}
