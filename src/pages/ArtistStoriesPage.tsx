@@ -493,10 +493,8 @@ const ArtistStoriesPage = () => {
             <div className="flex gap-2 flex-wrap mb-6">
               <button
                 onClick={() => setFilterType("all")}
-                className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                  filterType === "all"
-                    ? "bg-[#4A90A4] text-white"
-                    : "bg-white text-gray-600 hover:bg-gray-50 border"
+                className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors border bg-[#4A90A4] text-white border-[#4A90A4] ${
+                  filterType === "all" ? "ring-2 ring-offset-1 ring-[#4A90A4]" : ""
                 }`}
               >
                 All ({stories.length})
@@ -509,10 +507,8 @@ const ArtistStoriesPage = () => {
                   <button
                     key={type.value}
                     onClick={() => setFilterType(type.value)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                      filterType === type.value
-                        ? "bg-[#4A90A4] text-white"
-                        : "bg-white text-gray-600 hover:bg-gray-50 border"
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors border border-transparent ${type.color} ${
+                      filterType === type.value ? "ring-2 ring-offset-1 ring-[#1A4A5C]" : ""
                     }`}
                   >
                     <TypeIcon size={12} strokeWidth={2} />
