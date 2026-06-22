@@ -28,6 +28,13 @@ import {
   Upload,
   Eye,
   EyeOff,
+  Leaf,
+  Heart,
+  Frame,
+  Hammer,
+  Layers,
+  MoreHorizontal,
+  type LucideIcon,
 } from "lucide-react";
 
 type Story = {
@@ -44,14 +51,14 @@ type Story = {
   updated_at: string;
 };
 
-const STORY_TYPES = [
-  { value: "material",   label: "Material source",    description: "Where your materials come from",    color: "bg-amber-50 text-amber-800" },
-  { value: "care",       label: "Care instructions",   description: "How to care for the item",          color: "bg-blue-50 text-blue-800" },
-  { value: "display",    label: "Display suggestions", description: "How to display or use the item",    color: "bg-green-50 text-green-800" },
-  { value: "process",    label: "⚙️ Process notes",       description: "How the item was made",             color: "bg-purple-50 text-purple-800" },
-  { value: "collection", label: "Collection notes",    description: "About a series or collection",      color: "bg-pink-50 text-pink-800" },
-  { value: "source",     label: "Source story",        description: "The story behind the raw materials", color: "bg-teal-50 text-teal-800" },
-  { value: "other",      label: "Other",               description: "Anything else you'd like to share", color: "bg-gray-50 text-gray-800" },
+const STORY_TYPES: { value: string; label: string; description: string; color: string; icon: LucideIcon }[] = [
+  { value: "material",   label: "Material source",    description: "Where your materials come from",    color: "bg-[#1A4A5C] text-white",      icon: Leaf },
+  { value: "care",       label: "Care instructions",  description: "How to care for the item",          color: "bg-[#D8ECF2] text-[#1A4A5C]", icon: Heart },
+  { value: "display",    label: "Display suggestions",description: "How to display or use the item",    color: "bg-[#3D6B7A] text-white",      icon: Frame },
+  { value: "process",    label: "Process notes",      description: "How the item was made",             color: "bg-[#1A4A5C] text-white",      icon: Hammer },
+  { value: "collection", label: "Collection notes",   description: "About a series or collection",      color: "bg-[#D8ECF2] text-[#1A4A5C]", icon: Layers },
+  { value: "source",     label: "Source story",       description: "The story behind the raw materials",color: "bg-[#3D6B7A] text-white",      icon: BookOpen },
+  { value: "other",      label: "Other",              description: "Anything else you'd like to share", color: "bg-[#EEF5F8] text-[#2C3E4C]",  icon: MoreHorizontal },
 ];
 
 const getType = (value: string) =>
@@ -496,19 +503,23 @@ const ArtistStoriesPage = () => {
               </button>
               {STORY_TYPES.filter((t) =>
                 stories.some((s) => s.story_type === t.value)
-              ).map((type) => (
-                <button
-                  key={type.value}
-                  onClick={() => setFilterType(type.value)}
-                  className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                    filterType === type.value
-                      ? "bg-[#4A90A4] text-white"
-                      : "bg-white text-gray-600 hover:bg-gray-50 border"
-                  }`}
-                >
-                  {type.label} ({stories.filter((s) => s.story_type === type.value).length})
-                </button>
-              ))}
+              ).map((type) => {
+                const TypeIcon = type.icon;
+                return (
+                  <button
+                    key={type.value}
+                    onClick={() => setFilterType(type.value)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
+                      filterType === type.value
+                        ? "bg-[#4A90A4] text-white"
+                        : "bg-white text-gray-600 hover:bg-gray-50 border"
+                    }`}
+                  >
+                    <TypeIcon size={12} strokeWidth={2} />
+                    {type.label} ({stories.filter((s) => s.story_type === type.value).length})
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -538,9 +549,10 @@ const ArtistStoriesPage = () => {
               )}
             </div>
           ) : filterType !== "all" ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
+            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-4 items-start">
               {filteredStories.map((story) => {
                 const type = getType(story.story_type);
+                const TypeIcon = type.icon;
                 return (
                   <div key={story.id} className="bg-neutral-100 rounded-lg shadow-sm overflow-hidden">
                     <div
@@ -549,15 +561,16 @@ const ArtistStoriesPage = () => {
                     >
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1 flex-wrap">
-                          <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${type.color}`}>
+                          <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full ${type.color}`}>
+                            <TypeIcon size={11} strokeWidth={2} />
                             {type.label}
                           </span>
                           {story.is_published ? (
-                            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-green-50 text-green-700">
+                            <span className="text-xs font-medium px-2 py-0.5 rounded-full border border-[#2D6A4F] text-[#2D6A4F]">
                               Published
                             </span>
                           ) : (
-                            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">
+                            <span className="text-xs font-medium px-2 py-0.5 rounded-full border border-amber-700 text-amber-700">
                               Draft
                             </span>
                           )}
@@ -649,18 +662,19 @@ const ArtistStoriesPage = () => {
             </div>
           ) : (
             <div className="space-y-8">
-              {groupedStories.map(({ type, stories: group }) => (
+              {groupedStories.map(({ type, stories: group }) => {
+                const SectionIcon = type.icon;
+                return (
                 <div key={type.value}>
                   <div className="flex items-center gap-3 mb-3">
-                    <span className={`text-lg font-medium px-3 py-1 rounded-full ${type.color}`}>
+                    <span className={`inline-flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-full ${type.color}`}>
+                      <SectionIcon size={14} strokeWidth={2} />
                       {type.label}
                     </span>
                     <span className="text-sm text-gray-500">{group.length} {group.length === 1 ? "story" : "stories"}</span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
-                    {group.map((story) => {
-                      const t = getType(story.story_type);
-                      return (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-4 items-start">
+                    {group.map((story) => (
                         <div key={story.id} className="bg-neutral-100 rounded-lg shadow-sm overflow-hidden">
                           <div
                             className="p-5 flex items-start justify-between cursor-pointer hover:bg-neutral-50 transition-colors"
@@ -669,9 +683,9 @@ const ArtistStoriesPage = () => {
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2 mb-1 flex-wrap">
                                 {story.is_published ? (
-                                  <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-green-50 text-green-700">Published</span>
+                                  <span className="text-xs font-medium px-2 py-0.5 rounded-full border border-[#2D6A4F] text-[#2D6A4F]">Published</span>
                                 ) : (
-                                  <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">Draft</span>
+                                  <span className="text-xs font-medium px-2 py-0.5 rounded-full border border-amber-700 text-amber-700">Draft</span>
                                 )}
                                 {story.blocks && story.blocks.length > 0 && (
                                   <span className="text-xs text-gray-600">{story.blocks.length} block{story.blocks.length !== 1 ? "s" : ""}</span>
@@ -738,11 +752,11 @@ const ArtistStoriesPage = () => {
                             </div>
                           )}
                         </div>
-                      );
-                    })}
+                    ))}
                   </div>
                 </div>
-              ))}
+              );
+              })}
             </div>
           )}
         </div>
