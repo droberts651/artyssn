@@ -40,6 +40,15 @@ const formatAddress = (address: unknown): string => {
 
 const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
+const FILTER_COLORS: Record<string, { base: string; active: string }> = {
+  all:       { base: "bg-[#4A90A4] text-white border-[#4A90A4]",                  active: "ring-2 ring-offset-1 ring-[#4A90A4]" },
+  pending:   { base: "bg-amber-50 text-amber-700 border-amber-200",               active: "ring-2 ring-offset-1 ring-amber-400" },
+  ready:     { base: "bg-green-50 text-green-700 border-green-200",               active: "ring-2 ring-offset-1 ring-green-400" },
+  shipped:   { base: "bg-blue-50 text-blue-700 border-blue-200",                  active: "ring-2 ring-offset-1 ring-blue-400" },
+  completed: { base: "bg-emerald-50 text-emerald-700 border-emerald-200",         active: "ring-2 ring-offset-1 ring-emerald-400" },
+  returns:   { base: "bg-[#EEF5F8] text-[#1A4A5C] border-[#C2E0EA]",            active: "ring-2 ring-offset-1 ring-[#4A90A4]" },
+};
+
 const ArtistOrders = () => {
   const { user } = useAuthStore();
   const { orders, isLoading, filteredOrders, counts, statusFilter, setStatusFilter, fetchOrders, handleMarkCompleted, isUpdating } = useArtistOrders(user?.id);
@@ -117,10 +126,8 @@ const ArtistOrders = () => {
               <button
                 key={status}
                 onClick={() => setStatusFilter(status)}
-                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                  statusFilter === status
-                    ? "bg-[#4A90A4] text-white hover:bg-[#62A8BC]"
-                    : "bg-white text-gray-600 border hover:bg-[#EEF5F8] hover:text-[#4A90A4] hover:border-[#4A90A4]"
+                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors border ${FILTER_COLORS[status].base} ${
+                  statusFilter === status ? FILTER_COLORS[status].active : ""
                 }`}
               >
                 {status === "all" ? "All"
@@ -128,7 +135,7 @@ const ArtistOrders = () => {
                   : status === "ready" ? "Ready to Ship"
                   : STATUS_CONFIG[status]?.label}
                 {counts[status] > 0 && (
-                  <span className={`ml-1.5 text-xs ${statusFilter === status ? "text-white" : "text-gray-600"}`}>
+                  <span className="ml-1.5 text-xs opacity-75">
                     {counts[status]}
                   </span>
                 )}
