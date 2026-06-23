@@ -5,6 +5,7 @@ import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabaseClient";
 import { ArrowLeft, ShoppingCart } from "lucide-react";
+import { getStoryType } from "@/lib/storyTypes";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { useCartStore } from "@/store/cartStore";
 import { toast } from "@/hooks/use-toast";
@@ -45,25 +46,6 @@ type RelatedItem = {
   category: string;
 };
 
-const STORY_TYPE_COLORS: Record<string, { badge: string; accent: string }> = {
-  source:     { badge: "bg-teal-50 text-teal-800",     accent: "#4A90A4" },
-  material:   { badge: "bg-amber-50 text-amber-800",   accent: "#854F0B" },
-  care:       { badge: "bg-blue-50 text-blue-800",     accent: "#185FA5" },
-  display:    { badge: "bg-green-50 text-green-800",   accent: "#3B6D11" },
-  process:    { badge: "bg-purple-50 text-purple-800", accent: "#3C3489" },
-  collection: { badge: "bg-pink-50 text-pink-800",     accent: "#993556" },
-  other:      { badge: "bg-gray-50 text-gray-700",     accent: "#5F5E5A" },
-};
-
-const STORY_TYPE_LABELS: Record<string, string> = {
-  source:     "Source story",
-  material:   "Material source",
-  care:       "Care instructions",
-  display:    "Display suggestions",
-  process:    "⚙️ Process notes",
-  collection: "Collection notes",
-  other:      "Other",
-};
 
 // Renders a single block in the main narrative column
 const NarrativeBlock = ({
@@ -287,8 +269,8 @@ const StoryPage = () => {
     );
   }
 
-  const colors = STORY_TYPE_COLORS[story.story_type] || STORY_TYPE_COLORS.other;
-  const typeLabel = STORY_TYPE_LABELS[story.story_type] || "Story";
+  const storyType = getStoryType(story.story_type);
+  const typeLabel = storyType.label;
   const artistName = story.profiles?.full_name || "Artyssn Artist";
   const storeName = story.profiles?.artist_accounts?.store_name;
   const blocks = story.blocks || [];
@@ -327,9 +309,12 @@ const StoryPage = () => {
         {/* Title overlay for two-column layout */}
         {hasSidebar && (
           <div className="absolute bottom-0 left-0 right-0 px-8 py-6 bg-gradient-to-t from-black/60 to-transparent">
-            <span className={`inline-block text-xs font-medium px-3 py-1 rounded-full mb-3 ${colors.badge}`}>
-              {typeLabel}
-            </span>
+            {(() => { const TypeIcon = storyType.icon; return (
+              <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full mb-3 ${storyType.color}`}>
+                <TypeIcon size={12} strokeWidth={2} />
+                {typeLabel}
+              </span>
+            ); })()}
             <h1 className="text-3xl md:text-4xl font-bold text-white leading-tight">
               {story.title}
             </h1>
@@ -352,7 +337,7 @@ const StoryPage = () => {
             <div className="flex items-center gap-3 mb-8 pb-8 border-b border-gray-100">
               <div
                 className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden"
-                style={{ background: colors.accent }}
+                style={{ background: storyType.accent }}
               >
                 {story.profiles?.avatar_url ? (
                   <img
@@ -370,7 +355,7 @@ const StoryPage = () => {
                 <Link
                   to={`/artists/${story.artist_id}`}
                   className="text-sm font-medium hover:underline"
-                  style={{ color: colors.accent }}
+                  style={{ color: storyType.accent }}
                 >
                   {artistName}
                 </Link>
@@ -389,7 +374,7 @@ const StoryPage = () => {
                 {story.summary && (
                   <blockquote
                     className="border-l-4 pl-4 italic text-lg text-gray-600 leading-relaxed mb-8"
-                    style={{ borderColor: colors.accent, borderRadius: 0 }}
+                    style={{ borderColor: storyType.accent, borderRadius: 0 }}
                   >
                     {story.summary}
                   </blockquote>
@@ -401,7 +386,7 @@ const StoryPage = () => {
                     <NarrativeBlock
                       key={block.id}
                       block={block}
-                      accentColor={colors.accent}
+                      accentColor={storyType.accent}
                     />
                   ))
                 ) : (
@@ -513,9 +498,12 @@ const StoryPage = () => {
         <div className="max-w-3xl mx-auto px-4 py-10">
 
           {/* Type badge */}
-          <span className={`inline-block text-xs font-medium px-3 py-1 rounded-full mb-4 ${colors.badge}`}>
-            {typeLabel}
-          </span>
+          {(() => { const TypeIcon = storyType.icon; return (
+            <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full mb-4 ${storyType.color}`}>
+              <TypeIcon size={12} strokeWidth={2} />
+              {typeLabel}
+            </span>
+          ); })()}
 
           {/* Title */}
           <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-6 leading-tight">
@@ -526,7 +514,7 @@ const StoryPage = () => {
           <div className="flex items-center gap-3 mb-8 pb-8 border-b border-gray-100">
             <div
               className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden"
-              style={{ background: colors.accent }}
+              style={{ background: storyType.accent }}
             >
               {story.profiles?.avatar_url ? (
                 <img
@@ -544,7 +532,7 @@ const StoryPage = () => {
               <Link
                 to="/artists"
                 className="text-sm font-medium hover:underline"
-                style={{ color: colors.accent }}
+                style={{ color: storyType.accent }}
               >
                 {artistName}
               </Link>
@@ -558,7 +546,7 @@ const StoryPage = () => {
           {story.summary && (
             <blockquote
               className="border-l-4 pl-4 italic text-lg text-gray-600 leading-relaxed mb-8"
-              style={{ borderColor: colors.accent, borderRadius: 0 }}
+              style={{ borderColor: storyType.accent, borderRadius: 0 }}
             >
               {story.summary}
             </blockquote>
@@ -570,7 +558,7 @@ const StoryPage = () => {
               <NarrativeBlock
                 key={block.id}
                 block={block}
-                accentColor={colors.accent}
+                accentColor={storyType.accent}
               />
             ))
           ) : (

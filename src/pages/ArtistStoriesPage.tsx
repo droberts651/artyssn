@@ -28,14 +28,8 @@ import {
   Upload,
   Eye,
   EyeOff,
-  Leaf,
-  Heart,
-  LayoutGrid,
-  Wrench,
-  Layers,
-  MoreHorizontal,
-  type LucideIcon,
 } from "lucide-react";
+import { STORY_TYPES, getStoryType } from "@/lib/storyTypes";
 
 type Story = {
   id: string;
@@ -51,18 +45,6 @@ type Story = {
   updated_at: string;
 };
 
-const STORY_TYPES: { value: string; label: string; description: string; color: string; icon: LucideIcon }[] = [
-  { value: "material",   label: "Material source",    description: "Where your materials come from",    color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: Leaf },
-  { value: "display",    label: "Display suggestions",description: "How to display or use the item",    color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: LayoutGrid },
-  { value: "collection", label: "Collection notes",   description: "About a series or collection",      color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: Layers },
-  { value: "care",       label: "Care instructions",  description: "How to care for the item",          color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: Heart },
-  { value: "process",    label: "Process notes",      description: "How the item was made",             color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: Wrench },
-  { value: "source",     label: "Source story",       description: "The story behind the raw materials",color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: BookOpen },
-  { value: "other",      label: "Other",              description: "Anything else you'd like to share", color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: MoreHorizontal },
-];
-
-const getType = (value: string) =>
-  STORY_TYPES.find((t) => t.value === value) || STORY_TYPES[STORY_TYPES.length - 1];
 
 const slugify = (text: string) =>
   text.toLowerCase()
@@ -80,6 +62,86 @@ const emptyForm = {
   is_published: false,
 };
 
+interface StoryCardProps {
+  story: Story;
+  expandedId: string | null;
+  onToggleExpand: (id: string) => void;
+  onEdit: (story: Story) => void;
+  onDelete: (id: string) => void;
+  onTogglePublish: (story: Story) => void;
+  onPreview: (story: Story) => void;
+}
+
+const StoryCard = ({ story, expandedId, onToggleExpand, onEdit, onDelete, onTogglePublish, onPreview }: StoryCardProps) => {
+  const type = getStoryType(story.story_type);
+  const TypeIcon = type.icon;
+  const isExpanded = expandedId === story.id;
+
+  return (
+    <div className="bg-white rounded-lg border border-gray-100 overflow-hidden">
+      <div
+        className="px-3 py-2 flex items-center gap-2 cursor-pointer hover:bg-[#EEF5F8] transition-colors"
+        onClick={() => onToggleExpand(story.id)}
+      >
+        <TypeIcon size={12} className="text-[#4A90A4] flex-shrink-0" />
+        <span className="flex-1 text-sm font-medium text-gray-800 truncate min-w-0">{story.title}</span>
+        {story.is_published ? (
+          <span className="text-xs font-medium px-1.5 py-0.5 rounded-full border border-[#2D6A4F] text-[#2D6A4F] flex-shrink-0">Published</span>
+        ) : (
+          <span className="text-xs font-medium px-1.5 py-0.5 rounded-full border border-amber-600 text-amber-700 flex-shrink-0">Draft</span>
+        )}
+        {isExpanded
+          ? <ChevronUp size={13} className="text-gray-400 flex-shrink-0" />
+          : <ChevronDown size={13} className="text-gray-400 flex-shrink-0" />}
+      </div>
+      {isExpanded && (
+        <div className="px-3 pb-3 pt-2 border-t border-gray-100 space-y-3">
+          {story.cover_image_url && (
+            <div className="w-full h-32 rounded overflow-hidden bg-gray-100">
+              <img src={story.cover_image_url} alt="Cover" loading="lazy" className="w-full h-full object-cover" />
+            </div>
+          )}
+          {story.summary && (
+            <p className="text-xs text-gray-600 italic">"{story.summary}"</p>
+          )}
+          {story.blocks && story.blocks.length > 0 && (
+            <div className="space-y-0.5">
+              {story.blocks.map((block, i) => (
+                <p key={i} className="text-xs text-gray-400">
+                  {block.type === "text" && `Text — "${(block as TextBlock).content?.slice(0, 60)}..."`}
+                  {block.type === "image" && "Image block"}
+                  {block.type === "video" && "Video block"}
+                  {block.type === "step" && `Step — "${(block as StepBlock).title}"`}
+                  {block.type === "quote" && `Pull quote — "${(block as QuoteBlock).content?.slice(0, 60)}..."`}
+                  {block.type === "divider" && "— Divider —"}
+                </p>
+              ))}
+            </div>
+          )}
+          {story.slug && <p className="text-xs text-gray-400 font-mono">/stories/{story.slug}</p>}
+          <div className="flex items-center justify-between pt-1">
+            <p className="text-xs text-gray-400">Updated {formatLongDate(story.updated_at)}</p>
+            <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+              <button onClick={() => onPreview(story)} className="p-1 rounded text-gray-400 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title="Preview story page">
+                <BookOpen size={13} />
+              </button>
+              <button onClick={() => onTogglePublish(story)} className="p-1 rounded text-gray-400 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title={story.is_published ? "Unpublish" : "Publish"}>
+                {story.is_published ? <EyeOff size={13} /> : <Eye size={13} />}
+              </button>
+              <button onClick={() => onEdit(story)} className="p-1 rounded text-gray-400 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title="Edit">
+                <Pencil size={13} />
+              </button>
+              <button onClick={() => onDelete(story.id)} className="p-1 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors" title="Delete">
+                <Trash2 size={13} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const ArtistStoriesPage = () => {
   const { user, profile } = useAuthStore();
   const [stories, setStories] = useState<Story[]>([]);
@@ -95,6 +157,7 @@ const ArtistStoriesPage = () => {
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [existingCoverUrl, setExistingCoverUrl] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
+  const [previewingStory, setPreviewingStory] = useState<Story | null>(null);
 
 
   const fetchStories = useCallback(async () => {
@@ -551,73 +614,6 @@ const ArtistStoriesPage = () => {
                 </Button>
               )}
             </div>
-          ) : selectedTypes.length === 1 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-              {filteredStories.map((story) => {
-                const type = getType(story.story_type);
-                const TypeIcon = type.icon;
-                return (
-                  <div key={story.id} className="bg-white rounded-lg border border-gray-100 overflow-hidden">
-                    <div
-                      className="px-3 py-2 flex items-center gap-2 cursor-pointer hover:bg-[#EEF5F8] transition-colors"
-                      onClick={() => setExpandedId(expandedId === story.id ? null : story.id)}
-                    >
-                      <TypeIcon size={12} className="text-[#4A90A4] flex-shrink-0" />
-                      <span className="flex-1 text-sm font-medium text-gray-800 truncate min-w-0">{story.title}</span>
-                      {story.is_published ? (
-                        <span className="text-xs font-medium px-1.5 py-0.5 rounded-full border border-[#2D6A4F] text-[#2D6A4F] flex-shrink-0">Published</span>
-                      ) : (
-                        <span className="text-xs font-medium px-1.5 py-0.5 rounded-full border border-amber-600 text-amber-700 flex-shrink-0">Draft</span>
-                      )}
-                      {expandedId === story.id
-                        ? <ChevronUp size={13} className="text-gray-400 flex-shrink-0" />
-                        : <ChevronDown size={13} className="text-gray-400 flex-shrink-0" />}
-                    </div>
-                    {expandedId === story.id && (
-                      <div className="px-3 pb-3 pt-2 border-t border-gray-100 space-y-3">
-                        {story.cover_image_url && (
-                          <div className="w-full h-32 rounded overflow-hidden bg-gray-100">
-                            <img src={story.cover_image_url} alt="Cover" loading="lazy" className="w-full h-full object-cover" />
-                          </div>
-                        )}
-                        {story.summary && (
-                          <p className="text-xs text-gray-600 italic">"{story.summary}"</p>
-                        )}
-                        {story.blocks && story.blocks.length > 0 && (
-                          <div className="space-y-0.5">
-                            {story.blocks.map((block, i) => (
-                              <p key={i} className="text-xs text-gray-400">
-                                {block.type === "text" && `Text — "${(block as TextBlock).content?.slice(0, 60)}..."`}
-                                {block.type === "image" && "Image block"}
-                                {block.type === "video" && "Video block"}
-                                {block.type === "step" && `Step — "${(block as StepBlock).title}"`}
-                                {block.type === "quote" && `Pull quote — "${(block as QuoteBlock).content?.slice(0, 60)}..."`}
-                                {block.type === "divider" && "— Divider —"}
-                              </p>
-                            ))}
-                          </div>
-                        )}
-                        {story.slug && <p className="text-xs text-gray-400 font-mono">/stories/{story.slug}</p>}
-                        <div className="flex items-center justify-between pt-1">
-                          <p className="text-xs text-gray-400">Updated {formatLongDate(story.updated_at)}</p>
-                          <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-                            <button onClick={() => handleTogglePublish(story)} className="p-1 rounded text-gray-400 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title={story.is_published ? "Unpublish" : "Publish"}>
-                              {story.is_published ? <EyeOff size={13} /> : <Eye size={13} />}
-                            </button>
-                            <button onClick={() => handleEdit(story)} className="p-1 rounded text-gray-400 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title="Edit">
-                              <Pencil size={13} />
-                            </button>
-                            <button onClick={() => handleDelete(story.id)} className="p-1 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors" title="Delete">
-                              <Trash2 size={13} />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
           ) : (
             <div className="space-y-8">
               {groupedStories.map(({ type, stories: group }) => {
@@ -625,77 +621,25 @@ const ArtistStoriesPage = () => {
                 return (
                   <div key={type.value}>
                     <div className="flex items-center gap-2 mb-2">
-                      <span className={`inline-flex items-center gap-2 text-xs font-medium px-3 py-2.5 rounded-lg ${type.color}`}>
-                        <SectionIcon size={24} strokeWidth={1.75} />
+                      <span className={`inline-flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-full ${type.color}`}>
+                        <SectionIcon size={13} strokeWidth={2} />
                         {type.label}
                       </span>
                       <span className="text-xs text-gray-500">{group.length} {group.length === 1 ? "story" : "stories"}</span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pl-4 border-l-2 border-gray-100">
-                      {group.map((story) => {
-                        const t = getType(story.story_type);
-                        const TIcon = t.icon;
-                        return (
-                          <div key={story.id} className="bg-white rounded-lg border border-gray-100 overflow-hidden">
-                            <div
-                              className="px-3 py-2 flex items-center gap-2 cursor-pointer hover:bg-[#EEF5F8] transition-colors"
-                              onClick={() => setExpandedId(expandedId === story.id ? null : story.id)}
-                            >
-                              <TIcon size={12} className="text-[#4A90A4] flex-shrink-0" />
-                              <span className="flex-1 text-sm font-medium text-gray-800 truncate min-w-0">{story.title}</span>
-                              {story.is_published ? (
-                                <span className="text-xs font-medium px-1.5 py-0.5 rounded-full border border-[#2D6A4F] text-[#2D6A4F] flex-shrink-0">Published</span>
-                              ) : (
-                                <span className="text-xs font-medium px-1.5 py-0.5 rounded-full border border-amber-600 text-amber-700 flex-shrink-0">Draft</span>
-                              )}
-                              {expandedId === story.id
-                                ? <ChevronUp size={13} className="text-gray-400 flex-shrink-0" />
-                                : <ChevronDown size={13} className="text-gray-400 flex-shrink-0" />}
-                            </div>
-                            {expandedId === story.id && (
-                              <div className="px-3 pb-3 pt-2 border-t border-gray-100 space-y-3">
-                                {story.cover_image_url && (
-                                  <div className="w-full h-32 rounded overflow-hidden bg-gray-100">
-                                    <img src={story.cover_image_url} alt="Cover" loading="lazy" className="w-full h-full object-cover" />
-                                  </div>
-                                )}
-                                {story.summary && (
-                                  <p className="text-xs text-gray-600 italic">"{story.summary}"</p>
-                                )}
-                                {story.blocks && story.blocks.length > 0 && (
-                                  <div className="space-y-0.5">
-                                    {story.blocks.map((block, i) => (
-                                      <p key={i} className="text-xs text-gray-400">
-                                        {block.type === "text" && `Text — "${(block as TextBlock).content?.slice(0, 60)}..."`}
-                                        {block.type === "image" && "Image block"}
-                                        {block.type === "video" && "Video block"}
-                                        {block.type === "step" && `Step — "${(block as StepBlock).title}"`}
-                                        {block.type === "quote" && `Pull quote — "${(block as QuoteBlock).content?.slice(0, 60)}..."`}
-                                        {block.type === "divider" && "— Divider —"}
-                                      </p>
-                                    ))}
-                                  </div>
-                                )}
-                                {story.slug && <p className="text-xs text-gray-400 font-mono">/stories/{story.slug}</p>}
-                                <div className="flex items-center justify-between pt-1">
-                                  <p className="text-xs text-gray-400">Updated {formatLongDate(story.updated_at)}</p>
-                                  <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-                                    <button onClick={() => handleTogglePublish(story)} className="p-1 rounded text-gray-400 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title={story.is_published ? "Unpublish" : "Publish"}>
-                                      {story.is_published ? <EyeOff size={13} /> : <Eye size={13} />}
-                                    </button>
-                                    <button onClick={() => handleEdit(story)} className="p-1 rounded text-gray-400 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title="Edit">
-                                      <Pencil size={13} />
-                                    </button>
-                                    <button onClick={() => handleDelete(story.id)} className="p-1 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors" title="Delete">
-                                      <Trash2 size={13} />
-                                    </button>
-                                  </div>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
+                      {group.map((story) => (
+                        <StoryCard
+                          key={story.id}
+                          story={story}
+                          expandedId={expandedId}
+                          onToggleExpand={(id) => setExpandedId(expandedId === id ? null : id)}
+                          onEdit={handleEdit}
+                          onDelete={handleDelete}
+                          onTogglePublish={handleTogglePublish}
+                          onPreview={(s) => setPreviewingStory(s)}
+                        />
+                      ))}
                     </div>
                   </div>
                 );
@@ -715,6 +659,18 @@ const ArtistStoriesPage = () => {
     artistName={profile?.full_name || "Artist"}
     storeName={null}
     onClose={() => setShowPreview(false)}
+  />
+)}
+{previewingStory && (
+  <StoryPreview
+    title={previewingStory.title}
+    summary={previewingStory.summary ?? ""}
+    story_type={previewingStory.story_type}
+    cover_image_url={previewingStory.cover_image_url}
+    blocks={previewingStory.blocks ?? []}
+    artistName={profile?.full_name || "Artist"}
+    storeName={null}
+    onClose={() => setPreviewingStory(null)}
   />
 )}
 </>
