@@ -4,7 +4,7 @@ import { formatMonthYear } from "@/lib/dateUtils";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 
-export type Tab = "overview" | "revenue" | "orders" | "listings" | "artists" | "reviews" | "feature-requests" | "bug-reports" | "returns";
+export type Tab = "overview" | "revenue" | "financials" | "orders" | "listings" | "artists" | "reviews" | "feature-requests" | "bug-reports" | "returns";
 
 export type Order = {
   id: string;
@@ -113,6 +113,39 @@ export type Stats = {
 
 export const fmt = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
+export type MonthlyTxRecord = {
+  month: string;
+  gross: number;
+  platformFee: number;
+  artistPayout: number;
+  orderCount: number;
+};
+
+export type PayoutRecord = {
+  orderId: string;
+  totalAmount: number;
+  labelCostCents: number;
+  platformFee: number;
+  artistPayout: number;
+  payoutEligibleAt: string | null;
+  deliveredAt: string | null;
+  updatedAt: string;
+};
+
+export type FinancialsData = {
+  pendingArtistPayouts: number;
+  eligibleNow: number;
+  artyssnEarned: number;
+  floatInTransit: number;
+  floatOrderCount: number;
+  grossRevenue: number;
+  platformRevenue: number;
+  artistPayoutsTotal: number;
+  orderCount: number;
+  monthlyBreakdown: MonthlyTxRecord[];
+  recentPayouts: PayoutRecord[];
+};
+
 export const STATUS_BADGE: Record<string, string> = {
   pending:          "bg-amber-50 text-amber-700 border-amber-200",
   paid:             "bg-amber-50 text-amber-700 border-amber-200",
@@ -154,6 +187,8 @@ export const useAdminData = () => {
   const [revenueFilter, setRevenueFilter] = useState<RevenueFilter>("allTime");
   const [artistSort, setArtistSort] = useState<{ field: ArtistSortField; dir: "asc" | "desc" }>({ field: "revenue", dir: "desc" });
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+  const [financialsData, setFinancialsData] = useState<FinancialsData | null>(null);
+  const [financialsLoading, setFinancialsLoading] = useState(false);
 
   const fetchAll = useCallback(async () => {
     setIsLoading(true);
@@ -310,6 +345,105 @@ export const useAdminData = () => {
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
+  const fetchFinancials = useCallback(async () => {
+    setFinancialsLoading(true);
+    try {
+      const [txRes, floatRes] = await Promise.all([
+        supabase.from("transactions").select(`
+          artist_payout, platform_fee, amount_total, created_at,
+          orders ( id, status, payout_status, payout_eligible_at, total_amount, label_cost_cents, delivered_at, updated_at )
+        `),
+        supabase.from("orders")
+          .select("id, total_amount, status, payout_status")
+          .in("status", ["pending", "paid", "processing"])
+          .eq("payout_status", "holding"),
+      ]);
+
+      if (txRes.error) throw txRes.error;
+      if (floatRes.error) throw floatRes.error;
+
+      const now = new Date();
+      const ACTIVE = new Set(["paid", "processing", "shipped", "delivered", "completed"]);
+
+      let pendingArtistPayouts = 0;
+      let eligibleNow = 0;
+      let artyssnEarned = 0;
+      let grossRevenue = 0;
+      let platformRevenue = 0;
+      let artistPayoutsTotal = 0;
+      let orderCount = 0;
+      const monthlyMap: Record<string, { gross: number; platformFee: number; artistPayout: number; orderCount: number }> = {};
+      const recentPayouts: PayoutRecord[] = [];
+
+      for (const tx of (txRes.data || []) as {
+        artist_payout: number; platform_fee: number; amount_total: number; created_at: string;
+        orders: { id: string; status: string; payout_status: string; payout_eligible_at: string | null;
+                  total_amount: number; label_cost_cents: number; delivered_at: string | null; updated_at: string } | null;
+      }[]) {
+        const order = tx.orders;
+        if (!order) continue;
+
+        const eligible = order.payout_eligible_at ? new Date(order.payout_eligible_at) : null;
+
+        if (order.payout_status === "holding" && ACTIVE.has(order.status))
+          pendingArtistPayouts += tx.artist_payout || 0;
+        if (order.payout_status === "holding" && eligible && eligible <= now)
+          eligibleNow += tx.artist_payout || 0;
+        if (order.status !== "cancelled" && order.status !== "pending")
+          artyssnEarned += tx.platform_fee || 0;
+        if (order.status !== "cancelled") {
+          grossRevenue    += tx.amount_total  || 0;
+          platformRevenue += tx.platform_fee  || 0;
+          artistPayoutsTotal += tx.artist_payout || 0;
+          orderCount++;
+          const key = formatMonthYear(tx.created_at);
+          if (!monthlyMap[key]) monthlyMap[key] = { gross: 0, platformFee: 0, artistPayout: 0, orderCount: 0 };
+          monthlyMap[key].gross        += tx.amount_total  || 0;
+          monthlyMap[key].platformFee  += tx.platform_fee  || 0;
+          monthlyMap[key].artistPayout += tx.artist_payout || 0;
+          monthlyMap[key].orderCount++;
+        }
+        if (order.payout_status === "paid") {
+          recentPayouts.push({
+            orderId: order.id,
+            totalAmount: order.total_amount,
+            labelCostCents: order.label_cost_cents || 0,
+            platformFee: tx.platform_fee,
+            artistPayout: tx.artist_payout,
+            payoutEligibleAt: order.payout_eligible_at,
+            deliveredAt: order.delivered_at,
+            updatedAt: order.updated_at,
+          });
+        }
+      }
+
+      recentPayouts.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+
+      const monthlyBreakdown: MonthlyTxRecord[] = Object.entries(monthlyMap)
+        .sort((a, b) => new Date(b[0]).getTime() - new Date(a[0]).getTime())
+        .map(([month, d]) => ({ month, ...d }));
+
+      const floatOrders = floatRes.data || [];
+      setFinancialsData({
+        pendingArtistPayouts,
+        eligibleNow,
+        artyssnEarned,
+        floatInTransit: floatOrders.reduce((s, o) => s + (o.total_amount || 0), 0),
+        floatOrderCount: floatOrders.length,
+        grossRevenue,
+        platformRevenue,
+        artistPayoutsTotal,
+        orderCount,
+        monthlyBreakdown,
+        recentPayouts: recentPayouts.slice(0, 50),
+      });
+    } catch (err) {
+      toast({ title: "Failed to load financials", description: getErrorMessage(err), variant: "destructive" });
+    } finally {
+      setFinancialsLoading(false);
+    }
+  }, []);
+
   const updateOrderStatus = async (orderId: string, status: string) => {
     setUpdatingOrderId(orderId);
     const { error } = await supabase.from("orders").update({ status }).eq("id", orderId);
@@ -433,5 +567,6 @@ export const useAdminData = () => {
     artistSort, toggleArtistSort,
     updatingOrderId,
     updateOrderStatus, updateFeedbackStatus, deleteReview, approveDamageClaim, denyDamageClaim, fetchAll, resolveFlag,
+    financialsData, financialsLoading, fetchFinancials,
   };
 };

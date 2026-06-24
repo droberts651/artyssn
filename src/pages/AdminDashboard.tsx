@@ -6,11 +6,12 @@ import Footer from "@/components/Footer";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import {
   LayoutDashboard, ShoppingBag, Users, Star,
-  TrendingUp, Package, Flag, Lightbulb, RotateCcw,
+  TrendingUp, Package, Flag, Lightbulb, RotateCcw, DollarSign,
 } from "lucide-react";
 import { useAdminData, Tab, Stats, fmt } from "@/hooks/useAdminData";
 import AdminOverviewTab from "@/components/admin/AdminOverviewTab";
 import AdminRevenueTab from "@/components/admin/AdminRevenueTab";
+import AdminFinancialsTab from "@/components/admin/AdminFinancialsTab";
 import AdminOrdersTab from "@/components/admin/AdminOrdersTab";
 import AdminListingsTab from "@/components/admin/AdminListingsTab";
 import AdminArtistsTab from "@/components/admin/AdminArtistsTab";
@@ -22,6 +23,7 @@ import AdminReturnsTab from "@/components/admin/AdminReturnsTab";
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "overview",         label: "Overview",         icon: LayoutDashboard },
   { id: "revenue",          label: "Revenue",          icon: TrendingUp },
+  { id: "financials",       label: "Financials",       icon: DollarSign },
   { id: "orders",           label: "Orders",           icon: ShoppingBag },
   { id: "listings",         label: "Listings",         icon: Package },
   { id: "artists",          label: "Artists",          icon: Users },
@@ -55,6 +57,7 @@ const AdminDashboard = () => {
     artistSort, toggleArtistSort,
     updatingOrderId,
     updateOrderStatus, updateFeedbackStatus, deleteReview, approveDamageClaim, denyDamageClaim, resolveFlag,
+    financialsData, financialsLoading, fetchFinancials,
   } = useAdminData();
 
   useEffect(() => {
@@ -102,6 +105,13 @@ const AdminDashboard = () => {
           )}
           {tab === "revenue" && (
             <AdminRevenueTab stats={stats} orders={orders} monthlyRevenue={monthlyRevenue} />
+          )}
+          {tab === "financials" && (
+            <AdminFinancialsTab
+              financialsData={financialsData}
+              financialsLoading={financialsLoading}
+              fetchFinancials={fetchFinancials}
+            />
           )}
           {tab === "orders" && (
             <AdminOrdersTab
