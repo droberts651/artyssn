@@ -263,10 +263,18 @@ const AccordionItem = ({
   return (
     <div id={section.id} className="bg-white rounded-lg shadow-sm overflow-hidden">
       <button
-        className="w-full flex items-center justify-between p-5 text-left hover:bg-gray-50 transition-colors"
+        className="relative w-full flex items-center justify-between p-5 text-left hover:bg-gray-50 transition-colors overflow-hidden"
         onClick={onToggle}
       >
-        <div className="flex items-center gap-4">
+        {/* Watermark icon — decorative, right-aligned, faded */}
+        <Icon
+          size={96}
+          strokeWidth={0.75}
+          className="absolute right-10 top-1/2 -translate-y-1/2 text-[#4A90A4] opacity-[0.07] pointer-events-none select-none"
+          aria-hidden={true}
+        />
+
+        <div className="flex items-center gap-4 relative z-10">
           <div className="w-10 h-10 rounded-lg bg-[#D1E8E2] flex items-center justify-center flex-shrink-0">
             <Icon size={20} className="text-[#4A90A4]" />
           </div>
@@ -275,11 +283,14 @@ const AccordionItem = ({
             <p className="text-sm text-gray-700">{section.description}</p>
           </div>
         </div>
-        {isOpen ? (
-          <ChevronUp size={18} className="text-gray-600 flex-shrink-0 ml-4" />
-        ) : (
-          <ChevronDown size={18} className="text-gray-600 flex-shrink-0 ml-4" />
-        )}
+
+        <div className="relative z-10 flex-shrink-0 ml-4">
+          {isOpen ? (
+            <ChevronUp size={18} className="text-gray-600" />
+          ) : (
+            <ChevronDown size={18} className="text-gray-600" />
+          )}
+        </div>
       </button>
       {isOpen && (
         <div className="px-5 pb-5 border-t border-gray-100">
@@ -295,15 +306,15 @@ const TipItem = ({ title, body }: { title: string; body: string }) => (
   <div className="flex gap-3 mb-4">
     <div className="w-1.5 h-1.5 rounded-full bg-[#4A90A4] mt-2 flex-shrink-0" />
     <div>
-      <p className="text-sm font-medium text-gray-800">{title}</p>
-      <p className="text-sm text-gray-700 leading-relaxed">{body}</p>
+      <p className="text-base font-medium text-gray-800">{title}</p>
+      <p className="text-base text-gray-700 leading-relaxed">{body}</p>
     </div>
   </div>
 );
 
 const PhotographyGuide = () => (
   <div className="space-y-2">
-    <p className="text-sm text-gray-500 mb-4">
+    <p className="text-base text-gray-500 mb-4">
       Great photos are your single most powerful sales tool. Here's how to get
       professional results with just your phone — plus the built-in tools Artyssn
       gives you to polish images without leaving the listing form.
@@ -427,7 +438,7 @@ const ShippingGuide = () => (
 
 const SEOGuide = () => (
   <div className="space-y-4">
-    <p className="text-sm text-gray-500 mb-2">
+    <p className="text-base text-gray-500 mb-2">
       SEO (Search Engine Optimization) helps customers find your items when they search Google or browse Artyssn. The AI listing assistant is built with these principles in mind — but understanding them helps you edit and improve what it generates.
     </p>
     <TipItem
@@ -459,7 +470,7 @@ const SEOGuide = () => (
 
 const ReturnsGuide = () => (
   <div className="space-y-4">
-    <p className="text-sm text-gray-500">
+    <p className="text-base text-gray-500">
       Artyssn handles return logistics automatically — customers request a prepaid label from their order page without involving you. Here's what the process looks like from your side and how to protect yourself.
     </p>
     <TipItem
@@ -510,7 +521,7 @@ const AIGuide = () => {
 
   return (
     <div className="space-y-5">
-      <p className="text-sm text-gray-500">
+      <p className="text-base text-gray-500">
         Artyssn uses AI in two specific places to help artists save time. Here's exactly what it does — and what it doesn't.
       </p>
 
@@ -565,14 +576,14 @@ const AIGuide = () => {
 const SectionHeader = ({ icon: Icon, label }: { icon: React.ElementType; label: string }) => (
   <div className="flex items-center gap-2 mb-3 mt-5 first:mt-0">
     <Icon size={16} className="text-[#4A90A4] flex-shrink-0" />
-    <p className="text-sm font-semibold text-gray-800">{label}</p>
+    <p className="text-base font-semibold text-gray-800">{label}</p>
     <div className="flex-1 h-px bg-gray-100" />
   </div>
 );
 
 const EditingToolsGuide = () => (
   <div className="space-y-1">
-    <p className="text-sm text-gray-500 mb-4">
+    <p className="text-base text-gray-500 mb-4">
       These tools are built directly into your listing workflow — no third-party apps or software needed. They're designed to save time and raise the quality of how your work is presented.
     </p>
 
@@ -635,8 +646,8 @@ const EditingToolsGuide = () => (
 
 const ListingGuide = () => (
   <div className="space-y-2">
-    <p className="text-sm text-gray-500 mb-4">
-      A well-filled listing sells. Here's what each field is for and how to get the most out of it.
+    <p className="text-base text-gray-500 mb-4">
+      A well-filled listing sells. Here's what each field is for, plus shortcuts to save time as your shop grows.
     </p>
     <TipItem
       title="Title — lead with what it is"
@@ -644,7 +655,7 @@ const ListingGuide = () => (
     />
     <TipItem
       title="Description — specific details over poetic language"
-      body="Buyers need to know: what it's made of, how it was made, its dimensions, what it's used for, and anything notable about this specific piece. Vague phrases like 'beautiful' and 'stunning' don't help search rankings — 'food-safe glaze, dishwasher safe, holds 12 oz' does. Open with the primary keyword (same phrase as your title) since search engines weight the first sentence heavily."
+      body="Buyers need to know: what it's made of, how it was made, its dimensions, what it's used for, and anything notable about this specific piece. Vague phrases like 'beautiful' and 'stunning' don't help search rankings — 'food-safe glaze, dishwasher safe, holds 12 oz' does. Open with the primary keyword since search engines weight the first sentence heavily."
     />
     <TipItem
       title="Category — choose the most specific one available"
@@ -656,7 +667,7 @@ const ListingGuide = () => (
     />
     <TipItem
       title="Tax category — what it means and why it matters"
-      body="Under US marketplace facilitator laws, Artyssn collects and remits sales tax on your behalf — you don't file or pay it yourself for orders through the platform. The tax category tells Artyssn what kind of product it is so the correct rate is applied. Some categories are tax-exempt in certain states: clothing is exempt in New York, Pennsylvania, Minnesota, and several others; this means a lower checkout total for buyers in those states. Getting the category right doesn't affect your payout — it only determines what your buyer pays. If you're unsure, 'General / Other' is always a safe default. The AI assistant will suggest a category based on your photo."
+      body="Under US marketplace facilitator laws, Artyssn collects and remits sales tax on your behalf — you don't file or pay it yourself for orders through the platform. The tax category tells Artyssn what kind of product it is so the correct rate is applied. Some categories are tax-exempt in certain states: clothing is exempt in New York, Pennsylvania, Minnesota, and several others, which means a lower checkout total for buyers there. Getting the category right doesn't affect your payout — it only determines what your buyer pays. If you're unsure, 'General / Other' is always a safe default. The AI assistant will suggest a category based on your photo."
     />
     <TipItem
       title="Price — don't forget the platform fee"
@@ -672,31 +683,18 @@ const ListingGuide = () => (
     />
     <TipItem
       title="Images — first photo is the most important"
-      body="The first image is your cover — it appears in search results, on your shop page, when a link is shared, and in social previews. Put your best, cleanest photo first. You have up to 10 slots — use them. Items with more photos get significantly more views. See Photography Tips and the Image Editor section for how to make the most of your shots."
+      body="The first image is your cover — it appears in search results, on your shop page, when a link is shared, and in social previews. Put your best, cleanest photo first. You have up to 10 slots — use them. Items with more photos get significantly more views. See Photography Tips and the Image & Video Editing section for how to make the most of your shots."
     />
-  </div>
-);
 
-const ListingTipsGuide = () => (
-  <div className="space-y-2">
-    <p className="text-sm text-gray-500 mb-4">
-      A few features in the listing workflow that are easy to miss but save real time.
-    </p>
+    <SectionHeader icon={Tag} label="Shortcuts & Time-Savers" />
+
     <TipItem
       title="Duplicate a listing for variations"
-      body="If you make the same item in different colors, sizes, or glazes, you don't need to start each listing from scratch. In your Listings page, click the copy icon on any listing to open a pre-filled 'Create Listing' form with that listing's title, description, price, dimensions, category, and photos already loaded. Change what's different — title, photos, price — and save as a new listing. Stories are not copied automatically since different variations may warrant different stories."
-    />
-    <TipItem
-      title="Tax category — what it's for and why it matters"
-      body="Every listing has a Tax Category field (below the category selector). This tells Artyssn what kind of product it is so that when Artyssn collects sales tax on your behalf, the correct rate is applied — some categories like clothing are tax-exempt in certain states, which means a lower checkout total for your buyer. It doesn't affect your payout. If you're unsure, 'General / Other' is always safe. The AI listing assistant will suggest a category based on your photo."
+      body="If you make the same item in different colors, sizes, or glazes, you don't need to start each listing from scratch. In your Listings page, click the copy icon on any listing to open a pre-filled Create Listing form with that listing's title, description, price, dimensions, category, and photos already loaded. Change what's different — title, photos, price — and save as a new listing. Stories are not copied automatically since different variations may warrant different stories."
     />
     <TipItem
       title="Attach stories to your listings"
       body="In the listing form, scroll to 'Attach Stories' to connect published stories from your Story Library. You can filter by story type and search by title — useful once your library grows. Stories appear as an accordion section on your product page, giving buyers the context that photos alone can't provide. Only published stories are shown to customers; drafts are visible to you in the selector but won't appear on the product page."
-    />
-    <TipItem
-      title="The cover image is your most important asset"
-      body="The first photo in your listing is what customers see in search results, on your shop page, when sharing a link, and in social previews. Put your strongest, cleanest shot first. You can drag to reorder images after uploading."
     />
     <TipItem
       title="Draft auto-save"
@@ -739,16 +737,9 @@ const ArtistToolsPage = () => {
     {
       id: "listing-guide",
       icon: Tag,
-      title: "Creating a Listing",
-      description: "What to include and how to set up each field",
+      title: "Creating & Managing Listings",
+      description: "Field guide, shortcuts, and time-savers for your listing workflow",
       content: <ListingGuide />,
-    },
-    {
-      id: "listing-tips",
-      icon: Tag,
-      title: "Listing Tips & Shortcuts",
-      description: "Save time creating and managing your listings",
-      content: <ListingTipsGuide />,
     },
     {
       id: "editing-tools",
@@ -806,18 +797,6 @@ const ArtistToolsPage = () => {
             <p className="text-gray-700 mt-1">
               Resources to help you price, photograph, ship, and grow your shop.
             </p>
-          </div>
-
-          {/* Coming soon banner */}
-          <div className="bg-[#D1E8E2] border border-[#A9D6E5] rounded-lg p-4 mb-8 flex items-start gap-3">
-            <Tag size={18} className="text-[#4A90A4] flex-shrink-0 mt-0.5" />
-            <div>
-              <p className="text-sm font-medium text-[#4A90A4]">More tools coming soon</p>
-              <p className="text-xs text-[#4A90A4]/80 mt-0.5">
-                A cost tracker for materials and expenses is on the roadmap.
-                The pricing calculator above covers revenue and fee math now.
-              </p>
-            </div>
           </div>
 
           {/* Seller Agreement card */}
