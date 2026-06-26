@@ -15,6 +15,7 @@ import { supabase } from "@/lib/supabaseClient";
 import ProductFeedback, { FeedbackItem } from "@/components/ProductFeedback";
 import FeedbackForm from "@/components/FeedbackForm";
 import { WishlistButton } from "@/components/WishlistButton";
+import { getStoryType } from "@/lib/storyTypes";
 
 type Product = {
   id: string;
@@ -53,26 +54,6 @@ type AttachedStory = {
     slug: string | null;
     is_published: boolean;
   };
-};
-
-const STORY_TYPE_STYLES: Record<string, { badge: string; border: string }> = {
-  source:     { badge: "bg-teal-50 text-teal-800",     border: "border-teal-200" },
-  material:   { badge: "bg-amber-50 text-amber-800",   border: "border-amber-200" },
-  care:       { badge: "bg-blue-50 text-blue-800",     border: "border-blue-200" },
-  display:    { badge: "bg-green-50 text-green-800",   border: "border-green-200" },
-  process:    { badge: "bg-purple-50 text-purple-800", border: "border-purple-200" },
-  collection: { badge: "bg-pink-50 text-pink-800",     border: "border-pink-200" },
-  other:      { badge: "bg-gray-50 text-gray-700",     border: "border-gray-200" },
-};
-
-const STORY_TYPE_LABELS: Record<string, string> = {
-  source:     "Source story",
-  material:   "Material source",
-  care:       "Care instructions",
-  display:    "Display suggestions",
-  process:    "⚙️ Process notes",
-  collection: "Collection notes",
-  other:      "Other",
 };
 
 const ProductDetailsPage = () => {
@@ -618,14 +599,14 @@ const ProductDetailsPage = () => {
               <div className="space-y-3">
                 {stories.map((s) => {
                   const story = s.artist_stories;
-                  const styles = STORY_TYPE_STYLES[story.story_type] || STORY_TYPE_STYLES.other;
-                  const label = STORY_TYPE_LABELS[story.story_type] || "Other";
+                  const storyType = getStoryType(story.story_type);
+                  const StoryTypeIcon = storyType.icon;
                   const isExpanded = expandedStoryId === story.id;
 
                   return (
                     <div
                       key={story.id}
-                      className={`border rounded-lg overflow-hidden ${styles.border}`}
+                      className="border border-gray-200 rounded-lg overflow-hidden"
                     >
                       {/* Accordion trigger */}
                       <button
@@ -635,8 +616,9 @@ const ProductDetailsPage = () => {
                         }
                       >
                         <div className="flex items-center gap-3 flex-wrap">
-                          <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${styles.badge}`}>
-                            {label}
+                          <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2 py-0.5 rounded-full ${storyType.color}`}>
+                            <StoryTypeIcon size={11} strokeWidth={2} />
+                            {storyType.label}
                           </span>
                           <span className="text-sm font-medium text-gray-800">
                             {story.title}

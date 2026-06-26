@@ -1,5 +1,6 @@
-﻿import { StoryBlock, StepBlock } from "@/components/StoryBlockEditor";
-import { X, ArrowLeft } from "lucide-react";
+import { StoryBlock, StepBlock } from "@/components/StoryBlockEditor";
+import { X } from "lucide-react";
+import { getStoryType } from "@/lib/storyTypes";
 
 type PreviewProps = {
   title: string;
@@ -10,26 +11,6 @@ type PreviewProps = {
   artistName: string;
   storeName: string | null;
   onClose: () => void;
-};
-
-const STORY_TYPE_COLORS: Record<string, { badge: string; accent: string }> = {
-  source:     { badge: "bg-teal-50 text-teal-800",     accent: "#4A90A4" },
-  material:   { badge: "bg-amber-50 text-amber-800",   accent: "#854F0B" },
-  care:       { badge: "bg-blue-50 text-blue-800",     accent: "#185FA5" },
-  display:    { badge: "bg-green-50 text-green-800",   accent: "#3B6D11" },
-  process:    { badge: "bg-purple-50 text-purple-800", accent: "#3C3489" },
-  collection: { badge: "bg-pink-50 text-pink-800",     accent: "#993556" },
-  other:      { badge: "bg-gray-50 text-gray-700",     accent: "#5F5E5A" },
-};
-
-const STORY_TYPE_LABELS: Record<string, string> = {
-  source:     "Source story",
-  material:   "Material source",
-  care:       "Care instructions",
-  display:    "Display suggestions",
-  process:    "⚙️ Process notes",
-  collection: "Collection notes",
-  other:      "Other",
 };
 
 const NarrativeBlock = ({
@@ -131,8 +112,8 @@ const StoryPreview = ({
   storeName,
   onClose,
 }: PreviewProps) => {
-  const colors = STORY_TYPE_COLORS[story_type] || STORY_TYPE_COLORS.other;
-  const typeLabel = STORY_TYPE_LABELS[story_type] || "Story";
+  const storyType = getStoryType(story_type);
+  const TypeIcon = storyType.icon;
 
   const stepBlocks = blocks.filter((b) => b.type === "step");
   const narrativeBlocks = blocks.filter((b) => b.type !== "step");
@@ -189,15 +170,16 @@ const StoryPreview = ({
                 className="w-full h-full flex items-center justify-center"
                 style={{ background: "linear-gradient(135deg, #D1E8E2 0%, #A9D6E5 100%)" }}
               >
-                <span className="text-5xl opacity-30">{typeLabel.split(" ")[0]}</span>
+                <TypeIcon size={64} strokeWidth={1} className="opacity-20 text-[#1A4A5C]" />
               </div>
             )}
             <div className="absolute inset-0 bg-black/30" />
 
             {hasSidebar && (
               <div className="absolute bottom-0 left-0 right-0 px-6 py-5 bg-gradient-to-t from-black/60 to-transparent">
-                <span className={`inline-block text-xs font-medium px-3 py-1 rounded-full mb-2 ${colors.badge}`}>
-                  {typeLabel}
+                <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full mb-2 ${storyType.color}`}>
+                  <TypeIcon size={12} strokeWidth={2} />
+                  {storyType.label}
                 </span>
                 <h1 className="text-2xl font-bold text-white leading-tight">
                   {title || "Untitled story"}
@@ -209,8 +191,9 @@ const StoryPreview = ({
           <div className="px-6 py-8">
             {!hasSidebar && (
               <>
-                <span className={`inline-block text-xs font-medium px-3 py-1 rounded-full mb-4 ${colors.badge}`}>
-                  {typeLabel}
+                <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full mb-4 ${storyType.color}`}>
+                  <TypeIcon size={12} strokeWidth={2} />
+                  {storyType.label}
                 </span>
                 <h1 className="text-2xl font-bold text-gray-900 mb-5 leading-tight">
                   {title || "Untitled story"}
@@ -222,14 +205,14 @@ const StoryPreview = ({
             <div className="flex items-center gap-3 mb-6 pb-6 border-b border-gray-100">
               <div
                 className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
-                style={{ background: colors.accent }}
+                style={{ background: storyType.accent }}
               >
                 <span className="text-white text-xs font-medium">
                   {getInitials(artistName)}
                 </span>
               </div>
               <div>
-                <p className="text-sm font-medium" style={{ color: colors.accent }}>
+                <p className="text-sm font-medium" style={{ color: storyType.accent }}>
                   {artistName}
                 </p>
                 {storeName && (
@@ -242,7 +225,7 @@ const StoryPreview = ({
             {summary && (
               <blockquote
                 className="border-l-4 pl-4 italic text-base text-gray-600 leading-relaxed mb-6"
-                style={{ borderColor: colors.accent, borderRadius: 0 }}
+                style={{ borderColor: storyType.accent, borderRadius: 0 }}
               >
                 {summary}
               </blockquote>
@@ -263,7 +246,7 @@ const StoryPreview = ({
                     <NarrativeBlock
                       key={block.id}
                       block={block}
-                      accentColor={colors.accent}
+                      accentColor={storyType.accent}
                     />
                   ))}
                 </div>
@@ -290,7 +273,7 @@ const StoryPreview = ({
                   <NarrativeBlock
                     key={block.id}
                     block={block}
-                    accentColor={colors.accent}
+                    accentColor={storyType.accent}
                   />
                 ))}
               </div>
@@ -312,4 +295,3 @@ const StoryPreview = ({
 };
 
 export default StoryPreview;
-
