@@ -91,6 +91,14 @@ type Item = {
   tax_category?: string | null;
 };
 
+type EditorSettings = {
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  vignette: number;
+  rotation: number;
+};
+
 type SortableImageItem = {
   id: string;
   url: string;
@@ -150,6 +158,7 @@ const EditItemForm = ({ item, onSuccess }: { item: Item; onSuccess?: () => void 
   const [isLoadingImages, setIsLoadingImages] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingImage, setEditingImage] = useState<{ id: string; file: File; preview: string } | null>(null);
+  const [lastEditorSettings, setLastEditorSettings] = useState<EditorSettings | null>(null);
   const { user } = useAuthStore();
   const { addLock, removeLock } = useUpdateGuardStore();
 
@@ -248,7 +257,8 @@ const EditItemForm = ({ item, onSuccess }: { item: Item; onSuccess?: () => void 
     });
   };
 
-  const handleEditApply = (updated: { id: string; file: File; preview: string }) => {
+  const handleEditApply = (updated: { id: string; file: File; preview: string; editorSettings?: EditorSettings }) => {
+    if (updated.editorSettings) setLastEditorSettings(updated.editorSettings);
     setAllImages(prev => prev.map(img =>
       img.id === updated.id ? { id: updated.id, url: updated.preview, isNew: true, file: updated.file } : img
     ));
@@ -531,6 +541,7 @@ const EditItemForm = ({ item, onSuccess }: { item: Item; onSuccess?: () => void 
         open={!!editingImage}
         onClose={() => setEditingImage(null)}
         onApply={handleEditApply}
+        lastSettings={lastEditorSettings}
       />
     </Form>
   );
