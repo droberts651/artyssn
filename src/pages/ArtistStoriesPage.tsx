@@ -28,8 +28,14 @@ import {
   Upload,
   Eye,
   EyeOff,
+  Leaf,
+  Heart,
+  LayoutGrid,
+  Wrench,
+  Layers,
+  MoreHorizontal,
+  type LucideIcon,
 } from "lucide-react";
-import { STORY_TYPES, getStoryType } from "@/lib/storyTypes";
 
 type Story = {
   id: string;
@@ -45,6 +51,18 @@ type Story = {
   updated_at: string;
 };
 
+const STORY_TYPES: { value: string; label: string; description: string; color: string; icon: LucideIcon }[] = [
+  { value: "material",   label: "Material source",    description: "Where your materials come from",    color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: Leaf },
+  { value: "display",    label: "Display suggestions",description: "How to display or use the item",    color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: LayoutGrid },
+  { value: "collection", label: "Collection notes",   description: "About a series or collection",      color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: Layers },
+  { value: "care",       label: "Care instructions",  description: "How to care for the item",          color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: Heart },
+  { value: "process",    label: "Process notes",      description: "How the item was made",             color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: Wrench },
+  { value: "source",     label: "Source story",       description: "The story behind the raw materials",color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: BookOpen },
+  { value: "other",      label: "Other",              description: "Anything else you'd like to share", color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: MoreHorizontal },
+];
+
+const getType = (value: string) =>
+  STORY_TYPES.find((t) => t.value === value) || STORY_TYPES[STORY_TYPES.length - 1];
 
 const slugify = (text: string) =>
   text.toLowerCase()
@@ -73,7 +91,7 @@ interface StoryCardProps {
 }
 
 const StoryCard = ({ story, expandedId, onToggleExpand, onEdit, onDelete, onTogglePublish, onPreview }: StoryCardProps) => {
-  const type = getStoryType(story.story_type);
+  const type = getType(story.story_type);
   const TypeIcon = type.icon;
   const isExpanded = expandedId === story.id;
 

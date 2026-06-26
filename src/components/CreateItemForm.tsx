@@ -75,12 +75,21 @@ type FormValues = z.infer<typeof formSchema>;
 const MAX_IMAGES = 10;
 type UploadStatus = 'pending' | 'uploading' | 'done' | 'error';
 
+type EditorSettings = {
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  vignette: number;
+  rotation: number;
+};
+
 type ImageItem = {
   id: string;
   file: File;
   preview: string;
   uploadStatus: UploadStatus;
   uploadedUrl?: string;
+  editorSettings?: EditorSettings;
 };
 
 type VideoItem = {
@@ -164,6 +173,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [editingImage, setEditingImage] = useState<ImageItem | null>(null);
+  const [lastEditorSettings, setLastEditorSettings] = useState<EditorSettings | null>(null);
   // Holds validated form data between a partial-failure submit and the final retry-based creation
   const pendingFormDataRef = useRef<FormValues | null>(null);
   const { user } = useAuthStore();
@@ -504,7 +514,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   };
 
   const handleEditApply = (updated: ImageItem) => {
-    // File content changed — reset upload status so it re-uploads on next submit
+    if (updated.editorSettings) setLastEditorSettings(updated.editorSettings);
     setImages(prev => prev.map(img =>
       img.id === updated.id ? { ...updated, uploadStatus: 'pending', uploadedUrl: undefined } : img
     ));
@@ -777,6 +787,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
         open={!!editingImage}
         onClose={() => setEditingImage(null)}
         onApply={handleEditApply}
+        lastSettings={lastEditorSettings}
       />
     </Form>
     {pendingVideoFile && (

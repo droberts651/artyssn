@@ -5,12 +5,21 @@ import "react-image-crop/dist/ReactCrop.css";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Loader2, RotateCcw, Scissors, Palette, Move, ImagePlus } from "lucide-react";
+import { Loader2, RotateCcw, Scissors, Palette, Move, ImagePlus, Copy } from "lucide-react";
+
+type EditorSettings = {
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  vignette: number;
+  rotation: number;
+};
 
 type ImageItem = {
   id: string;
   file: File;
   preview: string;
+  editorSettings?: EditorSettings;
 };
 
 interface ImageEditorProps {
@@ -18,6 +27,7 @@ interface ImageEditorProps {
   open: boolean;
   onClose: () => void;
   onApply: (updated: ImageItem) => void;
+  lastSettings?: EditorSettings | null;
 }
 
 const DEFAULT_BRIGHTNESS = 100;
@@ -78,7 +88,7 @@ const SLIDERS = [
   { key: "rotation"   as const, label: "Rotate",     min: -180, max: 180, step: 1,  unit: "°", gradient: "linear-gradient(to right, #b8c8f0, #e8e8e8, #f0c8b8)" },
 ];
 
-const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
+const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEditorProps) => {
   const imgRef = useRef<HTMLImageElement>(null);
   const [crop, setCrop]                   = useState<Crop>();
   const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
@@ -274,7 +284,7 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
       if (workingPreview.startsWith("blob:") && workingPreview !== image.preview) {
         URL.revokeObjectURL(workingPreview);
       }
-      onApply({ ...image, file: newFile, preview: newPreview });
+      onApply({ ...image, file: newFile, preview: newPreview, editorSettings: { brightness, contrast, saturation, vignette, rotation } });
       setIsApplying(false);
       handleClose();
     }, format, quality);
@@ -314,6 +324,13 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
   };
 
   if (!image) return null;
+
+  const hasEdits =
+    brightness !== DEFAULT_BRIGHTNESS ||
+    contrast   !== DEFAULT_CONTRAST   ||
+    saturation !== DEFAULT_SATURATION ||
+    vignette   !== DEFAULT_VIGNETTE   ||
+    rotation   !== DEFAULT_ROTATION;
 
   const isAdjusted =
     brightness !== DEFAULT_BRIGHTNESS ||
@@ -448,6 +465,35 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
               )}
             </div>
 
+            {/* Copy from last photo */}
+            {lastSettings && !hasEdits && (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBrightness(lastSettings.brightness);
+                    setContrast(lastSettings.contrast);
+                    setSaturation(lastSettings.saturation);
+                    setVignette(lastSettings.vignette);
+                    setRotation(lastSettings.rotation);
+                  }}
+                  className="w-full text-xs text-[#4A90A4] hover:text-[#1A4A5C] border border-[#C2E0EA] hover:border-[#4A90A4] rounded-lg px-3 py-2 transition-colors flex items-center justify-center gap-1.5"
+                >
+                  <Copy size={12} />
+                  Copy settings from last photo
+                </button>
+                <p className="text-xs text-gray-400 text-center mt-1">
+                  {[
+                    lastSettings.brightness !== 100 && `Brightness ${lastSettings.brightness > 100 ? "+" : ""}${lastSettings.brightness - 100}%`,
+                    lastSettings.contrast   !== 100 && `Contrast ${lastSettings.contrast > 100 ? "+" : ""}${lastSettings.contrast - 100}%`,
+                    lastSettings.saturation !== 100 && `Saturation ${lastSettings.saturation > 100 ? "+" : ""}${lastSettings.saturation - 100}%`,
+                    lastSettings.vignette   !== 0   && `Vignette ${lastSettings.vignette}%`,
+                    lastSettings.rotation   !== 0   && `Rotation ${lastSettings.rotation}°`,
+                  ].filter(Boolean).join(" · ") || "All defaults"}
+                </p>
+              </div>
+            )}
+
             {/* Gradient sliders */}
             <div className="space-y-2">
               {SLIDERS.map(({ key, label, min, max, step, unit, gradient }) => (
@@ -540,13 +586,30 @@ const ImageEditor = ({ image, open, onClose, onApply }: ImageEditorProps) => {
         </div>
 
         <DialogFooter className="flex items-center gap-2 pt-3 border-t border-gray-100">
-          {isAdjusted && (
-            <Button type="button" variant="ghost" size="sm"
-              className="mr-auto text-gray-500" onClick={handleReset}
-            >
-              <RotateCcw size={14} className="mr-1.5" /> Reset
-            </Button>
-          )}
+          <div className="mr-auto flex items-center gap-3">
+            {isAdjusted && (
+              <Button type="button" variant="ghost" size="sm"
+                className="text-gray-500" onClick={handleReset}
+              >
+                <RotateCcw size={14} className="mr-1.5" /> Reset
+              </Button>
+            )}
+            {lastSettings && hasEdits && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBrightness(lastSettings.brightness);
+                  setContrast(lastSettings.contrast);
+                  setSaturation(lastSettings.saturation);
+                  setVignette(lastSettings.vignette);
+                  setRotation(lastSettings.rotation);
+                }}
+                className="text-xs text-[#4A90A4] hover:text-[#1A4A5C] transition-colors"
+              >
+                Use last photo's settings
+              </button>
+            )}
+          </div>
           <Button type="button" variant="outline" onClick={handleClose}>Cancel</Button>
           <Button
             type="button" onClick={handleApply} disabled={isApplying}
