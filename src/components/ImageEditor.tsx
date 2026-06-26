@@ -276,18 +276,24 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     const ext     = keepTransparent ? "png" : "jpg";
     const name    = image.file.name.replace(/\.[^.]+$/, `.${ext}`);
 
-    canvas.toBlob((blob) => {
-      if (!blob) { setIsApplying(false); return; }
-      const newFile    = new File([blob], name, { type: format });
-      const newPreview = URL.createObjectURL(newFile);
-      if (image.preview.startsWith("blob:")) URL.revokeObjectURL(image.preview);
-      if (workingPreview.startsWith("blob:") && workingPreview !== image.preview) {
-        URL.revokeObjectURL(workingPreview);
-      }
-      onApply({ ...image, file: newFile, preview: newPreview, editorSettings: { brightness, contrast, saturation, vignette, rotation } });
+    try {
+      canvas.toBlob((blob) => {
+        if (!blob) { setIsApplying(false); return; }
+        const newFile    = new File([blob], name, { type: format });
+        const newPreview = URL.createObjectURL(newFile);
+        if (image.preview.startsWith("blob:")) URL.revokeObjectURL(image.preview);
+        if (workingPreview.startsWith("blob:") && workingPreview !== image.preview) {
+          URL.revokeObjectURL(workingPreview);
+        }
+        onApply({ ...image, file: newFile, preview: newPreview, editorSettings: { brightness, contrast, saturation, vignette, rotation } });
+        setIsApplying(false);
+        handleClose();
+      }, format, quality);
+    } catch (err) {
+      console.error("Canvas export failed:", err);
       setIsApplying(false);
-      handleClose();
-    }, format, quality);
+      toast({ title: "Could not process image", description: "The image could not be edited. Try downloading it and re-uploading.", variant: "destructive" });
+    }
   };
 
   const handleClose = () => {
@@ -534,6 +540,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                   ref={imgRef}
                   src={workingPreview}
                   alt="Edit"
+                  crossOrigin="anonymous"
                   onLoad={onImageLoad}
                   draggable={false}
                   onMouseDown={handleDragStart}
@@ -562,6 +569,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                     ref={imgRef}
                     src={workingPreview}
                     alt="Edit"
+                    crossOrigin="anonymous"
                     onLoad={onImageLoad}
                     style={{
                       maxHeight: "min(676px, 75vh)",
