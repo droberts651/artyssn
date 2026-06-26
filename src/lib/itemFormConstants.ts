@@ -20,25 +20,6 @@ export const STARTER_CATEGORIES = [
   "Mixed Media & Contemporary Craft", "Assemblage", "Experimental Design",
 ];
 
-export const STORY_TYPE_LABELS: Record<string, string> = {
-  source:     "Source story",
-  material:   "Material source",
-  care:       "Care instructions",
-  display:    "Display suggestions",
-  process:    "⚙️ Process notes",
-  collection: "Collection notes",
-  other:      "Other",
-};
-
-export const STORY_TYPE_COLORS: Record<string, string> = {
-  source:     "bg-teal-50 text-teal-800",
-  material:   "bg-amber-50 text-amber-800",
-  care:       "bg-blue-50 text-blue-800",
-  display:    "bg-green-50 text-green-800",
-  process:    "bg-purple-50 text-purple-800",
-  collection: "bg-pink-50 text-pink-800",
-  other:      "bg-gray-50 text-gray-700",
-};
 
 export type ArtistStory = {
   id: string;
