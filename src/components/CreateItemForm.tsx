@@ -85,11 +85,28 @@ type EditorSettings = {
 
 type ImageItem = {
   id: string;
-  file: File;
+  file?: File;
   preview: string;
   uploadStatus: UploadStatus;
   uploadedUrl?: string;
+  existingUrl?: string;
   editorSettings?: EditorSettings;
+};
+
+type InitialValues = {
+  title?: string;
+  description?: string;
+  price?: number;
+  freeShipping?: boolean;
+  weightOz?: number;
+  lengthIn?: number;
+  widthIn?: number;
+  heightIn?: number;
+  quantity?: number;
+  category?: string;
+  taxCategory?: string;
+  tags?: string;
+  existingImageUrls?: string[];
 };
 
 type VideoItem = {
@@ -166,7 +183,7 @@ const SortableImage = ({
   );
 };
 
-const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
+const CreateItemForm = ({ onSuccess, initialValues }: { onSuccess?: () => void; initialValues?: InitialValues | null }) => {
   const [images, setImages] = useState<ImageItem[]>([]);
   const [video, setVideo] = useState<VideoItem | null>(null);
   const [pendingVideoFile, setPendingVideoFile] = useState<File | null>(null);
@@ -194,14 +211,39 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      title: "", description: "", price: 0, freeShipping: false,
-      weightOz: 8, lengthIn: 12, widthIn: 9, heightIn: 4,
-      quantity: 1, category: "", taxCategory: "general", tags: "",
+      title: initialValues?.title ?? "",
+      description: initialValues?.description ?? "",
+      price: initialValues?.price ?? 0,
+      freeShipping: initialValues?.freeShipping ?? false,
+      weightOz: initialValues?.weightOz ?? 8,
+      lengthIn: initialValues?.lengthIn ?? 12,
+      widthIn: initialValues?.widthIn ?? 9,
+      heightIn: initialValues?.heightIn ?? 4,
+      quantity: initialValues?.quantity ?? 1,
+      category: initialValues?.category ?? "",
+      taxCategory: initialValues?.taxCategory ?? "general",
+      tags: initialValues?.tags ?? "",
     },
   });
 
-  const { hasDraft, clearDraft } = useItemDraft(user?.id, form);
+  // Disable draft save/restore in duplicate mode so the artist's regular draft is preserved.
+  const { hasDraft, clearDraft } = useItemDraft(initialValues ? undefined : user?.id, form);
   const { availableStories, attachedStoryIds, isLoadingStories, toggleStory } = useItemStories(user?.id);
+
+  // Populate images from an existing listing being duplicated.
+  useEffect(() => {
+    if (initialValues?.existingImageUrls?.length) {
+      setImages(
+        initialValues.existingImageUrls.map((url, i) => ({
+          id: `existing-${i}-${Date.now()}`,
+          preview: url,
+          existingUrl: url,
+          uploadStatus: 'done' as const,
+        }))
+      );
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // intentionally run once on mount
   const categorySuggestions = useCategorySuggestions(user?.id);
 
   const sensors = useSensors(
@@ -253,10 +295,11 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   };
 
   const handleAIAssist = async () => {
-    if (images.length === 0) return;
+    const imageWithFile = images.find((img) => img.file);
+    if (!imageWithFile?.file) return;
     setIsAnalyzing(true);
     try {
-      const base64 = await resizeImageToBase64(images[0].file);
+      const base64 = await resizeImageToBase64(imageWithFile.file);
       const { data, error } = await supabase.functions.invoke("ai-listing-assistant", {
         body: { imageBase64: base64, mimeType: "image/jpeg" },
       });
@@ -333,13 +376,17 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
     setIsSubmitting(true);
     pendingFormDataRef.current = data;
 
-    // Build URL map, pre-seeding any images already successfully uploaded from a prior attempt
+    // Build URL map: pre-seed existing (duplicate) URLs and any already-uploaded images.
     const urlMap: Record<string, string> = {};
     images.forEach(img => {
-      if (img.uploadStatus === 'done' && img.uploadedUrl) urlMap[img.id] = img.uploadedUrl;
+      if (img.existingUrl) {
+        urlMap[img.id] = img.existingUrl;
+      } else if (img.uploadStatus === 'done' && img.uploadedUrl) {
+        urlMap[img.id] = img.uploadedUrl;
+      }
     });
 
-    // Upload images that aren't already done
+    // Upload images that aren't already done (never includes existing-URL images).
     const toUpload = images.filter(img => img.uploadStatus !== 'done');
     if (toUpload.length > 0) {
       setImages(prev => prev.map(img =>
@@ -347,7 +394,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
       ));
 
       const results = await Promise.allSettled(
-        toUpload.map(img => uploadFile(img.file, "images"))
+        toUpload.map(img => uploadFile(img.file!, "images"))
       );
 
       let failCount = 0;
@@ -408,7 +455,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   // auto-proceeds to item creation using the stored form data.
   const handleRetryImage = async (id: string) => {
     const img = images.find(i => i.id === id);
-    if (!img || !pendingFormDataRef.current) return;
+    if (!img?.file || !pendingFormDataRef.current) return;
 
     setImages(prev => prev.map(i => i.id === id ? { ...i, uploadStatus: 'uploading' } : i));
 
@@ -429,7 +476,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
       });
 
       if (shouldProceed && (!video || video.uploadStatus === 'done')) {
-        const imageUrls = finalImages.map(i => i.uploadedUrl ?? '').filter(Boolean);
+        const imageUrls = finalImages.map(i => i.existingUrl ?? i.uploadedUrl ?? '').filter(Boolean);
         await createItemRecord(pendingFormDataRef.current!, imageUrls);
       }
     } catch (err) {
@@ -448,7 +495,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
       setVideo(prev => prev ? { ...prev, uploadStatus: 'done', uploadedUrl: url } : prev);
 
       if (images.every(i => i.uploadStatus === 'done')) {
-        const imageUrls = images.map(i => i.uploadedUrl ?? '').filter(Boolean);
+        const imageUrls = images.map(i => i.existingUrl ?? i.uploadedUrl ?? '').filter(Boolean);
         await createItemRecord(pendingFormDataRef.current!, imageUrls);
       }
     } catch (err) {
@@ -516,7 +563,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   const handleEditApply = (updated: ImageItem) => {
     if (updated.editorSettings) setLastEditorSettings(updated.editorSettings);
     setImages(prev => prev.map(img =>
-      img.id === updated.id ? { ...updated, uploadStatus: 'pending', uploadedUrl: undefined } : img
+      img.id === updated.id ? { ...updated, uploadStatus: 'pending', uploadedUrl: undefined, existingUrl: undefined } : img
     ));
     setEditingImage(null);
   };
@@ -576,7 +623,7 @@ const CreateItemForm = ({ onSuccess }: { onSuccess?: () => void }) => {
         </div>
 
         {/* AI Assist */}
-        {images.length > 0 && (
+        {images.some((img) => img.file) && (
           <div className="bg-[#D1E8E2] border border-[#A9D6E5] rounded-lg p-4 flex items-center justify-between gap-4">
             <div>
               <p className="text-sm font-semibold text-[#4A90A4] flex items-center gap-1.5">

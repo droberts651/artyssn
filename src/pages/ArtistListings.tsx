@@ -3,7 +3,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Plus, Package, Search, Star, ChevronUp, ChevronDown } from "lucide-react";
+import { Plus, Package, Search, Star, ChevronUp, ChevronDown, Copy } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Input } from "@/components/ui/input";
 import CreateItemForm from "@/components/CreateItemForm";
@@ -12,6 +12,22 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
+
+type DuplicateData = {
+  title: string;
+  description: string;
+  price: number;
+  freeShipping: boolean;
+  weightOz: number;
+  lengthIn: number;
+  widthIn: number;
+  heightIn: number;
+  quantity: number;
+  category: string;
+  taxCategory: string;
+  tags: string;
+  existingImageUrls: string[];
+};
 
 type Item = {
   id: string;
@@ -40,6 +56,7 @@ const ArtistListings = () => {
   const [editSheetOpen, setEditSheetOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Item | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [duplicatingItem, setDuplicatingItem] = useState<DuplicateData | null>(null);
   const { user } = useAuthStore();
 
   const fetchListings = async () => {
@@ -83,6 +100,40 @@ const ArtistListings = () => {
       setListings((prev) => prev.filter((item) => item.id !== id));
     }
     setPendingDeleteId(null);
+  };
+
+  const handleDuplicate = async (item: Item) => {
+    try {
+      const { data: fullItem, error } = await supabase
+        .from("items")
+        .select("*, item_images(url, display_order)")
+        .eq("id", item.id)
+        .single();
+
+      if (error || !fullItem) throw error ?? new Error("Item not found");
+
+      setDuplicatingItem({
+        title: `${fullItem.title} (copy)`,
+        description: fullItem.description || "",
+        price: fullItem.price,
+        freeShipping: fullItem.free_shipping || false,
+        weightOz: fullItem.weight_oz || 8,
+        lengthIn: fullItem.length_in || 12,
+        widthIn: fullItem.width_in || 9,
+        heightIn: fullItem.height_in || 4,
+        quantity: fullItem.quantity || 1,
+        category: fullItem.category || "",
+        taxCategory: fullItem.tax_category || "general",
+        tags: fullItem.tags || "",
+        existingImageUrls: ((fullItem.item_images || []) as { url: string; display_order: number }[])
+          .sort((a, b) => a.display_order - b.display_order)
+          .map((img) => img.url),
+      });
+      setCreateSheetOpen(true);
+      toast({ title: "Listing duplicated — edit and save as a new listing" });
+    } catch (err) {
+      toast({ title: "Failed to duplicate listing", description: getErrorMessage(err), variant: "destructive" });
+    }
   };
 
   const handleToggleFeatured = async (item: Item) => {
@@ -233,14 +284,20 @@ const ArtistListings = () => {
           </div>
 
           {/* Create Sheet */}
-          <Sheet open={createSheetOpen} onOpenChange={setCreateSheetOpen}>
+          <Sheet open={createSheetOpen} onOpenChange={(open) => {
+            setCreateSheetOpen(open);
+            if (!open) setDuplicatingItem(null);
+          }}>
             <SheetContent className="w-full sm:max-w-md md:max-w-xl overflow-y-auto">
               <SheetHeader>
                 <SheetTitle>Create New Listing</SheetTitle>
                 <SheetDescription>Add details about your handcrafted item</SheetDescription>
               </SheetHeader>
               <div className="mt-6">
-                <CreateItemForm onSuccess={() => { setCreateSheetOpen(false); fetchListings(); }} />
+                <CreateItemForm
+                  onSuccess={() => { setCreateSheetOpen(false); setDuplicatingItem(null); fetchListings(); }}
+                  initialValues={duplicatingItem}
+                />
               </div>
             </SheetContent>
           </Sheet>
@@ -412,38 +469,47 @@ const ArtistListings = () => {
                           <span className="font-medium">${item.price.toFixed(2)}</span>
                           <span className="text-sm text-gray-500">{item.quantity} in stock</span>
                         </div>
-                        <div className="flex justify-between pt-3 border-t border-gray-100">
+                        <div className="flex items-center justify-between pt-3 border-t border-gray-100">
                           <Button variant="outline" size="sm" onClick={() => handleEdit(item)}>
                             Edit
                           </Button>
-                          {pendingDeleteId === item.id ? (
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs text-gray-500">Are you sure?</span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => handleDuplicate(item)}
+                              className="p-1 rounded text-gray-400 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors"
+                              title="Duplicate listing"
+                            >
+                              <Copy size={13} />
+                            </button>
+                            {pendingDeleteId === item.id ? (
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs text-gray-500">Are you sure?</span>
+                                <Button
+                                  size="sm"
+                                  className="bg-red-500 hover:bg-red-600 text-white"
+                                  onClick={() => handleDelete(item.id)}
+                                >
+                                  Delete
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => setPendingDeleteId(null)}
+                                >
+                                  Cancel
+                                </Button>
+                              </div>
+                            ) : (
                               <Button
+                                variant="outline"
                                 size="sm"
-                                className="bg-red-500 hover:bg-red-600 text-white"
-                                onClick={() => handleDelete(item.id)}
+                                className="text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600"
+                                onClick={() => setPendingDeleteId(item.id)}
                               >
                                 Delete
                               </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setPendingDeleteId(null)}
-                              >
-                                Cancel
-                              </Button>
-                            </div>
-                          ) : (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600"
-                              onClick={() => setPendingDeleteId(item.id)}
-                            >
-                              Delete
-                            </Button>
-                          )}
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
