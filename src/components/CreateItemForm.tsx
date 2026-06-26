@@ -757,11 +757,11 @@ const CreateItemForm = ({ onSuccess, initialValues }: { onSuccess?: () => void; 
               </SelectContent>
             </Select>
             <FormDescription>
-              This helps Artyssn charge your buyers the correct sales tax automatically — some
-              categories, like clothing, are tax-exempt in certain states, which can mean a
-              lower total for your buyer. This doesn't affect your payout either way. If
-              you're not sure, "General / Other" is a safe default.
+              Determines sales tax treatment for your buyers. If unsure, "General / Other" is always safe.
             </FormDescription>
+            <Link to="/artist/tools#listing-guide" className="text-xs text-blue-600 hover:underline">
+              Learn more about tax categories →
+            </Link>
             <FormMessage />
           </FormItem>
         )} />

@@ -23,8 +23,6 @@ import {
   Layers,
   ImageIcon,
   Film,
-  Wand2,
-  BookOpen,
 } from "lucide-react";
 
 // Pricing Calculator
@@ -338,6 +336,10 @@ const PhotographyGuide = () => (
       title="Edit consistently"
       body="Brightness and white balance adjustments are fine. Avoid heavy filters that misrepresent color — disappointed customers leave reviews."
     />
+    <TipItem
+      title="Editing multiple photos? Copy your settings"
+      body="If you photograph a product on a consistent background with consistent lighting, you'll apply nearly the same brightness and contrast adjustments to every shot. After editing your first photo, open any subsequent one and you'll see a 'Copy settings from last photo' button at the top of the editor — it applies your previous brightness, contrast, saturation, vignette, and rotation in one click. Crop and background removal are always set per-image since each shot may be framed differently."
+    />
   </div>
 );
 
@@ -376,7 +378,7 @@ const TaxGuide = () => (
     />
     <TipItem
       title="Track everything in a spreadsheet"
-      body="Income, expenses, and mileage if you travel for craft fairs. The Artist Tools cost tracker (coming soon) will help with this."
+      body="Income, expenses, and mileage if you travel for craft fairs. A simple spreadsheet with date, description, amount, and category is enough to hand to an accountant at tax time."
     />
     
     <a
@@ -571,7 +573,7 @@ const SectionHeader = ({ icon: Icon, label }: { icon: React.ElementType; label: 
 const EditingToolsGuide = () => (
   <div className="space-y-1">
     <p className="text-sm text-gray-500 mb-4">
-      Every tool described below is built directly into your listing workflow — no third-party apps or software needed. They're designed to save time and raise the quality of how your work is presented.
+      These tools are built directly into your listing workflow — no third-party apps or software needed. They're designed to save time and raise the quality of how your work is presented.
     </p>
 
     {/* Image Editor */}
@@ -604,6 +606,10 @@ const EditingToolsGuide = () => (
       title="Automatic compression"
       body="Every image is automatically compressed before upload — large phone camera files are resized and re-encoded to reduce storage and load time. This happens invisibly and has no visible effect on quality at normal display sizes."
     />
+    <TipItem
+      title="Copy settings across photos"
+      body="After editing your first photo in a listing, the editor remembers the adjustments you applied. When you open any subsequent image, a 'Copy settings from last photo' button appears at the top of the sliders — it copies brightness, contrast, saturation, vignette, and rotation from the previous edit. Crop and background removal are not copied since those are usually image-specific."
+    />
 
     {/* Video Trimmer */}
     <SectionHeader icon={Film} label="Video Trimmer" />
@@ -624,42 +630,77 @@ const EditingToolsGuide = () => (
       body="Show the item being held or used, rotate it slowly to reveal all sides, and end on a clean static shot. Good lighting matters as much as it does for photos. Avoid shaky handheld movement — prop your phone or use a mini tripod for a steady result."
     />
 
-    {/* AI Listing Assistant */}
-    <SectionHeader icon={Wand2} label="AI Listing Assistant" />
-    <TipItem
-      title="How to use it"
-      body="In the Add Listing form, upload at least one photo, then click the 'AI Assist' button (the sparkle icon near the top). The AI analyzes the photo and fills in the title, description, category, and tags. Review everything before publishing — the suggestions are a strong starting point, not a final draft."
-    />
-    <TipItem
-      title="What it generates"
-      body="Title: up to 80 characters, front-loaded with the most searchable phrase. Description: 3–4 sentences covering material, technique, size, and ideal buyer. Category: the single best match from Artyssn's category list. Tags: 8–12 search phrases mixing item type, material, style, color, and gift occasions."
-    />
-    <TipItem
-      title="Why the tags include gift occasions"
-      body="Searches like 'housewarming gift' and 'unique birthday gift' drive a large share of handmade marketplace traffic. Most sellers don't think to include them — the AI does. Keep these even if they feel obvious."
-    />
-    <TipItem
-      title="Usage limits"
-      body="The listing assistant is limited to 10 uses per hour per account. This covers the cost of running the AI model and keeps the feature sustainable. In practice this is rarely a constraint for normal listing activity."
-    />
+  </div>
+);
 
-    {/* AI Story Writer */}
-    <SectionHeader icon={BookOpen} label="AI Story Writer" />
+const ListingGuide = () => (
+  <div className="space-y-2">
+    <p className="text-sm text-gray-500 mb-4">
+      A well-filled listing sells. Here's what each field is for and how to get the most out of it.
+    </p>
     <TipItem
-      title="What stories are"
-      body="Stories are rich content blocks you attach to listings — they let you share the process behind a piece, its materials, how to care for it, or the inspiration behind a collection. They appear on the product page and give buyers context that photos alone can't provide."
+      title="Title — lead with what it is"
+      body="Put the most searchable phrase first: material and item type before anything else. 'Hand-thrown stoneware coffee mug — teal ombre glaze, 12 oz' outperforms 'Morning Vessel No. 3' in search. Aim for 60–80 characters. The AI listing assistant writes titles this way by default — if you use it, keep the structure when you edit."
     />
     <TipItem
-      title="How to generate a story"
-      body="Go to your Story Library (Artist menu → Story Library), create a new story, and click 'Write with AI'. Choose a story type (process, materials, care instructions, etc.) and a tone (warm and personal, poetic, clear and practical, heritage-focused, or playful). Add a few notes about the piece or process, then click Generate."
+      title="Description — specific details over poetic language"
+      body="Buyers need to know: what it's made of, how it was made, its dimensions, what it's used for, and anything notable about this specific piece. Vague phrases like 'beautiful' and 'stunning' don't help search rankings — 'food-safe glaze, dishwasher safe, holds 12 oz' does. Open with the primary keyword (same phrase as your title) since search engines weight the first sentence heavily."
     />
     <TipItem
-      title="Story types available"
-      body="Process notes (how it was made), material source (where materials come from), care instructions, display suggestions, collection notes, and source story. Care instructions and process stories are formatted as numbered steps automatically."
+      title="Category — choose the most specific one available"
+      body="Category affects both how Artyssn surfaces your listing to browsing customers and how it ranks in filtered searches. If multiple categories apply, pick the one that most specifically describes what the item is, not what it's made of. A ceramic vase is 'Home Décor → Vessels', not just 'Ceramics & Pottery'. The AI assistant picks a category from the image — accept it or override with the dropdown."
     />
     <TipItem
-      title="Editing generated stories"
-      body="Stories are made of blocks — text paragraphs, pull quotes, and numbered steps. Each block is individually editable after generation. You can reorder blocks, delete ones you don't need, and add new ones manually. The AI gives you a structure — you refine it."
+      title="Tags — think like a gift buyer"
+      body="Include the obvious phrases (item type, material, color) but don't skip gift and occasion searches — 'housewarming gift', 'pottery lover gift', 'unique birthday gift' drive significant traffic on handmade platforms. Most sellers forget these. Aim for 8–12 tags. The AI assistant generates a balanced mix automatically."
+    />
+    <TipItem
+      title="Tax category — what it means and why it matters"
+      body="Under US marketplace facilitator laws, Artyssn collects and remits sales tax on your behalf — you don't file or pay it yourself for orders through the platform. The tax category tells Artyssn what kind of product it is so the correct rate is applied. Some categories are tax-exempt in certain states: clothing is exempt in New York, Pennsylvania, Minnesota, and several others; this means a lower checkout total for buyers in those states. Getting the category right doesn't affect your payout — it only determines what your buyer pays. If you're unsure, 'General / Other' is always a safe default. The AI assistant will suggest a category based on your photo."
+    />
+    <TipItem
+      title="Price — don't forget the platform fee"
+      body="Artyssn takes a 15% platform fee on each sale. Use the Pricing Calculator in this guide to find a price that covers your costs and earns a fair profit after the fee. If you're offering free shipping, build your typical shipping cost into the item price — see the Shipping Guide for details on how that math works."
+    />
+    <TipItem
+      title="Quantity — set it accurately"
+      body="Quantity reflects how many of this exact item you have available. When an order is placed, the quantity decrements automatically. If you make items to order rather than keeping stock, set quantity to 1 and relist after each sale, or use a higher number only if you can genuinely fulfill that many identical orders."
+    />
+    <TipItem
+      title="Weight and dimensions — required for shipping rates"
+      body="These fields are used to calculate real-time shipping rates at checkout. Enter the packed dimensions — the box the item ships in, not the item itself — and the packed weight including packaging. Inaccurate dimensions lead to rate mismatches that can cost you on shipping. Weigh a representative packed order once and use those numbers as your default."
+    />
+    <TipItem
+      title="Images — first photo is the most important"
+      body="The first image is your cover — it appears in search results, on your shop page, when a link is shared, and in social previews. Put your best, cleanest photo first. You have up to 10 slots — use them. Items with more photos get significantly more views. See Photography Tips and the Image Editor section for how to make the most of your shots."
+    />
+  </div>
+);
+
+const ListingTipsGuide = () => (
+  <div className="space-y-2">
+    <p className="text-sm text-gray-500 mb-4">
+      A few features in the listing workflow that are easy to miss but save real time.
+    </p>
+    <TipItem
+      title="Duplicate a listing for variations"
+      body="If you make the same item in different colors, sizes, or glazes, you don't need to start each listing from scratch. In your Listings page, click the copy icon on any listing to open a pre-filled 'Create Listing' form with that listing's title, description, price, dimensions, category, and photos already loaded. Change what's different — title, photos, price — and save as a new listing. Stories are not copied automatically since different variations may warrant different stories."
+    />
+    <TipItem
+      title="Tax category — what it's for and why it matters"
+      body="Every listing has a Tax Category field (below the category selector). This tells Artyssn what kind of product it is so that when Artyssn collects sales tax on your behalf, the correct rate is applied — some categories like clothing are tax-exempt in certain states, which means a lower checkout total for your buyer. It doesn't affect your payout. If you're unsure, 'General / Other' is always safe. The AI listing assistant will suggest a category based on your photo."
+    />
+    <TipItem
+      title="Attach stories to your listings"
+      body="In the listing form, scroll to 'Attach Stories' to connect published stories from your Story Library. You can filter by story type and search by title — useful once your library grows. Stories appear as an accordion section on your product page, giving buyers the context that photos alone can't provide. Only published stories are shown to customers; drafts are visible to you in the selector but won't appear on the product page."
+    />
+    <TipItem
+      title="The cover image is your most important asset"
+      body="The first photo in your listing is what customers see in search results, on your shop page, when sharing a link, and in social previews. Put your strongest, cleanest shot first. You can drag to reorder images after uploading."
+    />
+    <TipItem
+      title="Draft auto-save"
+      body="The listing form auto-saves your draft as you type. If you close the browser or navigate away mid-form, your progress is saved locally and restores automatically the next time you open Create Listing. One draft is saved at a time per account."
     />
   </div>
 );
@@ -696,10 +737,24 @@ const ArtistToolsPage = () => {
       content: <PhotographyGuide />,
     },
     {
+      id: "listing-guide",
+      icon: Tag,
+      title: "Creating a Listing",
+      description: "What to include and how to set up each field",
+      content: <ListingGuide />,
+    },
+    {
+      id: "listing-tips",
+      icon: Tag,
+      title: "Listing Tips & Shortcuts",
+      description: "Save time creating and managing your listings",
+      content: <ListingTipsGuide />,
+    },
+    {
       id: "editing-tools",
       icon: Layers,
-      title: "Image, Video & AI Tools",
-      description: "Built-in editing tools and AI features in your listing workflow",
+      title: "Image & Video Editing",
+      description: "Built-in tools for editing photos and video in your listing workflow",
       content: <EditingToolsGuide />,
     },
     {
@@ -759,8 +814,8 @@ const ArtistToolsPage = () => {
             <div>
               <p className="text-sm font-medium text-[#4A90A4]">More tools coming soon</p>
               <p className="text-xs text-[#4A90A4]/80 mt-0.5">
-                We're building a cost tracker, business profit calculator, and
-                AI-assisted listing tool. Stay tuned!
+                A cost tracker for materials and expenses is on the roadmap.
+                The pricing calculator above covers revenue and fee math now.
               </p>
             </div>
           </div>
