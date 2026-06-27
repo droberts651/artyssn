@@ -13,6 +13,7 @@ type ImageState = {
   naturalW: number;
   naturalH: number;
   scale: number;
+  minScale: number;
   offsetX: number;
   offsetY: number;
 };
@@ -22,6 +23,7 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
     naturalW: 0,
     naturalH: 0,
     scale: 1,
+    minScale: 1,
     offsetX: 0,
     offsetY: 0,
   });
@@ -33,8 +35,7 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
   const handleImageLoad = () => {
     if (!imgRef.current) return;
     const { naturalWidth: nw, naturalHeight: nh } = imgRef.current;
-    // Safety check — if dimensions are still wrong, try reading from the element directly
-    if (nw <= 1 || nh <= 1) return; // will retry on next load event if needed
+    if (nw <= 1 || nh <= 1) return;
     const s = CIRCLE_SIZE / Math.min(nw, nh);
     const iw = nw * s;
     const ih = nh * s;
@@ -42,6 +43,7 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
       naturalW: nw,
       naturalH: nh,
       scale: s,
+      minScale: s,
       offsetX: (CIRCLE_SIZE - iw) / 2,
       offsetY: (CIRCLE_SIZE - ih) / 2,
     });
@@ -55,6 +57,18 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
       y: Math.min(0, Math.max(CIRCLE_SIZE - ih, oy)),
     };
   }, []);
+
+  const handleZoom = useCallback((newScale: number) => {
+    setImgState((prev) => {
+      const clampedScale = Math.max(prev.minScale, Math.min(prev.minScale * 3, newScale));
+      const centerSourceX = (CIRCLE_SIZE / 2 - prev.offsetX) / prev.scale;
+      const centerSourceY = (CIRCLE_SIZE / 2 - prev.offsetY) / prev.scale;
+      const newOffsetX = CIRCLE_SIZE / 2 - centerSourceX * clampedScale;
+      const newOffsetY = CIRCLE_SIZE / 2 - centerSourceY * clampedScale;
+      const clamped = clampOffset(newOffsetX, newOffsetY, { ...prev, scale: clampedScale });
+      return { ...prev, scale: clampedScale, offsetX: clamped.x, offsetY: clamped.y };
+    });
+  }, [clampOffset]);
 
   const onMouseDown = (e: React.MouseEvent) => {
     isDragging.current = true;
@@ -158,7 +172,7 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
         </div>
 
         <p className="text-xs text-gray-500 mb-4 flex items-center gap-1.5">
-          <Move size={12} /> Drag to position your face in the circle
+          <Move size={12} /> Drag to reposition · zoom out to see more
         </p>
 
         <div
@@ -172,8 +186,7 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
           onMouseDown={onMouseDown}
           onTouchStart={onTouchStart}
         >
-          {/* Pre-load: render off-screen with position:fixed and auto dimensions so
-              the 280x280 container never constrains naturalWidth/naturalHeight.
+          {/* Pre-load: render off-screen so the container never constrains naturalWidth/naturalHeight.
               After load: move into circle with correct scale and offset. */}
           <img
             ref={imgRef}
@@ -201,6 +214,30 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
             }}
           />
         </div>
+
+        {loaded && (
+          <div className="mt-4 space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-gray-400">Zoom</span>
+              <button
+                type="button"
+                onClick={() => handleZoom(imgState.minScale)}
+                className="text-xs text-[#4A90A4] hover:underline"
+              >
+                Reset
+              </button>
+            </div>
+            <input
+              type="range"
+              min={imgState.minScale}
+              max={imgState.minScale * 3}
+              step={imgState.minScale * 0.01}
+              value={imgState.scale}
+              onChange={(e) => handleZoom(parseFloat(e.target.value))}
+              className="w-full accent-[#4A90A4]"
+            />
+          </div>
+        )}
 
         <div className="flex gap-3 mt-5">
           <button
