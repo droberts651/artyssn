@@ -187,6 +187,7 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
               top: imgState.offsetY,
               width: renderedW,
               height: renderedH,
+              maxWidth: "none",
               userSelect: "none",
               WebkitUserSelect: "none",
             } : {
