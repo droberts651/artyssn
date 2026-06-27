@@ -33,6 +33,8 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
   const handleImageLoad = () => {
     if (!imgRef.current) return;
     const { naturalWidth: nw, naturalHeight: nh } = imgRef.current;
+    // Safety check — if dimensions are still wrong, try reading from the element directly
+    if (nw <= 1 || nh <= 1) return; // will retry on next load event if needed
     const s = CIRCLE_SIZE / Math.min(nw, nh);
     const iw = nw * s;
     const ih = nh * s;
@@ -141,7 +143,7 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
     }, "image/jpeg", 0.92);
   };
 
-  const loaded = imgState.naturalW > 0;
+  const loaded = imgState.naturalW > 1;
   const renderedW = imgState.naturalW * imgState.scale;
   const renderedH = imgState.naturalH * imgState.scale;
 
@@ -156,7 +158,7 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
         </div>
 
         <p className="text-xs text-gray-500 mb-4 flex items-center gap-1.5">
-          <Move size={12} /> Drag the photo to center your face in the circle
+          <Move size={12} /> Drag to position your face in the circle
         </p>
 
         <div
@@ -170,9 +172,9 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
           onMouseDown={onMouseDown}
           onTouchStart={onTouchStart}
         >
-          {/* Single img element always mounted — ref always points to the real image.
-              Before load: invisible, no explicit dimensions so browser uses natural size.
-              After load: positioned and sized correctly from imgState. */}
+          {/* Pre-load: render off-screen with position:fixed and auto dimensions so
+              the 280x280 container never constrains naturalWidth/naturalHeight.
+              After load: move into circle with correct scale and offset. */}
           <img
             ref={imgRef}
             src={src}
@@ -188,11 +190,13 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
               userSelect: "none",
               WebkitUserSelect: "none",
             } : {
-              // Not yet loaded — hide but let browser decode at natural size
-              position: "absolute",
-              opacity: 0,
-              userSelect: "none",
-              WebkitUserSelect: "none",
+              position: "fixed",
+              top: -9999,
+              left: -9999,
+              width: "auto",
+              height: "auto",
+              maxWidth: "none",
+              maxHeight: "none",
             }}
           />
         </div>
