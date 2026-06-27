@@ -9,7 +9,7 @@ import { formatDate } from "@/lib/dateUtils";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import {
-  Package, Truck, CheckCircle, Clock, AlertCircle, RotateCcw, ShieldCheck, type LucideIcon,
+  Package, Truck, CheckCircle, Clock, AlertCircle, RotateCcw, ShieldCheck, LayoutList, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useArtistOrders, Order, PENDING_STATUSES, READY_STATUSES } from "@/hooks/useArtistOrders";
@@ -20,13 +20,13 @@ import SelfAttestationModal from "@/components/orders/SelfAttestationModal";
 
 const STATUS_CONFIG: Record<string, { label: string; icon: LucideIcon; badge: string }> = {
   pending:          { label: "Pending",          icon: Clock,        badge: "bg-transparent text-amber-700 border-amber-400" },
-  paid:             { label: "Ready to Ship",    icon: Package,      badge: "bg-transparent text-green-700 border-green-500" },
-  processing:       { label: "Ready to Ship",    icon: Package,      badge: "bg-transparent text-green-700 border-green-500" },
-  shipped:          { label: "Shipped",          icon: Truck,        badge: "bg-transparent text-blue-700 border-blue-500" },
-  completed:        { label: "Completed",        icon: CheckCircle,  badge: "bg-transparent text-emerald-700 border-emerald-500" },
-  delivered:        { label: "Delivered",        icon: CheckCircle,  badge: "bg-transparent text-emerald-700 border-emerald-500" },
+  paid:             { label: "Ready to Ship",    icon: Package,      badge: "bg-white text-blue-700 border-blue-500" },
+  processing:       { label: "Ready to Ship",    icon: Package,      badge: "bg-white text-blue-700 border-blue-500" },
+  shipped:          { label: "Shipped",          icon: Truck,        badge: "bg-white text-green-700 border-green-500" },
+  completed:        { label: "Completed",        icon: CheckCircle,  badge: "bg-white text-purple-700 border-purple-500" },
+  delivered:        { label: "Delivered",        icon: CheckCircle,  badge: "bg-white text-purple-700 border-purple-500" },
   cancelled:        { label: "Cancelled",        icon: AlertCircle,  badge: "bg-transparent text-red-700 border-red-500" },
-  return_requested: { label: "Return Requested", icon: RotateCcw,    badge: "bg-[#EEF5F8] text-[#1A4A5C] border-[#C2E0EA]" },
+  return_requested: { label: "Return Requested", icon: RotateCcw,    badge: "bg-[#EEF5F8] text-[#1A4A5C] border-[#4A90A4]" },
 };
 
 const formatAddress = (address: unknown): string => {
@@ -42,12 +42,21 @@ const formatAddress = (address: unknown): string => {
 const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 const FILTER_COLORS: Record<string, { base: string; active: string }> = {
-  all:       { base: "bg-[#4A90A4] text-white border-[#4A90A4]",            active: "ring-2 ring-offset-1 ring-[#4A90A4]" },
-  pending:   { base: "bg-transparent text-amber-700 border-amber-400",       active: "ring-2 ring-offset-1 ring-amber-400 bg-amber-50" },
-  ready:     { base: "bg-transparent text-green-700 border-green-500",       active: "ring-2 ring-offset-1 ring-green-500 bg-green-50" },
-  shipped:   { base: "bg-transparent text-blue-700 border-blue-500",         active: "ring-2 ring-offset-1 ring-blue-500 bg-blue-50" },
-  completed: { base: "bg-transparent text-emerald-700 border-emerald-500",   active: "ring-2 ring-offset-1 ring-emerald-500 bg-emerald-50" },
-  returns:   { base: "bg-[#EEF5F8] text-[#1A4A5C] border-[#C2E0EA]",       active: "ring-2 ring-offset-1 ring-[#4A90A4]" },
+  all:       { base: "bg-[#4A90A4] text-white border-[#4A90A4] hover:bg-[#62A8BC]",         active: "ring-2 ring-offset-1 ring-[#4A90A4]" },
+  pending:   { base: "bg-white text-amber-700 border-amber-400 hover:bg-amber-50",            active: "ring-2 ring-offset-1 ring-amber-400 bg-amber-50" },
+  ready:     { base: "bg-white text-blue-700 border-blue-500 hover:bg-blue-50",               active: "ring-2 ring-offset-1 ring-blue-500 bg-blue-50" },
+  shipped:   { base: "bg-white text-green-700 border-green-500 hover:bg-green-50",            active: "ring-2 ring-offset-1 ring-green-500 bg-green-50" },
+  completed: { base: "bg-white text-purple-700 border-purple-500 hover:bg-purple-50",         active: "ring-2 ring-offset-1 ring-purple-500 bg-purple-50" },
+  returns:   { base: "bg-[#EEF5F8] text-[#1A4A5C] border-[#4A90A4] hover:bg-[#D8ECF2]",    active: "ring-2 ring-offset-1 ring-[#4A90A4]" },
+};
+
+const FILTER_ICONS: Record<string, LucideIcon> = {
+  all:       LayoutList,
+  pending:   Clock,
+  ready:     Package,
+  shipped:   Truck,
+  completed: CheckCircle,
+  returns:   RotateCcw,
 };
 
 const ArtistOrders = () => {
@@ -124,25 +133,29 @@ const ArtistOrders = () => {
           </div>
 
           <div className="flex gap-2 flex-wrap mb-6">
-            {(["all", "pending", "ready", "shipped", "completed", "returns"] as const).map((status) => (
-              <button
-                key={status}
-                onClick={() => setStatusFilter(status)}
-                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors border ${FILTER_COLORS[status].base} ${
-                  statusFilter === status ? FILTER_COLORS[status].active : ""
-                }`}
-              >
-                {status === "all" ? "All"
-                  : status === "returns" ? "Returns"
-                  : status === "ready" ? "Ready to Ship"
-                  : STATUS_CONFIG[status]?.label}
-                {counts[status] > 0 && (
-                  <span className="ml-1.5 text-xs opacity-75">
-                    {counts[status]}
-                  </span>
-                )}
-              </button>
-            ))}
+            {(["all", "pending", "ready", "shipped", "completed", "returns"] as const).map((status) => {
+              const FilterIcon = FILTER_ICONS[status];
+              return (
+                <button
+                  key={status}
+                  onClick={() => setStatusFilter(status)}
+                  className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium transition-colors border ${FILTER_COLORS[status].base} ${
+                    statusFilter === status ? FILTER_COLORS[status].active : ""
+                  }`}
+                >
+                  <FilterIcon size={14} />
+                  {status === "all" ? "All"
+                    : status === "returns" ? "Returns"
+                    : status === "ready" ? "Ready to Ship"
+                    : STATUS_CONFIG[status]?.label}
+                  {counts[status] > 0 && (
+                    <span className="text-xs opacity-75">
+                      ({counts[status]})
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
 
           {isLoading ? (

@@ -137,5 +137,14 @@ export default {
       },
     },
   },
+  safelist: [
+    "hover:bg-amber-50",
+    "hover:bg-green-50",
+    "hover:bg-blue-50",
+    "hover:bg-emerald-50",
+    "hover:bg-purple-50",
+    "hover:bg-[#62A8BC]",
+    "hover:bg-[#D8ECF2]",
+  ],
   plugins: [require("tailwindcss-animate")],
 } satisfies Config;
