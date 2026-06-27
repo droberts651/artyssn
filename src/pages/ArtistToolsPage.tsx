@@ -815,7 +815,11 @@ const ListingGuide = () => (
     />
     <TipItem
       title="Price — don't forget the platform fee"
-      body="Artyssn takes a 15% platform fee on each sale. Use the Pricing Calculator in this guide to find a price that covers your costs and earns a fair profit after the fee. If you're offering free shipping, build your typical shipping cost into the item price — see the Shipping Guide for details on how that math works."
+      body="Artyssn takes a 15% platform fee on each sale, calculated on your full listed price. Use the Pricing Calculator in this guide to find a price that covers your materials, time, and overhead while earning a fair profit after the fee."
+    />
+    <TipItem
+      title="Free shipping — use the estimator before deciding"
+      body="Offering free shipping can increase views and conversions since customers see one final price with no checkout surprises. If you turn it on, build your typical shipping cost into your item price — the Artyssn platform fee (15%) applies to your full listed price, so the shipping cost you absorb is also subject to the fee. Use the Shipping Estimator in the Shipping Guide to get real carrier rates for your item's packed dimensions before you decide. Try a few different destination zip codes to bracket the range — shipping from New Hampshire to California costs more than shipping within New England."
     />
     <TipItem
       title="Quantity — set it accurately"
@@ -827,7 +831,7 @@ const ListingGuide = () => (
     />
     <TipItem
       title="Images — first photo is the most important"
-      body="The first image is your cover — it appears in search results, on your shop page, when a link is shared, and in social previews. Put your best, cleanest photo first. You have up to 10 slots — use them. Items with more photos get significantly more views. See Photography Tips and the Image & Video Editing section for how to make the most of your shots."
+      body="The first image is your cover — it appears in search results, on your shop page, when a link is shared, and in social previews. Put your best, cleanest photo first. You have up to 10 slots — use them. Items with more photos get significantly more views. If you're photographing multiple shots of the same item with consistent lighting, edit the first photo and then use 'Copy settings from last photo' in the editor to apply the same brightness, contrast, and saturation to each subsequent shot in one click. See the Image & Video Editing section for the full editor guide."
     />
 
     <SectionHeader icon={Tag} label="Shortcuts & Time-Savers" />
