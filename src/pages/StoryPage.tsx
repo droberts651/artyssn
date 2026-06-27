@@ -479,7 +479,7 @@ const StoryPage = () => {
               variant="outline"
               className="border-[#4A90A4] text-[#4A90A4] hover:bg-[#D1E8E2]"
             >
-              <Link to={`/artists/${story.artist_id}`}>View Artist's Shop</Link>
+              <Link to={`/artists/${story.artist_id}/shop`}>View Artist's Shop</Link>
             </Button>
           </div>
         </article>
@@ -622,7 +622,7 @@ const StoryPage = () => {
             variant="outline"
             className="border-[#4A90A4] text-[#4A90A4] hover:bg-[#D1E8E2]"
           >
-            <Link to={`/artists/${story.artist_id}`}>View Artist's Shop</Link>
+            <Link to={`/artists/${story.artist_id}/shop`}>View Artist's Shop</Link>
           </Button>
         </div>
       </article>

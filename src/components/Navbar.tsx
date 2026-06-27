@@ -102,7 +102,7 @@ const Navbar = () => {
           <Link to="/artist/feedback" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
             <Flag size={16} /> Submit Feedback
           </Link>
-          <Link to={`/artists/${user?.id}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
+          <Link to={`/artists/${user?.id}/shop`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
             <ExternalLink size={16} /> Preview my shop
           </Link>
           <div className="border-t border-gray-100 mt-1 pt-1">

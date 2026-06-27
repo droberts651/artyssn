@@ -598,7 +598,7 @@ const ArtistDashboard = () => {
                     </Link>
                   </Button>
                   <Button variant="outline" className="w-full justify-start bg-[#4A90A4] hover:bg-[#62A8BC] text-white border-[#4A90A4]" asChild>
-                    <Link to={`/artists/${user?.id}`}>
+                    <Link to={`/artists/${user?.id}/shop`}>
                       <ExternalLink size={16} className="mr-2" /> View My Shop
                     </Link>
                   </Button>
