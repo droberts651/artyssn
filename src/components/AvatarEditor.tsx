@@ -9,38 +9,59 @@ interface AvatarEditorProps {
 
 const CIRCLE_SIZE = 280;
 
+type ImageState = {
+  naturalW: number;
+  naturalH: number;
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+};
+
 const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const [naturalSize, setNaturalSize] = useState({ w: 0, h: 0 });
-  const [scale, setScale] = useState(1);
+  const [imgState, setImgState] = useState<ImageState>({
+    naturalW: 0,
+    naturalH: 0,
+    scale: 1,
+    offsetX: 0,
+    offsetY: 0,
+  });
+
   const isDragging = useRef(false);
   const dragStart = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
   const imgRef = useRef<HTMLImageElement>(null);
 
   const handleImageLoad = () => {
     if (!imgRef.current) return;
-    const { naturalWidth, naturalHeight } = imgRef.current;
-    setNaturalSize({ w: naturalWidth, h: naturalHeight });
-    const s = CIRCLE_SIZE / Math.min(naturalWidth, naturalHeight);
-    setScale(s);
-    setOffset({
-      x: (CIRCLE_SIZE - naturalWidth * s) / 2,
-      y: (CIRCLE_SIZE - naturalHeight * s) / 2,
+    const { naturalWidth: nw, naturalHeight: nh } = imgRef.current;
+    const s = CIRCLE_SIZE / Math.min(nw, nh);
+    const iw = nw * s;
+    const ih = nh * s;
+    setImgState({
+      naturalW: nw,
+      naturalH: nh,
+      scale: s,
+      offsetX: (CIRCLE_SIZE - iw) / 2,
+      offsetY: (CIRCLE_SIZE - ih) / 2,
     });
   };
 
-  const clampOffset = useCallback((ox: number, oy: number) => {
-    const iw = naturalSize.w * scale;
-    const ih = naturalSize.h * scale;
+  const clampOffset = useCallback((ox: number, oy: number, state: ImageState) => {
+    const iw = state.naturalW * state.scale;
+    const ih = state.naturalH * state.scale;
     return {
       x: Math.min(0, Math.max(CIRCLE_SIZE - iw, ox)),
       y: Math.min(0, Math.max(CIRCLE_SIZE - ih, oy)),
     };
-  }, [naturalSize, scale]);
+  }, []);
 
   const onMouseDown = (e: React.MouseEvent) => {
     isDragging.current = true;
-    dragStart.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y };
+    dragStart.current = {
+      x: e.clientX,
+      y: e.clientY,
+      ox: imgState.offsetX,
+      oy: imgState.offsetY,
+    };
     e.preventDefault();
   };
 
@@ -49,7 +70,10 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
       if (!isDragging.current) return;
       const dx = e.clientX - dragStart.current.x;
       const dy = e.clientY - dragStart.current.y;
-      setOffset(clampOffset(dragStart.current.ox + dx, dragStart.current.oy + dy));
+      setImgState((prev) => {
+        const clamped = clampOffset(dragStart.current.ox + dx, dragStart.current.oy + dy, prev);
+        return { ...prev, offsetX: clamped.x, offsetY: clamped.y };
+      });
     };
     const onMouseUp = () => { isDragging.current = false; };
     window.addEventListener("mousemove", onMouseMove);
@@ -63,7 +87,12 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
   const onTouchStart = (e: React.TouchEvent) => {
     const t = e.touches[0];
     isDragging.current = true;
-    dragStart.current = { x: t.clientX, y: t.clientY, ox: offset.x, oy: offset.y };
+    dragStart.current = {
+      x: t.clientX,
+      y: t.clientY,
+      ox: imgState.offsetX,
+      oy: imgState.offsetY,
+    };
   };
 
   useEffect(() => {
@@ -72,7 +101,10 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
       const t = e.touches[0];
       const dx = t.clientX - dragStart.current.x;
       const dy = t.clientY - dragStart.current.y;
-      setOffset(clampOffset(dragStart.current.ox + dx, dragStart.current.oy + dy));
+      setImgState((prev) => {
+        const clamped = clampOffset(dragStart.current.ox + dx, dragStart.current.oy + dy, prev);
+        return { ...prev, offsetX: clamped.x, offsetY: clamped.y };
+      });
       e.preventDefault();
     };
     const onTouchEnd = () => { isDragging.current = false; };
@@ -92,12 +124,13 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
     const ctx = canvas.getContext("2d")!;
 
     const img = new Image();
+    img.crossOrigin = "anonymous";
     img.src = src;
     await new Promise<void>((resolve) => { img.onload = () => resolve(); });
 
-    const sourceX = -offset.x / scale;
-    const sourceY = -offset.y / scale;
-    const sourceSize = CIRCLE_SIZE / scale;
+    const sourceX = -imgState.offsetX / imgState.scale;
+    const sourceY = -imgState.offsetY / imgState.scale;
+    const sourceSize = CIRCLE_SIZE / imgState.scale;
 
     ctx.drawImage(img, sourceX, sourceY, sourceSize, sourceSize, 0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
 
@@ -107,6 +140,9 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
       onConfirm(file);
     }, "image/jpeg", 0.92);
   };
+
+  const renderedW = imgState.naturalW * imgState.scale;
+  const renderedH = imgState.naturalH * imgState.scale;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
@@ -133,22 +169,33 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
           onMouseDown={onMouseDown}
           onTouchStart={onTouchStart}
         >
-          <img
-            ref={imgRef}
-            src={src}
-            alt="Avatar preview"
-            draggable={false}
-            onLoad={handleImageLoad}
-            style={{
-              position: "absolute",
-              left: offset.x,
-              top: offset.y,
-              width: naturalSize.w * scale,
-              height: naturalSize.h * scale,
-              userSelect: "none",
-              WebkitUserSelect: "none",
-            }}
-          />
+          {renderedW > 0 ? (
+            <img
+              ref={imgRef}
+              src={src}
+              alt="Avatar preview"
+              draggable={false}
+              onLoad={handleImageLoad}
+              style={{
+                position: "absolute",
+                left: imgState.offsetX,
+                top: imgState.offsetY,
+                width: renderedW,
+                height: renderedH,
+                userSelect: "none",
+                WebkitUserSelect: "none",
+              }}
+            />
+          ) : (
+            <img
+              ref={imgRef}
+              src={src}
+              alt=""
+              draggable={false}
+              onLoad={handleImageLoad}
+              style={{ position: "absolute", opacity: 0, width: 1, height: 1 }}
+            />
+          )}
         </div>
 
         <div className="flex gap-3 mt-5">
@@ -160,7 +207,8 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
           </button>
           <button
             onClick={handleConfirm}
-            className="flex-1 py-2 rounded-lg bg-[#4A90A4] hover:bg-[#62A8BC] text-white text-sm font-medium transition-colors flex items-center justify-center gap-1.5"
+            disabled={renderedW === 0}
+            className="flex-1 py-2 rounded-lg bg-[#4A90A4] hover:bg-[#62A8BC] text-white text-sm font-medium transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50"
           >
             <Check size={14} /> Use this crop
           </button>
