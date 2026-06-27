@@ -403,8 +403,148 @@ const TaxGuide = () => (
   </div>
 );
 
+const ShippingEstimator = () => {
+  const { user } = useAuthStore();
+  const [weight, setWeight] = useState("");
+  const [length, setLength] = useState("");
+  const [width, setWidth] = useState("");
+  const [height, setHeight] = useState("");
+  const [toZip, setToZip] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [rates, setRates] = useState<{ carrier: string; service: string; rate: number }[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [noAddress, setNoAddress] = useState(false);
+
+  const canEstimate = weight && length && width && height && toZip.length === 5 && /^\d{5}$/.test(toZip);
+
+  const handleEstimate = async () => {
+    if (!user || !canEstimate) return;
+    setIsLoading(true);
+    setRates(null);
+    setError(null);
+    setNoAddress(false);
+
+    try {
+      const { data, error: fnError } = await supabase.functions.invoke("artist-estimate-shipping", {
+        body: {
+          weight_oz: parseFloat(weight),
+          length_in: parseFloat(length),
+          width_in: parseFloat(width),
+          height_in: parseFloat(height),
+          to_zip: toZip,
+        },
+      });
+
+      if (fnError) throw fnError;
+      if (data?.error === "no_ship_from_address") {
+        setNoAddress(true);
+        return;
+      }
+      if (data?.rates) {
+        setRates(data.rates);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to get rates. Check your dimensions and try again.";
+      setError(msg);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="bg-[#EEF5F8] border border-[#C2E0EA] rounded-lg p-4 mb-6">
+      <div className="flex items-center gap-2 mb-3">
+        <Calculator size={15} className="text-[#4A90A4]" />
+        <p className="text-sm font-semibold text-[#1A4A5C]">Estimate Shipping Cost</p>
+      </div>
+      <p className="text-xs text-gray-600 mb-4">
+        Enter your item's packed dimensions and a destination zip to see real carrier rates.
+        Use this to decide whether to build shipping into your price or charge separately.
+      </p>
+
+      <div className="grid grid-cols-2 gap-3 mb-3">
+        <div>
+          <label className="text-xs text-gray-500 block mb-1">Weight (oz)</label>
+          <input type="number" min="0.1" step="0.1" placeholder="e.g. 12"
+            value={weight} onChange={(e) => setWeight(e.target.value)}
+            className="w-full px-2.5 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-[#4A90A4]" />
+        </div>
+        <div>
+          <label className="text-xs text-gray-500 block mb-1">Destination Zip</label>
+          <input type="text" maxLength={5} placeholder="e.g. 10001"
+            value={toZip} onChange={(e) => setToZip(e.target.value.replace(/\D/g, ""))}
+            className="w-full px-2.5 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-[#4A90A4]" />
+        </div>
+        <div>
+          <label className="text-xs text-gray-500 block mb-1">Length (in)</label>
+          <input type="number" min="0.1" step="0.1" placeholder="e.g. 12"
+            value={length} onChange={(e) => setLength(e.target.value)}
+            className="w-full px-2.5 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-[#4A90A4]" />
+        </div>
+        <div>
+          <label className="text-xs text-gray-500 block mb-1">Width (in)</label>
+          <input type="number" min="0.1" step="0.1" placeholder="e.g. 9"
+            value={width} onChange={(e) => setWidth(e.target.value)}
+            className="w-full px-2.5 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-[#4A90A4]" />
+        </div>
+        <div>
+          <label className="text-xs text-gray-500 block mb-1">Height (in)</label>
+          <input type="number" min="0.1" step="0.1" placeholder="e.g. 4"
+            value={height} onChange={(e) => setHeight(e.target.value)}
+            className="w-full px-2.5 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-[#4A90A4]" />
+        </div>
+        <div className="flex items-end">
+          <button
+            onClick={handleEstimate}
+            disabled={!canEstimate || isLoading}
+            className="w-full px-3 py-1.5 text-sm font-medium bg-[#4A90A4] hover:bg-[#62A8BC] text-white rounded-md disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            {isLoading ? "Getting rates..." : "Get Rates"}
+          </button>
+        </div>
+      </div>
+
+      {noAddress && (
+        <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+          <p className="text-xs text-amber-800">
+            You need to set your ship-from address before using this tool.{" "}
+            <Link to="/artist/profile" className="underline font-medium">
+              Update your profile →
+            </Link>
+          </p>
+        </div>
+      )}
+
+      {error && (
+        <p className="mt-3 text-xs text-red-600">{error}</p>
+      )}
+
+      {rates && rates.length > 0 && (
+        <div className="mt-3 space-y-1.5">
+          <p className="text-xs font-medium text-gray-600 uppercase tracking-wider">Cheapest rate per carrier</p>
+          {rates.map((r) => (
+            <div key={r.carrier} className="flex items-center justify-between bg-white rounded-lg px-3 py-2 border border-gray-100">
+              <div>
+                <span className="text-sm font-medium text-gray-800">{r.carrier}</span>
+                <span className="text-xs text-gray-500 ml-2">{r.service}</span>
+              </div>
+              <span className="text-sm font-semibold text-[#4A90A4]">
+                ${(r.rate / 100).toFixed(2)}
+              </span>
+            </div>
+          ))}
+          <p className="text-xs text-gray-400 mt-1">
+            Rates are estimates based on your packed dimensions. Final rate at order time may vary slightly.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const ShippingGuide = () => (
   <div className="space-y-4">
+    <ShippingEstimator />
     <TipItem
       title="All orders must ship through Artyssn — this is required, not optional"
       body="Artyssn's payout system releases your earnings based on confirmed carrier delivery. That confirmation comes exclusively through our integrated shipping partner (EasyPost) — when the carrier scans your package as delivered, the webhook fires, your order is marked delivered, and the 7-day payout window starts. If you ship an order outside the platform using your own carrier account or a label purchased elsewhere, the order will never be marked delivered automatically, the payout window never starts, and your earnings will not be released without manual admin intervention. Practically speaking: always use the 'Ship This Order' flow in your Orders tab for every Artyssn order."
