@@ -141,6 +141,7 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
     }, "image/jpeg", 0.92);
   };
 
+  const loaded = imgState.naturalW > 0;
   const renderedW = imgState.naturalW * imgState.scale;
   const renderedH = imgState.naturalH * imgState.scale;
 
@@ -169,33 +170,31 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
           onMouseDown={onMouseDown}
           onTouchStart={onTouchStart}
         >
-          {renderedW > 0 ? (
-            <img
-              ref={imgRef}
-              src={src}
-              alt="Avatar preview"
-              draggable={false}
-              onLoad={handleImageLoad}
-              style={{
-                position: "absolute",
-                left: imgState.offsetX,
-                top: imgState.offsetY,
-                width: renderedW,
-                height: renderedH,
-                userSelect: "none",
-                WebkitUserSelect: "none",
-              }}
-            />
-          ) : (
-            <img
-              ref={imgRef}
-              src={src}
-              alt=""
-              draggable={false}
-              onLoad={handleImageLoad}
-              style={{ position: "absolute", opacity: 0, width: 1, height: 1 }}
-            />
-          )}
+          {/* Single img element always mounted — ref always points to the real image.
+              Before load: invisible, no explicit dimensions so browser uses natural size.
+              After load: positioned and sized correctly from imgState. */}
+          <img
+            ref={imgRef}
+            src={src}
+            alt="Avatar preview"
+            draggable={false}
+            onLoad={handleImageLoad}
+            style={loaded ? {
+              position: "absolute",
+              left: imgState.offsetX,
+              top: imgState.offsetY,
+              width: renderedW,
+              height: renderedH,
+              userSelect: "none",
+              WebkitUserSelect: "none",
+            } : {
+              // Not yet loaded — hide but let browser decode at natural size
+              position: "absolute",
+              opacity: 0,
+              userSelect: "none",
+              WebkitUserSelect: "none",
+            }}
+          />
         </div>
 
         <div className="flex gap-3 mt-5">
@@ -207,7 +206,7 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
           </button>
           <button
             onClick={handleConfirm}
-            disabled={renderedW === 0}
+            disabled={!loaded}
             className="flex-1 py-2 rounded-lg bg-[#4A90A4] hover:bg-[#62A8BC] text-white text-sm font-medium transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50"
           >
             <Check size={14} /> Use this crop
