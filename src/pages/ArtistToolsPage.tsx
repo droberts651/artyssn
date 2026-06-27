@@ -406,6 +406,10 @@ const TaxGuide = () => (
 const ShippingGuide = () => (
   <div className="space-y-4">
     <TipItem
+      title="All orders must ship through Artyssn — this is required, not optional"
+      body="Artyssn's payout system releases your earnings based on confirmed carrier delivery. That confirmation comes exclusively through our integrated shipping partner (EasyPost) — when the carrier scans your package as delivered, the webhook fires, your order is marked delivered, and the 7-day payout window starts. If you ship an order outside the platform using your own carrier account or a label purchased elsewhere, the order will never be marked delivered automatically, the payout window never starts, and your earnings will not be released without manual admin intervention. Practically speaking: always use the 'Ship This Order' flow in your Orders tab for every Artyssn order."
+    />
+    <TipItem
       title="Pricing for free shipping"
       body="Free-shipping listings tend to perform better because customers see one final price with no surprise added at checkout. If you enable free shipping, build your typical shipping cost into the item price — for example, if you usually spend $7 shipping a piece, price the item $7 higher than you otherwise would. Keep in mind that Artyssn's 15% platform fee is calculated on the full item price. There's no way to carve out a shipping component from the fee — whatever you've built into the price to cover shipping is part of the total the fee applies to, the same as any other portion of the listed price. That's not a reason to avoid free shipping, but it is worth factoring into how you calculate the price you set."
     />
@@ -426,8 +430,8 @@ const ShippingGuide = () => (
       body="If a customer later claims an item arrived damaged, your pre-ship photos are your strongest evidence — both for disputing a false damage claim and for supporting a legitimate carrier damage claim. A quick photo of the item alongside the packed box is enough. See the Returns & Disputes section for how this evidence is used."
     />
     <TipItem
-      title="Tracking is automatic"
-      body="When you buy a label through Artyssn, the tracking number is shared with the customer and attached to the order automatically. The order status updates to 'Delivered' when the carrier confirms delivery — no manual action needed on your part."
+      title="Tracking is automatic — but only for platform labels"
+      body="When you buy a label through Artyssn, the tracking number is shared with the customer and attached to the order automatically. The order status updates to 'Delivered' when the carrier confirms delivery — this is what triggers your payout countdown. Labels purchased outside the platform are not tracked by Artyssn and will not trigger delivery confirmation or payout release."
     />
     <TipItem
       title="Branded packaging"

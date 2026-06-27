@@ -43,6 +43,12 @@ const ShippingWorkflow = ({
 
     {shippingStep === "parcel" && (
       <>
+        <div className="flex items-start gap-2 mb-4 p-2.5 bg-[#EEF5F8] rounded-lg border border-[#C2E0EA]">
+          <CheckCircle size={13} className="text-[#4A90A4] flex-shrink-0 mt-0.5" />
+          <p className="text-xs text-[#1A4A5C]">
+            Buying your label here automatically notifies the customer, records tracking, and starts your 7-day payout countdown once delivered.
+          </p>
+        </div>
         <div className="grid grid-cols-2 gap-3 mb-4">
           <div>
             <Label className="text-xs text-gray-500">Weight (oz)</Label>

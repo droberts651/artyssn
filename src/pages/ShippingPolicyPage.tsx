@@ -16,8 +16,11 @@ const ShippingPolicyPage = () => {
               <p className="mb-4">
                 Artyssn is a marketplace connecting buyers directly with independent artists. Each order is shipped by the artist who made your item — not from a central warehouse. This means your purchase ships with the care and personal attention of the maker.
               </p>
-              <p>
+              <p className="mb-4">
                 When your order is ready, the artist purchases a shipping label through our integrated carrier network and your order is on its way. You'll receive a tracking number as soon as the label is created so you can follow your package every step of the way.
+              </p>
+              <p>
+                All Artyssn orders are shipped through our integrated carrier network — artists purchase labels directly through the platform, which is how your tracking number is automatically attached to your order and how delivery confirmation is recorded. If you haven't received a tracking number within your artist's stated processing time, contact the artist through their shop page or reach out to Artyssn support.
               </p>
             </section>
 
@@ -91,8 +94,11 @@ const ShippingPolicyPage = () => {
               <p className="mb-4">
                 Once an artist purchases a shipping label for your order, a tracking number is recorded automatically. You can use this number on the carrier's website (USPS, UPS, or FedEx) to follow your package in real time.
               </p>
-              <p>
+              <p className="mb-4">
                 Your order status on Artyssn will update automatically when the carrier confirms delivery — no action needed on your part.
+              </p>
+              <p className="text-sm text-gray-600">
+                Tracking is available for all Artyssn orders, which are required to ship through our integrated carrier network. If your order tracking is not updating, please contact the artist or Artyssn support.
               </p>
             </section>
 

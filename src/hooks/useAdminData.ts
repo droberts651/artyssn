@@ -130,6 +130,8 @@ export type PayoutRecord = {
   payoutEligibleAt: string | null;
   deliveredAt: string | null;
   updatedAt: string;
+  selfAttestedAt: string | null;
+  selfAttestedTracking: string | null;
 };
 
 export type FinancialsData = {
@@ -351,7 +353,7 @@ export const useAdminData = () => {
       const [txRes, floatRes] = await Promise.all([
         supabase.from("transactions").select(`
           artist_payout, platform_fee, amount_total, created_at,
-          orders ( id, status, payout_status, payout_eligible_at, total_amount, label_cost_cents, delivered_at, updated_at )
+          orders ( id, status, payout_status, payout_eligible_at, total_amount, label_cost_cents, delivered_at, updated_at, self_attested_at, self_attested_tracking )
         `),
         supabase.from("orders")
           .select("id, total_amount, status, payout_status")
@@ -378,7 +380,8 @@ export const useAdminData = () => {
       for (const tx of (txRes.data || []) as {
         artist_payout: number; platform_fee: number; amount_total: number; created_at: string;
         orders: { id: string; status: string; payout_status: string; payout_eligible_at: string | null;
-                  total_amount: number; label_cost_cents: number; delivered_at: string | null; updated_at: string } | null;
+                  total_amount: number; label_cost_cents: number; delivered_at: string | null; updated_at: string;
+                  self_attested_at: string | null; self_attested_tracking: string | null } | null;
       }[]) {
         const order = tx.orders;
         if (!order) continue;
@@ -413,6 +416,8 @@ export const useAdminData = () => {
             payoutEligibleAt: order.payout_eligible_at,
             deliveredAt: order.delivered_at,
             updatedAt: order.updated_at,
+            selfAttestedAt: order.self_attested_at,
+            selfAttestedTracking: order.self_attested_tracking,
           });
         }
       }

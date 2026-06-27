@@ -178,6 +178,7 @@ const ArtistAgreementPage = () => {
                 <BulletList items={[
                   "Respond to customer messages within 72 hours — buyers should never be left without a response for more than 3 days",
                   "Ship orders within your stated processing time; if no processing time is specified, ship within 5 business days of payment",
+                  "All orders must be shipped using a label purchased through Artyssn's integrated shipping. Shipping outside the platform prevents automatic delivery confirmation and payout release.",
                   "Honor your shop's return and cancellation policies as stated",
                   "Do not ask customers to leave only positive reviews, offer incentives for reviews, or request review changes",
                   "Maintain professional and respectful communication with all customers — disputes are part of any business, and how you handle them matters",
@@ -236,17 +237,17 @@ const ArtistAgreementPage = () => {
                 <div className="bg-white border border-gray-200 rounded-lg px-4 py-3 space-y-2 text-sm text-gray-600 mb-3">
                   <div className="flex items-start gap-2">
                     <CheckCircle size={15} className="text-emerald-500 mt-0.5 shrink-0" />
-                    <p><strong>No fee on shipping.</strong> Artyssn does not charge a platform fee on shipping costs. Some marketplaces do this to prevent sellers from inflating shipping to avoid fees. Because Artyssn's shipping is handled entirely through our integrated carrier network (EasyPost), rates are set in real time by the carrier and reflect actual costs — there is no mechanism to inflate them, and no reason to charge a fee on them. Your shipping cost is always the exact amount charged by the carrier, nothing more.</p>
+                    <p><strong>No fee on shipping.</strong> Artyssn does not charge a platform fee on shipping costs. Some marketplaces do this to prevent sellers from inflating shipping to avoid fees. Because Artyssn's shipping is handled entirely through our integrated carrier network (EasyPost), rates are set in real time by the carrier and reflect actual costs — there is no mechanism to inflate them, and no reason to charge a fee on them. Your shipping cost is always the exact amount charged by the carrier, nothing more. Because all orders must be shipped through the platform for delivery tracking and payout purposes, this real-time rate is always what you pay — there is no alternative carrier arrangement available for Artyssn orders.</p>
                   </div>
                 </div>
 
                 <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 text-sm text-amber-800 mb-3">
                   <p className="font-semibold mb-1">7-day payout hold</p>
-                  <p className="text-xs leading-relaxed">Payouts are held for <strong>7 days</strong> after an order is marked delivered or completed. This hold exists for buyer protection — it gives buyers a short window to flag a problem before funds are released. You will see the exact release date on every order in your Orders tab. Once the hold clears, the payout status changes to "Payout ready."</p>
+                  <p className="text-xs leading-relaxed">Payouts are held for <strong>7 days</strong> after an order is marked delivered. Delivery confirmation comes automatically from the carrier when you ship through Artyssn's integrated shipping — no manual action needed. Orders shipped outside the platform cannot be automatically confirmed as delivered and will not trigger payout release. Once the hold clears, the payout status changes to "Payout ready."</p>
                 </div>
 
                 <BulletList items={[
-                  "Payouts are released 7 days after delivery or completion confirmation",
+                  "Payouts are released 7 days after carrier-confirmed delivery via Artyssn's integrated shipping",
                   "Payouts may be held beyond 7 days during an open dispute until the dispute is resolved",
                   "Artyssn reserves the right to withhold payouts on accounts under review for policy violations",
                   "Use the Pricing Calculator in Artist Tools to see a full fee breakdown for any sale price before you list",

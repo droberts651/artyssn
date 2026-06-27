@@ -16,7 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { X, Image, Loader2, GripVertical, Pencil } from "lucide-react";
+import { X, Image, Loader2, GripVertical, Pencil, Truck } from "lucide-react";
 import ImageEditor from "@/components/ImageEditor";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
@@ -431,6 +431,16 @@ const EditItemForm = ({ item, onSuccess }: { item: Item; onSuccess?: () => void 
 
         {/* Shipping */}
         <div className="space-y-4">
+          {/* Shipping requirement notice */}
+          <div className="flex items-start gap-2.5 bg-[#EEF5F8] border border-[#C2E0EA] rounded-lg px-3.5 py-3">
+            <Truck size={14} className="text-[#4A90A4] flex-shrink-0 mt-0.5" />
+            <p className="text-xs text-[#1A4A5C] leading-relaxed">
+              All orders must be shipped through Artyssn's integrated shipping — this is how delivery is confirmed and your payout is released.{" "}
+              <Link to="/artist/tools#shipping" className="underline hover:text-[#4A90A4]">
+                Learn more →
+              </Link>
+            </p>
+          </div>
           <FormField control={form.control} name="freeShipping" render={({ field }) => (
             <FormItem className="flex items-start gap-3 rounded-lg border border-gray-200 p-4">
               <FormControl>

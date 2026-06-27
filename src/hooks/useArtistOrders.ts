@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { payoutEligibleAt } from "@/lib/currency";
+import { isValidTrackingNumber } from "@/lib/trackingUtils";
 
 export type OrderItem = {
   id: string;
@@ -44,6 +45,8 @@ export type Order = {
   updated_at: string;
   payout_eligible_at: string | null;
   payout_status: string | null;
+  self_attested_at: string | null;
+  self_attested_tracking: string | null;
   order_items: OrderItem[];
   return_request: ReturnRequest | null;
 };
@@ -103,21 +106,51 @@ export const useArtistOrders = (userId: string | undefined) => {
 
   useEffect(() => { fetchOrders(); }, [userId]);
 
-  const handleMarkCompleted = async (orderId: string) => {
-    if (!confirm("Mark this order as completed?")) return;
+  const handleSelfAttest = async (orderId: string, trackingNumber: string) => {
+    if (!isValidTrackingNumber(trackingNumber)) {
+      toast({
+        title: "Invalid tracking number",
+        description: "Enter a valid USPS, UPS, or FedEx tracking number.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const order = orders.find((o) => o.id === orderId);
+    if (!order?.shipped_at) {
+      toast({ title: "Cannot confirm — no ship date recorded", variant: "destructive" });
+      return;
+    }
+
+    const hoursSinceShipped = (Date.now() - new Date(order.shipped_at).getTime()) / (1000 * 60 * 60);
+    if (hoursSinceShipped < 24) {
+      toast({
+        title: "Too soon to confirm delivery",
+        description: "Manual delivery confirmation is available 24 hours after the order was marked shipped.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsUpdating(true);
     try {
+      const now = new Date().toISOString();
       const eligibleAt = payoutEligibleAt().toISOString();
+
       const { error } = await supabase.from("orders").update({
         status: "completed",
-        updated_at: new Date().toISOString(),
+        delivered_at: now,
         payout_eligible_at: eligibleAt,
+        self_attested_at: now,
+        self_attested_tracking: trackingNumber,
+        updated_at: now,
       }).eq("id", orderId);
+
       if (error) throw error;
-      toast({ title: "Order marked as completed!" });
+      toast({ title: "Delivery confirmed — payout window started" });
       fetchOrders();
     } catch (err) {
-      toast({ title: "Failed to update order", description: getErrorMessage(err), variant: "destructive" });
+      toast({ title: "Failed to confirm delivery", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsUpdating(false);
     }
@@ -141,5 +174,5 @@ export const useArtistOrders = (userId: string | undefined) => {
     returns: orders.filter((o) => o.status === "return_requested").length,
   };
 
-  return { orders, isLoading, filteredOrders, counts, statusFilter, setStatusFilter, fetchOrders, handleMarkCompleted, isUpdating };
+  return { orders, isLoading, filteredOrders, counts, statusFilter, setStatusFilter, fetchOrders, handleSelfAttest, isUpdating };
 };

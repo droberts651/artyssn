@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { AlertCircle, DollarSign, Clock, TrendingUp, ArrowRightLeft } from "lucide-react";
+import { AlertCircle, AlertTriangle, DollarSign, Clock, TrendingUp, ArrowRightLeft } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { fmt, FinancialsData } from "@/hooks/useAdminData";
 import { formatLongDate } from "@/lib/dateUtils";
@@ -168,7 +168,15 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
               <tbody className="divide-y divide-gray-50">
                 {financialsData.recentPayouts.map((p) => (
                   <tr key={p.orderId} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-4 py-2.5 font-mono text-xs text-gray-500">{p.orderId.slice(0, 8)}…</td>
+                    <td className="px-4 py-2.5 font-mono text-xs text-gray-500">
+                      {p.orderId.slice(0, 8)}…
+                      {p.selfAttestedAt && (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded-full border border-amber-400 text-amber-700 ml-1">
+                          <AlertTriangle size={10} />
+                          Self-attested · {p.selfAttestedTracking}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-2.5 text-gray-600 text-xs">{p.deliveredAt ? formatLongDate(p.deliveredAt) : "—"}</td>
                     <td className="px-4 py-2.5 font-medium text-gray-800">{fmt(p.totalAmount)}</td>
                     <td className="px-4 py-2.5 text-gray-600">{fmt(p.labelCostCents)}</td>
