@@ -331,21 +331,22 @@ const ArtistListings = () => {
                 <div className="bg-white rounded-lg shadow-sm mb-8 overflow-hidden">
                   <button
                     onClick={() => setFeaturedOpen((o) => !o)}
-                    className="w-full flex items-center justify-between px-6 py-4 hover:bg-gray-50 transition-colors"
+                    className="w-full flex items-center gap-4 px-6 py-4 hover:bg-gray-50 transition-colors"
                   >
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-shrink-0">
                       <Star size={16} className="text-[#4A90A4] fill-[#4A90A4]" />
                       <h2 className="text-lg font-semibold text-[#4A90A4]">Featured Items Order</h2>
                       <span className="text-sm text-gray-600">({featuredCount}/8)</span>
                     </div>
-                    {featuredOpen ? <ChevronUp size={16} className="text-gray-600" /> : <ChevronDown size={16} className="text-gray-600" />}
+                    <p className="flex-1 text-sm text-gray-400 text-left hidden sm:block">
+                      Star a listing to add it here · use the arrows to set the order they appear on your shop page
+                    </p>
+                    {featuredOpen ? <ChevronUp size={16} className="text-gray-600 flex-shrink-0" /> : <ChevronDown size={16} className="text-gray-600 flex-shrink-0" />}
                   </button>
 
                   {featuredOpen && (
                     <div className="px-6 pb-6">
-                      <p className="text-sm text-gray-500 mb-4">
-                        Use the arrows to set the order items appear on your shop page. Star any listing below to add it here.
-                      </p>
+                      <div className="mb-4" />
                       <div className="space-y-2">
                     {featuredItems.map((item, index) => (
                       <div
