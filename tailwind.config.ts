@@ -143,7 +143,7 @@ export default {
     "hover:bg-blue-50",
     "hover:bg-emerald-50",
     "hover:bg-purple-50",
-    "hover:bg-[#62A8BC]",
+    "hover:bg-[#EEF5F8]",
     "hover:bg-[#D8ECF2]",
   ],
   plugins: [require("tailwindcss-animate")],

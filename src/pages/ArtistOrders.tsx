@@ -42,7 +42,7 @@ const formatAddress = (address: unknown): string => {
 const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 const FILTER_COLORS: Record<string, { base: string; active: string }> = {
-  all:       { base: "bg-[#4A90A4] text-white border-[#4A90A4] hover:bg-[#62A8BC]",         active: "ring-2 ring-offset-1 ring-[#4A90A4]" },
+  all:       { base: "bg-white text-[#4A90A4] border-[#4A90A4] hover:bg-[#EEF5F8]",         active: "ring-2 ring-offset-1 ring-[#4A90A4] bg-[#EEF5F8]" },
   pending:   { base: "bg-white text-amber-700 border-amber-400 hover:bg-amber-50",            active: "ring-2 ring-offset-1 ring-amber-400 bg-amber-50" },
   ready:     { base: "bg-white text-blue-700 border-blue-500 hover:bg-blue-50",               active: "ring-2 ring-offset-1 ring-blue-500 bg-blue-50" },
   shipped:   { base: "bg-white text-green-700 border-green-500 hover:bg-green-50",            active: "ring-2 ring-offset-1 ring-green-500 bg-green-50" },
