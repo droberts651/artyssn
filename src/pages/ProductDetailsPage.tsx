@@ -404,7 +404,10 @@ const ProductDetailsPage = () => {
             {/* Product details */}
             <div>
               {/* Artist */}
-              <div className="flex items-center gap-3 mb-4">
+              <Link
+                to={`/artists/${product.artist_id}`}
+                className="flex items-center gap-3 mb-4 group w-fit"
+              >
                 <div className="w-9 h-9 rounded-full bg-[#4A90A4] flex items-center justify-center overflow-hidden flex-shrink-0">
                   {product.profiles?.avatar_url ? (
                     <img
@@ -419,12 +422,12 @@ const ProductDetailsPage = () => {
                   )}
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-[#4A90A4]">{artistName}</p>
+                  <p className="text-sm font-medium text-[#4A90A4] group-hover:underline">{artistName}</p>
                   {storeName && (
                     <p className="text-xs text-gray-600">{storeName}</p>
                   )}
                 </div>
-              </div>
+              </Link>
 
               <h1 className="text-3xl font-bold text-gray-900 mb-2">{product.title}</h1>
               {reviews.length > 0 && (
