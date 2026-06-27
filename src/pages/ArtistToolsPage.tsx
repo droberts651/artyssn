@@ -721,20 +721,6 @@ const ArtistToolsPage = () => {
 
   const sections: AccordionSection[] = [
     {
-      id: "pricing",
-      icon: Calculator,
-      title: "Pricing Calculator",
-      description: "Find the right price for your work",
-      content: <PricingCalculator />,
-    },
-    {
-      id: "photography",
-      icon: Camera,
-      title: "Photography Tips",
-      description: "Shoot professional photos with your phone",
-      content: <PhotographyGuide />,
-    },
-    {
       id: "listing-guide",
       icon: Tag,
       title: "Creating & Managing Listings",
@@ -749,18 +735,11 @@ const ArtistToolsPage = () => {
       content: <EditingToolsGuide />,
     },
     {
-      id: "tax",
-      icon: FileText,
-      title: "Tax Guidance",
-      description: "What to know about self-employment and deductions",
-      content: <TaxGuide />,
-    },
-    {
-      id: "shipping",
-      icon: Truck,
-      title: "Shipping Guide",
-      description: "Pack, price, and ship your work safely",
-      content: <ShippingGuide />,
+      id: "photography",
+      icon: Camera,
+      title: "Photography Tips",
+      description: "Shoot professional photos with your phone",
+      content: <PhotographyGuide />,
     },
     {
       id: "seo",
@@ -770,6 +749,13 @@ const ArtistToolsPage = () => {
       content: <SEOGuide />,
     },
     {
+      id: "shipping",
+      icon: Truck,
+      title: "Shipping Guide",
+      description: "Pack, price, and ship your work safely",
+      content: <ShippingGuide />,
+    },
+    {
       id: "returns",
       icon: RotateCcw,
       title: "Returns & Disputes",
@@ -777,11 +763,25 @@ const ArtistToolsPage = () => {
       content: <ReturnsGuide />,
     },
     {
+      id: "pricing",
+      icon: Calculator,
+      title: "Pricing Calculator",
+      description: "Find the right price for your work",
+      content: <PricingCalculator />,
+    },
+    {
       id: "ai",
       icon: Sparkles,
       title: "AI on Artyssn",
       description: "How we use AI and our carbon offset commitment",
       content: <AIGuide />,
+    },
+    {
+      id: "tax",
+      icon: FileText,
+      title: "Tax Guidance",
+      description: "What to know about self-employment and deductions",
+      content: <TaxGuide />,
     },
   ];
 
@@ -799,23 +799,6 @@ const ArtistToolsPage = () => {
             </p>
           </div>
 
-          {/* Seller Agreement card */}
-          <Link
-            to="/artist/agreement"
-            className="flex items-center justify-between bg-white rounded-lg shadow-sm p-5 mb-3 hover:bg-gray-50 transition-colors group"
-          >
-            <div className="flex items-center gap-4">
-              <div className="w-10 h-10 rounded-lg bg-[#D1E8E2] flex items-center justify-center flex-shrink-0">
-                <ScrollText size={20} className="text-[#4A90A4]" />
-              </div>
-              <div>
-                <p className="font-semibold text-gray-800">Artist Agreement & Seller Standards</p>
-                <p className="text-sm text-gray-500">Platform rules, prohibited items, fees, and account policies</p>
-              </div>
-            </div>
-            <ExternalLink size={16} className="text-gray-300 group-hover:text-[#4A90A4] transition-colors flex-shrink-0 ml-4" />
-          </Link>
-
           {/* Accordion sections */}
           <div className="space-y-3">
             {sections.map((section) => (
@@ -828,6 +811,23 @@ const ArtistToolsPage = () => {
                 }
               />
             ))}
+
+            {/* Seller Agreement card */}
+            <Link
+              to="/artist/agreement"
+              className="flex items-center justify-between bg-white rounded-lg shadow-sm p-5 hover:bg-gray-50 transition-colors group"
+            >
+              <div className="flex items-center gap-4">
+                <div className="w-10 h-10 rounded-lg bg-[#D1E8E2] flex items-center justify-center flex-shrink-0">
+                  <ScrollText size={20} className="text-[#4A90A4]" />
+                </div>
+                <div>
+                  <p className="font-semibold text-gray-800">Artist Agreement & Seller Standards</p>
+                  <p className="text-sm text-gray-500">Platform rules, prohibited items, fees, and account policies</p>
+                </div>
+              </div>
+              <ExternalLink size={16} className="text-gray-300 group-hover:text-[#4A90A4] transition-colors flex-shrink-0 ml-4" />
+            </Link>
           </div>
         </div>
       </div>
