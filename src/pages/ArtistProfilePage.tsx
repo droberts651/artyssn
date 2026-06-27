@@ -203,6 +203,7 @@ const ArtistProfilePage = () => {
         title: "Profile updated!",
         description: "Your artist profile has been saved.",
       });
+      setAvatarFile(null);
     } catch (err) {
       toast({
         title: "Failed to save profile",
@@ -430,6 +431,7 @@ const ArtistProfilePage = () => {
             {/* Save Button */}
             <div className="flex justify-end pt-4 border-t border-gray-100">
               <Button
+                type="button"
                 onClick={handleSave}
                 disabled={isSaving}
                 className="bg-[#4A90A4] hover:bg-[#4A90A4]/90"
