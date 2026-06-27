@@ -12,6 +12,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { compressImage } from "@/lib/imageUtils";
 import { Loader2, Camera } from "lucide-react";
+import AvatarEditor from "@/components/AvatarEditor";
 import { FaInstagram, FaPinterest, FaFacebook, FaTiktok, FaYoutube } from "react-icons/fa";
 
 const ArtistProfilePage = () => {
@@ -21,6 +22,7 @@ const ArtistProfilePage = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarEditorSrc, setAvatarEditorSrc] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     full_name: "",
@@ -101,10 +103,22 @@ const ArtistProfilePage = () => {
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files?.[0]) {
-      const file = e.target.files[0];
-      setAvatarFile(file);
-      setAvatarPreview(URL.createObjectURL(file));
+      const src = URL.createObjectURL(e.target.files[0]);
+      setAvatarEditorSrc(src);
+      e.target.value = "";
     }
+  };
+
+  const handleAvatarEditorConfirm = (croppedFile: File) => {
+    setAvatarFile(croppedFile);
+    setAvatarPreview(URL.createObjectURL(croppedFile));
+    if (avatarEditorSrc) URL.revokeObjectURL(avatarEditorSrc);
+    setAvatarEditorSrc(null);
+  };
+
+  const handleAvatarEditorCancel = () => {
+    if (avatarEditorSrc) URL.revokeObjectURL(avatarEditorSrc);
+    setAvatarEditorSrc(null);
   };
 
   const handleChange = (
@@ -434,6 +448,13 @@ const ArtistProfilePage = () => {
         </div>
       </div>
       <Footer />
+      {avatarEditorSrc && (
+        <AvatarEditor
+          src={avatarEditorSrc}
+          onConfirm={handleAvatarEditorConfirm}
+          onCancel={handleAvatarEditorCancel}
+        />
+      )}
     </>
   );
 };
