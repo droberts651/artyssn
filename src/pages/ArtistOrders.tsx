@@ -19,13 +19,13 @@ import ConditionReportForm, { CONDITION_OPTIONS } from "@/components/orders/Cond
 import SelfAttestationModal from "@/components/orders/SelfAttestationModal";
 
 const STATUS_CONFIG: Record<string, { label: string; icon: LucideIcon; badge: string }> = {
-  pending:          { label: "Pending",          icon: Clock,        badge: "bg-amber-50 text-amber-700 border-amber-200" },
-  paid:             { label: "Ready to Ship",    icon: Package,      badge: "bg-green-50 text-green-700 border-green-200" },
-  processing:       { label: "Ready to Ship",    icon: Package,      badge: "bg-green-50 text-green-700 border-green-200" },
-  shipped:          { label: "Shipped",          icon: Truck,        badge: "bg-blue-50 text-blue-700 border-blue-200" },
-  completed:        { label: "Completed",        icon: CheckCircle,  badge: "bg-green-50 text-green-700 border-green-200" },
-  delivered:        { label: "Delivered",        icon: CheckCircle,  badge: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  cancelled:        { label: "Cancelled",        icon: AlertCircle,  badge: "bg-red-50 text-red-700 border-red-200" },
+  pending:          { label: "Pending",          icon: Clock,        badge: "bg-transparent text-amber-700 border-amber-400" },
+  paid:             { label: "Ready to Ship",    icon: Package,      badge: "bg-transparent text-green-700 border-green-500" },
+  processing:       { label: "Ready to Ship",    icon: Package,      badge: "bg-transparent text-green-700 border-green-500" },
+  shipped:          { label: "Shipped",          icon: Truck,        badge: "bg-transparent text-blue-700 border-blue-500" },
+  completed:        { label: "Completed",        icon: CheckCircle,  badge: "bg-transparent text-emerald-700 border-emerald-500" },
+  delivered:        { label: "Delivered",        icon: CheckCircle,  badge: "bg-transparent text-emerald-700 border-emerald-500" },
+  cancelled:        { label: "Cancelled",        icon: AlertCircle,  badge: "bg-transparent text-red-700 border-red-500" },
   return_requested: { label: "Return Requested", icon: RotateCcw,    badge: "bg-[#EEF5F8] text-[#1A4A5C] border-[#C2E0EA]" },
 };
 
@@ -42,12 +42,12 @@ const formatAddress = (address: unknown): string => {
 const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 const FILTER_COLORS: Record<string, { base: string; active: string }> = {
-  all:       { base: "bg-[#4A90A4] text-white border-[#4A90A4]",                  active: "ring-2 ring-offset-1 ring-[#4A90A4]" },
-  pending:   { base: "bg-amber-50 text-amber-700 border-amber-200",               active: "ring-2 ring-offset-1 ring-amber-400" },
-  ready:     { base: "bg-green-50 text-green-700 border-green-200",               active: "ring-2 ring-offset-1 ring-green-400" },
-  shipped:   { base: "bg-blue-50 text-blue-700 border-blue-200",                  active: "ring-2 ring-offset-1 ring-blue-400" },
-  completed: { base: "bg-emerald-50 text-emerald-700 border-emerald-200",         active: "ring-2 ring-offset-1 ring-emerald-400" },
-  returns:   { base: "bg-[#EEF5F8] text-[#1A4A5C] border-[#C2E0EA]",            active: "ring-2 ring-offset-1 ring-[#4A90A4]" },
+  all:       { base: "bg-[#4A90A4] text-white border-[#4A90A4]",            active: "ring-2 ring-offset-1 ring-[#4A90A4]" },
+  pending:   { base: "bg-transparent text-amber-700 border-amber-400",       active: "ring-2 ring-offset-1 ring-amber-400 bg-amber-50" },
+  ready:     { base: "bg-transparent text-green-700 border-green-500",       active: "ring-2 ring-offset-1 ring-green-500 bg-green-50" },
+  shipped:   { base: "bg-transparent text-blue-700 border-blue-500",         active: "ring-2 ring-offset-1 ring-blue-500 bg-blue-50" },
+  completed: { base: "bg-transparent text-emerald-700 border-emerald-500",   active: "ring-2 ring-offset-1 ring-emerald-500 bg-emerald-50" },
+  returns:   { base: "bg-[#EEF5F8] text-[#1A4A5C] border-[#C2E0EA]",       active: "ring-2 ring-offset-1 ring-[#4A90A4]" },
 };
 
 const ArtistOrders = () => {
@@ -183,19 +183,19 @@ const ArtistOrders = () => {
                             {statusConfig.label}
                           </span>
                           {order.return_request?.dispute_flagged && (
-                            <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full bg-red-50 text-red-700 border border-red-200">
+                            <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full bg-transparent text-red-700 border border-red-500">
                               <AlertCircle size={11} /> Disputed
                             </span>
                           )}
                           {order.return_request?.carrier_claim_needed && !order.return_request.dispute_flagged && (
-                            <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                            <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full bg-transparent text-amber-700 border border-amber-400">
                               <AlertCircle size={11} /> Carrier claim
                             </span>
                           )}
                           {order.payout_eligible_at && order.status !== "cancelled" && (() => {
                             if (order.payout_status === "paid") {
                               return (
-                                <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+                                <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full bg-transparent text-teal-700 border border-teal-500">
                                   <CheckCircle size={11} /> Paid out
                                 </span>
                               );
@@ -203,13 +203,13 @@ const ArtistOrders = () => {
                             const isReady = new Date(order.payout_eligible_at) <= new Date();
                             if (isReady) {
                               return (
-                                <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full bg-green-50 text-green-700 border border-green-200">
+                                <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full bg-transparent text-green-700 border border-green-500">
                                   <CheckCircle size={11} /> Payout ready
                                 </span>
                               );
                             }
                             return (
-                              <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                              <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full bg-transparent text-amber-700 border border-amber-400">
                                 <Clock size={11} /> Payout eligible {formatDate(order.payout_eligible_at)} — held for buyer protection
                               </span>
                             );
@@ -300,7 +300,7 @@ const ArtistOrders = () => {
                               <p className="text-sm font-mono text-blue-800">{order.tracking_number}</p>
                             </div>
                             {order.insurance_amount_cents ? (
-                              <div className="flex items-center gap-1 text-xs text-emerald-700 font-medium bg-emerald-50 border border-emerald-200 rounded px-2 py-1 shrink-0">
+                              <div className="flex items-center gap-1 text-xs text-emerald-700 font-medium bg-transparent border border-emerald-500 rounded px-2 py-1 shrink-0">
                                 <ShieldCheck size={11} /> Insured {formatCents(order.insurance_amount_cents)}
                               </div>
                             ) : null}
