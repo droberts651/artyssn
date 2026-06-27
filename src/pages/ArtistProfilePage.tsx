@@ -11,6 +11,7 @@ import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { compressImage } from "@/lib/imageUtils";
+import { getErrorMessage } from "@/lib/errorUtils";
 import { Loader2, Camera } from "lucide-react";
 import AvatarEditor from "@/components/AvatarEditor";
 import { FaInstagram, FaPinterest, FaFacebook, FaTiktok, FaYoutube } from "react-icons/fa";
