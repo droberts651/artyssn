@@ -139,7 +139,7 @@ const ArtistProfilePage = () => {
       if (avatarFile) {
         const compressed = await compressImage(avatarFile, { maxWidth: 400, quality: 0.85 });
         const ext = compressed.name.split(".").pop();
-        const fileName = `avatars/${user.id}/avatar.${ext}`;
+        const fileName = `${user.id}/avatar.${ext}`;
         const { error: uploadError } = await supabase.storage
           .from("avatars")
           .upload(fileName, compressed, { upsert: true });
@@ -206,6 +206,7 @@ const ArtistProfilePage = () => {
       });
       setAvatarFile(null);
     } catch (err) {
+      console.error("[handleSave] raw error:", err);
       toast({
         title: "Failed to save profile",
         description: getErrorMessage(err),
