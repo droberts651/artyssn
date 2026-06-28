@@ -47,7 +47,7 @@ const RecentItems = () => {
         if (error) throw error;
         setItems((data || []).map(item => ({
           ...item,
-          profiles: (item.profiles as { full_name: string | null }[])?.[0] ?? null,
+          profiles: item.profiles as { full_name: string | null } | null,
         })));
       } catch (err) {
         console.error("Failed to fetch items:", err instanceof Error ? err.message : err);
@@ -76,10 +76,15 @@ const RecentItems = () => {
   return (
     <section className="py-16 bg-neutral-300">
       <div className="container-custom">
-        <h2 className="section-title font-fraunces text-center md:text-[54px] !text-[#4A90A4] [filter:drop-shadow(2px_3px_4px_rgba(0,0,0,0.30))]">Recently Added</h2>
-        <p className="text-center text-gray-600 max-w-2xl mx-auto mb-12 md:text-2xl [filter:drop-shadow(1px_2px_3px_rgba(0,0,0,0.25))]">
-          Discover our newest handcrafted items from talented local artisans.
-        </p>
+        <h2 className="section-title font-fraunces md:text-[54px] !text-[#4A90A4] [filter:drop-shadow(2px_3px_4px_rgba(0,0,0,0.30))] mb-2">Recently Added</h2>
+        <div className="flex items-center justify-between mb-12">
+          <p className="text-gray-600 md:text-2xl [filter:drop-shadow(1px_2px_3px_rgba(0,0,0,0.25))] whitespace-nowrap">
+            Discover our newest handcrafted items from talented local artisans.
+          </p>
+          <Button className="btn-primary shrink-0 ml-6" asChild>
+            <Link to="/browse">Browse Artyssn</Link>
+          </Button>
+        </div>
 
         {isLoading ? (
           <div className="flex justify-center items-center py-24">
@@ -126,7 +131,7 @@ const RecentItems = () => {
                     <Link to={`/product/${item.id}`}>{item.title}</Link>
                   </h3>
                   <p className="text-gray-600 text-sm">
-                    by {item.profiles?.full_name || "Artyssn Artist"}
+                    by <Link to={`/artists/${item.artist_id}`} className="hover:text-[#4A90A4] hover:underline transition-colors">{item.profiles?.full_name || "Artyssn Artist"}</Link>
                   </p>
                   <div className="mt-3 flex justify-between items-center">
                     <span className="text-craft-navy font-semibold">
@@ -145,12 +150,6 @@ const RecentItems = () => {
             ))}
           </div>
         )}
-
-        <div className="text-center mt-12">
-          <Button className="btn-primary" asChild>
-            <Link to="/new-arrivals">Browse All Items</Link>
-          </Button>
-        </div>
       </div>
     </section>
   );

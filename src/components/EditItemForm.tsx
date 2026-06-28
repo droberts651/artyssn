@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
   Form,
@@ -49,8 +49,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useItemStories } from "@/hooks/useItemStories";
-import { useCategorySuggestions } from "@/hooks/useCategorySuggestions";
 import ItemStoriesSection from "@/components/items/ItemStoriesSection";
+import CategoryCombobox from "@/components/ui/CategoryCombobox";
 import { TAX_CATEGORIES } from "@/lib/taxCategories";
 
 const formSchema = z.object({
@@ -153,12 +153,13 @@ const SortableImage = ({
   );
 };
 
-const EditItemForm = ({ item, onSuccess }: { item: Item; onSuccess?: () => void }) => {
+const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: Item; onSuccess?: () => void; onHasChanges?: (hasChanges: boolean) => void; saveTrigger?: number }) => {
   const [allImages, setAllImages] = useState<SortableImageItem[]>([]);
   const [isLoadingImages, setIsLoadingImages] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingImage, setEditingImage] = useState<{ id: string; file: File; preview: string } | null>(null);
   const [lastEditorSettings, setLastEditorSettings] = useState<EditorSettings | null>(null);
+  const submitButtonRef = useRef<HTMLButtonElement>(null);
   const { user } = useAuthStore();
   const { addLock, removeLock } = useUpdateGuardStore();
 
@@ -172,7 +173,6 @@ const EditItemForm = ({ item, onSuccess }: { item: Item; onSuccess?: () => void 
   }, [isSubmitting, editingImage]);
 
   const { availableStories, attachedStoryIds, isLoadingStories, toggleStory } = useItemStories(user?.id, item.id);
-  const categorySuggestions = useCategorySuggestions(user?.id);
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -197,6 +197,42 @@ const EditItemForm = ({ item, onSuccess }: { item: Item; onSuccess?: () => void 
       status: item.status,
     },
   });
+
+  // Capture baseline image IDs once loading finishes
+  const initialImageIdsRef = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!isLoadingImages && initialImageIdsRef.current === null) {
+      initialImageIdsRef.current = new Set(allImages.map(img => img.id));
+    }
+  }, [isLoadingImages, allImages]);
+
+  // Notify parent when image list changes (add/remove bypasses form.watch)
+  useEffect(() => {
+    if (isLoadingImages || !initialImageIdsRef.current) return;
+    const hasNew = allImages.some(img => img.isNew);
+    const hasRemoved = [...initialImageIdsRef.current].some(
+      id => !allImages.some(img => img.id === id)
+    );
+    onHasChanges?.(form.formState.isDirty || hasNew || hasRemoved);
+  }, [allImages, isLoadingImages, onHasChanges, form.formState.isDirty]);
+
+  // Notify parent when form fields change
+  useEffect(() => {
+    const subscription = form.watch(() => {
+      const hasNew = allImages.some(img => img.isNew);
+      const hasRemoved = initialImageIdsRef.current
+        ? [...initialImageIdsRef.current].some(id => !allImages.some(img => img.id === id))
+        : false;
+      onHasChanges?.(form.formState.isDirty || hasNew || hasRemoved);
+    });
+    return () => subscription.unsubscribe();
+  }, [form, allImages, onHasChanges]);
+
+  // Fire form submission when parent increments the trigger
+  useEffect(() => {
+    if (!saveTrigger) return;
+    submitButtonRef.current?.click();
+  }, [saveTrigger]);
 
   useEffect(() => {
     const fetchImages = async () => {
@@ -277,6 +313,7 @@ const EditItemForm = ({ item, onSuccess }: { item: Item; onSuccess?: () => void 
 
   const onSubmit = async (data: FormValues) => {
     if (!user) return;
+    if (isLoadingImages) return;
     if (allImages.length === 0) {
       toast({ title: "Please keep at least one image", variant: "destructive" });
       return;
@@ -353,7 +390,7 @@ const EditItemForm = ({ item, onSuccess }: { item: Item; onSuccess?: () => void 
           ) : (
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
               <SortableContext items={allImages.map(img => img.id)} strategy={rectSortingStrategy}>
-                <div className="grid grid-cols-4 gap-2 mb-2">
+                <div className="grid grid-cols-8 gap-2 mb-2">
                   {allImages.map((img, index) => (
                     <SortableImage key={img.id} image={img} index={index} onRemove={handleRemove} onEdit={handleEditImage} />
                   ))}
@@ -416,14 +453,8 @@ const EditItemForm = ({ item, onSuccess }: { item: Item; onSuccess?: () => void 
             <FormItem>
               <FormLabel>Category</FormLabel>
               <FormControl>
-                <>
-                  <Input list="category-suggestions-edit" placeholder="e.g. Ceramics, Jewelry, Woodworking…" {...field} />
-                  <datalist id="category-suggestions-edit">
-                    {categorySuggestions.map(c => <option key={c} value={c} />)}
-                  </datalist>
-                </>
+                <CategoryCombobox value={field.value} onChange={field.onChange} />
               </FormControl>
-              <FormDescription>Type your own or pick from suggestions.</FormDescription>
               <FormMessage />
             </FormItem>
           )} />
@@ -541,7 +572,7 @@ const EditItemForm = ({ item, onSuccess }: { item: Item; onSuccess?: () => void 
 
         <div className="flex justify-end gap-3 pt-3 border-t border-gray-100">
           <Button type="button" variant="outline" onClick={() => onSuccess?.()}>Cancel</Button>
-          <Button type="submit" disabled={isSubmitting} className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white">
+          <Button ref={submitButtonRef} type="submit" disabled={isSubmitting} className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white">
             {isSubmitting ? <><Loader2 size={16} className="mr-2 animate-spin" /> Saving...</> : "Save Changes"}
           </Button>
         </div>

@@ -106,7 +106,7 @@ const ArtistsPage = () => {
     <div className="min-h-screen flex flex-col">
       <Navbar />
       <main className="flex-grow">
-        <section className="bg-[#A9D6E5] bg-opacity-20 py-10">
+        <section className="bg-[#A9D6E5] bg-opacity-20 py-[17px]">
           <div className="container-custom">
             <h1 className="text-4xl md:text-5xl font-bold text-[#4A90A4] mb-4 text-center font-fraunces">
               Meet Our Artists

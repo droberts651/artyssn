@@ -23,6 +23,7 @@ const ArtistsPage              = lazy(() => import("./pages/ArtistsPage"));
 const ArtistBioPage            = lazy(() => import("./pages/ArtistBioPage"));
 const ArtistShopPage           = lazy(() => import("./pages/ArtistShopPage"));
 const NewArrivalsPage          = lazy(() => import("./pages/NewArrivalsPage"));
+const BrowsePage               = lazy(() => import("./pages/BrowsePage"));
 const AboutUsPage              = lazy(() => import("./pages/AboutUsPage"));
 const FAQPage                  = lazy(() => import("./pages/FAQPage"));
 const ShippingPolicyPage       = lazy(() => import("./pages/ShippingPolicyPage"));
@@ -110,6 +111,7 @@ const App = () => {
               <Route path="/artists/:id" element={<ArtistBioPage />} />
               <Route path="/artists/:id/shop" element={<ArtistShopPage />} />
               <Route path="/new-arrivals" element={<NewArrivalsPage />} />
+              <Route path="/browse" element={<BrowsePage />} />
               <Route path="/about-us" element={<AboutUsPage />} />
               <Route path="/faq" element={<FAQPage />} />
               <Route path="/shipping-policy" element={<ShippingPolicyPage />} />

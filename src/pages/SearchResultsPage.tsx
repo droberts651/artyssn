@@ -211,7 +211,7 @@ const SearchResultsPage = () => {
                       <Link to={`/product/${item.id}`}>{item.title}</Link>
                     </h3>
                     <p className="text-gray-600 text-sm">
-                      by {item.profiles?.full_name ?? "Artyssn Artist"}
+                      by <Link to={`/artists/${item.artist_id}`} className="hover:text-[#4A90A4] hover:underline transition-colors">{item.profiles?.full_name ?? "Artyssn Artist"}</Link>
                     </p>
                     {item.profiles?.bio && (
                       <p className="text-gray-700 text-sm font-semibold mt-1 line-clamp-2">

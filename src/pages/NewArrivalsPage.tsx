@@ -24,6 +24,7 @@ type Item = {
   image_url: string;
   category: string;
   created_at: string;
+  artist_id: string;
   profiles: {
     full_name: string | null;
   } | null;
@@ -51,6 +52,7 @@ const NewArrivalsPage = () => {
             image_url,
             category,
             created_at,
+            artist_id,
             profiles:artist_id (
               full_name
             )
@@ -62,7 +64,7 @@ const NewArrivalsPage = () => {
 
         const fetched = (data || []).map(item => ({
           ...item,
-          profiles: (item.profiles as { full_name: string | null }[])?.[0] ?? null,
+          profiles: item.profiles as { full_name: string | null } | null,
         }));
         setItems(fetched);
 
@@ -123,7 +125,7 @@ const NewArrivalsPage = () => {
     <div className="min-h-screen flex flex-col">
       <Navbar />
       <main className="flex-grow">
-        <section className="bg-[#A9D6E5] bg-opacity-20 py-10">
+        <section className="bg-[#A9D6E5] bg-opacity-20 py-[17px]">
           <div className="container-custom">
             <h1 className="text-4xl md:text-5xl font-bold text-[#4A90A4] mb-4 text-center font-fraunces">
               New Arrivals
@@ -237,7 +239,7 @@ const NewArrivalsPage = () => {
                         <Link to={`/product/${item.id}`}>{item.title}</Link>
                       </h3>
                       <p className="text-gray-600 text-sm">
-                        by {item.profiles?.full_name || "Artyssn Artist"}
+                        by <Link to={`/artists/${item.artist_id}`} className="hover:text-[#4A90A4] hover:underline transition-colors">{item.profiles?.full_name || "Artyssn Artist"}</Link>
                       </p>
                       <div className="mt-3 flex justify-between items-center">
                         <span className="text-[#4A90A4] font-semibold">

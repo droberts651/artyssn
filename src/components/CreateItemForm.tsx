@@ -51,8 +51,8 @@ import {
 } from "@/components/ui/select";
 import { useItemDraft } from "@/hooks/useItemDraft";
 import { useItemStories } from "@/hooks/useItemStories";
-import { useCategorySuggestions } from "@/hooks/useCategorySuggestions";
 import ItemStoriesSection from "@/components/items/ItemStoriesSection";
+import CategoryCombobox from "@/components/ui/CategoryCombobox";
 import { TAX_CATEGORIES } from "@/lib/taxCategories";
 
 const formSchema = z.object({
@@ -183,7 +183,7 @@ const SortableImage = ({
   );
 };
 
-const CreateItemForm = ({ onSuccess, initialValues }: { onSuccess?: () => void; initialValues?: InitialValues | null }) => {
+const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }: { onSuccess?: () => void; initialValues?: InitialValues | null; onHasChanges?: (hasChanges: boolean) => void; saveTrigger?: number }) => {
   const [images, setImages] = useState<ImageItem[]>([]);
   const [video, setVideo] = useState<VideoItem | null>(null);
   const [pendingVideoFile, setPendingVideoFile] = useState<File | null>(null);
@@ -193,6 +193,7 @@ const CreateItemForm = ({ onSuccess, initialValues }: { onSuccess?: () => void; 
   const [lastEditorSettings, setLastEditorSettings] = useState<EditorSettings | null>(null);
   // Holds validated form data between a partial-failure submit and the final retry-based creation
   const pendingFormDataRef = useRef<FormValues | null>(null);
+  const submitButtonRef = useRef<HTMLButtonElement>(null);
   const { user } = useAuthStore();
   const { addLock, removeLock } = useUpdateGuardStore();
 
@@ -226,6 +227,20 @@ const CreateItemForm = ({ onSuccess, initialValues }: { onSuccess?: () => void; 
     },
   });
 
+  // Notify parent of unsaved changes
+  useEffect(() => {
+    const subscription = form.watch(() => {
+      onHasChanges?.(form.formState.isDirty || images.length > 0);
+    });
+    return () => subscription.unsubscribe();
+  }, [form, images.length, onHasChanges]);
+
+  // Fire form submission when parent increments the trigger
+  useEffect(() => {
+    if (!saveTrigger) return;
+    submitButtonRef.current?.click();
+  }, [saveTrigger]);
+
   // Disable draft save/restore in duplicate mode so the artist's regular draft is preserved.
   const { hasDraft, clearDraft } = useItemDraft(initialValues ? undefined : user?.id, form);
   const { availableStories, attachedStoryIds, isLoadingStories, toggleStory } = useItemStories(user?.id);
@@ -244,7 +259,6 @@ const CreateItemForm = ({ onSuccess, initialValues }: { onSuccess?: () => void; 
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // intentionally run once on mount
-  const categorySuggestions = useCategorySuggestions(user?.id);
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -594,7 +608,7 @@ const CreateItemForm = ({ onSuccess, initialValues }: { onSuccess?: () => void; 
           </FormLabel>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={images.map(img => img.id)} strategy={rectSortingStrategy}>
-              <div className="grid grid-cols-4 gap-2 mb-2">
+              <div className="grid grid-cols-8 gap-2 mb-2">
                 {images.map((img, index) => (
                   <SortableImage key={img.id} image={img} index={index} onRemove={removeImage} onEdit={setEditingImage} onRetry={handleRetryImage} />
                 ))}
@@ -724,14 +738,8 @@ const CreateItemForm = ({ onSuccess, initialValues }: { onSuccess?: () => void; 
             <FormItem>
               <FormLabel>Category</FormLabel>
               <FormControl>
-                <>
-                  <Input list="category-suggestions-create" placeholder="e.g. Ceramics, Jewelry, Woodworking…" {...field} />
-                  <datalist id="category-suggestions-create">
-                    {categorySuggestions.map(c => <option key={c} value={c} />)}
-                  </datalist>
-                </>
+                <CategoryCombobox value={field.value} onChange={field.onChange} />
               </FormControl>
-              <FormDescription>Type your own or pick from suggestions.</FormDescription>
               <FormMessage />
             </FormItem>
           )} />
@@ -834,7 +842,7 @@ const CreateItemForm = ({ onSuccess, initialValues }: { onSuccess?: () => void; 
 
         <div className="flex justify-end gap-3 pt-3 border-t border-gray-100">
           <Button type="button" variant="outline" onClick={() => onSuccess?.()}>Cancel</Button>
-          <Button type="submit" disabled={isSubmitting} className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white">
+          <Button ref={submitButtonRef} type="submit" disabled={isSubmitting} className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white">
             {isSubmitting ? <><Loader2 size={16} className="mr-2 animate-spin" /> Creating...</> : "Create Listing"}
           </Button>
         </div>

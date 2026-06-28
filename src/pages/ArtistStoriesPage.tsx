@@ -569,8 +569,8 @@ const ArtistStoriesPage = () => {
             </div>
           )}
 
-          {/* Filter Bar */}
-          {stories.length > 0 && (
+          {/* Filter Bar + Stories List — hidden while the editor is open */}
+          {!showForm && stories.length > 0 && (
             <div className="flex gap-3 flex-wrap mb-6">
               <button
                 onClick={() => setSelectedTypes([])}
@@ -607,8 +607,8 @@ const ArtistStoriesPage = () => {
             </div>
           )}
 
-          {/* Stories List */}
-          {isLoading ? (
+          {/* Stories List — hidden while the editor is open */}
+          {!showForm && (isLoading ? (
             <div className="flex justify-center items-center py-24">
               <LoadingSpinner />
             </div>
@@ -663,7 +663,7 @@ const ArtistStoriesPage = () => {
                 );
               })}
             </div>
-          )}
+          ))}
         </div>
         </div>
 

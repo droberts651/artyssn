@@ -3,6 +3,14 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Plus, Package, Search, Star, ChevronUp, ChevronDown, Copy } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Input } from "@/components/ui/input";
@@ -57,6 +65,12 @@ const ArtistListings = () => {
   const [editingItem, setEditingItem] = useState<Item | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [duplicatingItem, setDuplicatingItem] = useState<DuplicateData | null>(null);
+  const [createHasChanges, setCreateHasChanges] = useState(false);
+  const [editHasChanges, setEditHasChanges] = useState(false);
+  const [showDiscardDialog, setShowDiscardDialog] = useState(false);
+  const [pendingSheetType, setPendingSheetType] = useState<"create" | "edit" | null>(null);
+  const [createSaveTrigger, setCreateSaveTrigger] = useState(0);
+  const [editSaveTrigger, setEditSaveTrigger] = useState(0);
   const { user } = useAuthStore();
 
   const fetchListings = async () => {
@@ -285,26 +299,47 @@ const ArtistListings = () => {
 
           {/* Create Sheet */}
           <Sheet open={createSheetOpen} onOpenChange={(open) => {
-            setCreateSheetOpen(open);
-            if (!open) setDuplicatingItem(null);
+            if (!open && createHasChanges) {
+              setShowDiscardDialog(true);
+              setPendingSheetType("create");
+            } else {
+              setCreateSheetOpen(open);
+              if (!open) {
+                setDuplicatingItem(null);
+                setCreateHasChanges(false);
+              }
+            }
           }}>
-            <SheetContent className="w-full sm:max-w-md md:max-w-xl overflow-y-auto">
+            <SheetContent className="!w-[90vw] !max-w-[90vw] overflow-y-auto">
               <SheetHeader>
                 <SheetTitle>Create New Listing</SheetTitle>
                 <SheetDescription>Add details about your handcrafted item</SheetDescription>
               </SheetHeader>
               <div className="mt-6">
                 <CreateItemForm
-                  onSuccess={() => { setCreateSheetOpen(false); setDuplicatingItem(null); fetchListings(); }}
+                  onSuccess={() => { setCreateSheetOpen(false); setDuplicatingItem(null); setCreateHasChanges(false); fetchListings(); }}
                   initialValues={duplicatingItem}
+                  onHasChanges={setCreateHasChanges}
+                  saveTrigger={createSaveTrigger}
                 />
               </div>
             </SheetContent>
           </Sheet>
 
           {/* Edit Sheet */}
-          <Sheet open={editSheetOpen} onOpenChange={setEditSheetOpen}>
-            <SheetContent className="w-full sm:max-w-md md:max-w-xl overflow-y-auto">
+          <Sheet open={editSheetOpen} onOpenChange={(open) => {
+            if (!open && editHasChanges) {
+              setShowDiscardDialog(true);
+              setPendingSheetType("edit");
+            } else {
+              setEditSheetOpen(open);
+              if (!open) {
+                setEditingItem(null);
+                setEditHasChanges(false);
+              }
+            }
+          }}>
+            <SheetContent className="!w-[90vw] !max-w-[90vw] overflow-y-auto">
               <SheetHeader>
                 <SheetTitle>Edit Listing</SheetTitle>
                 <SheetDescription>Update your listing details</SheetDescription>
@@ -313,12 +348,55 @@ const ArtistListings = () => {
                 {editingItem && (
                   <EditItemForm
                     item={editingItem}
-                    onSuccess={() => { setEditSheetOpen(false); setEditingItem(null); fetchListings(); }}
+                    onSuccess={() => { setEditSheetOpen(false); setEditingItem(null); setEditHasChanges(false); fetchListings(); }}
+                    onHasChanges={setEditHasChanges}
+                    saveTrigger={editSaveTrigger}
                   />
                 )}
               </div>
             </SheetContent>
           </Sheet>
+
+          {/* Unsaved Changes Dialog */}
+          <AlertDialog open={showDiscardDialog} onOpenChange={setShowDiscardDialog}>
+            <AlertDialogContent>
+              <AlertDialogTitle>Discard changes?</AlertDialogTitle>
+              <AlertDialogDescription>
+                You have unsaved changes. Are you sure you want to discard them?
+              </AlertDialogDescription>
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => {
+                    setShowDiscardDialog(false);
+                    if (pendingSheetType === "create") setCreateSaveTrigger(t => t + 1);
+                    else if (pendingSheetType === "edit") setEditSaveTrigger(t => t + 1);
+                    setPendingSheetType(null);
+                  }}
+                  className="px-4 py-2 text-sm font-medium border border-gray-300 rounded-md hover:bg-gray-50"
+                >
+                  Save Changes
+                </button>
+                <AlertDialogAction
+                  onClick={() => {
+                    setShowDiscardDialog(false);
+                    if (pendingSheetType === "create") {
+                      setCreateHasChanges(false);
+                      setCreateSheetOpen(false);
+                      setDuplicatingItem(null);
+                    } else if (pendingSheetType === "edit") {
+                      setEditHasChanges(false);
+                      setEditSheetOpen(false);
+                      setEditingItem(null);
+                    }
+                    setPendingSheetType(null);
+                  }}
+                  className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
+                >
+                  Discard Changes
+                </AlertDialogAction>
+              </div>
+            </AlertDialogContent>
+          </AlertDialog>
 
           {isLoading ? (
             <div className="flex justify-center items-center py-24">
@@ -444,7 +522,7 @@ const ArtistListings = () => {
                           alt={item.title}
                           className="w-full h-full object-cover"
                         />
-                        <div className="absolute top-2 right-2 bg-[#A9D6E5] text-[#4A90A4] text-xs font-medium px-2 py-1 rounded">
+                        <div className="absolute top-2 right-2 bg-[#2C3E4C] text-white text-xs font-semibold px-2 py-1 rounded shadow-sm">
                           {item.category}
                         </div>
                         {/* Featured star + position badge */}

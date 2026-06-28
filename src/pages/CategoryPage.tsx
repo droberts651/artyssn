@@ -25,7 +25,7 @@ const TOP_LEVEL_CATEGORIES = [
     color: "bg-amber-50",
     text: "text-amber-700",
     border: "border-amber-100",
-    subcategories: ["Ceramics & Pottery", "Functional Ware", "Ceramic Sculpture", "Ceramic Tiles", "Vessels", "Tableware"],
+    subcategories: ["Ceramics", "Ceramics & Pottery", "Functional Ware", "Ceramic Sculpture", "Ceramic Tiles", "Vessels", "Tableware"],
   },
   {
     slug: "woodworking",
@@ -178,7 +178,7 @@ const TOP_LEVEL_CATEGORIES = [
     color: "bg-fuchsia-50",
     text: "text-fuchsia-700",
     border: "border-fuchsia-100",
-    subcategories: ["Mixed Media & Contemporary Craft", "Assemblage", "Experimental Design"],
+    subcategories: ["Mixed Media & Contemporary Craft", "Assemblage", "Experimental Design", "Musical Instrument Making"],
   },
 ] as const;
 
@@ -281,7 +281,7 @@ const CategoryPage = () => {
       if (error) throw error;
       setItems((data || []).map(item => ({
         ...item,
-        profiles: (item.profiles as { full_name: string | null }[])?.[0] ?? null,
+        profiles: item.profiles as { full_name: string | null } | null,
       })) as Product[]);
     } catch (err) {
       toast({ title: "Failed to load items", description: getErrorMessage(err), variant: "destructive" });
@@ -389,7 +389,7 @@ const CategoryPage = () => {
                         {item.title}
                       </Link>
                       <p className="text-xs text-gray-600 mb-3">
-                        by {item.profiles?.full_name || "Artyssn Artist"}
+                        by <Link to={`/artists/${item.artist_id}`} className="hover:text-[#4A90A4] hover:underline transition-colors">{item.profiles?.full_name || "Artyssn Artist"}</Link>
                       </p>
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-[#4A90A4]">${item.price.toFixed(2)}</span>
@@ -432,20 +432,22 @@ const CategoryPage = () => {
                   to={`/categories/${slug}`}
                   className={`group relative flex flex-col items-center gap-2 p-4 rounded-xl border overflow-hidden ${color} ${border} hover:shadow-md transition-all hover:-translate-y-0.5`}
                 >
-                  {/* Background image at 20% opacity */}
+                  {/* Background image */}
                   {coverImage && (
                     <div
-                      className="absolute inset-0 bg-cover bg-center opacity-20"
+                      className="absolute inset-0 bg-cover bg-center"
                       style={{ backgroundImage: `url(${coverImage})` }}
                     />
                   )}
+                  {/* Darkening mask — 10% */}
+                  <div className="absolute inset-0 bg-black/35" />
                   {/* Foreground content */}
                   <div className={`relative z-10 h-9 w-9 rounded-lg ${color} flex items-center justify-center ring-1 ${border} group-hover:scale-110 transition-transform`}>
                     <Icon className="h-4.5 w-4.5 text-[#4A90A4]" />
                   </div>
                   <div className="relative z-10 text-center">
-                    <p className="font-semibold text-sm text-gray-700">{label}</p>
-                    <p className="text-xs text-gray-700 mt-0.5">
+                    <p className="font-semibold text-sm text-white">{label}</p>
+                    <p className="text-xs text-white/80 mt-0.5">
                       {itemCount} {itemCount === 1 ? "item" : "items"}
                     </p>
                   </div>

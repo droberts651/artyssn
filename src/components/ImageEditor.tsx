@@ -1,11 +1,10 @@
-﻿import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import * as SliderPrimitive from "@radix-ui/react-slider";
 import ReactCrop, { Crop, PixelCrop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Loader2, RotateCcw, Scissors, Palette, Move, ImagePlus, Copy } from "lucide-react";
+import { Loader2, RotateCcw, Scissors, Palette, Move, ImagePlus, Copy, Check } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
 type EditorSettings = {
@@ -69,25 +68,37 @@ const GradientSlider = ({
     className="relative flex w-full touch-none select-none items-center"
   >
     <SliderPrimitive.Track
-      className="relative h-2.5 w-full grow rounded-full overflow-hidden"
+      className="relative h-4 w-full grow rounded-full overflow-hidden"
       style={{ background: gradient }}
     >
       <SliderPrimitive.Range className="absolute h-full opacity-0" />
     </SliderPrimitive.Track>
     <SliderPrimitive.Thumb
-      className="block h-4 w-4 rounded-full bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4A90A4] focus-visible:ring-offset-2"
-      style={{ boxShadow: "0 1px 4px rgba(0,0,0,0.45), 0 0 0 2px rgba(255,255,255,0.9)" }}
+      className="block h-5 w-5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4A90A4] focus-visible:ring-offset-2"
+      style={{
+        background: [
+          "repeating-linear-gradient(90deg, rgba(255,255,255,0) 0px, rgba(255,255,255,0.045) 1px, rgba(255,255,255,0) 2px)",
+          "radial-gradient(circle at 35% 35%, #ffffff 0%, #dce8ec 45%, #c8d8de 75%, #bccdd4 100%)",
+        ].join(", "),
+        boxShadow: "0 1px 6px rgba(0,0,0,0.35), 0 0 0 2.5px rgba(255,255,255,0.95), 0 0 0 4px rgba(0,0,0,0.12)",
+      }}
     />
   </SliderPrimitive.Root>
 );
 
 const SLIDERS = [
-  { key: "brightness" as const, label: "Brightness", min: 50,  max: 150, step: 1,   unit: "%", gradient: "linear-gradient(to right, #000000, #ffffff)" },
-  { key: "contrast"   as const, label: "Contrast",   min: 50,  max: 150, step: 1,   unit: "%", gradient: "linear-gradient(to right, #7a7a7a, #111111)" },
-  { key: "saturation" as const, label: "Saturation", min: 0,   max: 200, step: 1,   unit: "%", gradient: "linear-gradient(to right, #9a9a9a, #c0522a)" },
-  { key: "vignette"   as const, label: "Vignette",   min: 0,   max: 100, step: 1,   unit: "%", gradient: "linear-gradient(to right, #e8e8e8, #111111)" },
-  { key: "rotation"   as const, label: "Rotate",     min: -180, max: 180, step: 1,  unit: "°", gradient: "linear-gradient(to right, #b8c8f0, #e8e8e8, #f0c8b8)" },
+  { key: "brightness" as const, label: "Brightness", min: 50,  max: 150, step: 1,  unit: "%", gradient: "linear-gradient(to right, #000000, #ffffff)" },
+  { key: "contrast"   as const, label: "Contrast",   min: 50,  max: 150, step: 1,  unit: "%", gradient: "linear-gradient(to right, #7a7a7a, #111111)" },
+  { key: "saturation" as const, label: "Saturation", min: 0,   max: 200, step: 1,  unit: "%", gradient: "linear-gradient(to right, #9a9a9a, #c0522a)" },
+  { key: "vignette"   as const, label: "Vignette",   min: 0,   max: 100, step: 1,  unit: "%", gradient: "linear-gradient(to right, #e8e8e8, #111111)" },
+  { key: "rotation"   as const, label: "Rotate",     min: -180, max: 180, step: 1, unit: "°", gradient: "linear-gradient(to right, #b8c8f0, #e8e8e8, #f0c8b8)" },
 ];
+
+const SectionLabel = ({ children }: { children: React.ReactNode }) => (
+  <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 px-3 pt-2.5 pb-1.5 bg-gray-50 border-b border-gray-100">
+    {children}
+  </p>
+);
 
 const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEditorProps) => {
   const imgRef = useRef<HTMLImageElement>(null);
@@ -330,6 +341,15 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     e.target.value = "";
   };
 
+  const applyLastSettings = () => {
+    if (!lastSettings) return;
+    setBrightness(lastSettings.brightness);
+    setContrast(lastSettings.contrast);
+    setSaturation(lastSettings.saturation);
+    setVignette(lastSettings.vignette);
+    setRotation(lastSettings.rotation);
+  };
+
   if (!image) return null;
 
   const hasEdits =
@@ -357,19 +377,32 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
       : CHECKERBOARD
     : {};
 
+  const isCustomFill = bgFill && !FILL_PRESETS.find(p => p.color === bgFill) && !bgImageUrl;
+
   return (
     <Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
       <DialogContent className="max-w-[62rem] flex flex-col max-h-[96dvh]">
-        <DialogHeader>
-          <DialogTitle>Edit Photo</DialogTitle>
+
+        {/* Header */}
+        <DialogHeader className="pb-3 border-b border-gray-100">
+          <DialogTitle className="flex items-center gap-2 text-base font-semibold text-gray-800">
+            <Palette size={16} className="text-[#4A90A4]" />
+            Edit Photo
+          </DialogTitle>
+          {image.file.name && (
+            <p className="text-xs text-gray-400 font-mono mt-0.5 truncate">{image.file.name}</p>
+          )}
         </DialogHeader>
 
         <div className="flex gap-4 overflow-hidden flex-1 min-h-0">
+
           {/* LEFT: Controls */}
           <div className="w-56 flex-shrink-0 flex flex-col gap-3 overflow-y-auto pr-1">
-            {/* Background removal + reposition */}
-            <div className="space-y-3">
-              <div className="flex flex-col gap-2">
+
+            {/* Group 1 — Tools */}
+            <div className="rounded-lg border border-gray-200 overflow-hidden">
+              <SectionLabel>Tools</SectionLabel>
+              <div className="p-3 space-y-2 bg-white">
                 <Button
                   type="button"
                   variant="outline"
@@ -402,13 +435,57 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                     <Move size={13} /> {repositionMode ? "Done" : "Reposition"}
                   </Button>
                 )}
-              </div>
 
-              {/* Fill swatches — only shown after background removal */}
-              {hasTransparency && (
-                <div className="space-y-1.5">
-                  <Label className="text-sm text-gray-600">Background Fill</Label>
+                <p className="text-[11px] text-gray-400 leading-snug">
+                  {repositionMode
+                    ? "Drag the image to reposition the subject within the frame."
+                    : "Drag to select a crop area, or leave blank to keep the full image."
+                  }
+                </p>
+              </div>
+            </div>
+
+            {/* Group 2 — Adjustments */}
+            <div className="rounded-lg border border-gray-200 overflow-hidden">
+              <div className="flex items-center justify-between px-3 pt-2.5 pb-1.5 bg-gray-50 border-b border-gray-100">
+                <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">
+                  Adjustments
+                </p>
+                {lastSettings && !hasEdits && (
+                  <button
+                    type="button"
+                    onClick={applyLastSettings}
+                    className="text-[10px] text-[#4A90A4] hover:text-[#1A4A5C] flex items-center gap-1 transition-colors"
+                  >
+                    <Copy size={10} /> Copy from last
+                  </button>
+                )}
+              </div>
+              <div className="p-3 space-y-3 bg-white">
+                {SLIDERS.map(({ key, label, min, max, step, unit, gradient }) => (
+                  <div key={key}>
+                    <div className="flex justify-between items-baseline mb-1.5">
+                      <span className="text-xs font-medium text-gray-700">{label}</span>
+                      <span className="text-[11px] font-mono text-[#4A90A4] tabular-nums">
+                        {key === "rotation" && values[key] > 0 ? "+" : ""}{values[key]}{unit}
+                      </span>
+                    </div>
+                    <GradientSlider
+                      value={values[key]} min={min} max={max} step={step}
+                      gradient={gradient} onChange={setters[key]}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Group 3 — Background Fill (only when hasTransparency) */}
+            {hasTransparency && (
+              <div className="rounded-lg border border-gray-200 overflow-hidden">
+                <SectionLabel>Background Fill</SectionLabel>
+                <div className="p-3 bg-white">
                   <div className="flex items-center gap-2 flex-wrap">
+                    {/* Transparent swatch */}
                     <button
                       type="button"
                       title="Transparent"
@@ -416,9 +493,21 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                         setBgFill(null);
                         if (bgImageUrl) { URL.revokeObjectURL(bgImageUrl); setBgImageUrl(null); bgImgEl.current = null; }
                       }}
-                      className={`w-8 h-8 rounded border-2 transition-all ${bgFill === null && !bgImageUrl ? "border-[#4A90A4] scale-110" : "border-gray-300"}`}
-                      style={CHECKERBOARD}
-                    />
+                      className="relative w-9 h-9 rounded-lg transition-all hover:scale-105 overflow-hidden"
+                      style={{
+                        ...CHECKERBOARD,
+                        border: bgFill === null && !bgImageUrl ? "2.5px solid #4A90A4" : "2px solid #e5e7eb",
+                        boxShadow: bgFill === null && !bgImageUrl ? "0 0 0 2px rgba(74,144,164,0.25)" : "none",
+                      }}
+                    >
+                      {bgFill === null && !bgImageUrl && (
+                        <Check size={12} className="absolute inset-0 m-auto text-[#4A90A4]"
+                          style={{ filter: "drop-shadow(0 0 2px white)" }}
+                        />
+                      )}
+                    </button>
+
+                    {/* Preset swatches */}
                     {FILL_PRESETS.map(({ color, label }) => (
                       <button
                         key={color}
@@ -428,24 +517,37 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                           setBgFill(color);
                           if (bgImageUrl) { URL.revokeObjectURL(bgImageUrl); setBgImageUrl(null); bgImgEl.current = null; }
                         }}
-                        className={`w-8 h-8 rounded border-2 transition-all ${bgFill === color && !bgImageUrl ? "border-[#4A90A4] scale-110" : "border-gray-300"}`}
-                        style={{ backgroundColor: color }}
-                      />
+                        className="relative w-9 h-9 rounded-lg transition-all hover:scale-105"
+                        style={{
+                          backgroundColor: color,
+                          border: bgFill === color && !bgImageUrl ? "2.5px solid #4A90A4" : "2px solid #e5e7eb",
+                          boxShadow: bgFill === color && !bgImageUrl ? "0 0 0 2px rgba(74,144,164,0.25)" : "none",
+                        }}
+                      >
+                        {bgFill === color && !bgImageUrl && (
+                          <Check size={12} className="absolute inset-0 m-auto text-[#4A90A4]"
+                            style={{ filter: "drop-shadow(0 0 2px white)" }}
+                          />
+                        )}
+                      </button>
                     ))}
+
+                    {/* Custom color picker */}
                     <label
                       title="Custom color"
-                      className={`w-8 h-8 rounded border-2 border-dashed flex items-center justify-center cursor-pointer transition-all ${
-                        bgFill && !FILL_PRESETS.find(p => p.color === bgFill) && bgFill !== null && !bgImageUrl
-                          ? "border-[#4A90A4] scale-110"
-                          : "border-gray-300 hover:border-gray-400"
-                      }`}
-                      style={
-                        bgFill && !FILL_PRESETS.find(p => p.color === bgFill) && !bgImageUrl
-                          ? { backgroundColor: bgFill }
-                          : {}
-                      }
+                      className="relative w-9 h-9 rounded-lg border-2 border-dashed flex items-center justify-center cursor-pointer transition-all hover:scale-105 overflow-hidden"
+                      style={{
+                        backgroundColor: isCustomFill ? bgFill! : undefined,
+                        borderColor: isCustomFill ? "#4A90A4" : "#e5e7eb",
+                        boxShadow: isCustomFill ? "0 0 0 2px rgba(74,144,164,0.25)" : "none",
+                      }}
                     >
-                      <Palette size={13} className="text-gray-400" />
+                      {!isCustomFill && <Palette size={13} className="text-gray-400" />}
+                      {isCustomFill && (
+                        <Check size={12} className="absolute inset-0 m-auto text-[#4A90A4]"
+                          style={{ filter: "drop-shadow(0 0 2px white)" }}
+                        />
+                      )}
                       <input
                         type="color"
                         className="sr-only"
@@ -457,80 +559,42 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                         }}
                       />
                     </label>
+
+                    {/* Upload background image */}
                     <label
                       title="Upload background image"
-                      className={`w-8 h-8 rounded border-2 border-dashed flex items-center justify-center cursor-pointer transition-all overflow-hidden ${
-                        bgImageUrl ? "border-[#4A90A4] scale-110" : "border-gray-300 hover:border-gray-400"
-                      }`}
-                      style={bgImageUrl ? { backgroundImage: `url(${bgImageUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : {}}
+                      className="relative w-9 h-9 rounded-lg border-2 border-dashed flex items-center justify-center cursor-pointer transition-all hover:scale-105 overflow-hidden"
+                      style={{
+                        backgroundImage: bgImageUrl ? `url(${bgImageUrl})` : undefined,
+                        backgroundSize: "cover",
+                        backgroundPosition: "center",
+                        borderColor: bgImageUrl ? "#4A90A4" : "#e5e7eb",
+                        boxShadow: bgImageUrl ? "0 0 0 2px rgba(74,144,164,0.25)" : "none",
+                      }}
                     >
                       {!bgImageUrl && <ImagePlus size={13} className="text-gray-400" />}
+                      {bgImageUrl && (
+                        <Check size={12} className="absolute inset-0 m-auto text-[#4A90A4]"
+                          style={{ filter: "drop-shadow(0 0 2px white)" }}
+                        />
+                      )}
                       <input type="file" accept="image/*" className="sr-only" onChange={handleBgImageUpload} />
                     </label>
                   </div>
                 </div>
-              )}
-            </div>
-
-            {/* Copy from last photo */}
-            {lastSettings && !hasEdits && (
-              <div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBrightness(lastSettings.brightness);
-                    setContrast(lastSettings.contrast);
-                    setSaturation(lastSettings.saturation);
-                    setVignette(lastSettings.vignette);
-                    setRotation(lastSettings.rotation);
-                  }}
-                  className="w-full text-xs text-[#4A90A4] hover:text-[#1A4A5C] border border-[#C2E0EA] hover:border-[#4A90A4] rounded-lg px-3 py-2 transition-colors flex items-center justify-center gap-1.5"
-                >
-                  <Copy size={12} />
-                  Copy settings from last photo
-                </button>
-                <p className="text-xs text-gray-400 text-center mt-1">
-                  {[
-                    lastSettings.brightness !== 100 && `Brightness ${lastSettings.brightness > 100 ? "+" : ""}${lastSettings.brightness - 100}%`,
-                    lastSettings.contrast   !== 100 && `Contrast ${lastSettings.contrast > 100 ? "+" : ""}${lastSettings.contrast - 100}%`,
-                    lastSettings.saturation !== 100 && `Saturation ${lastSettings.saturation > 100 ? "+" : ""}${lastSettings.saturation - 100}%`,
-                    lastSettings.vignette   !== 0   && `Vignette ${lastSettings.vignette}%`,
-                    lastSettings.rotation   !== 0   && `Rotation ${lastSettings.rotation}°`,
-                  ].filter(Boolean).join(" · ") || "All defaults"}
-                </p>
               </div>
             )}
-
-            {/* Gradient sliders */}
-            <div className="space-y-2">
-              {SLIDERS.map(({ key, label, min, max, step, unit, gradient }) => (
-                <div key={key} className="space-y-1">
-                  <div className="flex justify-between items-center">
-                    <Label className="text-xs text-gray-600">{label}</Label>
-                    <span className="text-xs text-gray-400 tabular-nums">
-                      {key === "rotation" && values[key] > 0 ? "+" : ""}{values[key]}{unit}
-                    </span>
-                  </div>
-                  <GradientSlider
-                    value={values[key]} min={min} max={max} step={step}
-                    gradient={gradient} onChange={setters[key]}
-                  />
-                </div>
-              ))}
-            </div>
-
-            <p className="text-xs text-gray-500 bg-gray-100 rounded-md px-2 py-1.5 border border-gray-200 leading-snug">
-              {repositionMode
-                ? "Drag the image to reposition the subject within the frame."
-                : "Drag to select a crop area, or leave blank to keep the full image."
-              }
-            </p>
           </div>
 
           {/* RIGHT: Image preview */}
           <div
-            className="flex-1 flex items-center justify-center bg-neutral-200 rounded-lg p-2 overflow-hidden min-h-0"
-            style={previewBg}
+            className="flex-1 flex items-center justify-center rounded-lg p-3 overflow-hidden min-h-0"
+            style={{
+              ...(hasTransparency
+                ? previewBg
+                : { background: "linear-gradient(135deg, #1e2a35 0%, #2c3e4c 100%)" }),
+              boxShadow: "inset 0 2px 8px rgba(0,0,0,0.25)",
+            }}
             onMouseMove={repositionMode ? handleDragMove : undefined}
             onMouseUp={repositionMode ? handleDragEnd : undefined}
             onMouseLeave={repositionMode ? handleDragEnd : undefined}
@@ -594,38 +658,35 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
           </div>
         </div>
 
+        {/* Footer */}
         <DialogFooter className="flex items-center gap-2 pt-3 border-t border-gray-100">
-          <div className="mr-auto flex items-center gap-3">
+          <div className="mr-auto flex items-center gap-2">
             {isAdjusted && (
               <Button type="button" variant="ghost" size="sm"
-                className="text-gray-500" onClick={handleReset}
+                className="text-gray-500 hover:text-gray-700 h-8 px-2 text-xs"
+                onClick={handleReset}
               >
-                <RotateCcw size={14} className="mr-1.5" /> Reset
+                <RotateCcw size={12} className="mr-1" /> Reset all
               </Button>
             )}
             {lastSettings && hasEdits && (
-              <button
-                type="button"
-                onClick={() => {
-                  setBrightness(lastSettings.brightness);
-                  setContrast(lastSettings.contrast);
-                  setSaturation(lastSettings.saturation);
-                  setVignette(lastSettings.vignette);
-                  setRotation(lastSettings.rotation);
-                }}
-                className="text-xs text-[#4A90A4] hover:text-[#1A4A5C] transition-colors"
+              <Button type="button" variant="ghost" size="sm"
+                className="text-[#4A90A4] hover:text-[#1A4A5C] h-8 px-2 text-xs"
+                onClick={applyLastSettings}
               >
                 Use last photo's settings
-              </button>
+              </Button>
             )}
           </div>
-          <Button type="button" variant="outline" onClick={handleClose}>Cancel</Button>
+          <Button type="button" variant="outline" size="sm" onClick={handleClose} className="h-8">
+            Cancel
+          </Button>
           <Button
-            type="button" onClick={handleApply} disabled={isApplying}
-            className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
+            type="button" size="sm" onClick={handleApply} disabled={isApplying}
+            className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white h-8 min-w-[80px]"
           >
             {isApplying
-              ? <><Loader2 size={14} className="mr-1.5 animate-spin" /> Applying...</>
+              ? <><Loader2 size={12} className="mr-1.5 animate-spin" /> Applying...</>
               : "Apply"
             }
           </Button>
@@ -636,4 +697,3 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
 };
 
 export default ImageEditor;
-

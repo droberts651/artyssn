@@ -1,5 +1,5 @@
 export const STARTER_CATEGORIES = [
-  "Ceramics & Pottery", "Functional Ware", "Ceramic Sculpture", "Ceramic Tiles", "Vessels", "Tableware",
+  "Ceramics", "Ceramics & Pottery", "Functional Ware", "Ceramic Sculpture", "Ceramic Tiles", "Vessels", "Tableware",
   "Woodworking", "Wood Furniture", "Wood Carving", "Wood Utensils", "Turnery", "Cabinetry",
   "Textiles & Fiber Arts", "Weaving", "Knitting", "Crochet", "Quilting", "Felting", "Embroidery",
   "Leatherworking", "Leather Bags", "Belts", "Wallets", "Saddlery", "Leather Cases",
@@ -13,11 +13,10 @@ export const STARTER_CATEGORIES = [
   "Soap, Candle & Fragrance Making", "Soaps", "Candles", "Incense", "Perfumes",
   "Fashion & Apparel", "Handmade Clothing", "Handmade Hats", "Scarves", "Bespoke Garments",
   "Home Décor", "Wall Hangings", "Baskets", "Pillows", "Decorative Objects",
-  "Musical Instrument Making",
   "Toy & Doll Making", "Wooden Toys", "Plush Toys", "Collectible Dolls",
   "Natural Crafts", "Basketry", "Florals & Wreaths", "Bark Work",
   "Stationery & Calligraphy", "Hand Lettering", "Invitations", "Custom Paper Sets",
-  "Mixed Media & Contemporary Craft", "Assemblage", "Experimental Design",
+  "Mixed Media & Contemporary Craft", "Assemblage", "Experimental Design", "Musical Instrument Making",
 ];
 
 
