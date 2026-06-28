@@ -21,7 +21,7 @@ type SearchResult = {
   status: string;
   image_url: string | null;
   artist_id: string;
-  profiles: { full_name: string | null } | null;
+  profiles: { full_name: string | null; bio: string | null } | null;
 };
 
 const SearchResultsPage = () => {
@@ -61,7 +61,7 @@ const SearchResultsPage = () => {
           status,
           image_url,
           artist_id,
-          profiles:artist_id ( full_name )
+          profiles:artist_id ( full_name, bio )
         `)
         .eq("status", "active")
         .gt("quantity", 0)
@@ -93,7 +93,7 @@ const SearchResultsPage = () => {
             status,
             image_url,
             artist_id,
-            profiles:artist_id ( full_name )
+            profiles:artist_id ( full_name, bio )
           `)
           .eq("status", "active")
           .gt("quantity", 0)
@@ -213,6 +213,11 @@ const SearchResultsPage = () => {
                     <p className="text-gray-600 text-sm">
                       by {item.profiles?.full_name ?? "Artyssn Artist"}
                     </p>
+                    {item.profiles?.bio && (
+                      <p className="text-gray-700 text-sm font-semibold mt-1 line-clamp-2">
+                        {item.profiles.bio}
+                      </p>
+                    )}
                   </CardContent>
                   <CardFooter className="border-t p-4 flex justify-between items-center">
                     <span className="text-craft-navy font-semibold">

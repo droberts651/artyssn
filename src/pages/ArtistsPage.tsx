@@ -12,6 +12,7 @@ type Artist = {
   id: string;
   full_name: string | null;
   avatar_url: string | null;
+  bio: string | null;
   artist_accounts: {
     store_name: string | null;
   } | null;
@@ -36,6 +37,7 @@ const ArtistsPage = () => {
             id,
             full_name,
             avatar_url,
+            bio,
             artist_accounts (
               store_name
             )
@@ -194,6 +196,11 @@ const ArtistsPage = () => {
                           {artist.artist_accounts.store_name}
                         </p>
                       )}
+                      {artist.bio && (
+                        <p className="text-gray-700 text-sm font-semibold mt-1 line-clamp-2">
+                          {artist.bio}
+                        </p>
+                      )}
                       {artist.categories.length > 0 && (
                         <p className="text-gray-500 text-sm mt-1">
                           {artist.categories.slice(0, 2).join(" · ")}
@@ -209,7 +216,7 @@ const ArtistsPage = () => {
                           className="text-[#4A90A4] hover:bg-[#D1E8E2]"
                           asChild
                         >
-                          <Link to={`/artists/${artist.id}`}>
+                          <Link to={`/artists/${artist.id}/shop`}>
                             <ExternalLink size={16} className="mr-2" /> View Shop
                           </Link>
                         </Button>

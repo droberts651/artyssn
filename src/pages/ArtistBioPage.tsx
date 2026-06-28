@@ -29,7 +29,7 @@ type ArtistProfile = {
   is_bio_published: boolean;
   location: string | null;
   accepts_custom_orders: boolean;
-  artist_accounts: { store_name: string | null; banner_image_url: string | null; social_links: Record<string, string> | null } | null;
+  artist_accounts: { store_name: string | null; banner_image_url: string | null; bio_banner_image_url: string | null; social_links: Record<string, string> | null } | null;
 };
 
 const ArtistBioPage = () => {
@@ -118,13 +118,18 @@ const ArtistBioPage = () => {
     const fetchBio = async () => {
       setIsLoading(true);
       try {
-        const [profileRes, itemsRes, storyRes] = await Promise.all([
+        const [profileRes, accountRes, itemsRes, storyRes] = await Promise.all([
           supabase
             .from("profiles")
-            .select("id, full_name, avatar_url, bio, bio_blocks, is_bio_published, location, accepts_custom_orders, artist_accounts(store_name, banner_image_url, social_links)")
+            .select("id, full_name, avatar_url, bio, bio_blocks, is_bio_published, location, accepts_custom_orders")
             .eq("id", id)
             .eq("role", "artist")
             .single(),
+          supabase
+            .from("artist_accounts")
+            .select("store_name, banner_image_url, bio_banner_image_url, social_links")
+            .eq("user_id", id)
+            .maybeSingle(),
           supabase
             .from("items")
             .select("id, category")
@@ -142,7 +147,7 @@ const ArtistBioPage = () => {
           return;
         }
 
-        const raw = profileRes.data as ArtistProfile & { artist_accounts: { store_name: string | null; banner_image_url: string | null; social_links: Record<string, string> | null }[] | null };
+        const raw = profileRes.data as ArtistProfile;
 
         const isOwner = user?.id === id;
         if (!raw.is_bio_published && !isOwner) {
@@ -150,7 +155,7 @@ const ArtistBioPage = () => {
           return;
         }
 
-        setArtist({ ...raw, artist_accounts: raw.artist_accounts?.[0] ?? null });
+        setArtist({ ...raw, artist_accounts: accountRes.data ?? null });
         setBioBlocks((raw.bio_blocks as StoryBlock[]) || null);
         setIsBioPublished(raw.is_bio_published);
 
@@ -208,7 +213,7 @@ const ArtistBioPage = () => {
   }
 
   const storeName = artist.artist_accounts?.store_name;
-  const heroImage = artist.artist_accounts?.banner_image_url;
+  const heroImage = artist.artist_accounts?.bio_banner_image_url || artist.artist_accounts?.banner_image_url;
   const categoryCount = new Set(allItems.map((i) => i.category).filter(Boolean)).size;
 
   const isOwner = user?.id === id;
@@ -266,7 +271,11 @@ const ArtistBioPage = () => {
                 <h1 className="text-3xl md:text-4xl font-bold text-white font-fraunces leading-tight drop-shadow-md">
                   {artist.full_name || "Artyssn Artist"}
                 </h1>
-                {storeName && <p className="text-white font-medium mt-0.5">{storeName}</p>}
+                {storeName && (
+                  <Link to={`/artists/${id}/shop`} className="text-white/90 font-medium mt-0.5 hover:text-white hover:underline inline-block">
+                    {storeName}
+                  </Link>
+                )}
                 {artist.location && (
                   <p className="flex items-center gap-1 text-white text-sm mt-1">
                     <MapPin size={13} /> {artist.location}
@@ -323,14 +332,6 @@ const ArtistBioPage = () => {
                   <p className="text-gray-600 italic">This artist hasn't added a bio yet.</p>
                 )}
 
-                {publishedStoryCount > 0 && (
-                  <div className="mt-6 p-4 bg-[#EEF5F8] rounded-lg border border-[#C2E0EA]">
-                    <p className="text-sm font-medium text-[#1A4A5C] mb-1">
-                      {storeName || artist.full_name} shares {publishedStoryCount} {publishedStoryCount === 1 ? "story" : "stories"} about their craft
-                    </p>
-                    <p className="text-xs text-gray-600">Behind-the-scenes, material sources, care guides, and more.</p>
-                  </div>
-                )}
               </div>
 
               {/* Right — sidebar */}

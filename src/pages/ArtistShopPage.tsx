@@ -87,13 +87,18 @@ const ArtistShopPage = () => {
     const fetchShop = async () => {
       setIsLoading(true);
       try {
-        const [profileRes, itemsRes] = await Promise.all([
+        const [profileRes, accountRes, itemsRes] = await Promise.all([
           supabase
             .from("profiles")
-            .select("id, full_name, avatar_url, artist_accounts(store_name, banner_image_url)")
+            .select("id, full_name, avatar_url")
             .eq("id", id)
             .eq("role", "artist")
             .single(),
+          supabase
+            .from("artist_accounts")
+            .select("store_name, banner_image_url")
+            .eq("user_id", id)
+            .maybeSingle(),
           supabase
             .from("items")
             .select("id, title, price, image_url, category, quantity, status")
@@ -107,8 +112,10 @@ const ArtistShopPage = () => {
           return;
         }
 
-        const raw = profileRes.data as ArtistProfile & { artist_accounts: { store_name: string | null; banner_image_url: string | null }[] | null };
-        setArtist({ ...raw, artist_accounts: raw.artist_accounts?.[0] ?? null });
+        setArtist({
+          ...profileRes.data,
+          artist_accounts: accountRes.data ?? null,
+        });
 
         const items = itemsRes.data || [];
         setAllItems(items);
@@ -140,11 +147,6 @@ const ArtistShopPage = () => {
   const handleAddToCart = (item: Item) => {
     addItem({ id: item.id, name: item.title, price: item.price, quantity: 1, image: item.image_url || "" });
     toast({ title: "Added to cart", description: `${item.title} added to your cart` });
-  };
-
-  const getInitials = (name: string | null) => {
-    if (!name) return "A";
-    return name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
   };
 
   if (isLoading) {
@@ -194,28 +196,17 @@ const ArtistShopPage = () => {
             to={`/artists/${id}`}
             className="absolute top-5 left-5 md:top-7 md:left-8 flex items-center gap-2 text-white text-sm bg-black/30 hover:bg-black/50 px-3 py-2 rounded-lg transition-colors backdrop-blur-sm"
           >
-            <ArrowLeft size={15} /> About {storeName || artist.full_name || "Artist"}
+            <ArrowLeft size={15} /> About {artist.full_name || "Artist"}
           </Link>
 
-          <div className="absolute bottom-0 left-0 right-0 px-6 md:px-12 py-5 bg-gradient-to-t from-black/70 via-black/30 to-transparent">
-            <div className="max-w-6xl mx-auto flex items-end gap-4">
-              <div className="flex-shrink-0">
-                {artist.avatar_url ? (
-                  <img src={artist.avatar_url} alt={artist.full_name || "Artist"} className="w-14 h-14 md:w-16 md:h-16 rounded-full object-cover ring-2 ring-white/60 shadow-md" />
-                ) : (
-                  <div className="w-14 h-14 md:w-16 md:h-16 rounded-full bg-[#2E7D7A] flex items-center justify-center ring-2 ring-white/60 shadow-md">
-                    <span className="text-white text-lg md:text-xl font-bold">{getInitials(artist.full_name)}</span>
-                  </div>
-                )}
-              </div>
-              <div className="pb-0.5">
-                <h1 className="text-xl md:text-2xl font-bold text-white font-fraunces leading-tight drop-shadow-md">
-                  {storeName || artist.full_name || "Shop"}
-                </h1>
-                {storeName && artist.full_name && (
-                  <p className="text-white/80 text-sm">by {artist.full_name}</p>
-                )}
-              </div>
+          <div className="absolute bottom-0 left-0 right-0 px-6 md:px-12 py-6 bg-gradient-to-t from-black/70 via-black/30 to-transparent">
+            <div className="max-w-6xl mx-auto">
+              <h1 className="text-2xl md:text-3xl font-bold text-white font-fraunces leading-tight drop-shadow-md">
+                {storeName || artist.full_name || "Shop"}
+              </h1>
+              {storeName && artist.full_name && (
+                <p className="text-white/70 text-sm mt-0.5">{artist.full_name}</p>
+              )}
             </div>
           </div>
         </div>

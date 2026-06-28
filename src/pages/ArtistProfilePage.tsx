@@ -16,6 +16,7 @@ import { Loader2, Camera } from "lucide-react";
 import AvatarEditor from "@/components/AvatarEditor";
 import { FaInstagram, FaPinterest, FaFacebook, FaTiktok, FaYoutube } from "react-icons/fa";
 import StoryBlockEditor, { StoryBlock } from "@/components/StoryBlockEditor";
+import BannerEditor from "@/components/BannerEditor";
 
 const ArtistProfilePage = () => {
   const { user, profile, fetchProfile } = useAuthStore();
@@ -26,6 +27,9 @@ const ArtistProfilePage = () => {
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarEditorSrc, setAvatarEditorSrc] = useState<string | null>(null);
+  const [bioBannerFile, setBioBannerFile] = useState<File | null>(null);
+  const [bioBannerPreview, setBioBannerPreview] = useState<string | null>(null);
+  const [bioBannerEditorSrc, setBioBannerEditorSrc] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     full_name: "",
@@ -65,7 +69,7 @@ const ArtistProfilePage = () => {
         // Fetch artist account
         const { data: accountData } = await supabase
           .from("artist_accounts")
-          .select("store_name, ship_from_address, social_links")
+          .select("store_name, banner_image_url, bio_banner_image_url, ship_from_address, social_links")
           .eq("user_id", user.id)
           .single();
 
@@ -100,6 +104,9 @@ const ArtistProfilePage = () => {
         if (profileData?.avatar_url) {
           setAvatarPreview(profileData.avatar_url);
         }
+        if (accountData?.bio_banner_image_url) {
+          setBioBannerPreview(accountData.bio_banner_image_url);
+        }
       } catch (err) {
         console.error("Failed to load profile:", err instanceof Error ? err.message : err);
       } finally {
@@ -130,6 +137,25 @@ const ArtistProfilePage = () => {
     setAvatarEditorSrc(null);
   };
 
+  const handleBioBannerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBioBannerEditorSrc(URL.createObjectURL(file));
+    e.target.value = "";
+  };
+
+  const handleBioBannerEditorConfirm = (croppedFile: File) => {
+    setBioBannerFile(croppedFile);
+    setBioBannerPreview(URL.createObjectURL(croppedFile));
+    if (bioBannerEditorSrc) URL.revokeObjectURL(bioBannerEditorSrc);
+    setBioBannerEditorSrc(null);
+  };
+
+  const handleBioBannerEditorCancel = () => {
+    if (bioBannerEditorSrc) URL.revokeObjectURL(bioBannerEditorSrc);
+    setBioBannerEditorSrc(null);
+  };
+
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
@@ -156,6 +182,20 @@ const ArtistProfilePage = () => {
 
         const { data } = supabase.storage.from("avatars").getPublicUrl(fileName);
         avatarUrl = data.publicUrl;
+      }
+
+      // Upload bio banner if changed
+      let bioBannerUrl: string | null = null;
+      if (bioBannerFile) {
+        const compressed = await compressImage(bioBannerFile, { maxWidth: 1600, quality: 0.85 });
+        const ext = compressed.name.split(".").pop();
+        const fileName = `${user.id}/bio-banner-${Date.now()}.${ext}`;
+        const { error: bioBannerUploadError } = await supabase.storage
+          .from("artist-banners")
+          .upload(fileName, compressed, { upsert: true });
+        if (bioBannerUploadError) throw new Error(`Bio banner upload failed: ${bioBannerUploadError.message}`);
+        const { data: bioBannerData } = supabase.storage.from("artist-banners").getPublicUrl(fileName);
+        bioBannerUrl = bioBannerData.publicUrl;
       }
 
       // Update profiles table
@@ -200,6 +240,7 @@ const ArtistProfilePage = () => {
         .upsert({
           user_id: user.id,
           store_name: formData.store_name,
+          ...(bioBannerUrl ? { bio_banner_image_url: bioBannerUrl } : {}),
           ship_from_address: shipFromAddress,
           social_links: socialLinks,
           updated_at: new Date().toISOString(),
@@ -215,6 +256,7 @@ const ArtistProfilePage = () => {
         description: "Your artist profile has been saved.",
       });
       setAvatarFile(null);
+      setBioBannerFile(null);
     } catch (err) {
       console.error("[handleSave] raw error:", err);
       toast({
@@ -319,6 +361,32 @@ const ArtistProfilePage = () => {
               </p>
             </div>
 
+            {/* Bio Page Banner Image */}
+            <div className="space-y-2">
+              <Label>Bio Page Hero Image</Label>
+              <p className="text-xs text-gray-500">
+                Displayed at the top of your bio/about page. Landscape images work best (at least 1200 × 400 px).
+              </p>
+              {/* Preview styled like the actual bio page hero */}
+              <div className="relative w-full h-56 rounded-lg overflow-hidden bg-gray-200">
+                {bioBannerPreview ? (
+                  <img src={bioBannerPreview} alt="Bio banner preview" className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full" style={{ background: "linear-gradient(135deg, #D1E8E2 0%, #A9D6E5 60%, #B8D4D0 100%)" }} />
+                )}
+                <div className="absolute inset-0 bg-black/40" />
+                <div className="absolute bottom-0 left-0 right-0 px-4 py-3 bg-gradient-to-t from-black/70 via-black/20 to-transparent">
+                  <p className="text-white text-sm font-bold font-fraunces leading-tight drop-shadow-md truncate">
+                    {formData.full_name || "Your Name"}
+                  </p>
+                </div>
+                <label className="absolute top-2 right-2 bg-[#4A90A4] text-white text-xs px-3 py-1.5 rounded-md cursor-pointer hover:bg-[#4A90A4]/90 flex items-center gap-1.5">
+                  <Camera size={13} /> {bioBannerPreview ? "Change" : "Upload"}
+                  <input type="file" accept="image/*" className="hidden" onChange={handleBioBannerChange} />
+                </label>
+              </div>
+            </div>
+
             {/* Location */}
             <div className="space-y-2">
               <Label htmlFor="location">Location</Label>
@@ -342,9 +410,14 @@ const ArtistProfilePage = () => {
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="bio" className="text-xs font-normal text-gray-600">
-                  Short summary <span className="text-gray-400">(one sentence — shown in search results and cards)</span>
-                </Label>
+                <div className="flex justify-between items-baseline">
+                  <Label htmlFor="bio" className="text-xs font-normal text-gray-600">
+                    Short summary <span className="text-gray-400">(shown on artist cards and in search results)</span>
+                  </Label>
+                  <span className={`text-xs tabular-nums ${formData.bio.length >= 52 ? "text-red-500" : "text-gray-400"}`}>
+                    {62 - formData.bio.length} left
+                  </span>
+                </div>
                 <Textarea
                   id="bio"
                   name="bio"
@@ -353,6 +426,7 @@ const ArtistProfilePage = () => {
                   placeholder="e.g. Hand-thrown stoneware from a small studio in rural New Hampshire."
                   className="min-h-[3rem] text-sm"
                   rows={2}
+                  maxLength={62}
                 />
               </div>
 
@@ -521,6 +595,13 @@ const ArtistProfilePage = () => {
           src={avatarEditorSrc}
           onConfirm={handleAvatarEditorConfirm}
           onCancel={handleAvatarEditorCancel}
+        />
+      )}
+      {bioBannerEditorSrc && (
+        <BannerEditor
+          src={bioBannerEditorSrc}
+          onConfirm={handleBioBannerEditorConfirm}
+          onCancel={handleBioBannerEditorCancel}
         />
       )}
     </>

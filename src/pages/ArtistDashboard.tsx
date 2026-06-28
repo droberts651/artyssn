@@ -69,6 +69,7 @@ const ArtistDashboard = () => {
   const [allListingImages, setAllListingImages] = useState<ListingImage[]>([]);
   const [heroImages, setHeroImages] = useState<ListingImage[]>([]);
   const [bannerImageUrl, setBannerImageUrl] = useState<string | null>(null);
+  const [pendingBannerUrl, setPendingBannerUrl] = useState<string | null>(null);
   const [isSavingBanner, setIsSavingBanner] = useState(false);
   const [payoutEnabled, setPayoutEnabled] = useState<boolean>(true);
   const [isConnectingStripe, setIsConnectingStripe] = useState(false);
@@ -198,7 +199,10 @@ const ArtistDashboard = () => {
       .from("artist_accounts")
       .update({ banner_image_url: imageUrl })
       .eq("user_id", user.id);
-    if (!error) setBannerImageUrl(imageUrl);
+    if (!error) {
+      setBannerImageUrl(imageUrl);
+      setPendingBannerUrl(null);
+    }
     setIsSavingBanner(false);
   };
 
@@ -549,9 +553,9 @@ const ArtistDashboard = () => {
                 </p>
                 {/* Preview */}
                 <div className="relative w-full h-32 rounded-lg overflow-hidden bg-gray-100 mb-4">
-                  {bannerImageUrl || allListingImages[0]?.image_url ? (
+                  {(pendingBannerUrl || bannerImageUrl || allListingImages[0]?.image_url) ? (
                     <img
-                      src={bannerImageUrl || allListingImages[0]?.image_url}
+                      src={pendingBannerUrl || bannerImageUrl || allListingImages[0]?.image_url}
                       alt="Banner preview"
                       className="w-full h-full object-cover"
                     />
@@ -560,9 +564,14 @@ const ArtistDashboard = () => {
                       <LayoutTemplate size={32} />
                     </div>
                   )}
-                  {!bannerImageUrl && allListingImages.length > 0 && (
+                  {!bannerImageUrl && !pendingBannerUrl && allListingImages.length > 0 && (
                     <div className="absolute bottom-2 left-2 bg-black/50 text-white text-xs px-2 py-0.5 rounded">
                       Auto
+                    </div>
+                  )}
+                  {pendingBannerUrl && pendingBannerUrl !== bannerImageUrl && (
+                    <div className="absolute bottom-2 left-2 bg-amber-500/80 text-white text-xs px-2 py-0.5 rounded">
+                      Unsaved
                     </div>
                   )}
                 </div>
@@ -570,22 +579,22 @@ const ArtistDashboard = () => {
                 {/* Thumbnail picker */}
                 {allListingImages.length > 0 ? (
                   <>
-                    <p className="text-xs text-gray-600 mb-2">Click an image to set it as your banner</p>
-                    <div className="flex gap-2 overflow-x-auto pb-1">
+                    <p className="text-xs text-gray-600 mb-2">Click an image to select, then save</p>
+                    <div className="flex gap-2 overflow-x-auto pb-2">
                       {allListingImages.map((item) => (
                         <button
                           key={item.id}
-                          onClick={() => handleSetBanner(item.image_url)}
+                          onClick={() => setPendingBannerUrl(item.image_url)}
                           disabled={isSavingBanner}
                           title={item.title}
                           className={`relative flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-all disabled:opacity-50 ${
-                            bannerImageUrl === item.image_url
+                            (pendingBannerUrl ?? bannerImageUrl) === item.image_url
                               ? "border-[#4A90A4] scale-105"
                               : "border-transparent hover:border-gray-300"
                           }`}
                         >
                           <img src={item.image_url} alt={item.title} className="w-full h-full object-cover" />
-                          {bannerImageUrl === item.image_url && (
+                          {(pendingBannerUrl ?? bannerImageUrl) === item.image_url && (
                             <div className="absolute inset-0 bg-[#4A90A4]/20 flex items-center justify-center">
                               <Check size={16} className="text-white drop-shadow" />
                             </div>
@@ -593,6 +602,16 @@ const ArtistDashboard = () => {
                         </button>
                       ))}
                     </div>
+                    {pendingBannerUrl && pendingBannerUrl !== bannerImageUrl && (
+                      <button
+                        onClick={() => handleSetBanner(pendingBannerUrl)}
+                        disabled={isSavingBanner}
+                        className="mt-3 w-full py-2 rounded-lg bg-[#4A90A4] hover:bg-[#4A90A4]/90 text-white text-sm font-medium disabled:opacity-50 flex items-center justify-center gap-2"
+                      >
+                        {isSavingBanner ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+                        Save banner
+                      </button>
+                    )}
                   </>
                 ) : (
                   <p className="text-sm text-gray-600">Add listings to choose a banner image.</p>
