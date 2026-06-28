@@ -17,12 +17,15 @@ import { getErrorMessage } from "@/lib/errorUtils";
 import ProductFeedback, { FeedbackItem } from "@/components/ProductFeedback";
 import { FollowButton } from "@/components/FollowButton";
 import { ArrowLeft } from "lucide-react";
+import StoryBlockRenderer from "@/components/StoryBlockRenderer";
+import { StoryBlock } from "@/components/StoryBlockEditor";
 
 type ArtistProfile = {
   id: string;
   full_name: string | null;
   avatar_url: string | null;
   bio: string | null;
+  bio_blocks: StoryBlock[] | null;
   location: string | null;
   accepts_custom_orders: boolean;
   artist_accounts: { store_name: string | null; banner_image_url: string | null; social_links: Record<string, string> | null } | null;
@@ -34,6 +37,7 @@ const ArtistBioPage = () => {
   const navigate = useNavigate();
 
   const [artist, setArtist] = useState<ArtistProfile | null>(null);
+  const [bioBlocks, setBioBlocks] = useState<StoryBlock[] | null>(null);
   const [allItems, setAllItems] = useState<{ id: string; category: string | null }[]>([]);
   const [reviews, setReviews] = useState<FeedbackItem[]>([]);
   const [publishedStoryCount, setPublishedStoryCount] = useState(0);
@@ -115,7 +119,7 @@ const ArtistBioPage = () => {
         const [profileRes, itemsRes, storyRes] = await Promise.all([
           supabase
             .from("profiles")
-            .select("id, full_name, avatar_url, bio, location, accepts_custom_orders, artist_accounts(store_name, banner_image_url, social_links)")
+            .select("id, full_name, avatar_url, bio, bio_blocks, location, accepts_custom_orders, artist_accounts(store_name, banner_image_url, social_links)")
             .eq("id", id)
             .eq("role", "artist")
             .single(),
@@ -138,6 +142,7 @@ const ArtistBioPage = () => {
 
         const raw = profileRes.data as ArtistProfile & { artist_accounts: { store_name: string | null; banner_image_url: string | null; social_links: Record<string, string> | null }[] | null };
         setArtist({ ...raw, artist_accounts: raw.artist_accounts?.[0] ?? null });
+        setBioBlocks((raw.bio_blocks as StoryBlock[]) || null);
 
         const items = itemsRes.data || [];
         setAllItems(items);
@@ -270,7 +275,13 @@ const ArtistBioPage = () => {
 
               {/* Left — bio + stories teaser */}
               <div className="lg:col-span-2">
-                {artist.bio ? (
+                {bioBlocks && bioBlocks.length > 0 ? (
+                  <div>
+                    {bioBlocks.map((block, i) => (
+                      <StoryBlockRenderer key={i} block={block} accentColor="#2E7D7A" />
+                    ))}
+                  </div>
+                ) : artist.bio ? (
                   <>
                     <blockquote className="border-l-4 pl-5 italic text-lg text-gray-600 leading-relaxed mb-6" style={{ borderColor: "#2E7D7A" }}>
                       {artist.bio.split("\n")[0]}

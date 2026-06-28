@@ -15,12 +15,14 @@ import { getErrorMessage } from "@/lib/errorUtils";
 import { Loader2, Camera } from "lucide-react";
 import AvatarEditor from "@/components/AvatarEditor";
 import { FaInstagram, FaPinterest, FaFacebook, FaTiktok, FaYoutube } from "react-icons/fa";
+import StoryBlockEditor, { StoryBlock } from "@/components/StoryBlockEditor";
 
 const ArtistProfilePage = () => {
   const { user, profile, fetchProfile } = useAuthStore();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [bioBlocks, setBioBlocks] = useState<StoryBlock[]>([]);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarEditorSrc, setAvatarEditorSrc] = useState<string | null>(null);
@@ -53,7 +55,7 @@ const ArtistProfilePage = () => {
         // Fetch profile
         const { data: profileData, error: profileError } = await supabase
           .from("profiles")
-          .select("full_name, bio, location, avatar_url, accepts_custom_orders")
+          .select("full_name, bio, bio_blocks, location, avatar_url, accepts_custom_orders")
           .eq("id", user.id)
           .single();
 
@@ -88,6 +90,10 @@ const ArtistProfilePage = () => {
           ship_from_phone: sfa.phone || "",
           ship_from_email: sfa.email || "",
         });
+
+        if (profileData?.bio_blocks) {
+          setBioBlocks(profileData.bio_blocks as StoryBlock[]);
+        }
 
         if (profileData?.avatar_url) {
           setAvatarPreview(profileData.avatar_url);
@@ -154,6 +160,7 @@ const ArtistProfilePage = () => {
       const profileUpdate: Record<string, unknown> = {
         full_name: formData.full_name,
         bio: formData.bio,
+        bio_blocks: bioBlocks.length > 0 ? bioBlocks : null,
         location: formData.location,
         accepts_custom_orders: formData.accepts_custom_orders,
         updated_at: new Date().toISOString(),
@@ -322,19 +329,36 @@ const ArtistProfilePage = () => {
             </div>
 
             {/* Bio */}
-            <div className="space-y-2">
-              <Label htmlFor="bio">Bio</Label>
-              <Textarea
-                id="bio"
-                name="bio"
-                value={formData.bio}
-                onChange={handleChange}
-                placeholder="Tell customers about yourself, your craft, and your inspiration..."
-                className="min-h-32"
-              />
-              <p className="text-xs text-gray-500">
-                A good bio helps customers connect with you and your work.
-              </p>
+            <div className="space-y-3">
+              <div>
+                <Label>Bio</Label>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Use blocks to tell your story — text, pull quotes, photos, and more.
+                  This appears on your public profile page.
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="bio" className="text-xs font-normal text-gray-600">
+                  Short summary <span className="text-gray-400">(one sentence — shown in search results and cards)</span>
+                </Label>
+                <Textarea
+                  id="bio"
+                  name="bio"
+                  value={formData.bio}
+                  onChange={handleChange}
+                  placeholder="e.g. Hand-thrown stoneware from a small studio in rural New Hampshire."
+                  className="min-h-[3rem] text-sm"
+                  rows={2}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs font-normal text-gray-600">
+                  Full bio <span className="text-gray-400">(shown on your profile page)</span>
+                </Label>
+                <StoryBlockEditor blocks={bioBlocks} onChange={setBioBlocks} />
+              </div>
             </div>
 
             {/* Social Media */}

@@ -9,6 +9,7 @@ import { getStoryType } from "@/lib/storyTypes";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { useCartStore } from "@/store/cartStore";
 import { toast } from "@/hooks/use-toast";
+import StoryBlockRenderer from "@/components/StoryBlockRenderer";
 
 type StoryBlock = {
   id: string;
@@ -46,71 +47,6 @@ type RelatedItem = {
   category: string;
 };
 
-
-// Renders a single block in the main narrative column
-const NarrativeBlock = ({
-  block,
-  accentColor,
-}: {
-  block: StoryBlock;
-  accentColor: string;
-}) => {
-  if (block.type === "text") {
-    return (
-      <p className="text-gray-700 leading-relaxed text-base whitespace-pre-wrap mb-5">
-        {block.content}
-      </p>
-    );
-  }
-  if (block.type === "image" && block.url) {
-    return (
-      <figure className="my-6">
-        <img
-          src={block.url}
-          alt={block.caption || ""}
-          className="w-full rounded-lg object-cover"
-        />
-        {block.caption && (
-          <figcaption className="text-sm text-gray-600 text-center mt-2 italic">
-            {block.caption}
-          </figcaption>
-        )}
-      </figure>
-    );
-  }
-  if (block.type === "video" && block.url) {
-    return (
-      <figure className="my-6">
-        <video src={block.url} controls className="w-full rounded-lg" />
-        {block.caption && (
-          <figcaption className="text-sm text-gray-600 text-center mt-2 italic">
-            {block.caption}
-          </figcaption>
-        )}
-      </figure>
-    );
-  }
-  if (block.type === "quote") {
-    return (
-      <blockquote
-        className="border-l-4 pl-4 italic text-lg text-gray-600 leading-relaxed my-6"
-        style={{ borderColor: accentColor, borderRadius: 0 }}
-      >
-        {block.content}
-      </blockquote>
-    );
-  }
-  if (block.type === "divider") {
-    return (
-      <div className="flex items-center gap-4 my-8">
-        <div className="flex-1 h-px bg-gray-200" />
-        <div className="w-1.5 h-1.5 rounded-full bg-gray-300" />
-        <div className="flex-1 h-px bg-gray-200" />
-      </div>
-    );
-  }
-  return null;
-};
 
 // Sidebar step card
 const StepCard = ({
@@ -383,9 +319,9 @@ const StoryPage = () => {
                 {/* Narrative blocks (text, image, video, quote, divider) */}
                 {narrativeBlocks.length > 0 ? (
                   narrativeBlocks.map((block) => (
-                    <NarrativeBlock
+                    <StoryBlockRenderer
                       key={block.id}
-                      block={block}
+                      block={block as any}
                       accentColor={storyType.accent}
                     />
                   ))
@@ -555,9 +491,9 @@ const StoryPage = () => {
           {/* Content blocks */}
           {blocks.length > 0 ? (
             blocks.map((block) => (
-              <NarrativeBlock
+              <StoryBlockRenderer
                 key={block.id}
-                block={block}
+                block={block as any}
                 accentColor={storyType.accent}
               />
             ))
