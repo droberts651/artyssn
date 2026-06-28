@@ -33,6 +33,7 @@ const ArtistProfilePage = () => {
     location: "",
     store_name: "",
     accepts_custom_orders: false,
+    is_bio_published: false,
     instagram: "",
     pinterest: "",
     facebook: "",
@@ -55,7 +56,7 @@ const ArtistProfilePage = () => {
         // Fetch profile
         const { data: profileData, error: profileError } = await supabase
           .from("profiles")
-          .select("full_name, bio, bio_blocks, location, avatar_url, accepts_custom_orders")
+          .select("full_name, bio, bio_blocks, location, avatar_url, accepts_custom_orders, is_bio_published")
           .eq("id", user.id)
           .single();
 
@@ -77,6 +78,7 @@ const ArtistProfilePage = () => {
           location: profileData?.location || "",
           store_name: accountData?.store_name || "",
           accepts_custom_orders: profileData?.accepts_custom_orders ?? false,
+          is_bio_published: profileData?.is_bio_published ?? false,
           instagram: sl.instagram || "",
           pinterest: sl.pinterest || "",
           facebook: sl.facebook || "",
@@ -163,6 +165,7 @@ const ArtistProfilePage = () => {
         bio_blocks: bioBlocks.length > 0 ? bioBlocks : null,
         location: formData.location,
         accepts_custom_orders: formData.accepts_custom_orders,
+        is_bio_published: formData.is_bio_published,
         updated_at: new Date().toISOString(),
       };
       if (avatarUrl) profileUpdate.avatar_url = avatarUrl;
@@ -452,6 +455,33 @@ const ArtistProfilePage = () => {
                   <Input id="ship_from_email" name="ship_from_email" type="email" value={formData.ship_from_email} onChange={handleChange} placeholder="you@example.com" />
                 </div>
               </div>
+            </div>
+
+            {/* Bio publish toggle */}
+            <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-100">
+              <div>
+                <p className="text-sm font-medium text-gray-800">
+                  {formData.is_bio_published ? "Bio page is live" : "Bio page is draft"}
+                </p>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {formData.is_bio_published
+                    ? "Customers can visit your bio page at artyssn.com/artists/[your-id]"
+                    : "Your bio page is hidden — customers are sent to your shop instead"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFormData((prev) => ({ ...prev, is_bio_published: !prev.is_bio_published }))}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                  formData.is_bio_published ? "bg-[#4A90A4]" : "bg-gray-200"
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    formData.is_bio_published ? "translate-x-6" : "translate-x-1"
+                  }`}
+                />
+              </button>
             </div>
 
             {/* Save Button */}

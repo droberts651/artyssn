@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { MapPin, MessageCircle, Star, Loader2, Pencil } from "lucide-react";
+import { MapPin, MessageCircle, Star, Loader2, Pencil, AlertCircle } from "lucide-react";
 import { FaInstagram, FaPinterest, FaFacebook, FaTiktok, FaYoutube } from "react-icons/fa";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ type ArtistProfile = {
   avatar_url: string | null;
   bio: string | null;
   bio_blocks: StoryBlock[] | null;
+  is_bio_published: boolean;
   location: string | null;
   accepts_custom_orders: boolean;
   artist_accounts: { store_name: string | null; banner_image_url: string | null; social_links: Record<string, string> | null } | null;
@@ -38,6 +39,7 @@ const ArtistBioPage = () => {
 
   const [artist, setArtist] = useState<ArtistProfile | null>(null);
   const [bioBlocks, setBioBlocks] = useState<StoryBlock[] | null>(null);
+  const [isBioPublished, setIsBioPublished] = useState(false);
   const [allItems, setAllItems] = useState<{ id: string; category: string | null }[]>([]);
   const [reviews, setReviews] = useState<FeedbackItem[]>([]);
   const [publishedStoryCount, setPublishedStoryCount] = useState(0);
@@ -119,7 +121,7 @@ const ArtistBioPage = () => {
         const [profileRes, itemsRes, storyRes] = await Promise.all([
           supabase
             .from("profiles")
-            .select("id, full_name, avatar_url, bio, bio_blocks, location, accepts_custom_orders, artist_accounts(store_name, banner_image_url, social_links)")
+            .select("id, full_name, avatar_url, bio, bio_blocks, is_bio_published, location, accepts_custom_orders, artist_accounts(store_name, banner_image_url, social_links)")
             .eq("id", id)
             .eq("role", "artist")
             .single(),
@@ -141,8 +143,16 @@ const ArtistBioPage = () => {
         }
 
         const raw = profileRes.data as ArtistProfile & { artist_accounts: { store_name: string | null; banner_image_url: string | null; social_links: Record<string, string> | null }[] | null };
+
+        const isOwner = user?.id === id;
+        if (!raw.is_bio_published && !isOwner) {
+          navigate(`/artists/${id}/shop`, { replace: true });
+          return;
+        }
+
         setArtist({ ...raw, artist_accounts: raw.artist_accounts?.[0] ?? null });
         setBioBlocks((raw.bio_blocks as StoryBlock[]) || null);
+        setIsBioPublished(raw.is_bio_published);
 
         const items = itemsRes.data || [];
         setAllItems(items);
@@ -201,9 +211,28 @@ const ArtistBioPage = () => {
   const heroImage = artist.artist_accounts?.banner_image_url;
   const categoryCount = new Set(allItems.map((i) => i.category).filter(Boolean)).size;
 
+  const isOwner = user?.id === id;
+
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
+
+      {/* Preview banner — shown to the artist when bio is unpublished */}
+      {!isBioPublished && isOwner && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <AlertCircle size={14} className="text-amber-600 flex-shrink-0" />
+            <p className="text-xs text-amber-800">
+              This is a preview — your bio page is not yet visible to customers. They are sent to your shop instead.
+            </p>
+          </div>
+          <Button size="sm" variant="outline" asChild
+            className="border-amber-400 text-amber-700 hover:bg-amber-100 flex-shrink-0 ml-4">
+            <Link to="/artist/profile">Publish Bio</Link>
+          </Button>
+        </div>
+      )}
+
       <main className="flex-grow">
 
         {/* ── Hero ── */}

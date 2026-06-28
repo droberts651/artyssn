@@ -75,6 +75,7 @@ const ArtistDashboard = () => {
   const [termsAgreed, setTermsAgreed] = useState<boolean>(true);
   const [acceptsCustomOrders, setAcceptsCustomOrders] = useState(false);
   const [isTogglingCustomOrders, setIsTogglingCustomOrders] = useState(false);
+  const [isBioPublished, setIsBioPublished] = useState<boolean | null>(null);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -94,11 +95,12 @@ const ArtistDashboard = () => {
 
         const { data: profileData } = await supabase
           .from("profiles")
-          .select("terms_agreed_at, accepts_custom_orders")
+          .select("terms_agreed_at, accepts_custom_orders, is_bio_published")
           .eq("id", user.id)
           .single();
         setTermsAgreed(!!profileData?.terms_agreed_at);
         setAcceptsCustomOrders(profileData?.accepts_custom_orders ?? false);
+        setIsBioPublished(profileData?.is_bio_published ?? false);
 
         // Fetch listings
         const { data: listings } = await supabase
@@ -447,6 +449,24 @@ const ArtistDashboard = () => {
                     </div>
                     <Button variant="outline" size="sm" asChild>
                       <Link to="/artist/profile">Edit Profile</Link>
+                    </Button>
+                  </div>
+                )}
+
+                {/* Bio publish nudge */}
+                {isBioPublished === false && (
+                  <div className="flex items-center justify-between p-3 bg-[#EEF5F8] rounded-lg border border-[#C2E0EA] mt-3">
+                    <div className="flex items-center gap-3">
+                      <BookOpen size={18} className="text-[#4A90A4] flex-shrink-0" />
+                      <div>
+                        <p className="text-sm font-medium text-gray-800">Your bio page isn't live yet</p>
+                        <p className="text-xs text-gray-500">
+                          Tell your story — customers sent to your bio are redirected to your shop until you publish it.
+                        </p>
+                      </div>
+                    </div>
+                    <Button variant="outline" size="sm" asChild className="flex-shrink-0">
+                      <Link to="/artist/profile">Write Bio</Link>
                     </Button>
                   </div>
                 )}
