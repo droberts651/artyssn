@@ -154,9 +154,11 @@ const ArtistDashboard = () => {
           .select("id, orders(status)")
           .eq("artist_id", user.id);
 
-        const pendingOrders = (orderItems || []).filter(
-          (oi) => ["pending", "paid", "processing"].includes((oi.orders as { status: string } | null)?.status ?? "")
-        ).length;
+        const pendingOrders = (orderItems || []).filter((oi) => {
+          const order = oi.orders as { status: string } | { status: string }[] | null;
+          const status = Array.isArray(order) ? order[0]?.status : order?.status;
+          return ["pending", "paid", "processing"].includes(status ?? "");
+        }).length;
         setStats((prev) => ({ ...prev, pendingOrders }));
 
       } catch (err) {
