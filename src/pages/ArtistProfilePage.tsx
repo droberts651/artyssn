@@ -464,9 +464,19 @@ const ArtistProfilePage = () => {
                   {formData.is_bio_published ? "Bio page is live" : "Bio page is draft"}
                 </p>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  {formData.is_bio_published
-                    ? "Customers can visit your bio page at artyssn.com/artists/[your-id]"
-                    : "Your bio page is hidden — customers are sent to your shop instead"}
+                  {formData.is_bio_published ? (
+                    <>
+                      Customers can visit your bio page at{" "}
+                      <a
+                        href={`/artists/${user?.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#4A90A4] hover:underline"
+                      >
+                        artyssn.com/artists/{user?.id}
+                      </a>
+                    </>
+                  ) : "Your bio page is hidden — customers are sent to your shop instead"}
                 </p>
               </div>
               <button
