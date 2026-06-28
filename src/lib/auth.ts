@@ -11,6 +11,7 @@ export type UserProfile = {
   full_name: string | null;
   avatar_url: string | null;
   role: UserRole;
+  is_bio_published: boolean;
 };
 
 export type AuthState = {
@@ -142,7 +143,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('id, full_name, avatar_url, role')
+        .select('id, full_name, avatar_url, role, is_bio_published')
         .eq('id', user.id)
         .single();
 
@@ -158,6 +159,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
             full_name: data.full_name,
             avatar_url: data.avatar_url,
             role: data.role,
+            is_bio_published: data.is_bio_published ?? false,
           }
         });
       }
