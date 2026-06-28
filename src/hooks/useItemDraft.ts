@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useWatch, UseFormReturn } from "react-hook-form";
 
-export const useItemDraft = (userId: string | undefined, form: UseFormReturn<Record<string, unknown>>) => {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const useItemDraft = (userId: string | undefined, form: UseFormReturn<any>) => {
   const [hasDraft, setHasDraft] = useState(false);
 
   // Restore draft on mount

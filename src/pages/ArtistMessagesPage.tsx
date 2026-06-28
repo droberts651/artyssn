@@ -47,7 +47,7 @@ const ArtistMessagesPage = () => {
       .select(`id, customer_id, last_message, last_message_at, customer:customer_id (full_name, avatar_url)`)
       .eq("artist_id", user.id)
       .order("last_message_at", { ascending: false });
-    setConversations((data as Conversation[]) || []);
+    setConversations((data as unknown as Conversation[]) || []);
     setIsLoadingConvs(false);
   };
 

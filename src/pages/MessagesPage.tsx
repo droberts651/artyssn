@@ -52,7 +52,7 @@ const MessagesPage = () => {
       .select(`id, artist_id, last_message, last_message_at, artist:artist_id (full_name, avatar_url, artist_accounts(store_name))`)
       .eq("customer_id", user.id)
       .order("last_message_at", { ascending: false });
-    setConversations((data as Conversation[]) || []);
+    setConversations((data as unknown as Conversation[]) || []);
     setIsLoadingConvs(false);
   };
 

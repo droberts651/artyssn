@@ -16,7 +16,7 @@ Sentry.init({
 // SW code disabled for diagnostics — restore once spinner issue is isolated
 // if ("serviceWorker" in navigator) { ... }
 
-const ErrorFallback = ({ error, resetError }: { error: Error; resetError: () => void }) => (
+const ErrorFallback = ({ error, resetError }: { error: unknown; resetError: () => void }) => (
   <div className="min-h-screen bg-neutral-200 flex items-center justify-center p-8">
     <div className="bg-white rounded-xl shadow-sm border border-red-100 p-8 max-w-md w-full text-center space-y-4">
       <h2 className="text-xl font-semibold text-gray-800">Something went wrong</h2>
@@ -24,7 +24,7 @@ const ErrorFallback = ({ error, resetError }: { error: Error; resetError: () => 
         An unexpected error occurred. Our team has been notified.
       </p>
       <p className="text-xs text-gray-400 font-mono bg-gray-50 rounded px-3 py-2 text-left break-all">
-        {error.message}
+        {error instanceof Error ? error.message : String(error)}
       </p>
       <button
         onClick={resetError}

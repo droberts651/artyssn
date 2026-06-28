@@ -259,7 +259,7 @@ export const useAdminData = () => {
       }
 
       const flagsByArtist: Record<string, PerformanceFlag[]> = {};
-      for (const flag of (flagsRes.data || []) as PerformanceFlag & { artist_id: string }[]) {
+      for (const flag of (flagsRes.data || []) as unknown as (PerformanceFlag & { artist_id: string })[]) {
         const aid = (flag as unknown as { artist_id: string }).artist_id;
         if (!flagsByArtist[aid]) flagsByArtist[aid] = [];
         flagsByArtist[aid].push(flag as unknown as PerformanceFlag);
@@ -377,7 +377,7 @@ export const useAdminData = () => {
       const monthlyMap: Record<string, { gross: number; platformFee: number; artistPayout: number; orderCount: number }> = {};
       const recentPayouts: PayoutRecord[] = [];
 
-      for (const tx of (txRes.data || []) as {
+      for (const tx of (txRes.data || []) as unknown as {
         artist_payout: number; platform_fee: number; amount_total: number; created_at: string;
         orders: { id: string; status: string; payout_status: string; payout_eligible_at: string | null;
                   total_amount: number; label_cost_cents: number; delivered_at: string | null; updated_at: string;

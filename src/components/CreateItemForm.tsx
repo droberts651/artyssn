@@ -840,10 +840,10 @@ const CreateItemForm = ({ onSuccess, initialValues }: { onSuccess?: () => void; 
         </div>
       </form>
       <ImageEditor
-        image={editingImage}
+        image={editingImage as any}
         open={!!editingImage}
         onClose={() => setEditingImage(null)}
-        onApply={handleEditApply}
+        onApply={handleEditApply as any}
         lastSettings={lastEditorSettings}
       />
     </Form>

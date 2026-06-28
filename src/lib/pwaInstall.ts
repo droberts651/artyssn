@@ -13,7 +13,7 @@ const _listeners = new Set<() => void>();
 if (typeof window !== "undefined") {
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
-    _deferredPrompt = e;
+    _deferredPrompt = e as BeforeInstallPromptEvent;
     _listeners.forEach((l) => l());
   });
 }

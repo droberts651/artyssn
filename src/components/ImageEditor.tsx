@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Loader2, RotateCcw, Scissors, Palette, Move, ImagePlus, Copy } from "lucide-react";
+import { toast } from "@/hooks/use-toast";
 
 type EditorSettings = {
   brightness: number;

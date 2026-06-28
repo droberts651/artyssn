@@ -160,7 +160,7 @@ const CustomerOrdersPage = () => {
       if (itemsResult.error) throw itemsResult.error;
 
       const returnsMap = new Map<string, ReturnRequest>(
-        (returnsResult.data || []).map((r) => [r.order_id, r as ReturnRequest])
+        (returnsResult.data || []).map((r) => [r.order_id, r as unknown as ReturnRequest])
       );
 
       const enriched: Order[] = ordersData.map((order) => ({

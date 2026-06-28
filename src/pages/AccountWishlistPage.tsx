@@ -76,7 +76,7 @@ const AccountWishlistPage = () => {
 
     // Wishlist items
     type WishlistRow = { id: string; items: Omit<WishlistItem, "wishlistRowId"> | null };
-    const rawWishlist = (wishlistRes.data ?? []) as WishlistRow[];
+    const rawWishlist = (wishlistRes.data ?? []) as unknown as WishlistRow[];
     setWishlistItems(
       rawWishlist
         .filter((r) => r.items)

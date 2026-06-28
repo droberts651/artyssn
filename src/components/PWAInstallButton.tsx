@@ -20,7 +20,7 @@ export default function PWAInstallButton() {
 
     if (getDeferredPrompt()) { setShow(true); return; }
     const unsub = onPromptReady(() => setShow(true));
-    return unsub;
+    return () => { unsub(); };
   }, []);
 
   const handleClick = async () => {

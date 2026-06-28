@@ -99,7 +99,7 @@ const SearchResultsPage = () => {
           .gt("quantity", 0)
           .in("artist_id", artistIds)
           .limit(50);
-        artistItems = (data as SearchResult[]) ?? [];
+        artistItems = (data as unknown as SearchResult[]) ?? [];
       }
 
       if (activeQueryRef.current !== trimmed) return;
@@ -107,7 +107,7 @@ const SearchResultsPage = () => {
       // Merge both result sets, deduplicate by id
       const seen = new Set<string>();
       const merged = [
-        ...((itemsResult.data as SearchResult[]) ?? []),
+        ...((itemsResult.data as unknown as SearchResult[]) ?? []),
         ...artistItems,
       ].filter((item) => {
         if (seen.has(item.id)) return false;

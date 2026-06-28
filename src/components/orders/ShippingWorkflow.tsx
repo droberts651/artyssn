@@ -101,7 +101,7 @@ const ShippingWorkflow = ({
                     <p className="text-xs text-gray-500">{rate.estimated_days} business day{rate.estimated_days !== 1 ? "s" : ""}</p>
                   )}
                 </div>
-                <p className="text-sm font-semibold text-[#1A4A5C]">${parseFloat(rate.amount).toFixed(2)}</p>
+                <p className="text-sm font-semibold text-[#1A4A5C]">${Number(rate.amount).toFixed(2)}</p>
               </div>
             </button>
           ))}
