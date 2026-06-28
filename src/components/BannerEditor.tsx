@@ -5,15 +5,14 @@ interface BannerEditorProps {
   src: string;
   onConfirm: (file: File) => void;
   onCancel: () => void;
+  /** Preview viewport height. Defaults to 160 (3:1 for bio page). Use 102 for shop banner (4.7:1). */
+  viewHeight?: number;
+  /** Output canvas height. Defaults to 400. Use 256 for shop banner. */
+  outputHeight?: number;
 }
 
-// Preview viewport — wide/short to match the shop hero aspect ratio (~3:1)
 const VIEW_W = 480;
-const VIEW_H = 160;
-
-// Output canvas dimensions
 const OUT_W = 1200;
-const OUT_H = 400;
 
 type ImageState = {
   naturalW: number;
@@ -24,7 +23,9 @@ type ImageState = {
   offsetY: number;
 };
 
-const BannerEditor = ({ src, onConfirm, onCancel }: BannerEditorProps) => {
+const BannerEditor = ({ src, onConfirm, onCancel, viewHeight = 160, outputHeight = 400 }: BannerEditorProps) => {
+  const VIEW_H = viewHeight;
+  const OUT_H = outputHeight;
   const [imgState, setImgState] = useState<ImageState>({
     naturalW: 0,
     naturalH: 0,

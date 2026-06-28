@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -29,7 +29,12 @@ import {
   Check,
   CreditCard,
   Pencil,
+  Upload,
+  X,
 } from "lucide-react";
+import BannerEditor from "@/components/BannerEditor";
+import ImageEditor from "@/components/ImageEditor";
+import { compressImage } from "@/lib/imageUtils";
 
 type Stats = {
   totalListings: number;
@@ -52,6 +57,8 @@ type ListingImage = {
   id: string;
   title: string;
   image_url: string;
+  category: string | null;
+  created_at: string;
 };
 
 const ArtistDashboard = () => {
@@ -71,6 +78,15 @@ const ArtistDashboard = () => {
   const [bannerImageUrl, setBannerImageUrl] = useState<string | null>(null);
   const [pendingBannerUrl, setPendingBannerUrl] = useState<string | null>(null);
   const [isSavingBanner, setIsSavingBanner] = useState(false);
+  const [bannerEditorSrc, setBannerEditorSrc] = useState<string | null>(null);
+  const [shopBannerEditItem, setShopBannerEditItem] = useState<{ id: string; file: File; preview: string } | null>(null);
+  const [isUploadingCustomBanner, setIsUploadingCustomBanner] = useState(false);
+  const [customBannerUrls, setCustomBannerUrls] = useState<string[]>([]);
+  const [deletingBannerUrls, setDeletingBannerUrls] = useState<Set<string>>(new Set());
+  const deleteTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const deletingWasLive = useRef<Map<string, boolean>>(new Map());
+  const [bannerSort, setBannerSort] = useState<"date" | "category">("date");
+  const [bannerCategory, setBannerCategory] = useState<string | null>(null);
   const [payoutEnabled, setPayoutEnabled] = useState<boolean>(true);
   const [isConnectingStripe, setIsConnectingStripe] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState<boolean>(true);
@@ -104,7 +120,7 @@ const ArtistDashboard = () => {
         // Fetch listings
         const { data: listings } = await supabase
           .from("items")
-          .select("id, title, price, image_url, category, status, view_count")
+          .select("id, title, price, image_url, category, status, view_count, created_at")
           .eq("artist_id", user.id)
           .order("created_at", { ascending: false });
 
@@ -120,7 +136,7 @@ const ArtistDashboard = () => {
         setRecentListings(allListings.slice(0, 4));
         const imageList = allListings
           .filter((item) => item.image_url)
-          .map((item) => ({ id: item.id, title: item.title, image_url: item.image_url }));
+          .map((item) => ({ id: item.id, title: item.title, image_url: item.image_url, category: item.category, created_at: item.created_at }));
         setAllListingImages(imageList);
         const shuffled = [...imageList].sort(() => Math.random() - 0.5);
         setHeroImages(shuffled.slice(0, 3));
@@ -159,6 +175,18 @@ const ArtistDashboard = () => {
           return ["pending", "paid", "processing"].includes(status ?? "");
         }).length;
         setStats((prev) => ({ ...prev, pendingOrders }));
+
+        // Fetch custom uploaded banners from storage
+        const { data: storageFiles } = await supabase.storage
+          .from("artist-banners")
+          .list(user.id, { sortBy: { column: "created_at", order: "desc" } });
+        if (storageFiles) {
+          const shopFiles = storageFiles.filter(f => f.name.startsWith("banner-"));
+          const urls = shopFiles.map(f =>
+            supabase.storage.from("artist-banners").getPublicUrl(`${user.id}/${f.name}`).data.publicUrl
+          );
+          setCustomBannerUrls(urls);
+        }
 
       } catch (err) {
         console.error("Dashboard fetch error:", err instanceof Error ? err.message : err);
@@ -204,6 +232,74 @@ const ArtistDashboard = () => {
       setPendingBannerUrl(null);
     }
     setIsSavingBanner(false);
+  };
+
+  const handleCustomBannerFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBannerEditorSrc(URL.createObjectURL(file));
+    e.target.value = "";
+  };
+
+  const handleCustomBannerConfirm = (croppedFile: File) => {
+    if (bannerEditorSrc) { URL.revokeObjectURL(bannerEditorSrc); setBannerEditorSrc(null); }
+    const preview = URL.createObjectURL(croppedFile);
+    setShopBannerEditItem({ id: `shop-banner-${Date.now()}`, file: croppedFile, preview });
+  };
+
+  const handleShopBannerImageEditorApply = async (updated: { id: string; file: File; preview: string }) => {
+    setShopBannerEditItem(null);
+    if (!user) return;
+    setIsUploadingCustomBanner(true);
+    try {
+      const compressed = await compressImage(updated.file, { maxWidth: 1600, quality: 0.85 });
+      const ext = compressed.name.split(".").pop();
+      const fileName = `${user.id}/banner-${Date.now()}.${ext}`;
+      const { error } = await supabase.storage.from("artist-banners").upload(fileName, compressed, { upsert: true });
+      if (error) throw error;
+      const { data } = supabase.storage.from("artist-banners").getPublicUrl(fileName);
+      setPendingBannerUrl(data.publicUrl);
+      setCustomBannerUrls(prev => [data.publicUrl, ...prev]);
+    } catch (err) {
+      toast({ title: "Upload failed", description: getErrorMessage(err), variant: "destructive" });
+    } finally {
+      setIsUploadingCustomBanner(false);
+    }
+  };
+
+  const handleCustomBannerCancel = () => {
+    if (bannerEditorSrc) URL.revokeObjectURL(bannerEditorSrc);
+    setBannerEditorSrc(null);
+  };
+
+  const handleDeleteCustomBanner = (url: string) => {
+    if (!user) return;
+    if (pendingBannerUrl === url) setPendingBannerUrl(null);
+    const wasLive = bannerImageUrl === url;
+    if (wasLive) setBannerImageUrl(null);
+
+    deletingWasLive.current.set(url, wasLive);
+    setDeletingBannerUrls(prev => new Set(prev).add(url));
+
+    const timer = setTimeout(async () => {
+      deleteTimers.current.delete(url);
+      deletingWasLive.current.delete(url);
+      setCustomBannerUrls(prev => prev.filter(u => u !== url));
+      setDeletingBannerUrls(prev => { const s = new Set(prev); s.delete(url); return s; });
+      const fileName = url.split("/artist-banners/")[1];
+      if (fileName) await supabase.storage.from("artist-banners").remove([fileName]);
+      if (wasLive) await supabase.from("artist_accounts").update({ banner_image_url: null }).eq("user_id", user.id);
+    }, 5000);
+    deleteTimers.current.set(url, timer);
+  };
+
+  const handleUndoDeleteBanner = (url: string) => {
+    const t = deleteTimers.current.get(url);
+    if (t) { clearTimeout(t); deleteTimers.current.delete(url); }
+    const wasLive = deletingWasLive.current.get(url) ?? false;
+    deletingWasLive.current.delete(url);
+    setDeletingBannerUrls(prev => { const s = new Set(prev); s.delete(url); return s; });
+    if (wasLive) setBannerImageUrl(url);
   };
 
   const handleToggleCustomOrders = async () => {
@@ -265,14 +361,17 @@ const ArtistDashboard = () => {
             </h1>
             {storeName && (
               <p className="text-gray-700 mt-1">
-                Managing <span className="font-medium text-[#1A4A5C]">{storeName}</span>
+                Managing{" "}
+                <Link to={`/artists/${user?.id}/shop`} className="font-medium text-[#1A4A5C] hover:underline">
+                  {storeName}
+                </Link>
               </p>
             )}
-            {heroImages[0] && (
+            {(bannerImageUrl || allListingImages[0]) && (
               <div className="w-full h-48 mt-5 rounded-xl overflow-hidden shadow-sm">
                 <img
-                  src={heroImages[0].image_url}
-                  alt={heroImages[0].title}
+                  src={bannerImageUrl || allListingImages[0].image_url}
+                  alt={storeName || "Shop banner"}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -554,11 +653,22 @@ const ArtistDashboard = () => {
                 {/* Preview */}
                 <div className="relative w-full h-32 rounded-lg overflow-hidden bg-gray-100 mb-4">
                   {(pendingBannerUrl || bannerImageUrl || allListingImages[0]?.image_url) ? (
+                    <>
                     <img
                       src={pendingBannerUrl || bannerImageUrl || allListingImages[0]?.image_url}
                       alt="Banner preview"
                       className="w-full h-full object-cover"
                     />
+                    <div className="absolute inset-0 bg-black/40" />
+                    <div className="absolute bottom-0 left-0 right-0 px-4 py-3 bg-gradient-to-t from-black/70 via-black/30 to-transparent">
+                      <p className="text-sm font-bold text-white font-fraunces leading-tight drop-shadow-md">
+                        {storeName || profile?.full_name || "Shop"}
+                      </p>
+                      {storeName && profile?.full_name && (
+                        <p className="text-white/70 text-[10px] mt-0.5">{profile.full_name}</p>
+                      )}
+                    </div>
+                    </>
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-gray-300">
                       <LayoutTemplate size={32} />
@@ -576,45 +686,154 @@ const ArtistDashboard = () => {
                   )}
                 </div>
 
-                {/* Thumbnail picker */}
-                {allListingImages.length > 0 ? (
-                  <>
-                    <p className="text-xs text-gray-600 mb-2">Click an image to select, then save</p>
-                    <div className="flex gap-2 overflow-x-auto pb-2">
-                      {allListingImages.map((item) => (
-                        <button
-                          key={item.id}
-                          onClick={() => setPendingBannerUrl(item.image_url)}
-                          disabled={isSavingBanner}
-                          title={item.title}
-                          className={`relative flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-all disabled:opacity-50 ${
-                            (pendingBannerUrl ?? bannerImageUrl) === item.image_url
+                {/* Image picker */}
+                <div className="mb-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs text-gray-500">
+                      Choose from your listing images or upload a custom one.{" "}
+                      <Link to="/artist/listings" className="text-[#4A90A4] hover:underline">Manage listings</Link>.
+                    </p>
+                    <div className="flex gap-1 ml-3 flex-shrink-0">
+                      <button
+                        onClick={() => { setBannerSort("date"); setBannerCategory(null); }}
+                        className={`text-[10px] px-2 py-0.5 rounded-full border transition-colors ${bannerSort === "date" ? "bg-[#4A90A4] text-white border-[#4A90A4]" : "text-gray-500 border-gray-300 hover:border-[#4A90A4]"}`}
+                      >
+                        Date
+                      </button>
+                      <button
+                        onClick={() => setBannerSort("category")}
+                        className={`text-[10px] px-2 py-0.5 rounded-full border transition-colors ${bannerSort === "category" ? "bg-[#4A90A4] text-white border-[#4A90A4]" : "text-gray-500 border-gray-300 hover:border-[#4A90A4]"}`}
+                      >
+                        Category
+                      </button>
+                    </div>
+                  </div>
+                  {bannerSort === "category" && (() => {
+                    const cats = [...new Set(allListingImages.map(i => i.category).filter(Boolean))] as string[];
+                    return cats.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {cats.map(cat => (
+                          <button
+                            key={cat}
+                            onClick={() => setBannerCategory(prev => prev === cat ? null : cat)}
+                            className={`text-[10px] px-2 py-0.5 rounded-full border transition-colors ${bannerCategory === cat ? "bg-[#2E7D7A] text-white border-[#2E7D7A]" : "text-gray-500 border-gray-300 hover:border-[#4A90A4]"}`}
+                          >
+                            {cat}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null;
+                  })()}
+                </div>
+                <div className="grid grid-cols-8 gap-1 max-h-48 overflow-y-auto pr-0.5">
+                  {/* Custom upload tile */}
+                  <label className={`relative aspect-square rounded-md overflow-hidden border-2 border-dashed cursor-pointer transition-all flex flex-col items-center justify-center gap-0.5 ${isUploadingCustomBanner ? "opacity-50 pointer-events-none" : "border-gray-300 hover:border-[#4A90A4] hover:bg-[#EEF5F8]"}`}>
+                    {isUploadingCustomBanner
+                      ? <Loader2 size={12} className="animate-spin text-[#4A90A4]" />
+                      : <Upload size={12} className="text-gray-400" />}
+                    <span className="text-[8px] text-gray-500 text-center leading-tight px-0.5">
+                      {isUploadingCustomBanner ? "…" : "Upload"}
+                    </span>
+                    <input type="file" accept="image/*" className="hidden" onChange={handleCustomBannerFile} disabled={isUploadingCustomBanner} />
+                  </label>
+
+                  {/* Custom uploaded banner tiles */}
+                  {customBannerUrls.map((url) => {
+                    const isDeleting = deletingBannerUrls.has(url);
+                    return (
+                      <div
+                        key={url}
+                        className={`relative aspect-square rounded-md overflow-hidden border-2 transition-all group ${
+                          isDeleting
+                            ? "border-transparent opacity-50"
+                            : (pendingBannerUrl ?? bannerImageUrl) === url
                               ? "border-[#4A90A4] scale-105"
                               : "border-transparent hover:border-gray-300"
-                          }`}
-                        >
-                          <img src={item.image_url} alt={item.title} className="w-full h-full object-cover" />
-                          {(pendingBannerUrl ?? bannerImageUrl) === item.image_url && (
-                            <div className="absolute inset-0 bg-[#4A90A4]/20 flex items-center justify-center">
-                              <Check size={16} className="text-white drop-shadow" />
-                            </div>
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                    {pendingBannerUrl && pendingBannerUrl !== bannerImageUrl && (
-                      <button
-                        onClick={() => handleSetBanner(pendingBannerUrl)}
-                        disabled={isSavingBanner}
-                        className="mt-3 w-full py-2 rounded-lg bg-[#4A90A4] hover:bg-[#4A90A4]/90 text-white text-sm font-medium disabled:opacity-50 flex items-center justify-center gap-2"
+                        }`}
                       >
-                        {isSavingBanner ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-                        Save banner
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <p className="text-sm text-gray-600">Add listings to choose a banner image.</p>
+                        <img src={url} alt="Custom banner" className="w-full h-full object-cover" />
+                        {isDeleting ? (
+                          <div className="absolute inset-0 bg-black/50" />
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => setPendingBannerUrl(url)}
+                              disabled={isSavingBanner}
+                              title="Custom upload"
+                              className="absolute inset-0 w-full h-full"
+                            />
+                            <div className="absolute bottom-0 left-0 right-0 bg-[#2E7D7A]/70 text-[7px] text-white text-center py-0.5 leading-tight pointer-events-none">
+                              Custom
+                            </div>
+                            {(pendingBannerUrl ?? bannerImageUrl) === url && (
+                              <div className="absolute inset-0 bg-[#4A90A4]/20 flex items-center justify-center pointer-events-none">
+                                <Check size={16} className="text-white drop-shadow" />
+                              </div>
+                            )}
+                            <button
+                              onClick={() => handleDeleteCustomBanner(url)}
+                              title="Delete"
+                              className="absolute top-0.5 right-0.5 z-10 bg-black/60 hover:bg-red-600 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                            >
+                              <X size={8} />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {/* Listing image tiles */}
+                  {[...allListingImages]
+                    .filter(item => bannerSort !== "category" || !bannerCategory || item.category === bannerCategory)
+                    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+                    .map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() => setPendingBannerUrl(item.image_url)}
+                      disabled={isSavingBanner}
+                      title={item.title}
+                      className={`relative aspect-square rounded-md overflow-hidden border-2 transition-all disabled:opacity-50 ${
+                        (pendingBannerUrl ?? bannerImageUrl) === item.image_url
+                          ? "border-[#4A90A4] scale-105"
+                          : "border-transparent hover:border-gray-300"
+                      }`}
+                    >
+                      <img src={item.image_url} alt={item.title} className="w-full h-full object-cover" />
+                      {(pendingBannerUrl ?? bannerImageUrl) === item.image_url && (
+                        <div className="absolute inset-0 bg-[#4A90A4]/20 flex items-center justify-center">
+                          <Check size={16} className="text-white drop-shadow" />
+                        </div>
+                      )}
+                    </button>
+                  ))}
+
+                  {allListingImages.length === 0 && (
+                    <p className="col-span-3 text-xs text-gray-500 self-center">No listing images yet.</p>
+                  )}
+                </div>
+
+                {deletingBannerUrls.size > 0 && (
+                  <div className="mt-2 flex items-center justify-between bg-gray-100 rounded-lg px-3 py-2 text-xs text-gray-600">
+                    <span>{deletingBannerUrls.size === 1 ? "Image removed" : `${deletingBannerUrls.size} images removed`}</span>
+                    <button
+                      onClick={() => [...deletingBannerUrls].forEach(url => handleUndoDeleteBanner(url))}
+                      className="text-[#4A90A4] font-medium hover:underline ml-4"
+                    >
+                      Undo
+                    </button>
+                  </div>
+                )}
+
+                {pendingBannerUrl && pendingBannerUrl !== bannerImageUrl && (
+                  <button
+                    onClick={() => handleSetBanner(pendingBannerUrl)}
+                    disabled={isSavingBanner}
+                    className="mt-3 w-full py-2 rounded-lg bg-[#4A90A4] hover:bg-[#4A90A4]/90 text-white text-sm font-medium disabled:opacity-50 flex items-center justify-center gap-2"
+                  >
+                    {isSavingBanner ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+                    Save banner
+                  </button>
                 )}
               </div>
 
@@ -784,6 +1003,21 @@ const ArtistDashboard = () => {
         </div>
       </div>
       <Footer />
+      {bannerEditorSrc && (
+        <BannerEditor
+          src={bannerEditorSrc}
+          onConfirm={handleCustomBannerConfirm}
+          onCancel={handleCustomBannerCancel}
+          viewHeight={102}
+          outputHeight={256}
+        />
+      )}
+      <ImageEditor
+        image={shopBannerEditItem as any}
+        open={!!shopBannerEditItem}
+        onClose={() => setShopBannerEditItem(null)}
+        onApply={handleShopBannerImageEditorApply as any}
+      />
     </>
   );
 };

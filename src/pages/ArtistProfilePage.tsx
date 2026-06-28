@@ -17,6 +17,7 @@ import AvatarEditor from "@/components/AvatarEditor";
 import { FaInstagram, FaPinterest, FaFacebook, FaTiktok, FaYoutube } from "react-icons/fa";
 import StoryBlockEditor, { StoryBlock } from "@/components/StoryBlockEditor";
 import BannerEditor from "@/components/BannerEditor";
+import ImageEditor from "@/components/ImageEditor";
 
 const ArtistProfilePage = () => {
   const { user, profile, fetchProfile } = useAuthStore();
@@ -30,6 +31,7 @@ const ArtistProfilePage = () => {
   const [bioBannerFile, setBioBannerFile] = useState<File | null>(null);
   const [bioBannerPreview, setBioBannerPreview] = useState<string | null>(null);
   const [bioBannerEditorSrc, setBioBannerEditorSrc] = useState<string | null>(null);
+  const [bioBannerEditItem, setBioBannerEditItem] = useState<{ id: string; file: File; preview: string } | null>(null);
 
   const [formData, setFormData] = useState({
     full_name: "",
@@ -145,10 +147,16 @@ const ArtistProfilePage = () => {
   };
 
   const handleBioBannerEditorConfirm = (croppedFile: File) => {
-    setBioBannerFile(croppedFile);
-    setBioBannerPreview(URL.createObjectURL(croppedFile));
     if (bioBannerEditorSrc) URL.revokeObjectURL(bioBannerEditorSrc);
     setBioBannerEditorSrc(null);
+    const preview = URL.createObjectURL(croppedFile);
+    setBioBannerEditItem({ id: `bio-banner-${Date.now()}`, file: croppedFile, preview });
+  };
+
+  const handleBioBannerImageEditorApply = (updated: { id: string; file: File; preview: string }) => {
+    setBioBannerFile(updated.file);
+    setBioBannerPreview(updated.preview);
+    setBioBannerEditItem(null);
   };
 
   const handleBioBannerEditorCancel = () => {
@@ -604,6 +612,12 @@ const ArtistProfilePage = () => {
           onCancel={handleBioBannerEditorCancel}
         />
       )}
+      <ImageEditor
+        image={bioBannerEditItem as any}
+        open={!!bioBannerEditItem}
+        onClose={() => setBioBannerEditItem(null)}
+        onApply={handleBioBannerImageEditorApply as any}
+      />
     </>
   );
 };

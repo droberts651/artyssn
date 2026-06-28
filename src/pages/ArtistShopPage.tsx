@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
-import { ArrowLeft, ShoppingCart } from "lucide-react";
+import { ShoppingCart } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
@@ -192,20 +192,18 @@ const ArtistShopPage = () => {
           )}
           <div className="absolute inset-0 bg-black/40" />
 
-          <Link
-            to={`/artists/${id}`}
-            className="absolute top-5 left-5 md:top-7 md:left-8 flex items-center gap-2 text-white text-sm bg-black/30 hover:bg-black/50 px-3 py-2 rounded-lg transition-colors backdrop-blur-sm"
-          >
-            <ArrowLeft size={15} /> About {artist.full_name || "Artist"}
-          </Link>
-
           <div className="absolute bottom-0 left-0 right-0 px-6 md:px-12 py-6 bg-gradient-to-t from-black/70 via-black/30 to-transparent">
             <div className="max-w-6xl mx-auto">
               <h1 className="text-2xl md:text-3xl font-bold text-white font-fraunces leading-tight drop-shadow-md">
                 {storeName || artist.full_name || "Shop"}
               </h1>
               {storeName && artist.full_name && (
-                <p className="text-white/70 text-sm mt-0.5">{artist.full_name}</p>
+                <Link
+                  to={`/artists/${id}`}
+                  className="text-white/70 text-sm mt-0.5 hover:text-white transition-colors inline-block"
+                >
+                  {artist.full_name}
+                </Link>
               )}
             </div>
           </div>
