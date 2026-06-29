@@ -27,8 +27,9 @@ CREATE INDEX IF NOT EXISTS product_reviews_artist_id_idx ON public.product_revie
 
 -- Update unique constraint: one review per user per artist (not per item)
 ALTER TABLE public.product_reviews DROP CONSTRAINT IF EXISTS product_reviews_item_id_user_id_key;
+ALTER TABLE public.product_reviews DROP CONSTRAINT IF EXISTS product_reviews_artist_user_unique;
 ALTER TABLE public.product_reviews
-  ADD CONSTRAINT IF NOT EXISTS product_reviews_artist_user_unique UNIQUE (artist_id, user_id);
+  ADD CONSTRAINT product_reviews_artist_user_unique UNIQUE (artist_id, user_id);
 
 -- Update RLS insert policy to check artist purchase via order_items
 -- (orders do not have artist_id directly; it lives on order_items)

@@ -1,10 +1,27 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, AlertTriangle, DollarSign, Clock, TrendingUp, ArrowRightLeft } from "lucide-react";
+import { AlertCircle, AlertTriangle, Clock, TrendingUp, ArrowRightLeft, Download, Loader2 } from "lucide-react";
+import JSZip from "jszip";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import { Button } from "@/components/ui/button";
 import { fmt, FinancialsData, OwnerEntry, ExpenseEntry } from "@/hooks/useAdminData";
 import { formatLongDate } from "@/lib/dateUtils";
 import { supabase } from "@/lib/supabaseClient";
 import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
+
+// ── CSV helpers ─────────────────────────────────────────────────────────────
+
+const fmtCsv = (cents: number) => (cents / 100).toFixed(2);
+
+const toCsv = (rows: (string | number)[][]): string =>
+  rows.map(row =>
+    row.map(cell => {
+      const s = String(cell);
+      return s.includes(",") || s.includes('"') || s.includes("\n")
+        ? `"${s.replace(/"/g, '""')}"`
+        : s;
+    }).join(",")
+  ).join("\n");
 
 type Props = {
   financialsData: FinancialsData | null;
@@ -383,9 +400,176 @@ const ExpenseSection = ({ expenses, onRefresh }: ExpenseSectionProps) => {
 // ── AdminFinancialsTab ──────────────────────────────────────────────────────
 
 const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials }: Props) => {
+  const currentYear = new Date().getFullYear();
+  const [exportYear, setExportYear] = useState(currentYear);
+  const [exporting, setExporting] = useState(false);
+
   useEffect(() => {
     if (!financialsData) fetchFinancials();
   }, []);
+
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const yearStart = `${exportYear}-01-01`;
+      const yearEnd   = `${exportYear}-12-31`;
+
+      const [
+        { data: txData },
+        { data: contribData },
+        { data: distData },
+        { data: expenseData },
+      ] = await Promise.all([
+        supabase
+          .from("transactions")
+          .select("created_at, amount_total, platform_fee, artist_payout, status")
+          .gte("created_at", yearStart)
+          .lte("created_at", yearEnd + "T23:59:59Z")
+          .neq("status", "cancelled")
+          .order("created_at"),
+
+        supabase
+          .from("owner_contributions")
+          .select("date, amount_cents, description, notes")
+          .gte("date", yearStart)
+          .lte("date", yearEnd)
+          .order("date"),
+
+        supabase
+          .from("owner_distributions")
+          .select("date, amount_cents, description, notes")
+          .gte("date", yearStart)
+          .lte("date", yearEnd)
+          .order("date"),
+
+        supabase
+          .from("platform_expenses")
+          .select("date, amount_cents, category, vendor, description, notes")
+          .gte("date", yearStart)
+          .lte("date", yearEnd)
+          .order("date"),
+      ]);
+
+      const zip = new JSZip();
+
+      // ── 1. Income ──
+      type TxRow = { created_at: string; amount_total: number; platform_fee: number; artist_payout: number; status: string };
+      const monthlyMap: Record<string, { gross: number; fee: number; payout: number; stripe: number; count: number }> = {};
+      const incomeRows: (string | number)[][] = [
+        ["Date", "Gross Revenue", "Platform Fee (Artyssn Income)", "Artist Payout", "Est. Stripe Fee", "Status"],
+      ];
+
+      (txData as TxRow[] || []).forEach(t => {
+        const stripeFee = Math.round(t.amount_total * 0.029) + 30;
+        incomeRows.push([
+          t.created_at.slice(0, 10),
+          fmtCsv(t.amount_total),
+          fmtCsv(t.platform_fee),
+          fmtCsv(t.artist_payout),
+          fmtCsv(stripeFee),
+          t.status,
+        ]);
+        const month = t.created_at.slice(0, 7);
+        if (!monthlyMap[month]) monthlyMap[month] = { gross: 0, fee: 0, payout: 0, stripe: 0, count: 0 };
+        monthlyMap[month].gross  += t.amount_total;
+        monthlyMap[month].fee    += t.platform_fee;
+        monthlyMap[month].payout += t.artist_payout;
+        monthlyMap[month].stripe += stripeFee;
+        monthlyMap[month].count  += 1;
+      });
+
+      incomeRows.push([], ["MONTHLY SUMMARY", "", "", "", "", ""]);
+      incomeRows.push(["Month", "Orders", "Gross Revenue", "Platform Fee", "Artist Payouts", "Est. Stripe Fees"]);
+      Object.entries(monthlyMap).sort().forEach(([month, v]) => {
+        incomeRows.push([month, v.count, fmtCsv(v.gross), fmtCsv(v.fee), fmtCsv(v.payout), fmtCsv(v.stripe)]);
+      });
+
+      const totals = Object.values(monthlyMap).reduce(
+        (acc, v) => ({ gross: acc.gross + v.gross, fee: acc.fee + v.fee, payout: acc.payout + v.payout, stripe: acc.stripe + v.stripe, count: acc.count + v.count }),
+        { gross: 0, fee: 0, payout: 0, stripe: 0, count: 0 }
+      );
+      incomeRows.push(["TOTAL", totals.count, fmtCsv(totals.gross), fmtCsv(totals.fee), fmtCsv(totals.payout), fmtCsv(totals.stripe)]);
+      incomeRows.push([], ["NOTE: Stripe fee column is estimated at 2.9% + $0.30 per transaction. Use Stripe dashboard for exact figures."]);
+      zip.file(`artyssn_income_${exportYear}.csv`, toCsv(incomeRows));
+
+      // ── 2. Expenses ──
+      type ExpRow = { date: string; amount_cents: number; category: string; vendor: string; description: string; notes: string | null };
+      const expenseRows: (string | number)[][] = [
+        ["Date", "Category", "Vendor", "Description", "Amount", "Notes"],
+        ...(expenseData as ExpRow[] || []).map(e => [e.date, e.category, e.vendor, e.description, fmtCsv(e.amount_cents), e.notes || ""]),
+      ];
+      const catMap: Record<string, number> = {};
+      (expenseData as ExpRow[] || []).forEach(e => { catMap[e.category] = (catMap[e.category] || 0) + e.amount_cents; });
+      expenseRows.push([], ["SUBTOTALS BY CATEGORY", "", "", "", "", ""]);
+      Object.entries(catMap).sort().forEach(([cat, total]) => {
+        expenseRows.push([cat, "", "", "", fmtCsv(total), ""]);
+      });
+      const totalExp = (expenseData as ExpRow[] || []).reduce((s, e) => s + e.amount_cents, 0);
+      expenseRows.push(["TOTAL EXPENSES", "", "", "", fmtCsv(totalExp), ""]);
+      zip.file(`artyssn_expenses_${exportYear}.csv`, toCsv(expenseRows));
+
+      // ── 3. Capital account ──
+      type EntryRow = { date: string; amount_cents: number; description: string; notes: string | null };
+      const capitalRows: (string | number)[][] = [["Type", "Date", "Amount", "Description", "Notes"]];
+      const allCapital = [
+        ...(contribData as EntryRow[] || []).map(r => ({ type: "Contribution", ...r })),
+        ...(distData as EntryRow[] || []).map(r => ({ type: "Distribution", ...r })),
+      ].sort((a, b) => a.date.localeCompare(b.date));
+      allCapital.forEach(r => capitalRows.push([r.type, r.date, fmtCsv(r.amount_cents), r.description, r.notes || ""]));
+      const totalContrib = (contribData as EntryRow[] || []).reduce((s, r) => s + r.amount_cents, 0);
+      const totalDist    = (distData as EntryRow[] || []).reduce((s, r) => s + r.amount_cents, 0);
+      capitalRows.push(
+        [],
+        ["Total Contributions", "", fmtCsv(totalContrib), "", ""],
+        ["Total Distributions", "", fmtCsv(totalDist), "", ""],
+        ["Net Capital Account Movement", "", fmtCsv(totalContrib - totalDist), "", ""],
+      );
+      zip.file(`artyssn_capital_${exportYear}.csv`, toCsv(capitalRows));
+
+      // ── 4. Summary ──
+      const summaryRows: (string | number)[][] = [
+        [`ARTYSSN LLC — TAX SUMMARY ${exportYear}`],
+        [`Generated: ${new Date().toLocaleDateString()}`],
+        ["Entity: Single-Member LLC (Disregarded Entity)"],
+        [],
+        ["INCOME"],
+        ["Gross Revenue (customer payments)", fmtCsv(totals.gross)],
+        ["Less: Artist Payouts (pass-through)", fmtCsv(totals.payout)],
+        ["Less: Est. Stripe Processing Fees", fmtCsv(totals.stripe)],
+        ["Artyssn Platform Revenue", fmtCsv(totals.fee)],
+        [],
+        ["OPERATING EXPENSES"],
+        ...Object.entries(catMap).sort().map(([cat, total]) => [
+          `  ${cat.charAt(0).toUpperCase() + cat.slice(1).replace(/_/g, " ")}`, fmtCsv(total),
+        ]),
+        ["Total Operating Expenses", fmtCsv(totalExp)],
+        [],
+        ["NET PROFIT (Schedule C)", fmtCsv(totals.fee - totalExp)],
+        [],
+        ["OWNER CAPITAL (this year)"],
+        ["Contributions", fmtCsv(totalContrib)],
+        ["Distributions", fmtCsv(totalDist)],
+        [],
+        ["NOTE: Stripe will issue a 1099-K for gross payment volume. Provide to accountant alongside this summary."],
+        ["NOTE: Stripe fee figures are estimated. Use Stripe dashboard for exact deductible processing fees."],
+      ];
+      zip.file(`artyssn_summary_${exportYear}.csv`, toCsv(summaryRows));
+
+      const blob = await zip.generateAsync({ type: "blob" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `artyssn_tax_${exportYear}.zip`;
+      a.click();
+      URL.revokeObjectURL(url);
+
+      toast({ title: "Tax export ready", description: `artyssn_tax_${exportYear}.zip downloaded` });
+    } catch (err) {
+      toast({ title: "Export failed", description: getErrorMessage(err), variant: "destructive" });
+    } finally {
+      setExporting(false);
+    }
+  };
 
   if (financialsLoading || !financialsData) {
     return (
@@ -449,6 +633,36 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
 
   return (
     <div className="space-y-8">
+
+      {/* Tax Export Bar */}
+      <div className="flex items-center justify-between p-4 bg-white rounded-xl border border-gray-100">
+        <div>
+          <p className="text-sm font-semibold text-gray-800">Tax Export</p>
+          <p className="text-xs text-gray-500 mt-0.5">Download all financial data as CSV files for your accountant</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <select
+            value={exportYear}
+            onChange={(e) => setExportYear(parseInt(e.target.value))}
+            className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#4A90A4]"
+          >
+            {[currentYear, currentYear - 1, currentYear - 2].map(y => (
+              <option key={y} value={y}>{y}</option>
+            ))}
+          </select>
+          <Button
+            type="button"
+            onClick={handleExport}
+            disabled={exporting}
+            className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
+          >
+            {exporting
+              ? <><Loader2 size={14} className="mr-2 animate-spin" />Preparing...</>
+              : <><Download size={14} className="mr-2" />Export {exportYear}</>
+            }
+          </Button>
+        </div>
+      </div>
 
       {/* Section 1 — Cash Position */}
       <div>
