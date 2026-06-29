@@ -3,12 +3,14 @@ import { formatDate } from "@/lib/dateUtils";
 
 export interface FeedbackItem {
   id: string;
-  item_id: string;
+  item_id?: string | null;
+  artist_id?: string | null;
   user_id: string;
   reviewer_name: string | null;
   rating: number;
   comment: string | null;
   created_at: string;
+  item_name?: string | null;
 }
 
 interface ProductFeedbackProps {

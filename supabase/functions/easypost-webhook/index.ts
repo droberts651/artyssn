@@ -1,6 +1,8 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { captureException } from "../_shared/sentry.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { sendEmail } from "../_shared/resend.ts";
+import { customerDeliveryEmail } from "../_shared/customerDeliveryEmail.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -105,6 +107,62 @@ serve(async (req) => {
     }
 
     console.log("Order marked as delivered for tracking:", trackingNumber);
+
+    // Send delivery confirmation email — best-effort, never fails the webhook.
+    (async () => {
+      try {
+        const { data: order } = await supabase
+          .from("orders")
+          .select("id, user_id, shipping_address, order_items(quantity, item_title, artist_id)")
+          .eq("tracking_number", trackingNumber)
+          .single();
+
+        if (!order) return;
+
+        const artistId = (order.order_items as any[])[0]?.artist_id;
+        if (!artistId) return;
+
+        const [
+          { data: { user: customerUser } },
+          { data: artistAccount },
+        ] = await Promise.all([
+          supabase.auth.admin.getUserById(order.user_id),
+          supabase.from("artist_accounts").select("store_name, user_id").eq("id", artistId).single(),
+        ]);
+
+        const customerEmail = customerUser?.email;
+        if (!customerEmail || !artistAccount) return;
+
+        const { data: artistProfile } = await supabase
+          .from("profiles")
+          .select("full_name")
+          .eq("id", artistAccount.user_id)
+          .single();
+
+        const customerName = (order.shipping_address as any)?.name || "there";
+        const artistName = (artistProfile as any)?.full_name || "the artist";
+        const storeName = artistAccount.store_name || null;
+
+        await sendEmail({
+          to: customerEmail,
+          subject: `Your order from ${storeName || artistName} has been delivered!`,
+          html: customerDeliveryEmail({
+            orderId: order.id,
+            customerName,
+            artistName,
+            storeName,
+            items: (order.order_items as any[]).map((i) => ({
+              name: i.item_title || "Item",
+              quantity: i.quantity,
+            })),
+          }),
+        });
+
+        console.log("Delivery email sent for order:", order.id);
+      } catch (emailErr) {
+        console.error("Delivery email failed:", emailErr);
+      }
+    })();
 
     return new Response(JSON.stringify({ received: true }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

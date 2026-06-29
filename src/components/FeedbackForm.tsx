@@ -15,9 +15,11 @@ import { getErrorMessage } from "@/lib/errorUtils";
 import { supabase } from "@/lib/supabaseClient";
 
 interface FeedbackFormProps {
-  productId: string;
-  productName: string;
+  artistId: string;
   artistName: string;
+  storeName: string | null;
+  itemName: string;
+  orderId: string;
   userId: string;
   reviewerName: string;
   open: boolean;
@@ -26,9 +28,11 @@ interface FeedbackFormProps {
 }
 
 const FeedbackForm = ({
-  productId,
-  productName,
+  artistId,
   artistName,
+  storeName,
+  itemName,
+  orderId: _orderId,
   userId,
   reviewerName,
   open,
@@ -39,6 +43,9 @@ const FeedbackForm = ({
   const [hoveredRating, setHoveredRating] = useState(0);
   const [comment, setComment] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+
+  const shopName = storeName || artistName;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,7 +58,9 @@ const FeedbackForm = ({
     setIsSubmitting(true);
     try {
       const { error } = await supabase.from("product_reviews").insert({
-        item_id: productId,
+        artist_id: artistId,
+        item_id: null,
+        item_name: itemName,
         user_id: userId,
         rating,
         comment: comment.trim() || null,
@@ -60,18 +69,21 @@ const FeedbackForm = ({
 
       if (error) {
         if (error.code === "23505") {
-          toast({ title: "You've already reviewed this item", variant: "destructive" });
+          toast({ title: "You've already reviewed this shop", variant: "destructive" });
         } else {
           throw error;
         }
         return;
       }
 
-      toast({ title: "Review submitted — thank you!" });
-      setRating(0);
-      setComment("");
-      onOpenChange(false);
-      onFeedbackSubmitted?.();
+      setSubmitted(true);
+      setTimeout(() => {
+        onOpenChange(false);
+        setSubmitted(false);
+        setRating(0);
+        setComment("");
+        onFeedbackSubmitted?.();
+      }, 2500);
     } catch (err) {
       toast({ title: "Failed to submit review", description: getErrorMessage(err), variant: "destructive" });
     } finally {
@@ -82,66 +94,83 @@ const FeedbackForm = ({
   const activeRating = hoveredRating || rating;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(o) => { if (!o && !submitted) onOpenChange(false); }}>
       <DialogContent className="sm:max-w-[440px]">
-        <DialogHeader>
-          <DialogTitle>Write a Review</DialogTitle>
-          <DialogDescription>
-            {productName} by {artistName}
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="space-y-5 mt-2">
-          {/* Star picker */}
-          <div>
-            <p className="text-sm font-medium text-gray-700 mb-2">Your Rating</p>
-            <div className="flex gap-1">
-              {[1, 2, 3, 4, 5].map((i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onMouseEnter={() => setHoveredRating(i)}
-                  onMouseLeave={() => setHoveredRating(0)}
-                  onClick={() => setRating(i)}
-                >
-                  <Star
-                    className={`h-8 w-8 transition-colors ${
-                      i <= activeRating
-                        ? "fill-yellow-400 text-yellow-400"
-                        : "text-gray-500 hover:text-yellow-400"
-                    }`}
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Comment */}
-          <div>
-            <p className="text-sm font-medium text-gray-700 mb-2">
-              Your Review <span className="text-gray-600 font-normal">(optional)</span>
+        {submitted ? (
+          <div className="py-8 text-center space-y-3">
+            <div className="text-4xl">🎉</div>
+            <h3 className="text-lg font-semibold text-gray-800">Thank you for your review!</h3>
+            <p className="text-sm text-gray-500">
+              Your feedback helps {shopName} and guides other buyers.
             </p>
-            <Textarea
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="Tell others what you think about this item..."
-              className="min-h-[100px]"
-            />
           </div>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>Write a Review</DialogTitle>
+              <DialogDescription>
+                Share your experience with {shopName}
+              </DialogDescription>
+            </DialogHeader>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={isSubmitting || rating === 0}
-              className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
-            >
-              {isSubmitting ? "Submitting..." : "Submit Review"}
-            </Button>
-          </DialogFooter>
-        </form>
+            <form onSubmit={handleSubmit} className="space-y-5 mt-2">
+              {/* Item context */}
+              <p className="text-xs text-gray-500 bg-[#EEF5F8] px-3 py-2 rounded-lg">
+                Reviewing your purchase: <span className="font-medium text-[#1A4A5C]">{itemName}</span>
+              </p>
+
+              {/* Star picker */}
+              <div>
+                <p className="text-sm font-medium text-gray-700 mb-2">Your Rating</p>
+                <div className="flex gap-1">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onMouseEnter={() => setHoveredRating(i)}
+                      onMouseLeave={() => setHoveredRating(0)}
+                      onClick={() => setRating(i)}
+                    >
+                      <Star
+                        className={`h-8 w-8 transition-colors ${
+                          i <= activeRating
+                            ? "fill-yellow-400 text-yellow-400"
+                            : "text-gray-500 hover:text-yellow-400"
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Comment */}
+              <div>
+                <p className="text-sm font-medium text-gray-700 mb-2">
+                  Your Review <span className="text-gray-600 font-normal">(optional)</span>
+                </p>
+                <Textarea
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder="Tell others what you think about this shop and purchase..."
+                  className="min-h-[100px]"
+                />
+              </div>
+
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isSubmitting || rating === 0}
+                  className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
+                >
+                  {isSubmitting ? "Submitting..." : "Submit Review"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

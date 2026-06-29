@@ -43,6 +43,7 @@ type OrderItem = {
   item_price: number;
   item_title: string | null;
   item_image_url: string | null;
+  artist_id: string | null;
 };
 
 type Order = {
@@ -57,6 +58,17 @@ type Order = {
   created_at: string;
   order_items: OrderItem[];
   return_request: ReturnRequest | null;
+  artist_id: string | null;
+  artist_name: string | null;
+  store_name: string | null;
+};
+
+type ReviewOrder = {
+  artistId: string;
+  artistName: string;
+  storeName: string | null;
+  itemName: string;
+  orderId: string;
 };
 
 const STATUS_CONFIG: Record<string, { label: string; icon: React.ElementType; badge: string }> = {
@@ -92,7 +104,6 @@ const formatAddress = (address: unknown): string => {
   }
 };
 
-
 const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 const RETURN_REASONS: { label: string; isDamage: boolean; isTransit: boolean }[] = [
@@ -114,8 +125,8 @@ const CustomerOrdersPage = () => {
   const [returnReason, setReturnReason] = useState(RETURN_REASONS[0].label);
   const [returnPhotoFile, setReturnPhotoFile] = useState<File | null>(null);
   const [isSubmittingReturn, setIsSubmittingReturn] = useState(false);
-  const [reviewItem, setReviewItem] = useState<{ productId: string; productName: string } | null>(null);
-  const [reviewedItemIds, setReviewedItemIds] = useState<Set<string>>(new Set());
+  const [reviewOrder, setReviewOrder] = useState<ReviewOrder | null>(null);
+  const [reviewedArtistIds, setReviewedArtistIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (!user) return;
@@ -143,7 +154,7 @@ const CustomerOrdersPage = () => {
       const [itemsResult, returnsResult, reviewsResult] = await Promise.all([
         supabase
           .from("order_items")
-          .select("id, order_id, product_id, quantity, item_price, item_title, item_image_url")
+          .select("id, order_id, product_id, quantity, item_price, item_title, item_image_url, artist_id")
           .in("order_id", orderIds),
         supabase
           .from("return_requests")
@@ -151,11 +162,13 @@ const CustomerOrdersPage = () => {
           .in("order_id", orderIds),
         supabase
           .from("product_reviews")
-          .select("item_id")
+          .select("artist_id")
           .eq("user_id", user.id),
       ]);
 
-      setReviewedItemIds(new Set((reviewsResult.data || []).map((r) => r.item_id)));
+      setReviewedArtistIds(
+        new Set((reviewsResult.data || []).map((r) => r.artist_id).filter(Boolean))
+      );
 
       if (itemsResult.error) throw itemsResult.error;
 
@@ -163,11 +176,39 @@ const CustomerOrdersPage = () => {
         (returnsResult.data || []).map((r) => [r.order_id, r as unknown as ReturnRequest])
       );
 
-      const enriched: Order[] = ordersData.map((order) => ({
-        ...order,
-        order_items: (itemsResult.data || []).filter((i) => i.order_id === order.id),
-        return_request: returnsMap.get(order.id) ?? null,
-      }));
+      // Collect unique artist IDs to batch-fetch profile and store info
+      const artistIds = [
+        ...new Set(
+          (itemsResult.data || [])
+            .map((i) => i.artist_id)
+            .filter((id): id is string => Boolean(id))
+        ),
+      ];
+
+      let profileMap = new Map<string, string | null>();
+      let accountMap = new Map<string, string | null>();
+
+      if (artistIds.length > 0) {
+        const [profilesRes, accountsRes] = await Promise.all([
+          supabase.from("profiles").select("id, full_name").in("id", artistIds),
+          supabase.from("artist_accounts").select("user_id, store_name").in("user_id", artistIds),
+        ]);
+        profileMap = new Map((profilesRes.data || []).map((p) => [p.id, p.full_name as string | null]));
+        accountMap = new Map((accountsRes.data || []).map((a) => [a.user_id, a.store_name as string | null]));
+      }
+
+      const enriched: Order[] = ordersData.map((order) => {
+        const items = (itemsResult.data || []).filter((i) => i.order_id === order.id);
+        const artistId = items[0]?.artist_id || null;
+        return {
+          ...order,
+          order_items: items,
+          return_request: returnsMap.get(order.id) ?? null,
+          artist_id: artistId,
+          artist_name: artistId ? (profileMap.get(artistId) ?? null) : null,
+          store_name: artistId ? (accountMap.get(artistId) ?? null) : null,
+        };
+      });
 
       setOrders(enriched);
     } catch (err) {
@@ -182,7 +223,6 @@ const CustomerOrdersPage = () => {
     try {
       const reasonMeta = RETURN_REASONS.find((r) => r.label === returnReason) ?? RETURN_REASONS[0];
 
-      // Upload damage photo if provided
       let customerPhotoUrl: string | null = null;
       if (returnPhotoFile && reasonMeta.isDamage) {
         const ext = returnPhotoFile.name.split(".").pop() ?? "jpg";
@@ -208,7 +248,6 @@ const CustomerOrdersPage = () => {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
-      // Update local state immediately
       const returnReq: ReturnRequest = {
         status: "label_issued",
         return_label_url: data.label_url,
@@ -237,7 +276,6 @@ const CustomerOrdersPage = () => {
   const isReturnEligible = (order: Order) => {
     if (!["delivered", "completed"].includes(order.status)) return false;
     if (order.return_request) return false;
-    // Measure 14-day window from actual delivery, fall back to shipped_at if delivered_at missing
     const referenceDate = order.delivered_at ?? order.shipped_at ?? order.created_at;
     const daysSince = (Date.now() - new Date(referenceDate).getTime()) / (1000 * 60 * 60 * 24);
     return daysSince <= RETURN_WINDOW_DAYS;
@@ -316,6 +354,8 @@ const CustomerOrdersPage = () => {
                 const isExpanded = expandedId === order.id;
                 const itemCount = order.order_items.reduce((sum, i) => sum + i.quantity, 0);
                 const showReturnForm = returningOrderId === order.id;
+                const isDelivered = order.status === "delivered" || order.status === "completed";
+                const shopName = order.store_name || order.artist_name;
 
                 return (
                   <div key={order.id} className="bg-white rounded-xl border border-gray-100 overflow-hidden">
@@ -330,6 +370,7 @@ const CustomerOrdersPage = () => {
                           <p className="font-medium text-gray-800 text-sm">{formatDate(order.created_at)}</p>
                           <p className="text-xs text-gray-600">
                             {itemCount} {itemCount === 1 ? "item" : "items"} · {formatCents(order.total_amount)}
+                            {shopName && <span className="ml-1">· {shopName}</span>}
                           </p>
                         </div>
                         <span className={`inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full border ${cfg.badge}`}>
@@ -370,20 +411,6 @@ const CustomerOrdersPage = () => {
                                 <p className="text-xs text-gray-500">
                                   {formatCents(item.item_price)} each · Qty: {item.quantity}
                                 </p>
-                                {["completed", "delivered"].includes(order.status) && (
-                                  reviewedItemIds.has(item.product_id) ? (
-                                    <span className="inline-flex items-center gap-1 text-xs text-emerald-600 mt-1">
-                                      <Star className="h-3 w-3 fill-emerald-500 text-emerald-500" /> Reviewed
-                                    </span>
-                                  ) : (
-                                    <button
-                                      onClick={() => setReviewItem({ productId: item.product_id, productName: item.item_title ?? "Item" })}
-                                      className="inline-flex items-center gap-1 text-xs text-[#4A90A4] hover:text-[#62A8BC] mt-1"
-                                    >
-                                      <Star className="h-3 w-3" /> Leave a Review
-                                    </button>
-                                  )
-                                )}
                               </div>
                               <p className="text-sm font-semibold text-gray-800 shrink-0">
                                 {formatCents(item.item_price * item.quantity)}
@@ -391,6 +418,35 @@ const CustomerOrdersPage = () => {
                             </div>
                           ))}
                         </div>
+
+                        {/* Review CTA — one per order, at the order level */}
+                        {isDelivered && order.artist_id && (
+                          <div className="flex items-center justify-between bg-gray-50 rounded-lg px-4 py-3">
+                            <p className="text-xs text-gray-600">
+                              {order.store_name || order.artist_name
+                                ? `How was your experience with ${order.store_name || order.artist_name}?`
+                                : "How was your experience?"}
+                            </p>
+                            {reviewedArtistIds.has(order.artist_id) ? (
+                              <span className="inline-flex items-center gap-1 text-xs text-emerald-600 shrink-0 ml-4">
+                                <Star className="h-3 w-3 fill-emerald-500 text-emerald-500" /> Reviewed
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => setReviewOrder({
+                                  artistId: order.artist_id!,
+                                  artistName: order.artist_name || "the artist",
+                                  storeName: order.store_name,
+                                  itemName: order.order_items[0]?.item_title || "your purchase",
+                                  orderId: order.id,
+                                })}
+                                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A90A4] hover:text-[#62A8BC] border border-[#4A90A4] hover:border-[#62A8BC] px-3 py-1.5 rounded-lg transition-colors shrink-0 ml-4"
+                              >
+                                <Star className="h-3 w-3" /> Leave a Review
+                              </button>
+                            )}
+                          </div>
+                        )}
 
                         {/* Price breakdown */}
                         {(() => {
@@ -535,7 +591,6 @@ const CustomerOrdersPage = () => {
                                     </button>
                                   </div>
 
-                                  {/* Reason select */}
                                   <div>
                                     <label className="text-xs text-gray-500 block mb-1">Reason for return</label>
                                     <select
@@ -549,14 +604,12 @@ const CustomerOrdersPage = () => {
                                     </select>
                                   </div>
 
-                                  {/* Full refund callout for transit damage */}
                                   {reasonMeta.isTransit && (
                                     <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 text-xs text-emerald-700">
                                       Carrier damage is covered — you'll receive a <strong>full refund</strong> with no label cost deducted. A carrier claim will be filed on your behalf.
                                     </div>
                                   )}
 
-                                  {/* Photo upload for damage claims */}
                                   {reasonMeta.isDamage && (
                                     <div>
                                       <label className="text-xs text-gray-500 block mb-1">
@@ -634,18 +687,22 @@ const CustomerOrdersPage = () => {
           )}
         </div>
       </div>
-      {reviewItem && user && (
+      {reviewOrder && user && (
         <FeedbackForm
-          productId={reviewItem.productId}
-          productName={reviewItem.productName}
-          artistName=""
+          artistId={reviewOrder.artistId}
+          artistName={reviewOrder.artistName}
+          storeName={reviewOrder.storeName}
+          itemName={reviewOrder.itemName}
+          orderId={reviewOrder.orderId}
           userId={user.id}
           reviewerName={user.user_metadata?.full_name || user.email || "Verified Buyer"}
-          open={!!reviewItem}
-          onOpenChange={(open) => { if (!open) setReviewItem(null); }}
+          open={!!reviewOrder}
+          onOpenChange={(open) => { if (!open) setReviewOrder(null); }}
           onFeedbackSubmitted={() => {
-            setReviewedItemIds((prev) => new Set([...prev, reviewItem.productId]));
-            setReviewItem(null);
+            if (reviewOrder?.artistId) {
+              setReviewedArtistIds((prev) => new Set([...prev, reviewOrder.artistId]));
+            }
+            setReviewOrder(null);
           }}
         />
       )}

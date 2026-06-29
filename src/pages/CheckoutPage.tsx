@@ -15,8 +15,23 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { getErrorMessage } from "@/lib/errorUtils";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
+
+const US_STATES: [string, string][] = [
+  ["AL","Alabama"],["AK","Alaska"],["AZ","Arizona"],["AR","Arkansas"],["CA","California"],
+  ["CO","Colorado"],["CT","Connecticut"],["DE","Delaware"],["FL","Florida"],["GA","Georgia"],
+  ["HI","Hawaii"],["ID","Idaho"],["IL","Illinois"],["IN","Indiana"],["IA","Iowa"],
+  ["KS","Kansas"],["KY","Kentucky"],["LA","Louisiana"],["ME","Maine"],["MD","Maryland"],
+  ["MA","Massachusetts"],["MI","Michigan"],["MN","Minnesota"],["MS","Mississippi"],["MO","Missouri"],
+  ["MT","Montana"],["NE","Nebraska"],["NV","Nevada"],["NH","New Hampshire"],["NJ","New Jersey"],
+  ["NM","New Mexico"],["NY","New York"],["NC","North Carolina"],["ND","North Dakota"],["OH","Ohio"],
+  ["OK","Oklahoma"],["OR","Oregon"],["PA","Pennsylvania"],["RI","Rhode Island"],["SC","South Carolina"],
+  ["SD","South Dakota"],["TN","Tennessee"],["TX","Texas"],["UT","Utah"],["VT","Vermont"],
+  ["VA","Virginia"],["WA","Washington"],["WV","West Virginia"],["WI","Wisconsin"],["WY","Wyoming"],
+  ["DC","District of Columbia"],
+];
 
 const STRIPE_KEY = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
 if (!STRIPE_KEY) throw new Error("Missing VITE_STRIPE_PUBLISHABLE_KEY environment variable");
@@ -211,14 +226,19 @@ const CheckoutPage = () => {
 
       // Step 3 — create payment intent (process-payment also verifies reservation + decrements stock)
       const { data, error } = await supabase.functions.invoke("process-payment", {
-        body: { items, shippingInfo, notes: formData.notes || null, shippingCents: calculatedShipping },
+        body: { items, shippingInfo, notes: formData.notes || null, ...(calculatedShipping !== null ? { shippingCents: calculatedShipping } : {}) },
       });
-
-      if (error) throw new Error(error.message);
+      if (error) {
+        const body = await (error as any).context?.json?.().catch(() => null);
+        console.log("process-payment error body:", JSON.stringify(body, null, 2));
+        throw new Error(body?.error || error.message);
+      }
+      if (data?.error) throw new Error(data.error);
 
       setClientSecret(data.clientSecret);
       setOrderId(data.orderId);
     } catch (error) {
+      console.error("Checkout error (raw):", error);
       toast({
         title: "Error creating payment",
         description: getErrorMessage(error, "Please try again later."),
@@ -282,7 +302,16 @@ const CheckoutPage = () => {
                           </div>
                           <div className="space-y-2">
                             <Label htmlFor="state">State</Label>
-                            <Input id="state" name="state" value={formData.state} onChange={handleInputChange} required />
+                            <Select value={formData.state} onValueChange={(val) => setFormData(prev => ({ ...prev, state: val }))}>
+                              <SelectTrigger id="state">
+                                <SelectValue placeholder="Select state" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {US_STATES.map(([code, name]) => (
+                                  <SelectItem key={code} value={code}>{name}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
                           </div>
                           <div className="space-y-2">
                             <Label htmlFor="zipCode">ZIP Code</Label>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
-import { ShoppingCart } from "lucide-react";
+import { ShoppingCart, Star } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
@@ -78,6 +78,7 @@ const ArtistShopPage = () => {
   const [artist, setArtist] = useState<ArtistProfile | null>(null);
   const [allItems, setAllItems] = useState<Item[]>([]);
   const [featuredItems, setFeaturedItems] = useState<Item[]>([]);
+  const [reviewStats, setReviewStats] = useState<{ avg: number; count: number } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -87,7 +88,7 @@ const ArtistShopPage = () => {
     const fetchShop = async () => {
       setIsLoading(true);
       try {
-        const [profileRes, accountRes, itemsRes] = await Promise.all([
+        const [profileRes, accountRes, itemsRes, reviewsRes] = await Promise.all([
           supabase
             .from("profiles")
             .select("id, full_name, avatar_url")
@@ -105,6 +106,10 @@ const ArtistShopPage = () => {
             .eq("artist_id", id)
             .eq("status", "active")
             .order("created_at", { ascending: false }),
+          supabase
+            .from("product_reviews")
+            .select("rating")
+            .eq("artist_id", id),
         ]);
 
         if (profileRes.error || !profileRes.data) {
@@ -119,6 +124,12 @@ const ArtistShopPage = () => {
 
         const items = itemsRes.data || [];
         setAllItems(items);
+
+        const ratings = reviewsRes.data || [];
+        if (ratings.length > 0) {
+          const avg = ratings.reduce((s: number, r: { rating: number }) => s + r.rating, 0) / ratings.length;
+          setReviewStats({ avg, count: ratings.length });
+        }
 
         const { data: featuredData } = await supabase
           .from("items")
@@ -208,6 +219,42 @@ const ArtistShopPage = () => {
             </div>
           </div>
         </div>
+
+        {/* ── Review stats strip ── */}
+        {reviewStats && reviewStats.count > 0 && (
+          <div className="bg-neutral-200 px-6 md:px-12 pt-6">
+            <div className="max-w-6xl mx-auto">
+              <div className="flex items-center justify-between bg-white rounded-lg px-4 py-3 shadow-sm">
+                <div className="flex items-center gap-3">
+                  <div className="flex gap-0.5">
+                    {[1, 2, 3, 4, 5].map((i) => (
+                      <Star
+                        key={i}
+                        className={`h-4 w-4 ${
+                          i <= Math.round(reviewStats.avg)
+                            ? "fill-yellow-400 text-yellow-400"
+                            : "text-gray-200"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <span className="text-sm font-semibold text-gray-800">
+                    {reviewStats.avg.toFixed(1)}
+                  </span>
+                  <span className="text-sm text-gray-500">
+                    {reviewStats.count} {reviewStats.count === 1 ? "review" : "reviews"}
+                  </span>
+                </div>
+                <Link
+                  to={`/artists/${id}/reviews`}
+                  className="text-sm text-[#4A90A4] hover:text-[#1A4A5C] font-medium transition-colors"
+                >
+                  See all reviews →
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ── Featured section ── */}
         {hasFeatured && (

@@ -22,6 +22,7 @@ const CategoryPage             = lazy(() => import("./pages/CategoryPage"));
 const ArtistsPage              = lazy(() => import("./pages/ArtistsPage"));
 const ArtistBioPage            = lazy(() => import("./pages/ArtistBioPage"));
 const ArtistShopPage           = lazy(() => import("./pages/ArtistShopPage"));
+const ArtistReviewsPage        = lazy(() => import("./pages/ArtistReviewsPage"));
 const NewArrivalsPage          = lazy(() => import("./pages/NewArrivalsPage"));
 const BrowsePage               = lazy(() => import("./pages/BrowsePage"));
 const AboutUsPage              = lazy(() => import("./pages/AboutUsPage"));
@@ -110,6 +111,7 @@ const App = () => {
               <Route path="/artists" element={<ArtistsPage />} />
               <Route path="/artists/:id" element={<ArtistBioPage />} />
               <Route path="/artists/:id/shop" element={<ArtistShopPage />} />
+              <Route path="/artists/:id/reviews" element={<ArtistReviewsPage />} />
               <Route path="/new-arrivals" element={<NewArrivalsPage />} />
               <Route path="/browse" element={<BrowsePage />} />
               <Route path="/about-us" element={<AboutUsPage />} />

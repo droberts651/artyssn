@@ -134,6 +134,26 @@ export type PayoutRecord = {
   selfAttestedTracking: string | null;
 };
 
+export type OwnerEntry = {
+  id: string;
+  date: string;
+  amountCents: number;
+  description: string;
+  notes: string | null;
+  createdAt: string;
+};
+
+export type ExpenseEntry = {
+  id: string;
+  date: string;
+  amountCents: number;
+  category: string;
+  vendor: string;
+  description: string;
+  notes: string | null;
+  createdAt: string;
+};
+
 export type FinancialsData = {
   pendingArtistPayouts: number;
   eligibleNow: number;
@@ -146,6 +166,12 @@ export type FinancialsData = {
   orderCount: number;
   monthlyBreakdown: MonthlyTxRecord[];
   recentPayouts: PayoutRecord[];
+  contributions: OwnerEntry[];
+  distributions: OwnerEntry[];
+  expenses: ExpenseEntry[];
+  capitalAccountBalance: number;
+  totalExpenses: number;
+  netPlatformMargin: number;
 };
 
 export const STATUS_BADGE: Record<string, string> = {
@@ -350,7 +376,7 @@ export const useAdminData = () => {
   const fetchFinancials = useCallback(async () => {
     setFinancialsLoading(true);
     try {
-      const [txRes, floatRes] = await Promise.all([
+      const [txRes, floatRes, contribRes, distribRes, expensesRes] = await Promise.all([
         supabase.from("transactions").select(`
           artist_payout, platform_fee, amount_total, created_at,
           orders ( id, status, payout_status, payout_eligible_at, total_amount, label_cost_cents, delivered_at, updated_at, self_attested_at, self_attested_tracking )
@@ -359,6 +385,9 @@ export const useAdminData = () => {
           .select("id, total_amount, status, payout_status")
           .in("status", ["pending", "paid", "processing"])
           .eq("payout_status", "holding"),
+        supabase.from("owner_contributions").select("*").order("date", { ascending: false }),
+        supabase.from("owner_distributions").select("*").order("date", { ascending: false }),
+        supabase.from("platform_expenses").select("*").order("date", { ascending: false }),
       ]);
 
       if (txRes.error) throw txRes.error;
@@ -428,6 +457,14 @@ export const useAdminData = () => {
         .sort((a, b) => new Date(b[0]).getTime() - new Date(a[0]).getTime())
         .map(([month, d]) => ({ month, ...d }));
 
+      const rawContribs = (contribRes.data || []) as { id: string; date: string; amount_cents: number; description: string; notes: string | null; created_at: string }[];
+      const rawDistribs = (distribRes.data || []) as { id: string; date: string; amount_cents: number; description: string; notes: string | null; created_at: string }[];
+      const rawExpenses = (expensesRes.data || []) as { id: string; date: string; amount_cents: number; category: string; vendor: string; description: string; notes: string | null; created_at: string }[];
+
+      const totalContributions = rawContribs.reduce((s, r) => s + r.amount_cents, 0);
+      const totalDistributions = rawDistribs.reduce((s, r) => s + r.amount_cents, 0);
+      const totalExpenses      = rawExpenses.reduce((s, r) => s + r.amount_cents, 0);
+
       const floatOrders = floatRes.data || [];
       setFinancialsData({
         pendingArtistPayouts,
@@ -441,6 +478,12 @@ export const useAdminData = () => {
         orderCount,
         monthlyBreakdown,
         recentPayouts: recentPayouts.slice(0, 50),
+        contributions: rawContribs.map((r) => ({ id: r.id, date: r.date, amountCents: r.amount_cents, description: r.description, notes: r.notes, createdAt: r.created_at })),
+        distributions: rawDistribs.map((r) => ({ id: r.id, date: r.date, amountCents: r.amount_cents, description: r.description, notes: r.notes, createdAt: r.created_at })),
+        expenses: rawExpenses.map((r) => ({ id: r.id, date: r.date, amountCents: r.amount_cents, category: r.category, vendor: r.vendor, description: r.description, notes: r.notes, createdAt: r.created_at })),
+        capitalAccountBalance: totalContributions - totalDistributions,
+        totalExpenses,
+        netPlatformMargin: platformRevenue - totalExpenses,
       });
     } catch (err) {
       toast({ title: "Failed to load financials", description: getErrorMessage(err), variant: "destructive" });

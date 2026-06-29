@@ -163,14 +163,13 @@ const ArtistBioPage = () => {
         setAllItems(items);
         setPublishedStoryCount(storyRes.count ?? 0);
 
-        if (items.length > 0) {
-          const { data: reviewData } = await supabase
-            .from("product_reviews")
-            .select("id, item_id, user_id, reviewer_name, rating, comment, created_at")
-            .in("item_id", items.map((i) => i.id))
-            .order("created_at", { ascending: false });
-          setReviews((reviewData as FeedbackItem[]) || []);
-        }
+        const { data: reviewData } = await supabase
+          .from("product_reviews")
+          .select("id, artist_id, user_id, reviewer_name, rating, comment, created_at, item_name")
+          .eq("artist_id", id)
+          .order("created_at", { ascending: false })
+          .limit(5);
+        setReviews((reviewData as FeedbackItem[]) || []);
       } catch {
         setNotFound(true);
       } finally {
@@ -389,8 +388,8 @@ const ArtistBioPage = () => {
 
                 {/* Reviews summary link */}
                 {reviews.length > 0 && (
-                  <a
-                    href="#reviews"
+                  <Link
+                    to={`/artists/${id}/reviews`}
                     className="flex items-center justify-between w-full bg-[#F8FAFA] rounded-xl px-4 py-3 border border-gray-100 hover:border-[#2E7D7A]/40 transition-colors group"
                   >
                     <div className="flex items-center gap-2">
@@ -402,7 +401,7 @@ const ArtistBioPage = () => {
                     <span className="text-xs text-[#4A90A4] group-hover:underline">
                       {reviews.length} {reviews.length === 1 ? "review" : "reviews"} &rarr;
                     </span>
-                  </a>
+                  </Link>
                 )}
               </div>
             </div>
@@ -413,9 +412,17 @@ const ArtistBioPage = () => {
         {reviews.length > 0 && (
           <section id="reviews" className="py-12 bg-white border-t border-gray-100">
             <div className="max-w-6xl mx-auto px-4 md:px-8">
-              <h2 className="text-2xl font-bold font-fraunces text-[#5B8A88] mb-8">Customer Reviews</h2>
+              <div className="flex items-center justify-between mb-8">
+                <h2 className="text-2xl font-bold font-fraunces text-[#5B8A88]">Customer Reviews</h2>
+                <Link
+                  to={`/artists/${id}/reviews`}
+                  className="text-sm text-[#4A90A4] hover:text-[#1A4A5C] font-medium transition-colors"
+                >
+                  See all reviews →
+                </Link>
+              </div>
               <div className="max-w-2xl">
-                <ProductFeedback feedback={reviews} showTitle={true} />
+                <ProductFeedback feedback={reviews} showTitle={false} />
               </div>
             </div>
           </section>
