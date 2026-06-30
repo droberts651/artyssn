@@ -22,8 +22,11 @@ export function artistPayoutCents(subtotalCents: number, feePercent = PLATFORM_F
 }
 
 /**
- * Artist's proportional share of the shipping label cost.
- * Returns 0 when totalItemsCents is 0 to avoid division by zero.
+ * @deprecated No longer used by process-payouts. Artyssn's fulfillment model has
+ * each artist shipping independently with their own label — there is no scenario
+ * where a label cost is genuinely shared across artists. Label cost is now tracked
+ * per-artist on order_items.label_cost_cents. Kept here only to avoid breaking
+ * existing test coverage; safe to remove in a future cleanup once confirmed unused.
  */
 export function labelShareCents(
   labelCost: number,

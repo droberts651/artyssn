@@ -145,7 +145,6 @@ serve(async (req) => {
       tracking_number: trackingNumber,
       shipped_at: new Date().toISOString(),
       status: "shipped",
-      label_cost_cents: labelCostCents,
     };
     if (labelUrl) updatePayload.label_url = labelUrl;
     if (carrierName) updatePayload.carrier = carrierName;
@@ -162,6 +161,22 @@ serve(async (req) => {
     if (updateError) {
       console.log("DB update error:", updateError.message);
       throw new Error(updateError.message);
+    }
+
+    // Record this artist's label cost on their first order_item row for this order.
+    // Writing to only the first row (ownerCheck[0].id) ensures the cost isn't
+    // duplicated across multiple items from the same artist — process-payouts sums
+    // all label_cost_cents for the artist and would over-count if each row held the value.
+    if (labelCostCents > 0 && ownerCheck && ownerCheck.length > 0) {
+      const { error: itemsUpdateError } = await supabase
+        .from("order_items")
+        .update({ label_cost_cents: labelCostCents })
+        .eq("id", ownerCheck[0].id);
+
+      if (itemsUpdateError) {
+        console.error("Failed to record label cost on order_items:", itemsUpdateError.message);
+        await captureException(itemsUpdateError, { function: "buy-shipping-label", order_id, artist_id: user.id });
+      }
     }
 
     // Fire-and-forget shipment notification — don't let email failure block the response

@@ -126,7 +126,6 @@ export type MonthlyTxRecord = {
 export type PayoutRecord = {
   orderId: string;
   totalAmount: number;
-  labelCostCents: number;
   platformFee: number;
   artistPayout: number;
   payoutEligibleAt: string | null;
@@ -159,7 +158,11 @@ export type ExpenseEntry = {
 export type FinancialsData = {
   pendingArtistPayouts: number;
   eligibleNow: number;
-  artyssnEarned: number;
+  artyssnEarned: number;         // alias for artyssnEarnedGross (backward compat)
+  artyssnEarnedGross: number;    // sum of platform_fee (15% of item price)
+  artyssnEarnedNet: number;      // gross minus actual Stripe fees — true net margin
+  stripeFeesTotal: number;
+  stripeFeesUnknownCount: number;
   floatInTransit: number;
   floatOrderCount: number;
   grossRevenue: number;
@@ -230,7 +233,7 @@ export const useAdminData = () => {
         supabase.from("items").select("id, title, price, category, created_at, image_url, artist_id").eq("status", "active").order("created_at", { ascending: false }),
         supabase.from("feedback_submissions").select("id, created_at, submitter_name, title, description, status, user_id").order("created_at", { ascending: false }),
         supabase.from("forum_posts").select("id, title, content, created_at, author_id, author:profiles(full_name)").eq("is_feature_request", true).order("created_at", { ascending: false }),
-        supabase.from("order_items").select("price, quantity, items(artist_id), orders(created_at, status)"),
+        supabase.from("order_items").select("item_price, quantity, items(artist_id), orders(created_at, status)"),
         supabase.from("return_requests").select("id, order_id, created_at, reason, status, is_full_refund, carrier_claim_needed, dispute_flagged, customer_photo_url, artist_condition, artist_condition_photo_url, label_cost_cents, refund_amount_cents, claimed_refund_amount_cents, stripe_refund_id, refunded_at, user_id").order("created_at", { ascending: false }),
         supabase.from("artist_performance_flags").select("id, artist_id, flag_type, metric_value, threshold_value, status, created_at, admin_notes").eq("status", "open").order("created_at", { ascending: false }),
       ]);
@@ -256,7 +259,7 @@ export const useAdminData = () => {
       const lastSaleMap: Record<string, string> = {};
 
       for (const oi of (orderItemsRes.data || []) as {
-        price: number; quantity: number;
+        item_price: number; quantity: number;
         items: { artist_id: string }[] | null;
         orders: { created_at: string; status: string }[] | null;
       }[]) {
@@ -265,7 +268,7 @@ export const useAdminData = () => {
         if (!item0?.artist_id || !order0 || order0.status === "cancelled") continue;
         const aid = item0.artist_id;
         const d = new Date(order0.created_at);
-        const amt = oi.price * oi.quantity;
+        const amt = oi.item_price * oi.quantity;
         if (!revenueMap[aid]) revenueMap[aid] = { weekly: 0, monthly: 0, ytd: 0, allTime: 0 };
         revenueMap[aid].allTime += amt;
         if (d >= yearStart) revenueMap[aid].ytd     += amt;
@@ -378,11 +381,16 @@ export const useAdminData = () => {
   const fetchFinancials = useCallback(async () => {
     setFinancialsLoading(true);
     try {
-      const [txRes, floatRes, contribRes, distribRes, expensesRes] = await Promise.all([
-        supabase.from("transactions").select(`
-          artist_payout, platform_fee, amount_total, created_at,
-          orders ( id, status, payout_status, payout_eligible_at, total_amount, label_cost_cents, delivered_at, updated_at, self_attested_at, self_attested_tracking )
-        `),
+      // Fetch transactions; try with stripe_fee_cents first (available once migration is applied),
+      // fall back to without so the tab doesn't break during the migration window.
+      const TX_SELECT_FULL = `artist_payout, platform_fee, amount_total, stripe_fee_cents, created_at, orders ( id, status, payout_status, payout_eligible_at, total_amount, delivered_at, updated_at, self_attested_at, self_attested_tracking )`;
+      const TX_SELECT_FALLBACK = `artist_payout, platform_fee, amount_total, created_at, orders ( id, status, payout_status, payout_eligible_at, total_amount, delivered_at, updated_at, self_attested_at, self_attested_tracking )`;
+      let txAttempt = await supabase.from("transactions").select(TX_SELECT_FULL);
+      if (txAttempt.error?.message?.includes("stripe_fee_cents")) {
+        txAttempt = await supabase.from("transactions").select(TX_SELECT_FALLBACK);
+      }
+
+      const [floatRes, contribRes, distribRes, expensesRes] = await Promise.all([
         supabase.from("orders")
           .select("id, total_amount, status, payout_status")
           .in("status", ["pending", "paid", "processing"])
@@ -391,6 +399,7 @@ export const useAdminData = () => {
         supabase.from("owner_distributions").select("*").order("date", { ascending: false }),
         supabase.from("platform_expenses").select("*").order("date", { ascending: false }),
       ]);
+      const txRes = txAttempt;
 
       if (txRes.error) throw txRes.error;
       if (floatRes.error) throw floatRes.error;
@@ -400,7 +409,10 @@ export const useAdminData = () => {
 
       let pendingArtistPayouts = 0;
       let eligibleNow = 0;
-      let artyssnEarned = 0;
+      let artyssnEarnedGross = 0;
+      let artyssnEarnedNet = 0;
+      let stripeFeesTotal = 0;
+      let stripeFeesUnknownCount = 0;
       let grossRevenue = 0;
       let platformRevenue = 0;
       let artistPayoutsTotal = 0;
@@ -409,9 +421,9 @@ export const useAdminData = () => {
       const recentPayouts: PayoutRecord[] = [];
 
       for (const tx of (txRes.data || []) as unknown as {
-        artist_payout: number; platform_fee: number; amount_total: number; created_at: string;
+        artist_payout: number; platform_fee: number; amount_total: number; stripe_fee_cents: number | null; created_at: string;
         orders: { id: string; status: string; payout_status: string; payout_eligible_at: string | null;
-                  total_amount: number; label_cost_cents: number; delivered_at: string | null; updated_at: string;
+                  total_amount: number; delivered_at: string | null; updated_at: string;
                   self_attested_at: string | null; self_attested_tracking: string | null } | null;
       }[]) {
         const order = tx.orders;
@@ -423,8 +435,17 @@ export const useAdminData = () => {
           pendingArtistPayouts += tx.artist_payout || 0;
         if (order.payout_status === "holding" && eligible && eligible <= now)
           eligibleNow += tx.artist_payout || 0;
-        if (order.status !== "cancelled" && order.status !== "pending")
-          artyssnEarned += tx.platform_fee || 0;
+        if (order.status !== "cancelled" && order.status !== "pending") {
+          const fee = tx.platform_fee || 0;
+          artyssnEarnedGross += fee;
+          if (tx.stripe_fee_cents != null) {
+            stripeFeesTotal += tx.stripe_fee_cents;
+            artyssnEarnedNet += fee - tx.stripe_fee_cents;
+          } else {
+            stripeFeesUnknownCount++;
+            artyssnEarnedNet += fee; // fall back to gross when fee not yet captured
+          }
+        }
         if (order.status !== "cancelled") {
           grossRevenue    += tx.amount_total  || 0;
           platformRevenue += tx.platform_fee  || 0;
@@ -441,7 +462,6 @@ export const useAdminData = () => {
           recentPayouts.push({
             orderId: order.id,
             totalAmount: order.total_amount,
-            labelCostCents: order.label_cost_cents || 0,
             platformFee: tx.platform_fee,
             artistPayout: tx.artist_payout,
             payoutEligibleAt: order.payout_eligible_at,
@@ -471,7 +491,11 @@ export const useAdminData = () => {
       setFinancialsData({
         pendingArtistPayouts,
         eligibleNow,
-        artyssnEarned,
+        artyssnEarned: artyssnEarnedGross,
+        artyssnEarnedGross,
+        artyssnEarnedNet,
+        stripeFeesTotal,
+        stripeFeesUnknownCount,
         floatInTransit: floatOrders.reduce((s, o) => s + (o.total_amount || 0), 0),
         floatOrderCount: floatOrders.length,
         grossRevenue,
@@ -485,7 +509,7 @@ export const useAdminData = () => {
         expenses: rawExpenses.map((r) => ({ id: r.id, date: r.date, amountCents: r.amount_cents, category: r.category, vendor: r.vendor, description: r.description, notes: r.notes, createdAt: r.created_at })),
         capitalAccountBalance: totalContributions - totalDistributions,
         totalExpenses,
-        netPlatformMargin: platformRevenue - totalExpenses,
+        netPlatformMargin: artyssnEarnedNet - totalExpenses,
       });
     } catch (err) {
       toast({ title: "Failed to load financials", description: getErrorMessage(err), variant: "destructive" });

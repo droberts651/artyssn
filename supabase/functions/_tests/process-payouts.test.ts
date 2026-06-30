@@ -25,8 +25,7 @@ function reset(): void {
 // A minimal eligible order with a single item from one artist.
 const eligibleOrder = {
   id: ORDER_ID,
-  label_cost_cents: 0,
-  order_items: [{ artist_id: ARTIST_ID, item_price: 2000, quantity: 1 }],
+  order_items: [{ artist_id: ARTIST_ID, item_price: 2000, quantity: 1, label_cost_cents: 0 }],
 };
 
 // ─── tests ───────────────────────────────────────────────────────────────────
@@ -47,16 +46,16 @@ Deno.test("skips order already claimed by a concurrent cron run", async () => {
   assertEquals(stripeRecorder.transferCalls.length, 0);
 });
 
-Deno.test("transfers correct amount after platform fee and proportional label share", async () => {
+Deno.test("transfers correct amount after platform fee and artist's own label cost", async () => {
   reset();
 
   // itemsCents = 2000 (1 item × $20)
   // platformFee = Math.round(2000 × 15 / 100) = 300
-  // labelShare  = Math.round(200 × (2000 / 2000)) = 200
+  // artistLabelCost = 200 (from order_items.label_cost_cents)
   // transferAmount = 2000 - 300 - 200 = 1500
   const orderWithLabel = {
-    ...eligibleOrder,
-    label_cost_cents: 200,
+    id: ORDER_ID,
+    order_items: [{ artist_id: ARTIST_ID, item_price: 2000, quantity: 1, label_cost_cents: 200 }],
   };
 
   supabaseMock.queue([orderWithLabel]);   // eligible orders
@@ -84,32 +83,30 @@ Deno.test("transfers correct amount after platform fee and proportional label sh
   assertEquals(transfer.idempotencyKey, `payout-${ORDER_ID}-${ARTIST_ID}`);
 });
 
-Deno.test("splits label cost proportionally when order has two artists", async () => {
+Deno.test("deducts each artist's own label cost independently in a multi-artist order", async () => {
   reset();
 
   const ARTIST2_ID = "cccccccc-cccc-cccc-cccc-cccccccccccc";
 
-  // Artist A: 3000 cents, Artist B: 1000 cents, total = 4000
-  // label_cost_cents = 400
-  // Artist A labelShare = Math.round(400 × (3000/4000)) = Math.round(300) = 300
-  // Artist B labelShare = Math.round(400 × (1000/4000)) = Math.round(100) = 100
+  // Each artist ships their own items with their own label — no cross-artist allocation.
+  // Artist A: 3000 cents, own label cost 300
+  // Artist B: 1000 cents, own label cost 100
   // Artist A platform fee = Math.round(3000 × 0.15) = 450
   // Artist B platform fee = Math.round(1000 × 0.15) = 150
   // Artist A transfer = 3000 - 450 - 300 = 2250
   // Artist B transfer = 1000 - 150 - 100 = 750
   const multiArtistOrder = {
     id: ORDER_ID,
-    label_cost_cents: 400,
     order_items: [
-      { artist_id: ARTIST_ID, item_price: 3000, quantity: 1 },
-      { artist_id: ARTIST2_ID, item_price: 1000, quantity: 1 },
+      { artist_id: ARTIST_ID,  item_price: 3000, quantity: 1, label_cost_cents: 300 },
+      { artist_id: ARTIST2_ID, item_price: 1000, quantity: 1, label_cost_cents: 100 },
     ],
   };
 
   supabaseMock.queue([multiArtistOrder]);
   supabaseMock.queue([{ id: ORDER_ID }]); // lock
   supabaseMock.queue([                    // artist accounts for both
-    { user_id: ARTIST_ID, stripe_connect_id: "acct_A", payout_enabled: true },
+    { user_id: ARTIST_ID,  stripe_connect_id: "acct_A", payout_enabled: true },
     { user_id: ARTIST2_ID, stripe_connect_id: "acct_B", payout_enabled: true },
   ]);
   // Two stripe.transfers.create calls follow

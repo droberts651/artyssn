@@ -422,7 +422,7 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
       ] = await Promise.all([
         supabase
           .from("transactions")
-          .select("created_at, amount_total, platform_fee, artist_payout, status")
+          .select("created_at, amount_total, platform_fee, artist_payout, stripe_fee_cents, status")
           .gte("created_at", yearStart)
           .lte("created_at", yearEnd + "T23:59:59Z")
           .neq("status", "cancelled")
@@ -453,14 +453,17 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
       const zip = new JSZip();
 
       // ── 1. Income ──
-      type TxRow = { created_at: string; amount_total: number; platform_fee: number; artist_payout: number; status: string };
+      type TxRow = { created_at: string; amount_total: number; platform_fee: number; artist_payout: number; stripe_fee_cents: number | null; status: string };
       const monthlyMap: Record<string, { gross: number; fee: number; payout: number; stripe: number; count: number }> = {};
       const incomeRows: (string | number)[][] = [
-        ["Date", "Gross Revenue", "Platform Fee (Artyssn Income)", "Artist Payout", "Est. Stripe Fee", "Status"],
+        ["Date", "Gross Revenue", "Platform Fee (Artyssn Income)", "Artist Payout", "Stripe Fee", "Status"],
       ];
 
+      let estimatedFeeCount = 0;
       (txData as TxRow[] || []).forEach(t => {
-        const stripeFee = Math.round(t.amount_total * 0.029) + 30;
+        const realFee = t.stripe_fee_cents;
+        const stripeFee = realFee ?? (Math.round(t.amount_total * 0.029) + 30);
+        if (realFee == null) estimatedFeeCount++;
         incomeRows.push([
           t.created_at.slice(0, 10),
           fmtCsv(t.amount_total),
@@ -479,7 +482,7 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
       });
 
       incomeRows.push([], ["MONTHLY SUMMARY", "", "", "", "", ""]);
-      incomeRows.push(["Month", "Orders", "Gross Revenue", "Platform Fee", "Artist Payouts", "Est. Stripe Fees"]);
+      incomeRows.push(["Month", "Orders", "Gross Revenue", "Platform Fee", "Artist Payouts", "Stripe Fees"]);
       Object.entries(monthlyMap).sort().forEach(([month, v]) => {
         incomeRows.push([month, v.count, fmtCsv(v.gross), fmtCsv(v.fee), fmtCsv(v.payout), fmtCsv(v.stripe)]);
       });
@@ -489,7 +492,11 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
         { gross: 0, fee: 0, payout: 0, stripe: 0, count: 0 }
       );
       incomeRows.push(["TOTAL", totals.count, fmtCsv(totals.gross), fmtCsv(totals.fee), fmtCsv(totals.payout), fmtCsv(totals.stripe)]);
-      incomeRows.push([], ["NOTE: Stripe fee column is estimated at 2.9% + $0.30 per transaction. Use Stripe dashboard for exact figures."]);
+      if (estimatedFeeCount > 0) {
+        incomeRows.push([], [`NOTE: ${estimatedFeeCount} transaction(s) used estimated Stripe fee (2.9% + $0.30). Remaining have real fees captured from Stripe API.`]);
+      } else {
+        incomeRows.push([], ["NOTE: All Stripe fees are real figures captured from the Stripe API via balance_transaction."]);
+      }
       zip.file(`artyssn_income_${exportYear}.csv`, toCsv(incomeRows));
 
       // ── 2. Expenses ──
@@ -535,8 +542,8 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
         ["INCOME"],
         ["Gross Revenue (customer payments)", fmtCsv(totals.gross)],
         ["Less: Artist Payouts (pass-through)", fmtCsv(totals.payout)],
-        ["Less: Est. Stripe Processing Fees", fmtCsv(totals.stripe)],
-        ["Artyssn Platform Revenue", fmtCsv(totals.fee)],
+        ["Less: Stripe Processing Fees", fmtCsv(totals.stripe)],
+        ["Artyssn Platform Revenue (net)", fmtCsv(totals.fee - totals.stripe)],
         [],
         ["OPERATING EXPENSES"],
         ...Object.entries(catMap).sort().map(([cat, total]) => [
@@ -544,14 +551,16 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
         ]),
         ["Total Operating Expenses", fmtCsv(totalExp)],
         [],
-        ["NET PROFIT (Schedule C)", fmtCsv(totals.fee - totalExp)],
+        ["NET PROFIT (Schedule C)", fmtCsv(totals.fee - totals.stripe - totalExp)],
         [],
         ["OWNER CAPITAL (this year)"],
         ["Contributions", fmtCsv(totalContrib)],
         ["Distributions", fmtCsv(totalDist)],
         [],
         ["NOTE: Stripe will issue a 1099-K for gross payment volume. Provide to accountant alongside this summary."],
-        ["NOTE: Stripe fee figures are estimated. Use Stripe dashboard for exact deductible processing fees."],
+        estimatedFeeCount > 0
+          ? [`NOTE: ${estimatedFeeCount} transaction(s) used estimated Stripe fee (2.9% + $0.30); rest are real figures from Stripe API.`]
+          : ["NOTE: All Stripe fees are real figures captured from the Stripe API — no estimates used."],
       ];
       zip.file(`artyssn_summary_${exportYear}.csv`, toCsv(summaryRows));
 
@@ -606,8 +615,8 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
     },
     {
       label: "Artyssn Earned",
-      value: fmt(financialsData.artyssnEarned),
-      subtext: "Actual platform fees across all non-cancelled orders",
+      value: fmt(financialsData.artyssnEarnedNet),
+      subtext: `${fmt(financialsData.artyssnEarnedGross)} gross − ${fmt(financialsData.stripeFeesTotal)} Stripe processing`,
       icon: TrendingUp,
       color: "border-l-[#4A90A4]",
       iconBg: "bg-[#EEF5F8]",
@@ -684,6 +693,11 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
             </div>
           ))}
         </div>
+        {financialsData.stripeFeesUnknownCount > 0 && (
+          <p className="text-xs text-amber-600 mt-2">
+            {financialsData.stripeFeesUnknownCount} transaction{financialsData.stripeFeesUnknownCount === 1 ? "" : "s"} missing real Stripe fee data — shown as gross until webhook captures the fee
+          </p>
+        )}
       </div>
 
       {/* Section 2 — Accurate Historical Revenue */}
@@ -751,7 +765,7 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
             <table className="w-full text-sm">
               <thead className="bg-gray-50 border-b border-gray-100">
                 <tr>
-                  {["Order", "Delivered", "Total Paid", "Label Cost", "Artyssn Fee", "Artist Payout", "Paid Out On"].map((h) => (
+                  {["Order", "Delivered", "Total Paid", "Artyssn Fee", "Artist Payout", "Paid Out On"].map((h) => (
                     <th key={h} className="text-left px-4 py-3 text-xs font-medium text-gray-600 uppercase tracking-wider">{h}</th>
                   ))}
                 </tr>
@@ -770,7 +784,6 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
                     </td>
                     <td className="px-4 py-2.5 text-gray-600 text-xs">{p.deliveredAt ? formatLongDate(p.deliveredAt) : "—"}</td>
                     <td className="px-4 py-2.5 font-medium text-gray-800">{fmt(p.totalAmount)}</td>
-                    <td className="px-4 py-2.5 text-gray-600">{fmt(p.labelCostCents)}</td>
                     <td className="px-4 py-2.5 text-gray-600">{fmt(p.platformFee)}</td>
                     <td className="px-4 py-2.5 font-medium text-[#1A4A5C]">{fmt(p.artistPayout)}</td>
                     <td className="px-4 py-2.5 text-gray-600 text-xs">{formatLongDate(p.updatedAt)}</td>
@@ -859,8 +872,8 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
           {[
             {
               label: "Platform Revenue",
-              value: fmt(financialsData.platformRevenue),
-              note: "actual fees earned from orders",
+              value: fmt(financialsData.artyssnEarnedNet),
+              note: "net after Stripe processing fees",
               color: "border-l-[#4A90A4]",
               valueColor: "text-[#1A4A5C]",
             },

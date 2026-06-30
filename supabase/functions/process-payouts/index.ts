@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { platformFeeCents, labelShareCents } from "../_shared/currency.ts";
+import { platformFeeCents } from "../_shared/currency.ts";
 import { captureException } from "../_shared/sentry.ts";
 
 export async function handler(req: Request): Promise<Response> {
@@ -28,11 +28,11 @@ export async function handler(req: Request): Promise<Response> {
     .from("orders")
     .select(`
       id,
-      label_cost_cents,
       order_items (
         artist_id,
         item_price,
-        quantity
+        quantity,
+        label_cost_cents
       )
     `)
     .lte("payout_eligible_at", now)
@@ -87,9 +87,6 @@ export async function handler(req: Request): Promise<Response> {
         continue;
       }
 
-      const totalItemsCents = Object.values(byArtist).reduce((s, v) => s + v, 0);
-      const labelCost = order.label_cost_cents || 0;
-
       // Fetch Stripe Connect accounts for all artists in this order
       const { data: accounts } = await supabase
         .from("artist_accounts")
@@ -108,9 +105,12 @@ export async function handler(req: Request): Promise<Response> {
         }
 
         const platformFee = platformFeeCents(itemsCents);
-        // Deduct shipping label cost proportionally across artists in the order
-        const labelShare = labelShareCents(labelCost, itemsCents, totalItemsCents);
-        const transferAmount = itemsCents - platformFee - labelShare;
+        // Each artist is charged only their own actual label cost — no cross-artist splitting.
+        // label_cost_cents is written to the artist's first order_item row by buy-shipping-label.
+        const artistLabelCost = (order.order_items as any[])
+          .filter((item) => item.artist_id === artistId)
+          .reduce((sum, item) => sum + (item.label_cost_cents || 0), 0);
+        const transferAmount = itemsCents - platformFee - artistLabelCost;
 
         if (transferAmount <= 0) continue;
 

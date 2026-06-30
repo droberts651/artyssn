@@ -143,10 +143,25 @@ serve(async (req) => {
       .update({ status: "paid" })
       .eq("id", order.id);
 
-    // Mark transaction as completed
+    // Capture the real Stripe processing fee from the balance transaction.
+    // Best-effort: failure here must not block order completion.
+    let stripeFeeCents: number | null = null;
+    try {
+      const charges = await stripe.charges.list({ payment_intent: paymentIntent.id, limit: 1 });
+      const charge = charges.data[0];
+      if (charge?.balance_transaction && typeof charge.balance_transaction === "string") {
+        const balanceTx = await stripe.balanceTransactions.retrieve(charge.balance_transaction);
+        stripeFeeCents = balanceTx.fee;
+      }
+    } catch (feeErr) {
+      console.error("Could not retrieve Stripe balance transaction for fee:", (feeErr as Error).message);
+      // stripeFeeCents stays null; reporting shows "—" rather than a wrong number
+    }
+
+    // Mark transaction as completed, recording the real Stripe fee
     await supabase
       .from("transactions")
-      .update({ status: "completed" })
+      .update({ status: "completed", stripe_fee_cents: stripeFeeCents })
       .eq("stripe_payment_intent_id", paymentIntent.id);
 
     // Fetch order items joined with item details for sales records
