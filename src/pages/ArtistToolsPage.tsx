@@ -23,6 +23,7 @@ import {
   Layers,
   ImageIcon,
   Film,
+  Wallet,
 } from "lucide-react";
 
 // Pricing Calculator
@@ -644,6 +645,44 @@ const ReturnsGuide = () => (
   </div>
 );
 
+const PayoutsGuide = () => (
+  <div className="space-y-2">
+    <p className="text-sm text-gray-500 mb-4">
+      Understanding each step from a customer's purchase to money in your bank account.
+    </p>
+
+    <TipItem
+      title="The 7-day hold — what it's for"
+      body="Once an order is marked delivered, there's a 7-day waiting period before your payout is released. This protects buyers — it gives them time to notice a problem and request a return before you're paid, which keeps the marketplace trustworthy for everyone. After 7 days with no return, your payout is automatically released to your Stripe account."
+    />
+
+    <TipItem
+      title="Your money lands in your Stripe Connect account first"
+      body="When your payout is released, it transfers directly to your own Stripe Connect account — not your bank account yet. This transfer itself has no additional fee; the only processing fee in the whole chain was the one taken from the customer's original payment. From your Stripe Connect account, you choose how and when to move the money to your bank."
+    />
+
+    <TipItem
+      title="Standard payout — free, 2 business days"
+      body="By default, Stripe automatically deposits your Connect balance to your linked bank account on a rolling schedule (typically every 2 business days). This is free — no fee, no action needed from you. For most artists, this is the right default."
+    />
+
+    <TipItem
+      title="Instant Payout — fast, small fee"
+      body="If you need funds sooner — covering a materials purchase, an unexpected expense — Stripe offers Instant Payout, which moves money to a linked debit card within minutes instead of days. This typically costs around 1% of the payout amount. It's entirely your choice whether to use it; Artyssn doesn't require or encourage either option, and the fee (if you choose Instant) goes to Stripe, not to Artyssn."
+    />
+
+    <TipItem
+      title="Where to manage your payout settings"
+      body="Your Stripe Connect dashboard (accessible from a link in your Artist Dashboard once connected) is where you set your payout schedule, link or change your bank account, and choose standard vs. instant payouts on a case-by-case basis. Artyssn doesn't control these settings — they belong entirely to your own Stripe account."
+    />
+
+    <TipItem
+      title="What's deducted before your payout"
+      body="Your payout amount is the order total minus Artyssn's 15% platform fee minus your share of any shipping label cost (if the order shared a label with other artists' items). The Stripe processing fee on the customer's original payment is already accounted for before this calculation — you never see it as a separate deduction since it's taken before the money reaches Artyssn's balance."
+    />
+  </div>
+);
+
 const AIGuide = () => {
   const { user } = useAuthStore();
   const [usageCount, setUsageCount] = useState<number | null>(null);
@@ -902,6 +941,13 @@ const ArtistToolsPage = () => {
       title: "Shipping Guide",
       description: "Pack, price, and ship your work safely",
       content: <ShippingGuide />,
+    },
+    {
+      id: "payouts",
+      icon: Wallet,
+      title: "How You Get Paid",
+      description: "From sale to your bank account — the full payout journey",
+      content: <PayoutsGuide />,
     },
     {
       id: "returns",

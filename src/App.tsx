@@ -54,6 +54,7 @@ const ArtistMessagesPage       = lazy(() => import("./pages/ArtistMessagesPage")
 const ArtistFeedbackPage       = lazy(() => import("./pages/ArtistFeedbackPage"));
 const ArtistAgreementPage      = lazy(() => import("./pages/ArtistAgreementPage"));
 const AccountWishlistPage      = lazy(() => import("./pages/AccountWishlistPage"));
+const ArtistInvitePage         = lazy(() => import("./pages/ArtistInvitePage"));
 
 // Components
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -100,6 +101,7 @@ const App = () => {
               <Route path="/stories/:slug" element={<StoryPage />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
               <Route path="/artist/login" element={<ArtistLogin />} />
+              <Route path="/artist/invite" element={<ArtistInvitePage />} />
               <Route path="/artist/profile" element={
                 <ProtectedRoute allowedRoles={["artist", "admin"]}>
                   <ArtistProfilePage />

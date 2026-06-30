@@ -4,7 +4,7 @@ import { formatMonthYear } from "@/lib/dateUtils";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 
-export type Tab = "overview" | "revenue" | "financials" | "orders" | "listings" | "artists" | "reviews" | "feature-requests" | "bug-reports" | "returns";
+export type Tab = "overview" | "revenue" | "financials" | "orders" | "listings" | "artists" | "reviews" | "feature-requests" | "bug-reports" | "returns" | "invite-codes";
 
 export type Order = {
   id: string;
@@ -98,6 +98,8 @@ export type ReturnRecord = {
   refund_amount_cents: number | null;
   claimed_refund_amount_cents: number | null;
   customer_name: string | null;
+  stripe_refund_id: string | null;
+  refunded_at: string | null;
 };
 
 export type Stats = {
@@ -229,7 +231,7 @@ export const useAdminData = () => {
         supabase.from("feedback_submissions").select("id, created_at, submitter_name, title, description, status, user_id").order("created_at", { ascending: false }),
         supabase.from("forum_posts").select("id, title, content, created_at, author_id, author:profiles(full_name)").eq("is_feature_request", true).order("created_at", { ascending: false }),
         supabase.from("order_items").select("price, quantity, items(artist_id), orders(created_at, status)"),
-        supabase.from("return_requests").select("id, order_id, created_at, reason, status, is_full_refund, carrier_claim_needed, dispute_flagged, customer_photo_url, artist_condition, artist_condition_photo_url, label_cost_cents, refund_amount_cents, claimed_refund_amount_cents, user_id").order("created_at", { ascending: false }),
+        supabase.from("return_requests").select("id, order_id, created_at, reason, status, is_full_refund, carrier_claim_needed, dispute_flagged, customer_photo_url, artist_condition, artist_condition_photo_url, label_cost_cents, refund_amount_cents, claimed_refund_amount_cents, stripe_refund_id, refunded_at, user_id").order("created_at", { ascending: false }),
         supabase.from("artist_performance_flags").select("id, artist_id, flag_type, metric_value, threshold_value, status, created_at, admin_notes").eq("status", "open").order("created_at", { ascending: false }),
       ]);
 
@@ -523,17 +525,28 @@ export const useAdminData = () => {
   };
 
   const approveDamageClaim = async (returnId: string, claimedAmountCents: number) => {
-    const { error } = await supabase
-      .from("return_requests")
-      .update({ status: "approved", refund_amount_cents: claimedAmountCents })
-      .eq("id", returnId);
-    if (error) {
-      toast({ title: "Failed to approve claim", variant: "destructive" });
-    } else {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const { data, error } = await supabase.functions.invoke("process-refund", {
+        body: { returnId, refundAmountCents: claimedAmountCents },
+        headers: session?.access_token
+          ? { Authorization: `Bearer ${session.access_token}` }
+          : undefined,
+      });
+
+      if (error || data?.error) {
+        throw new Error(data?.error || error?.message || "Refund failed");
+      }
+
       setReturns((prev) => prev.map((r) =>
-        r.id === returnId ? { ...r, status: "approved", refund_amount_cents: claimedAmountCents } : r
+        r.id === returnId
+          ? { ...r, status: "refunded", refund_amount_cents: claimedAmountCents, stripe_refund_id: data.refundId ?? null, refunded_at: new Date().toISOString() }
+          : r
       ));
-      toast({ title: "Damage claim approved" });
+      toast({ title: "Refund processed", description: `$${(claimedAmountCents / 100).toFixed(2)} refunded to customer` });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Could not process the Stripe refund. Check the order and try again.";
+      toast({ title: "Refund failed", description: message, variant: "destructive" });
     }
   };
 

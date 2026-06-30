@@ -1,0 +1,101 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { supabase } from "@/lib/supabaseClient";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Loader2 } from "lucide-react";
+
+const ArtistInvitePage = () => {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const navigate = useNavigate();
+
+  const handleSubmit = async () => {
+    if (!code.trim()) return;
+    setChecking(true);
+    setError(null);
+
+    const { data, error: dbError } = await supabase
+      .from("invite_codes")
+      .select("id, use_count, max_uses, expires_at")
+      .eq("code", code.trim().toUpperCase())
+      .single();
+
+    setChecking(false);
+
+    if (dbError || !data) {
+      setError("That invite code isn't valid. Check the code and try again.");
+      return;
+    }
+
+    if (data.use_count >= data.max_uses) {
+      setError("This invite code has already been used.");
+      return;
+    }
+
+    if (data.expires_at && new Date(data.expires_at) < new Date()) {
+      setError("This invite code has expired.");
+      return;
+    }
+
+    sessionStorage.setItem("artyssn_invite_code", code.trim().toUpperCase());
+    sessionStorage.setItem("artyssn_invite_id", data.id);
+    navigate("/auth?role=artist");
+  };
+
+  return (
+    <div className="min-h-screen bg-[#EEF5F8] flex items-center justify-center px-4">
+      <div className="bg-white rounded-2xl shadow-sm border border-[#C2E0EA] max-w-sm w-full p-8">
+        <div className="text-center mb-8">
+          <h1 className="text-2xl font-semibold text-[#1A4A5C] tracking-tight">Artyssn</h1>
+          <p className="text-sm text-gray-500 mt-1">Artist early access</p>
+        </div>
+
+        <p className="text-sm text-gray-600 mb-6 leading-relaxed text-center">
+          Artyssn is currently in early access for invited artists.
+          Enter your invite code to create your artist account.
+        </p>
+
+        <div className="space-y-4">
+          <Input
+            value={code}
+            onChange={(e) => {
+              setCode(e.target.value.toUpperCase());
+              setError(null);
+            }}
+            onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
+            placeholder="ENTER CODE"
+            className="text-center font-mono tracking-widest text-lg uppercase"
+            maxLength={20}
+          />
+
+          {error && (
+            <p className="text-sm text-red-600 text-center">{error}</p>
+          )}
+
+          <Button
+            type="button"
+            onClick={handleSubmit}
+            disabled={!code.trim() || checking}
+            className="w-full bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
+          >
+            {checking
+              ? <><Loader2 size={14} className="mr-2 animate-spin" /> Checking...</>
+              : "Continue →"
+            }
+          </Button>
+        </div>
+
+        <p className="text-xs text-gray-400 text-center mt-6">
+          Don't have an invite code?{" "}
+          <a href="mailto:hello@artyssn.com" className="text-[#4A90A4] hover:underline">
+            Request early access
+          </a>
+        </p>
+      </div>
+    </div>
+  );
+};
+
+export default ArtistInvitePage;

@@ -103,7 +103,7 @@ const AdminReturnsTab = ({ returns, onViewOrder, onApproveClaim, onDenyClaim }: 
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors disabled:opacity-50"
                         >
                           <CheckCircle className="h-3.5 w-3.5" />
-                          {isProcessing ? "Processing…" : `Approve ${r.claimed_refund_amount_cents !== null ? fmt(r.claimed_refund_amount_cents) : ""}`}
+                          {isProcessing ? "Processing refund…" : `Refund ${r.claimed_refund_amount_cents !== null ? fmt(r.claimed_refund_amount_cents) : ""}`}
                         </button>
                         <button
                           onClick={() => handleDeny(r)}
@@ -114,6 +114,11 @@ const AdminReturnsTab = ({ returns, onViewOrder, onApproveClaim, onDenyClaim }: 
                           {isProcessing ? "Processing…" : "Deny"}
                         </button>
                       </div>
+                    )}
+                    {r.status === "refunded" && r.stripe_refund_id && (
+                      <p className="text-xs text-gray-400 mt-1 font-mono">
+                        Stripe refund: {r.stripe_refund_id}
+                      </p>
                     )}
                   </div>
 

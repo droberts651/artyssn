@@ -1,6 +1,6 @@
 ﻿
 import { useState, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import { useAuthStore } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +18,8 @@ const AuthPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { login, signup, signInWithGoogle, profile } = useAuthStore();
-  const [activeTab, setActiveTab] = useState<string>("login");
+  const urlRole = new URLSearchParams(location.search).get("role");
+  const [activeTab, setActiveTab] = useState<string>(urlRole === "artist" ? "signup" : "login");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [panelImage, setPanelImage] = useState<string | null>(null);
   const [quote] = useState(() => authQuotes[Math.floor(Math.random() * authQuotes.length)]);
@@ -47,7 +48,7 @@ const AuthPage = () => {
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
   const [fullName, setFullName] = useState("");
-  const [role, setRole] = useState<"artist" | "customer">("customer");
+  const [role, setRole] = useState<"artist" | "customer">(urlRole === "artist" ? "artist" : "customer");
 
   // Only allow internal paths as redirect targets to prevent open-redirect.
   const rawRedirect = new URLSearchParams(location.search).get("redirect");
@@ -83,9 +84,28 @@ const AuthPage = () => {
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (role === "artist") {
+      const inviteCode = sessionStorage.getItem("artyssn_invite_code");
+      const inviteId = sessionStorage.getItem("artyssn_invite_id");
+      if (!inviteCode || !inviteId) {
+        navigate("/artist/invite");
+        return;
+      }
+    }
+
     setIsSubmitting(true);
     try {
       await signup(signupEmail, signupPassword, role, fullName);
+
+      if (role === "artist" && useAuthStore.getState().user) {
+        const inviteId = sessionStorage.getItem("artyssn_invite_id");
+        if (inviteId) {
+          await supabase.rpc("increment_invite_use", { invite_id: inviteId });
+          sessionStorage.removeItem("artyssn_invite_code");
+          sessionStorage.removeItem("artyssn_invite_id");
+        }
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -274,8 +294,8 @@ const AuthPage = () => {
                         </RadioGroup>
                       </div>
 
-                      <Button 
-                        type="submit" 
+                      <Button
+                        type="submit"
                         className="w-full bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
                         disabled={isSubmitting}
                       >
@@ -283,6 +303,13 @@ const AuthPage = () => {
                         {!isSubmitting && <ArrowRight className="ml-2" size={16} />}
                       </Button>
                     </form>
+
+                    <p className="text-xs text-gray-400 text-center mt-4">
+                      Want to sell on Artyssn?{" "}
+                      <Link to="/artist/invite" className="text-[#4A90A4] hover:underline">
+                        Apply for artist access →
+                      </Link>
+                    </p>
                   </TabsContent>
                 </Tabs>
               </div>

@@ -6,7 +6,7 @@ import Footer from "@/components/Footer";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import {
   LayoutDashboard, ShoppingBag, Users, Star,
-  TrendingUp, Package, Flag, Lightbulb, RotateCcw, DollarSign,
+  TrendingUp, Package, Flag, Lightbulb, RotateCcw, DollarSign, KeyRound,
 } from "lucide-react";
 import { useAdminData, Tab, Stats, fmt } from "@/hooks/useAdminData";
 import AdminOverviewTab from "@/components/admin/AdminOverviewTab";
@@ -19,6 +19,7 @@ import AdminReviewsTab from "@/components/admin/AdminReviewsTab";
 import AdminFeatureRequestsTab from "@/components/admin/AdminFeatureRequestsTab";
 import AdminBugReportsTab from "@/components/admin/AdminBugReportsTab";
 import AdminReturnsTab from "@/components/admin/AdminReturnsTab";
+import AdminInviteCodesTab from "@/components/admin/AdminInviteCodesTab";
 
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "overview",         label: "Overview",         icon: LayoutDashboard },
@@ -31,6 +32,7 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "feature-requests", label: "Feature Requests", icon: Lightbulb },
   { id: "bug-reports",      label: "Bug Reports",      icon: Flag },
   { id: "returns",          label: "Returns",          icon: RotateCcw },
+  { id: "invite-codes",     label: "Invite Codes",     icon: KeyRound },
 ];
 
 const buildOverviewCards = (stats: Stats) => [
@@ -152,6 +154,9 @@ const AdminDashboard = () => {
               onApproveClaim={approveDamageClaim}
               onDenyClaim={denyDamageClaim}
             />
+          )}
+          {tab === "invite-codes" && (
+            <AdminInviteCodesTab />
           )}
 
         </div>
