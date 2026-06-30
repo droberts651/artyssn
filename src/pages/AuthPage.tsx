@@ -19,7 +19,11 @@ const AuthPage = () => {
   const location = useLocation();
   const { login, signup, signInWithGoogle, profile } = useAuthStore();
   const urlRole = new URLSearchParams(location.search).get("role");
-  const [activeTab, setActiveTab] = useState<string>(urlRole === "artist" ? "signup" : "login");
+  const hasValidInvite =
+    urlRole === "artist" &&
+    !!sessionStorage.getItem("artyssn_invite_code") &&
+    !!sessionStorage.getItem("artyssn_invite_id");
+  const [activeTab, setActiveTab] = useState<string>(hasValidInvite ? "signup" : "login");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [panelImage, setPanelImage] = useState<string | null>(null);
   const [quote] = useState(() => authQuotes[Math.floor(Math.random() * authQuotes.length)]);
@@ -48,7 +52,7 @@ const AuthPage = () => {
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
   const [fullName, setFullName] = useState("");
-  const [role, setRole] = useState<"artist" | "customer">(urlRole === "artist" ? "artist" : "customer");
+  const [role, setRole] = useState<"artist" | "customer">(hasValidInvite ? "artist" : "customer");
 
   // Only allow internal paths as redirect targets to prevent open-redirect.
   const rawRedirect = new URLSearchParams(location.search).get("redirect");
@@ -276,23 +280,37 @@ const AuthPage = () => {
                         </div>
                       </div>
 
-                      <div className="space-y-2">
-                        <Label>Account Type</Label>
-                        <RadioGroup value={role} onValueChange={(value) => setRole(value as "artist" | "customer")}>
-                          <div className="flex items-center space-x-2 mb-2">
-                            <RadioGroupItem value="customer" id="customer" />
-                            <Label htmlFor="customer" className="cursor-pointer">
-                              Customer - I want to purchase crafts
-                            </Label>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <RadioGroupItem value="artist" id="artist" />
-                            <Label htmlFor="artist" className="cursor-pointer">
-                              Artist - I want to sell my crafts
-                            </Label>
-                          </div>
-                        </RadioGroup>
-                      </div>
+                      {hasValidInvite ? (
+                        <div className="space-y-2">
+                          <Label>Account Type</Label>
+                          <RadioGroup value={role} onValueChange={(value) => setRole(value as "artist" | "customer")}>
+                            <div className="flex items-center space-x-2 mb-2">
+                              <RadioGroupItem value="customer" id="customer" />
+                              <Label htmlFor="customer" className="cursor-pointer">
+                                Customer - I want to purchase crafts
+                              </Label>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              <RadioGroupItem value="artist" id="artist" />
+                              <Label htmlFor="artist" className="cursor-pointer">
+                                Artist - I want to sell my crafts
+                              </Label>
+                            </div>
+                          </RadioGroup>
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          <p className="text-sm text-gray-600">
+                            Creating a customer account — browse and purchase from independent artists.
+                          </p>
+                          <p className="text-xs text-gray-400">
+                            Selling on Artyssn?{" "}
+                            <Link to="/artist/invite" className="text-[#4A90A4] hover:underline">
+                              Apply for artist access →
+                            </Link>
+                          </p>
+                        </div>
+                      )}
 
                       <Button
                         type="submit"
