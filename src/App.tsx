@@ -61,6 +61,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import ScrollToTop from "./components/ScrollToTop";
 import ErrorBoundary from "./components/ErrorBoundary";
 import PWAInstallBanner from "./components/PWAInstallBanner";
+import SiteGate from "./components/SiteGate";
 
 // Auth
 import { initAuth } from "./lib/auth";
@@ -87,6 +88,7 @@ const App = () => {
 
   return (
     <ErrorBoundary>
+    <SiteGate>
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
@@ -245,6 +247,7 @@ const App = () => {
       </TooltipProvider>
       <PWAInstallBanner />
     </QueryClientProvider>
+    </SiteGate>
     </ErrorBoundary>
   );
 };

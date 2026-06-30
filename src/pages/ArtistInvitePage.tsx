@@ -41,7 +41,13 @@ const ArtistInvitePage = () => {
 
     sessionStorage.setItem("artyssn_invite_code", code.trim().toUpperCase());
     sessionStorage.setItem("artyssn_invite_id", data.id);
-    navigate("/auth?role=artist");
+
+    const then = new URLSearchParams(window.location.search).get("then");
+    if (then === "agreement") {
+      navigate("/artist/agreement");
+    } else {
+      navigate("/auth?role=artist");
+    }
   };
 
   return (

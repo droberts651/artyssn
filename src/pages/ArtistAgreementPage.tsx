@@ -46,16 +46,45 @@ const ArtistAgreementPage = () => {
 
   const handleAgree = async () => {
     if (!user) return;
+
+    // Customers converting to artist must have a validated invite code in session —
+    // same gate as the signup flow, but applied here to this second conversion path.
+    if (isCustomer) {
+      const inviteCode = sessionStorage.getItem("artyssn_invite_code");
+      const inviteId   = sessionStorage.getItem("artyssn_invite_id");
+      if (!inviteCode || !inviteId) {
+        toast({
+          title: "Artist invite required",
+          description: "You'll need an invite code to set up a shop. Redirecting you to enter one.",
+        });
+        navigate("/artist/invite?then=agreement");
+        return;
+      }
+    }
+
     setIsSubmitting(true);
     try {
       const now = new Date().toISOString();
-      const updates: Record<string, unknown> = { terms_agreed_at: now };
-      if (isCustomer) updates.role = "artist";
+
+      if (isCustomer) {
+        // Role conversion goes through a server-side RPC that re-validates the invite
+        // code before writing, so the check can't be bypassed from the browser console.
+        const inviteCode = sessionStorage.getItem("artyssn_invite_code")!;
+        const { error: convertError } = await supabase.rpc("convert_to_artist", {
+          invite_code_input: inviteCode,
+        });
+        if (convertError) throw convertError;
+        sessionStorage.removeItem("artyssn_invite_code");
+        sessionStorage.removeItem("artyssn_invite_id");
+      }
+
+      // Record agreement timestamp — not privilege-sensitive, safe as a direct update.
       const { error } = await supabase
         .from("profiles")
-        .update(updates)
+        .update({ terms_agreed_at: now })
         .eq("id", user.id);
       if (error) throw error;
+
       setAgreedAt(now);
       if (isCustomer) await fetchProfile();
       toast({ title: "Agreement recorded", description: "You can now set up your shop." });
