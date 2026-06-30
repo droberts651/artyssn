@@ -63,8 +63,23 @@ const OwnerEntrySection = ({ title, entries, table, onRefresh, addLabel, emptyMe
     notes: "",
   });
   const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState({ date: "", amount: "", description: "", notes: "" });
 
   const resetForm = () => setForm({ date: new Date().toISOString().slice(0, 10), amount: "", description: "", notes: "" });
+
+  const startEdit = (entry: OwnerEntry) => {
+    setEditingId(entry.id);
+    setEditForm({
+      date: entry.date,
+      amount: (entry.amountCents / 100).toFixed(2),
+      description: entry.description,
+      notes: entry.notes ?? "",
+    });
+    setAdding(false);
+  };
+
+  const cancelEdit = () => setEditingId(null);
 
   const handleAdd = async () => {
     if (!form.amount || !form.description.trim() || !form.date) return;
@@ -87,6 +102,26 @@ const OwnerEntrySection = ({ title, entries, table, onRefresh, addLabel, emptyMe
     }
   };
 
+  const handleUpdate = async (id: string) => {
+    if (!editForm.amount || !editForm.description.trim() || !editForm.date) return;
+    const parsed = parseFloat(editForm.amount);
+    if (isNaN(parsed) || parsed <= 0) return;
+    setSaving(true);
+    const { error } = await supabase.from(table).update({
+      date: editForm.date,
+      amount_cents: Math.round(parsed * 100),
+      description: editForm.description.trim(),
+      notes: editForm.notes.trim() || null,
+    }).eq("id", id);
+    setSaving(false);
+    if (error) {
+      toast({ title: "Failed to update entry", description: error.message, variant: "destructive" });
+    } else {
+      setEditingId(null);
+      onRefresh();
+    }
+  };
+
   const handleDelete = async (id: string) => {
     if (!confirm("Delete this entry?")) return;
     const { error } = await supabase.from(table).delete().eq("id", id);
@@ -103,7 +138,7 @@ const OwnerEntrySection = ({ title, entries, table, onRefresh, addLabel, emptyMe
         <p className="text-sm font-semibold text-gray-700">{title}</p>
         <button
           type="button"
-          onClick={() => { setAdding(!adding); if (adding) resetForm(); }}
+          onClick={() => { setAdding(!adding); if (adding) resetForm(); setEditingId(null); }}
           className="text-xs text-[#4A90A4] hover:text-[#1A4A5C] font-medium transition-colors"
         >
           {adding ? "Cancel" : `+ ${addLabel}`}
@@ -178,26 +213,99 @@ const OwnerEntrySection = ({ title, entries, table, onRefresh, addLabel, emptyMe
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50">
-            {entries.map((entry) => (
-              <tr key={entry.id} className="hover:bg-gray-50 transition-colors">
-                <td className="px-5 py-3 text-gray-500 text-xs whitespace-nowrap">{entry.date}</td>
-                <td className="px-5 py-3 text-gray-700">
-                  {entry.description}
-                  {entry.notes && <span className="text-gray-400 text-xs ml-2">· {entry.notes}</span>}
-                </td>
-                <td className="px-5 py-3 font-semibold text-gray-800 whitespace-nowrap">{fmt(entry.amountCents)}</td>
-                <td className="px-5 py-3 text-right">
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(entry.id)}
-                    className="text-xs text-gray-300 hover:text-red-400 transition-colors px-1"
-                    aria-label="Delete entry"
-                  >
-                    ✕
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {entries.map((entry) =>
+              editingId === entry.id ? (
+                <tr key={entry.id} className="bg-[#EEF5F8]">
+                  <td colSpan={4} className="px-5 py-4">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-xs text-gray-500 block mb-1">Date</label>
+                        <input
+                          type="date"
+                          value={editForm.date}
+                          onChange={(e) => setEditForm((p) => ({ ...p, date: e.target.value }))}
+                          className="w-full text-sm border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-1 focus:ring-[#4A90A4]"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs text-gray-500 block mb-1">Amount ($)</label>
+                        <input
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          value={editForm.amount}
+                          onChange={(e) => setEditForm((p) => ({ ...p, amount: e.target.value }))}
+                          className="w-full text-sm border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-1 focus:ring-[#4A90A4]"
+                        />
+                      </div>
+                      <div className="col-span-2">
+                        <label className="text-xs text-gray-500 block mb-1">Description</label>
+                        <input
+                          type="text"
+                          value={editForm.description}
+                          onChange={(e) => setEditForm((p) => ({ ...p, description: e.target.value }))}
+                          className="w-full text-sm border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-1 focus:ring-[#4A90A4]"
+                        />
+                      </div>
+                      <div className="col-span-2">
+                        <label className="text-xs text-gray-500 block mb-1">Notes <span className="text-gray-400">(optional)</span></label>
+                        <input
+                          type="text"
+                          placeholder="Any additional context"
+                          value={editForm.notes}
+                          onChange={(e) => setEditForm((p) => ({ ...p, notes: e.target.value }))}
+                          className="w-full text-sm border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-1 focus:ring-[#4A90A4]"
+                        />
+                      </div>
+                      <div className="col-span-2 flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={cancelEdit}
+                          className="text-sm text-gray-500 hover:text-gray-700 px-3 py-1.5 rounded-lg transition-colors"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdate(entry.id)}
+                          disabled={saving || !editForm.amount || !editForm.description.trim()}
+                          className="text-sm bg-[#4A90A4] hover:bg-[#62A8BC] text-white px-4 py-1.5 rounded-lg disabled:opacity-50 transition-colors"
+                        >
+                          {saving ? "Saving…" : "Save changes"}
+                        </button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                <tr key={entry.id} className="hover:bg-gray-50 transition-colors">
+                  <td className="px-5 py-3 text-gray-500 text-xs whitespace-nowrap">{entry.date}</td>
+                  <td className="px-5 py-3 text-gray-700">
+                    {entry.description}
+                    {entry.notes && <span className="text-gray-400 text-xs ml-2">· {entry.notes}</span>}
+                  </td>
+                  <td className="px-5 py-3 font-semibold text-gray-800 whitespace-nowrap">{fmt(entry.amountCents)}</td>
+                  <td className="px-5 py-3 text-right whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => startEdit(entry)}
+                      className="text-xs text-gray-300 hover:text-[#4A90A4] transition-colors px-1 mr-1"
+                      aria-label="Edit entry"
+                    >
+                      ✎
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(entry.id)}
+                      className="text-xs text-gray-300 hover:text-red-400 transition-colors px-1"
+                      aria-label="Delete entry"
+                    >
+                      ✕
+                    </button>
+                  </td>
+                </tr>
+              )
+            )}
           </tbody>
         </table>
       )}
