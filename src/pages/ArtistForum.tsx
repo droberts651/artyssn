@@ -48,9 +48,84 @@ import {
   ThumbsUp,
   Lightbulb,
   Flag,
+  BookOpen,
+  ChevronDown,
+  Languages,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  AR: "Arabic", BG: "Bulgarian", CS: "Czech", DA: "Danish",
+  DE: "German", EL: "Greek", ES: "Spanish", ET: "Estonian",
+  FI: "Finnish", FR: "French", HU: "Hungarian", ID: "Indonesian",
+  IT: "Italian", JA: "Japanese", KO: "Korean", LT: "Lithuanian",
+  LV: "Latvian", NB: "Norwegian", NL: "Dutch", PL: "Polish",
+  PT: "Portuguese", RO: "Romanian", RU: "Russian", SK: "Slovak",
+  SL: "Slovenian", SV: "Swedish", TR: "Turkish", UK: "Ukrainian",
+  ZH: "Chinese",
+};
+
+type TranslationState = {
+  status: "idle" | "loading" | "done" | "error" | "already";
+  translatedText?: string;
+  detectedLanguage?: string;
+  errorMessage?: string;
+};
+
+const ForumGuidelines = () => {
+  const [open, setOpen] = useState(true);
+
+  const rules = [
+    { icon: "💬", title: "Be genuinely helpful", body: "Share real experience. If you're not sure, say so." },
+    { icon: "🚫", title: "No self-promotion", body: "Your shop page is for promoting your work. The forum is for conversation." },
+    { icon: "🤝", title: "Respect each other", body: "Critique ideas, not people. Disagreement is welcome, personal attacks aren't." },
+    { icon: "🎯", title: "Stay on topic", body: "Discussions should relate to craft, selling, running a shop, or the Artyssn platform." },
+    { icon: "✅", title: "Be accurate", body: "When sharing advice on taxes, shipping, or legal matters — be precise, or frame it as your own experience." },
+    { icon: "🌍", title: "Any language welcome", body: "Post in your language — use the Translate button to read posts in other languages." },
+  ];
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-100 overflow-hidden sticky top-6">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className="w-full flex items-center justify-between px-4 py-3.5 hover:bg-gray-50 transition-colors"
+      >
+        <div className="flex items-center gap-2">
+          <BookOpen size={14} className="text-[#4A90A4]" />
+          <span className="text-sm font-semibold text-gray-800">Community Guidelines</span>
+        </div>
+        <ChevronDown
+          size={14}
+          className={`text-gray-400 transition-transform ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+
+      {open && (
+        <div className="px-4 pb-4 space-y-3 border-t border-gray-50">
+          <p className="text-xs text-gray-400 pt-3">
+            This forum is for Artyssn artists. Keep it respectful and on topic.
+          </p>
+          {rules.map((rule) => (
+            <div key={rule.title} className="flex items-start gap-2.5">
+              <span className="text-base leading-none mt-0.5">{rule.icon}</span>
+              <div>
+                <p className="text-xs font-semibold text-gray-700">{rule.title}</p>
+                <p className="text-xs text-gray-400 leading-relaxed mt-0.5">{rule.body}</p>
+              </div>
+            </div>
+          ))}
+          <div className="pt-1 border-t border-gray-50">
+            <p className="text-xs text-gray-400">
+              See something that violates these guidelines? Use the ··· menu on any post to report it.
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 type ForumPost = {
   id: string;
@@ -88,6 +163,8 @@ const ArtistForum = () => {
   const [flagSubmitting, setFlagSubmitting] = useState(false);
   // Track which posts the current user has already flagged
   const [flaggedPostIds, setFlaggedPostIds] = useState<Set<string>>(new Set());
+  // Map of postId → translation result
+  const [translations, setTranslations] = useState<Record<string, TranslationState>>({});
 
   useEffect(() => {
     if (!user) {
@@ -137,6 +214,95 @@ const ArtistForum = () => {
       setFlaggingPostId(null);
       setFlagReason("");
     }
+  };
+
+  const handleTranslate = async (postId: string, text: string) => {
+    setTranslations((prev) => ({ ...prev, [postId]: { status: "loading" } }));
+
+    try {
+      const { data, error } = await supabase.functions.invoke("translate-post", {
+        body: { text, targetLang: "EN-US" },
+      });
+
+      if (error) throw error;
+
+      if (data.alreadyInLanguage) {
+        setTranslations((prev) => ({ ...prev, [postId]: { status: "already" } }));
+        return;
+      }
+
+      setTranslations((prev) => ({
+        ...prev,
+        [postId]: {
+          status: "done",
+          translatedText: data.translatedText,
+          detectedLanguage: data.detectedLanguage,
+        },
+      }));
+    } catch (err) {
+      setTranslations((prev) => ({
+        ...prev,
+        [postId]: { status: "error", errorMessage: getErrorMessage(err) },
+      }));
+    }
+  };
+
+  const handleHideTranslation = (postId: string) => {
+    setTranslations((prev) => ({ ...prev, [postId]: { status: "idle" } }));
+  };
+
+  const renderTranslation = (post: ForumPost) => {
+    const t = translations[post.id];
+    if (!t || t.status === "idle") {
+      return (
+        <button
+          type="button"
+          onClick={() => handleTranslate(post.id, (post.parent_id ? "" : post.title + "\n\n") + post.content)}
+          className="mt-2 text-xs text-gray-400 hover:text-[#4A90A4] flex items-center gap-1 transition-colors"
+        >
+          <Languages size={11} />
+          Translate
+        </button>
+      );
+    }
+    if (t.status === "loading") {
+      return (
+        <p className="mt-2 text-xs text-gray-400 flex items-center gap-1">
+          <Loader2 size={11} className="animate-spin" /> Translating...
+        </p>
+      );
+    }
+    if (t.status === "already") {
+      return <p className="mt-2 text-xs text-gray-400">Already in English</p>;
+    }
+    if (t.status === "error") {
+      return (
+        <p className="mt-2 text-xs text-red-400">
+          Translation failed — {t.errorMessage}
+        </p>
+      );
+    }
+    if (t.status === "done" && t.translatedText) {
+      return (
+        <div className="mt-3 pl-3 border-l-2 border-[#C2E0EA] space-y-1">
+          <p className="text-xs text-[#4A90A4] font-medium flex items-center gap-1">
+            <Languages size={11} />
+            Translated from {LANGUAGE_NAMES[t.detectedLanguage || ""] || t.detectedLanguage}
+          </p>
+          <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-wrap">
+            {t.translatedText}
+          </p>
+          <button
+            type="button"
+            onClick={() => handleHideTranslation(post.id)}
+            className="text-xs text-gray-400 hover:text-gray-600 transition-colors"
+          >
+            Hide translation
+          </button>
+        </div>
+      );
+    }
+    return null;
   };
 
   const fetchPosts = async () => {
@@ -495,8 +661,11 @@ const ArtistForum = () => {
             </div>
           </div>
 
+          {/* Two-column layout: posts left, guidelines sidebar right */}
+          <div className="flex flex-col lg:flex-row gap-6 items-start">
+
           {/* Forum content */}
-          <div className="space-y-6">
+          <div className="flex-1 min-w-0 space-y-6">
             {posts.length === 0 ? (
               <Card className="text-center py-12">
                 <CardContent>
@@ -587,6 +756,7 @@ const ArtistForum = () => {
                     <div className="prose max-w-none">
                       <p className="whitespace-pre-line">{post.content}</p>
                     </div>
+                    {renderTranslation(post)}
                   </CardContent>
                   <CardFooter className="flex-col items-start border-t pt-4 pb-0">
                     <div className="flex items-center gap-3 mb-2 w-full">
@@ -685,6 +855,7 @@ const ArtistForum = () => {
                               <div className="prose max-w-none text-sm">
                                 <p className="whitespace-pre-line">{reply.content}</p>
                               </div>
+                              {renderTranslation(reply)}
                             </div>
                           ))}
                         </div>
@@ -695,9 +866,16 @@ const ArtistForum = () => {
               ))
             )}
           </div>
+
+          {/* Guidelines sidebar */}
+          <aside className="lg:w-72 flex-shrink-0 w-full">
+            <ForumGuidelines />
+          </aside>
+
+          </div>
         </div>
       </div>
-      
+
       {/* Edit post dialog */}
       {editingPost && (
         <Dialog open={!!editingPost} onOpenChange={(open) => !open && setEditingPost(null)}>
@@ -794,6 +972,16 @@ const ArtistForum = () => {
               className="min-h-[80px] text-sm resize-none"
               rows={3}
             />
+            <p className="text-xs text-gray-400">
+              Not sure if this violates the guidelines?{" "}
+              <button
+                type="button"
+                onClick={() => setFlaggingPostId(null)}
+                className="text-[#4A90A4] hover:underline"
+              >
+                Review the community guidelines →
+              </button>
+            </p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setFlaggingPostId(null)}>Cancel</Button>
