@@ -112,7 +112,7 @@ const ImageBlockEditor = ({
         ) : (
           <div className="text-center">
             <Image size={20} className="text-gray-300 mx-auto mb-1" />
-            <p className="text-xs text-gray-400">Upload photo</p>
+            <p className="text-xs text-gray-600">Upload photo</p>
           </div>
         )}
         <input
@@ -134,7 +134,7 @@ const ImageBlockEditor = ({
           placeholder="Caption (optional)"
           className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#4A90A4]"
         />
-        <p className="text-xs text-gray-400">
+        <p className="text-xs text-gray-600">
           Renders full-width on the story page with caption below.
         </p>
       </div>
@@ -164,7 +164,7 @@ const VideoBlockEditor = ({
         ) : (
           <div className="text-center">
             <Film size={20} className="text-gray-300 mx-auto mb-1" />
-            <p className="text-xs text-gray-400">Upload video</p>
+            <p className="text-xs text-gray-600">Upload video</p>
           </div>
         )}
         <input
@@ -186,7 +186,7 @@ const VideoBlockEditor = ({
           placeholder="Caption (optional)"
           className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#4A90A4]"
         />
-        <p className="text-xs text-gray-400">
+        <p className="text-xs text-gray-600">
           Max 30 seconds, 20MB. Renders inline on the story page.
         </p>
       </div>
@@ -246,7 +246,7 @@ const QuoteBlockEditor = ({
 const DividerBlockEditor = () => (
   <div className="px-3 py-4 flex items-center gap-3">
     <div className="flex-1 h-px bg-gray-200" />
-    <span className="text-xs text-gray-300">section break</span>
+    <span className="text-xs text-gray-600">section break</span>
     <div className="flex-1 h-px bg-gray-200" />
   </div>
 );
@@ -312,18 +312,18 @@ const SortableBlock = ({
           <div
             {...attributes}
             {...listeners}
-            className="cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500"
+            className="cursor-grab active:cursor-grabbing text-gray-600 hover:text-gray-500"
           >
             <GripVertical size={14} />
           </div>
-          <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+          <span className="text-xs font-medium text-gray-600 uppercase tracking-wider">
             {BLOCK_TYPE_LABELS[block.type]}
           </span>
         </div>
         <button
           type="button"
           onClick={() => onRemove(block.id)}
-          className="text-gray-300 hover:text-red-400 transition-colors"
+          className="text-gray-600 hover:text-red-400 transition-colors"
         >
           <X size={14} />
         </button>
@@ -516,7 +516,7 @@ const StoryBlockEditor = ({
 
       {/* Add block toolbar */}
       <div className="border-2 border-dashed border-gray-200 rounded-lg p-4 bg-gray-50">
-        <p className="text-xs text-gray-400 uppercase tracking-wider text-center mb-3">
+        <p className="text-xs text-gray-600 uppercase tracking-wider text-center mb-3">
           Add a block
         </p>
         <div className="flex flex-wrap gap-2 justify-center">

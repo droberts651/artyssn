@@ -36,7 +36,7 @@ const NarrativeBlock = ({
           className="w-full rounded-lg object-cover"
         />
         {block.caption && (
-          <figcaption className="text-sm text-gray-400 text-center mt-2 italic">
+          <figcaption className="text-sm text-gray-600 text-center mt-2 italic">
             {block.caption}
           </figcaption>
         )}
@@ -52,7 +52,7 @@ const NarrativeBlock = ({
           className="w-full rounded-lg"
         />
         {block.caption && (
-          <figcaption className="text-sm text-gray-400 text-center mt-2 italic">
+          <figcaption className="text-sm text-gray-600 text-center mt-2 italic">
             {block.caption}
           </figcaption>
         )}
@@ -140,7 +140,7 @@ const StoryPreview = ({
           <div className="flex items-center gap-3">
             <button
               onClick={onClose}
-              className="text-gray-400 hover:text-gray-600 transition-colors"
+              className="text-gray-600 hover:text-gray-800 transition-colors"
             >
               <X size={20} />
             </button>
@@ -149,7 +149,7 @@ const StoryPreview = ({
               Draft
             </span>
           </div>
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-gray-600">
             This is how customers will see your story
           </p>
         </div>
@@ -216,7 +216,7 @@ const StoryPreview = ({
                   {artistName}
                 </p>
                 {storeName && (
-                  <p className="text-xs text-gray-400">{storeName}</p>
+                  <p className="text-xs text-gray-600">{storeName}</p>
                 )}
               </div>
             </div>
@@ -232,7 +232,7 @@ const StoryPreview = ({
             )}
 
             {blocks.length === 0 && (
-              <div className="py-12 text-center text-gray-300 border-2 border-dashed border-gray-100 rounded-lg">
+              <div className="py-12 text-center text-gray-600 border-2 border-dashed border-gray-100 rounded-lg">
                 <p className="text-sm">Add content blocks to see your story here</p>
               </div>
             )}
@@ -255,7 +255,7 @@ const StoryPreview = ({
                 <div className="col-span-2 space-y-4">
                   {stepBlocks.length > 0 && (
                     <div>
-                      <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-2">
+                      <p className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-2">
                         Step by step
                       </p>
                       <div className="rounded-xl p-3 space-y-2" style={{ background: "#f8fafa" }}>
@@ -282,7 +282,7 @@ const StoryPreview = ({
 
           {/* Footer */}
           <div className="py-8 text-center border-t border-gray-100">
-            <p className="text-sm text-gray-400 mb-1">A story by</p>
+            <p className="text-sm text-gray-600 mb-1">A story by</p>
             <p className="font-semibold text-gray-800">{artistName}</p>
             {storeName && (
               <p className="text-sm text-gray-500">{storeName}</p>

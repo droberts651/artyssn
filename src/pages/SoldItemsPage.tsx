@@ -133,7 +133,7 @@ const SoldItemsPage = () => {
                           />
                         )
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-gray-300 text-sm">
+                        <div className="w-full h-full flex items-center justify-center text-gray-600 text-sm">
                           No image
                         </div>
                       )}

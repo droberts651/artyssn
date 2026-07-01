@@ -380,10 +380,10 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
         <div className="space-y-2">
           <FormLabel>
             Images
-            <span className="text-gray-400 font-normal ml-2 text-xs">({allImages.length}/{MAX_IMAGES})</span>
+            <span className="text-gray-600 font-normal ml-2 text-xs">({allImages.length}/{MAX_IMAGES})</span>
           </FormLabel>
           {isLoadingImages ? (
-            <div className="flex items-center gap-2 text-gray-400 py-4">
+            <div className="flex items-center gap-2 text-gray-600 py-4">
               <Loader2 size={16} className="animate-spin" />
               <span className="text-sm">Loading images...</span>
             </div>
@@ -397,7 +397,7 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
                   {allImages.length < MAX_IMAGES && (
                     <label className="border-2 border-dashed border-gray-200 rounded flex flex-col items-center justify-center aspect-square cursor-pointer hover:border-gray-300 transition-colors">
                       <Image size={20} className="text-gray-400 mb-1" />
-                      <span className="text-xs text-gray-400">Add</span>
+                      <span className="text-xs text-gray-600">Add</span>
                       <input type="file" accept="image/*" multiple className="hidden" onChange={handleAddImages} />
                     </label>
                   )}

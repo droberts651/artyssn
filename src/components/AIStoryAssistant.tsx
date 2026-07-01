@@ -154,7 +154,7 @@ const AIStoryAssistant = ({ storyType, storyTitle, artistName, hasExistingBlocks
               placeholder={placeholder}
               className="min-h-[5.5rem] text-sm"
             />
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-gray-600">
               Key facts, materials, techniques, origin — more detail gives better results. Bullet points work fine.
             </p>
           </div>
@@ -178,7 +178,7 @@ const AIStoryAssistant = ({ storyType, storyTitle, artistName, hasExistingBlocks
                 </button>
               ))}
             </div>
-            <p className="text-xs text-gray-400 italic">{selectedTone.description}</p>
+            <p className="text-xs text-gray-600 italic">{selectedTone.description}</p>
           </div>
 
           {/* Generate */}
@@ -202,13 +202,13 @@ const AIStoryAssistant = ({ storyType, storyTitle, artistName, hasExistingBlocks
             <div className="space-y-3">
               <div className="bg-gray-50 rounded-lg p-4 space-y-3 text-sm border border-gray-100">
                 <div>
-                  <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
+                  <p className="text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1.5">
                     Summary
                   </p>
                   <p className="text-gray-700 italic leading-relaxed">"{result.summary}"</p>
                 </div>
                 <div>
-                  <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
+                  <p className="text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1.5">
                     Content — {result.blocks.length} block{result.blocks.length !== 1 ? "s" : ""}
                   </p>
                   <div className="space-y-2">

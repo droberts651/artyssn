@@ -72,7 +72,7 @@ export default function PWAInstallBanner() {
         </button>
       )}
 
-      <button onClick={dismiss} className="text-white/50 hover:text-white flex-shrink-0 transition-colors" aria-label="Dismiss">
+      <button onClick={dismiss} className="text-white/70 hover:text-white flex-shrink-0 transition-colors" aria-label="Dismiss">
         <X size={18} />
       </button>
     </div>

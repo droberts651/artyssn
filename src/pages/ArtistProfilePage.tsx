@@ -420,9 +420,9 @@ const ArtistProfilePage = () => {
               <div className="space-y-1">
                 <div className="flex justify-between items-baseline">
                   <Label htmlFor="bio" className="text-xs font-normal text-gray-600">
-                    Short summary <span className="text-gray-400">(shown on artist cards and in search results)</span>
+                    Short summary <span className="text-gray-600">(shown on artist cards and in search results)</span>
                   </Label>
-                  <span className={`text-xs tabular-nums ${formData.bio.length >= 52 ? "text-red-500" : "text-gray-400"}`}>
+                  <span className={`text-xs tabular-nums ${formData.bio.length >= 52 ? "text-red-500" : "text-gray-600"}`}>
                     {62 - formData.bio.length} left
                   </span>
                 </div>
@@ -440,7 +440,7 @@ const ArtistProfilePage = () => {
 
               <div className="space-y-1">
                 <Label className="text-xs font-normal text-gray-600">
-                  Full bio <span className="text-gray-400">(shown on your profile page)</span>
+                  Full bio <span className="text-gray-600">(shown on your profile page)</span>
                 </Label>
                 <StoryBlockEditor blocks={bioBlocks} onChange={setBioBlocks} />
               </div>

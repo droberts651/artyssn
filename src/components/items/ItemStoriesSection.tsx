@@ -76,7 +76,7 @@ const ItemStoriesSection = ({
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-600 hover:text-gray-800"
               >
                 <X size={13} />
               </button>
@@ -111,7 +111,7 @@ const ItemStoriesSection = ({
                 <button
                   type="button"
                   onClick={() => setSelectedTypes([])}
-                  className="text-xs text-gray-400 hover:text-gray-600 px-1"
+                  className="text-xs text-gray-600 hover:text-gray-800 px-1"
                 >
                   Clear
                 </button>

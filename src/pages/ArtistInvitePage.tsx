@@ -93,7 +93,7 @@ const ArtistInvitePage = () => {
           </Button>
         </div>
 
-        <p className="text-xs text-gray-400 text-center mt-6">
+        <p className="text-xs text-gray-600 text-center mt-6">
           Don't have an invite code?{" "}
           <a href="mailto:hello@artyssn.com" className="text-[#4A90A4] hover:underline">
             Request early access

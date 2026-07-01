@@ -416,7 +416,7 @@ const ArtistListings = () => {
                       <h2 className="text-lg font-semibold text-[#4A90A4]">Featured Items Order</h2>
                       <span className="text-sm text-gray-600">({featuredCount}/8)</span>
                     </div>
-                    <p className="flex-1 text-sm text-gray-400 text-left hidden sm:block">
+                    <p className="flex-1 text-sm text-gray-600 text-left hidden sm:block">
                       Star a listing to add it here · use the arrows to set the order they appear on your shop page
                     </p>
                     {featuredOpen ? <ChevronUp size={16} className="text-gray-600 flex-shrink-0" /> : <ChevronDown size={16} className="text-gray-600 flex-shrink-0" />}
@@ -555,7 +555,7 @@ const ArtistListings = () => {
                           <div className="flex items-center gap-2">
                             <button
                               onClick={() => handleDuplicate(item)}
-                              className="p-1 rounded text-gray-400 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors"
+                              className="p-1 rounded text-gray-600 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors"
                               title="Duplicate listing"
                             >
                               <Copy size={13} />

@@ -166,7 +166,7 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
       <div className="bg-white rounded-xl shadow-xl max-w-sm w-full p-6">
         <div className="flex items-center justify-between mb-4">
           <p className="font-semibold text-gray-800">Position your photo</p>
-          <button onClick={onCancel} className="text-gray-400 hover:text-gray-600">
+          <button onClick={onCancel} className="text-gray-600 hover:text-gray-800">
             <X size={18} />
           </button>
         </div>
@@ -218,7 +218,7 @@ const AvatarEditor = ({ src, onConfirm, onCancel }: AvatarEditorProps) => {
         {loaded && (
           <div className="mt-4 space-y-1">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-gray-400">Zoom</span>
+              <span className="text-xs text-gray-600">Zoom</span>
               <button
                 type="button"
                 onClick={() => handleZoom(imgState.minScale)}

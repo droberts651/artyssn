@@ -604,7 +604,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
         <div className="space-y-2">
           <FormLabel>
             Images <span className="text-red-500">*</span>
-            <span className="text-gray-400 font-normal ml-2 text-xs">({images.length}/{MAX_IMAGES})</span>
+            <span className="text-gray-600 font-normal ml-2 text-xs">({images.length}/{MAX_IMAGES})</span>
           </FormLabel>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={images.map(img => img.id)} strategy={rectSortingStrategy}>
@@ -617,7 +617,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
                     {/* Library picker — all devices */}
                     <label className="border-2 border-dashed border-gray-200 rounded flex flex-col items-center justify-center aspect-square cursor-pointer hover:border-gray-300 transition-colors">
                       <Image size={20} className="text-gray-400 mb-1" />
-                      <span className="text-xs text-gray-400">Library</span>
+                      <span className="text-xs text-gray-600">Library</span>
                       <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
                     </label>
                     {/* Camera capture — mobile/tablet only; desktops hide this tile.
@@ -625,7 +625,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
                         back to the normal file picker, so no feature-detection needed. */}
                     <label className="md:hidden border-2 border-dashed border-gray-200 rounded flex flex-col items-center justify-center aspect-square cursor-pointer hover:border-gray-300 transition-colors">
                       <Camera size={20} className="text-gray-400 mb-1" />
-                      <span className="text-xs text-gray-400">Take Photo</span>
+                      <span className="text-xs text-gray-600">Take Photo</span>
                       <input type="file" accept="image/*" capture="environment" className="hidden" onChange={handleImageUpload} />
                     </label>
                   </>
@@ -685,7 +685,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
             <label className="border-2 border-dashed border-gray-200 rounded flex flex-col items-center justify-center h-28 cursor-pointer hover:border-gray-300 transition-colors">
               <Film size={22} className="text-gray-400 mb-1" />
               <span className="text-sm text-gray-500">Add a short video</span>
-              <span className="text-xs text-gray-400">(Max 20 seconds, 20MB)</span>
+              <span className="text-xs text-gray-600">(Max 20 seconds, 20MB)</span>
               <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
             </label>
           )}

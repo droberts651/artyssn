@@ -116,7 +116,7 @@ const AdminReturnsTab = ({ returns, onViewOrder, onApproveClaim, onDenyClaim }: 
                       </div>
                     )}
                     {r.status === "refunded" && r.stripe_refund_id && (
-                      <p className="text-xs text-gray-400 mt-1 font-mono">
+                      <p className="text-xs text-gray-600 mt-1 font-mono">
                         Stripe refund: {r.stripe_refund_id}
                       </p>
                     )}

@@ -125,7 +125,7 @@ const StoryCard = ({ story, expandedId, onToggleExpand, onEdit, onDelete, onTogg
           {story.blocks && story.blocks.length > 0 && (
             <div className="space-y-0.5">
               {story.blocks.map((block, i) => (
-                <p key={i} className="text-xs text-gray-400">
+                <p key={i} className="text-xs text-gray-600">
                   {block.type === "text" && `Text — "${(block as TextBlock).content?.slice(0, 60)}..."`}
                   {block.type === "image" && "Image block"}
                   {block.type === "video" && "Video block"}
@@ -136,20 +136,20 @@ const StoryCard = ({ story, expandedId, onToggleExpand, onEdit, onDelete, onTogg
               ))}
             </div>
           )}
-          {story.slug && <p className="text-xs text-gray-400 font-mono">/stories/{story.slug}</p>}
+          {story.slug && <p className="text-xs text-gray-600 font-mono">/stories/{story.slug}</p>}
           <div className="flex items-center justify-between pt-1">
-            <p className="text-xs text-gray-400">Updated {formatLongDate(story.updated_at)}</p>
+            <p className="text-xs text-gray-600">Updated {formatLongDate(story.updated_at)}</p>
             <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-              <button onClick={() => onPreview(story)} className="p-1 rounded text-gray-400 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title="Preview story page">
+              <button onClick={() => onPreview(story)} className="p-1 rounded text-gray-600 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title="Preview story page">
                 <BookOpen size={13} />
               </button>
-              <button onClick={() => onTogglePublish(story)} className="p-1 rounded text-gray-400 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title={story.is_published ? "Unpublish" : "Publish"}>
+              <button onClick={() => onTogglePublish(story)} className="p-1 rounded text-gray-600 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title={story.is_published ? "Unpublish" : "Publish"}>
                 {story.is_published ? <EyeOff size={13} /> : <Eye size={13} />}
               </button>
-              <button onClick={() => onEdit(story)} className="p-1 rounded text-gray-400 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title="Edit">
+              <button onClick={() => onEdit(story)} className="p-1 rounded text-gray-600 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title="Edit">
                 <Pencil size={13} />
               </button>
-              <button onClick={() => onDelete(story.id)} className="p-1 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors" title="Delete">
+              <button onClick={() => onDelete(story.id)} className="p-1 rounded text-gray-600 hover:text-red-500 hover:bg-red-50 transition-colors" title="Delete">
                 <Trash2 size={13} />
               </button>
             </div>

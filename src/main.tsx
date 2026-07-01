@@ -23,7 +23,7 @@ const ErrorFallback = ({ error, resetError }: { error: unknown; resetError: () =
       <p className="text-sm text-gray-500">
         An unexpected error occurred. Our team has been notified.
       </p>
-      <p className="text-xs text-gray-400 font-mono bg-gray-50 rounded px-3 py-2 text-left break-all">
+      <p className="text-xs text-gray-600 font-mono bg-gray-50 rounded px-3 py-2 text-left break-all">
         {error instanceof Error ? error.message : String(error)}
       </p>
       <button

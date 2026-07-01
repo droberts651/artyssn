@@ -534,7 +534,7 @@ const ShippingEstimator = () => {
               </span>
             </div>
           ))}
-          <p className="text-xs text-gray-400 mt-1">
+          <p className="text-xs text-gray-600 mt-1">
             Rates are estimates based on your packed dimensions. Final rate at order time may vary slightly.
           </p>
         </div>

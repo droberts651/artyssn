@@ -303,7 +303,7 @@ const AuthPage = () => {
                           <p className="text-sm text-gray-600">
                             Creating a customer account — browse and purchase from independent artists.
                           </p>
-                          <p className="text-xs text-gray-400">
+                          <p className="text-xs text-gray-600">
                             Selling on Artyssn?{" "}
                             <Link to="/artist/invite" className="text-[#4A90A4] hover:underline">
                               Apply for artist access →
@@ -322,7 +322,7 @@ const AuthPage = () => {
                       </Button>
                     </form>
 
-                    <p className="text-xs text-gray-400 text-center mt-4">
+                    <p className="text-xs text-gray-600 text-center mt-4">
                       Want to sell on Artyssn?{" "}
                       <Link to="/artist/invite" className="text-[#4A90A4] hover:underline">
                         Apply for artist access →

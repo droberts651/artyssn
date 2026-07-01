@@ -95,7 +95,7 @@ const SLIDERS = [
 ];
 
 const SectionLabel = ({ children }: { children: React.ReactNode }) => (
-  <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 px-3 pt-2.5 pb-1.5 bg-gray-50 border-b border-gray-100">
+  <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-600 px-3 pt-2.5 pb-1.5 bg-gray-50 border-b border-gray-100">
     {children}
   </p>
 );
@@ -390,7 +390,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
             Edit Photo
           </DialogTitle>
           {image.file.name && (
-            <p className="text-xs text-gray-400 font-mono mt-0.5 truncate">{image.file.name}</p>
+            <p className="text-xs text-gray-600 font-mono mt-0.5 truncate">{image.file.name}</p>
           )}
         </DialogHeader>
 
@@ -436,7 +436,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                   </Button>
                 )}
 
-                <p className="text-[11px] text-gray-400 leading-snug">
+                <p className="text-[11px] text-gray-600 leading-snug">
                   {repositionMode
                     ? "Drag the image to reposition the subject within the frame."
                     : "Drag to select a crop area, or leave blank to keep the full image."
@@ -448,7 +448,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
             {/* Group 2 — Adjustments */}
             <div className="rounded-lg border border-gray-200 overflow-hidden">
               <div className="flex items-center justify-between px-3 pt-2.5 pb-1.5 bg-gray-50 border-b border-gray-100">
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">
+                <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-600">
                   Adjustments
                 </p>
                 {lastSettings && !hasEdits && (
@@ -542,7 +542,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                         boxShadow: isCustomFill ? "0 0 0 2px rgba(74,144,164,0.25)" : "none",
                       }}
                     >
-                      {!isCustomFill && <Palette size={13} className="text-gray-400" />}
+                      {!isCustomFill && <Palette size={13} className="text-gray-600" />}
                       {isCustomFill && (
                         <Check size={12} className="absolute inset-0 m-auto text-[#4A90A4]"
                           style={{ filter: "drop-shadow(0 0 2px white)" }}
@@ -572,7 +572,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                         boxShadow: bgImageUrl ? "0 0 0 2px rgba(74,144,164,0.25)" : "none",
                       }}
                     >
-                      {!bgImageUrl && <ImagePlus size={13} className="text-gray-400" />}
+                      {!bgImageUrl && <ImagePlus size={13} className="text-gray-600" />}
                       {bgImageUrl && (
                         <Check size={12} className="absolute inset-0 m-auto text-[#4A90A4]"
                           style={{ filter: "drop-shadow(0 0 2px white)" }}

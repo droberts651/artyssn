@@ -203,7 +203,7 @@ const ArtistReviewsPage = () => {
                             style={{ width: `${pct}%` }}
                           />
                         </div>
-                        <span className="w-4 text-xs text-gray-400">{count}</span>
+                        <span className="w-4 text-xs text-gray-600">{count}</span>
                       </div>
                     );
                   })}
@@ -250,14 +250,14 @@ const ArtistReviewsPage = () => {
                             <p className="text-sm font-medium text-gray-800">
                               {review.reviewer_name || "Verified Buyer"}
                             </p>
-                            <p className="text-xs text-gray-400">{formatDate(review.created_at)}</p>
+                            <p className="text-xs text-gray-600">{formatDate(review.created_at)}</p>
                           </div>
                         </div>
                         <div className="flex gap-0.5">{renderStars(review.rating)}</div>
                       </div>
 
                       {review.item_name && (
-                        <p className="text-xs text-gray-400 mt-2 ml-11 italic">
+                        <p className="text-xs text-gray-600 mt-2 ml-11 italic">
                           Purchased: {review.item_name}
                         </p>
                       )}

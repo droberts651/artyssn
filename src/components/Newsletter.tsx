@@ -40,7 +40,7 @@ const Newsletter = () => {
             <Input
               type="email"
               placeholder="Your email address"
-              className="bg-white/10 border-white/20 text-white placeholder:text-white/60 py-6"
+              className="bg-white/10 border-white/20 text-white placeholder:text-white/70 py-6"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />

@@ -110,7 +110,7 @@ const SiteGate = ({ children }: SiteGateProps) => {
           </Button>
         </div>
 
-        <p className="text-xs text-gray-400 text-center mt-6">
+        <p className="text-xs text-gray-600 text-center mt-6">
           Artyssn is in private development. If you've received an invite code, enter it above.
         </p>
       </div>

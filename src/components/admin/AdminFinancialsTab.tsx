@@ -179,7 +179,7 @@ const OwnerEntrySection = ({ title, entries, table, onRefresh, addLabel, emptyMe
             />
           </div>
           <div className="col-span-2">
-            <label className="text-xs text-gray-500 block mb-1">Notes <span className="text-gray-400">(optional)</span></label>
+            <label className="text-xs text-gray-500 block mb-1">Notes <span className="text-gray-600">(optional)</span></label>
             <input
               type="text"
               placeholder="Any additional context"
@@ -202,7 +202,7 @@ const OwnerEntrySection = ({ title, entries, table, onRefresh, addLabel, emptyMe
       )}
 
       {entries.length === 0 ? (
-        <p className="text-center text-gray-400 py-8 text-sm">{emptyMessage}</p>
+        <p className="text-center text-gray-600 py-8 text-sm">{emptyMessage}</p>
       ) : (
         <table className="w-full text-sm">
           <thead className="bg-gray-50 border-b border-gray-100">
@@ -248,7 +248,7 @@ const OwnerEntrySection = ({ title, entries, table, onRefresh, addLabel, emptyMe
                         />
                       </div>
                       <div className="col-span-2">
-                        <label className="text-xs text-gray-500 block mb-1">Notes <span className="text-gray-400">(optional)</span></label>
+                        <label className="text-xs text-gray-500 block mb-1">Notes <span className="text-gray-600">(optional)</span></label>
                         <input
                           type="text"
                           placeholder="Any additional context"
@@ -282,14 +282,14 @@ const OwnerEntrySection = ({ title, entries, table, onRefresh, addLabel, emptyMe
                   <td className="px-5 py-3 text-gray-500 text-xs whitespace-nowrap">{entry.date}</td>
                   <td className="px-5 py-3 text-gray-700">
                     {entry.description}
-                    {entry.notes && <span className="text-gray-400 text-xs ml-2">· {entry.notes}</span>}
+                    {entry.notes && <span className="text-gray-600 text-xs ml-2">· {entry.notes}</span>}
                   </td>
                   <td className="px-5 py-3 font-semibold text-gray-800 whitespace-nowrap">{fmt(entry.amountCents)}</td>
                   <td className="px-5 py-3 text-right whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => startEdit(entry)}
-                      className="text-xs text-gray-300 hover:text-[#4A90A4] transition-colors px-1 mr-1"
+                      className="text-xs text-gray-600 hover:text-[#4A90A4] transition-colors px-1 mr-1"
                       aria-label="Edit entry"
                     >
                       ✎
@@ -297,7 +297,7 @@ const OwnerEntrySection = ({ title, entries, table, onRefresh, addLabel, emptyMe
                     <button
                       type="button"
                       onClick={() => handleDelete(entry.id)}
-                      className="text-xs text-gray-300 hover:text-red-400 transition-colors px-1"
+                      className="text-xs text-gray-600 hover:text-red-400 transition-colors px-1"
                       aria-label="Delete entry"
                     >
                       ✕
@@ -439,7 +439,7 @@ const ExpenseSection = ({ expenses, onRefresh }: ExpenseSectionProps) => {
             />
           </div>
           <div className="col-span-2">
-            <label className="text-xs text-gray-500 block mb-1">Notes <span className="text-gray-400">(optional)</span></label>
+            <label className="text-xs text-gray-500 block mb-1">Notes <span className="text-gray-600">(optional)</span></label>
             <input
               type="text"
               placeholder="Any additional context"
@@ -462,7 +462,7 @@ const ExpenseSection = ({ expenses, onRefresh }: ExpenseSectionProps) => {
       )}
 
       {expenses.length === 0 ? (
-        <p className="text-center text-gray-400 py-8 text-sm">No expenses logged yet.</p>
+        <p className="text-center text-gray-600 py-8 text-sm">No expenses logged yet.</p>
       ) : (
         <table className="w-full text-sm">
           <thead className="bg-gray-50 border-b border-gray-100">
@@ -482,14 +482,14 @@ const ExpenseSection = ({ expenses, onRefresh }: ExpenseSectionProps) => {
                   <td className="px-5 py-3 text-gray-700 font-medium whitespace-nowrap">{exp.vendor}</td>
                   <td className="px-5 py-3 text-gray-700">
                     {exp.description}
-                    {exp.notes && <span className="text-gray-400 text-xs ml-2">· {exp.notes}</span>}
+                    {exp.notes && <span className="text-gray-600 text-xs ml-2">· {exp.notes}</span>}
                   </td>
                   <td className="px-5 py-3 font-semibold text-gray-800 whitespace-nowrap">{fmt(exp.amountCents)}</td>
                   <td className="px-5 py-3 text-right">
                     <button
                       type="button"
                       onClick={() => handleDelete(exp.id)}
-                      className="text-xs text-gray-300 hover:text-red-400 transition-colors px-1"
+                      className="text-xs text-gray-600 hover:text-red-400 transition-colors px-1"
                       aria-label="Delete expense"
                     >
                       ✕

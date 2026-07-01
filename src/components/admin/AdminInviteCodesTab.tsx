@@ -195,9 +195,9 @@ const AdminInviteCodesTab = () => {
         )}
 
         {loading ? (
-          <p className="text-sm text-gray-400 text-center py-8">Loading…</p>
+          <p className="text-sm text-gray-600 text-center py-8">Loading…</p>
         ) : codes.length === 0 ? (
-          <p className="text-sm text-gray-400 text-center py-8">No invite codes yet.</p>
+          <p className="text-sm text-gray-600 text-center py-8">No invite codes yet.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -225,12 +225,12 @@ const AdminInviteCodesTab = () => {
                           <Copy size={12} /> {c.code}
                         </button>
                       </td>
-                      <td className="py-3 pr-4 text-gray-600">{c.label ?? <span className="text-gray-300">—</span>}</td>
+                      <td className="py-3 pr-4 text-gray-600">{c.label ?? <span className="text-gray-600">—</span>}</td>
                       <td className="py-3 pr-4 text-center text-gray-600">{c.use_count} / {c.max_uses}</td>
                       <td className="py-3 pr-4 text-gray-500 text-xs">
                         {c.expires_at
                           ? new Date(c.expires_at).toLocaleDateString()
-                          : <span className="text-gray-300">Never</span>
+                          : <span className="text-gray-600">Never</span>
                         }
                       </td>
                       <td className="py-3 pr-4 text-center">
@@ -242,7 +242,7 @@ const AdminInviteCodesTab = () => {
                         <button
                           type="button"
                           onClick={() => handleDelete(c.id)}
-                          className="text-gray-300 hover:text-red-500 transition-colors"
+                          className="text-gray-600 hover:text-red-500 transition-colors"
                           title="Delete"
                         >
                           <Trash2 size={14} />

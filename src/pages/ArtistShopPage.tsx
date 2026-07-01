@@ -40,7 +40,7 @@ const ItemCard = ({ item, onAddToCart }: { item: Item; onAddToCart: (item: Item)
           />
         </Link>
       ) : (
-        <div className="w-full h-full flex items-center justify-center text-gray-300 text-sm">No image</div>
+        <div className="w-full h-full flex items-center justify-center text-gray-600 text-sm">No image</div>
       )}
       <div className="absolute inset-0 bg-black bg-opacity-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center pointer-events-none">
         <div className="pointer-events-auto flex gap-2">
@@ -281,7 +281,7 @@ const ArtistShopPage = () => {
               <div className="mb-8 flex items-center gap-4">
                 <h2 className="text-2xl font-bold font-fraunces text-[#5B8A88]">All Items</h2>
                 <div className="flex-1 h-px bg-gray-200" />
-                <span className="text-sm text-gray-400">{allItems.length} listing{allItems.length !== 1 ? "s" : ""}</span>
+                <span className="text-sm text-gray-600">{allItems.length} listing{allItems.length !== 1 ? "s" : ""}</span>
               </div>
             )}
 
