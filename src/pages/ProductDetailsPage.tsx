@@ -2,7 +2,7 @@
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   Heart, ShoppingCart, Share2, ArrowLeft,
-  ChevronDown, ChevronUp, ArrowRight, Star, Loader2
+  ChevronDown, ChevronUp, ArrowRight, Star, Loader2, Package
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
@@ -56,6 +56,54 @@ type AttachedStory = {
   };
 };
 
+type RelatedItem = {
+  id: string;
+  title: string;
+  price: number;
+  image_url: string | null;
+  category: string;
+  artist_id: string;
+  profiles: {
+    full_name: string | null;
+    artist_accounts: { store_name: string | null }[] | null;
+  } | null;
+};
+
+const RelatedItemCard = ({ item }: { item: RelatedItem }) => {
+  const storeName = item.profiles?.artist_accounts?.[0]?.store_name;
+  const artistName = storeName || item.profiles?.full_name || "Artyssn Artist";
+
+  return (
+    <Link
+      to={`/product/${item.id}`}
+      className="group bg-white rounded-xl border border-gray-100 overflow-hidden hover:shadow-md transition-shadow"
+    >
+      <div className="aspect-square bg-gray-100 overflow-hidden">
+        {item.image_url ? (
+          <img
+            src={item.image_url}
+            alt={item.title}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-gray-300">
+            <Package size={32} />
+          </div>
+        )}
+      </div>
+      <div className="p-3">
+        <p className="text-xs text-gray-400 mb-0.5 truncate">{artistName}</p>
+        <p className="text-sm font-medium text-gray-800 leading-snug line-clamp-2 mb-2">
+          {item.title}
+        </p>
+        <p className="text-sm font-semibold text-[#1A4A5C]">
+          ${item.price.toFixed(2)}
+        </p>
+      </div>
+    </Link>
+  );
+};
+
 const ProductDetailsPage = () => {
   const { productId } = useParams<{ productId: string }>();
   const navigate = useNavigate();
@@ -75,6 +123,9 @@ const ProductDetailsPage = () => {
   const [canReview, setCanReview] = useState(false);
   const [userHasReviewed, setUserHasReviewed] = useState(false);
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
+
+  const [relatedByArtist, setRelatedByArtist] = useState<RelatedItem[]>([]);
+  const [relatedByCategory, setRelatedByCategory] = useState<RelatedItem[]>([]);
 
   // Shipping estimator state (non-free-shipping items only)
   const [zipInput, setZipInput] = useState("");
@@ -229,6 +280,46 @@ const ProductDetailsPage = () => {
   useEffect(() => {
     fetchReviews();
   }, [fetchReviews]);
+
+  // Related items — fetched separately so they never block the main product render
+  useEffect(() => {
+    if (!product) return;
+
+    const fetchRelated = async () => {
+      const RELATED_SELECT = `
+        id, title, price, image_url, category, artist_id,
+        profiles:artist_id ( full_name, artist_accounts ( store_name ) )
+      `;
+
+      const [{ data: moreFromArtist }, { data: moreInCategory }] = await Promise.all([
+        supabase
+          .from("items")
+          .select(RELATED_SELECT)
+          .eq("artist_id", product.artist_id)
+          .eq("status", "active")
+          .gt("quantity", 0)
+          .neq("id", product.id)
+          .order("created_at", { ascending: false })
+          .limit(4),
+
+        supabase
+          .from("items")
+          .select(RELATED_SELECT)
+          .eq("category", product.category)
+          .eq("status", "active")
+          .gt("quantity", 0)
+          .neq("id", product.id)
+          .neq("artist_id", product.artist_id)
+          .order("created_at", { ascending: false })
+          .limit(4),
+      ]);
+
+      setRelatedByArtist((moreFromArtist || []) as unknown as RelatedItem[]);
+      setRelatedByCategory((moreInCategory || []) as unknown as RelatedItem[]);
+    };
+
+    fetchRelated();
+  }, [product?.id]);
 
   // Pre-fill zip from the customer's most recent order when logged in
   useEffect(() => {
@@ -692,6 +783,54 @@ const ProductDetailsPage = () => {
           </div>
 
         </div>
+
+        {/* More from this artist */}
+        {relatedByArtist.length > 0 && (
+          <section className="border-t border-gray-100 mt-12 pt-10">
+            <div className="container-custom">
+              <div className="flex items-baseline justify-between mb-5">
+                <h2 className="text-lg font-semibold text-[#1A4A5C]">
+                  More from {artistName}
+                </h2>
+                <Link
+                  to={`/artists/${product.artist_id}/shop`}
+                  className="text-sm text-[#4A90A4] hover:text-[#1A4A5C] transition-colors"
+                >
+                  View all →
+                </Link>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {relatedByArtist.map((item) => (
+                  <RelatedItemCard key={item.id} item={item} />
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* More in this category */}
+        {relatedByCategory.length > 0 && (
+          <section className="border-t border-gray-100 mt-10 pt-10 mb-12">
+            <div className="container-custom">
+              <div className="flex items-baseline justify-between mb-5">
+                <h2 className="text-lg font-semibold text-[#1A4A5C]">
+                  More in {product.category}
+                </h2>
+                <Link
+                  to={`/search?q=${encodeURIComponent(product.category)}`}
+                  className="text-sm text-[#4A90A4] hover:text-[#1A4A5C] transition-colors"
+                >
+                  Browse all →
+                </Link>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {relatedByCategory.map((item) => (
+                  <RelatedItemCard key={item.id} item={item} />
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
       </main>
 
       {user && (
