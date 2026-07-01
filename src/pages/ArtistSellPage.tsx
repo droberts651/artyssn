@@ -2,12 +2,8 @@
 import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { useAuthStore } from "@/lib/auth";
 
 const ArtistSellPage = () => {
-  const { profile } = useAuthStore();
-  const isLoggedInCustomer = profile?.role === "customer";
-
   return (
     <>
       <Navbar />
@@ -54,25 +50,25 @@ const ArtistSellPage = () => {
               </section>
 
               <section className="text-center">
-                <h2 className="text-2xl font-semibold text-craft-navy mb-4">Ready to share your craft with the world?</h2>
-                {isLoggedInCustomer ? (
-                  <div className="space-y-3">
-                    <p className="text-gray-500 text-sm">You're signed in as a customer. Switch your account to start selling.</p>
-                    <Link
-                      to="/artist/agreement"
-                      className="inline-block bg-craft-slateblue hover:bg-craft-slateblue/90 text-white px-6 py-3 rounded-md font-medium transition-colors"
-                    >
-                      Become an Artist
-                    </Link>
-                  </div>
-                ) : (
-                  <a
-                    href="/artist/login"
-                    className="inline-block bg-craft-slateblue hover:bg-craft-slateblue/90 text-white px-6 py-3 rounded-md font-medium transition-colors"
-                  >
-                    Get Started Today
-                  </a>
-                )}
+                <h2 className="text-2xl font-semibold text-craft-navy mb-4">
+                  Ready to share your craft with the world?
+                </h2>
+                <p className="text-gray-500 mb-6 max-w-md mx-auto">
+                  We review each application personally to ensure Artyssn remains a home for
+                  genuinely handmade work. Applications take about 5 minutes.
+                </p>
+                <Link
+                  to="/artist/apply"
+                  className="inline-block bg-[#2C3E4C] hover:bg-[#2C3E4C]/90 text-white px-8 py-3 rounded-lg font-medium transition-colors"
+                >
+                  Apply to Sell on Artyssn →
+                </Link>
+                <p className="text-xs text-gray-400 mt-4">
+                  Already have an invite code?{" "}
+                  <Link to="/artist/invite" className="text-[#4A90A4] hover:underline">
+                    Enter it here →
+                  </Link>
+                </p>
               </section>
             </div>
           </div>

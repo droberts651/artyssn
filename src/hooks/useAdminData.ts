@@ -4,7 +4,7 @@ import { formatMonthYear } from "@/lib/dateUtils";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 
-export type Tab = "overview" | "revenue" | "financials" | "orders" | "listings" | "artists" | "reviews" | "feature-requests" | "bug-reports" | "returns" | "invite-codes" | "hero-images";
+export type Tab = "overview" | "revenue" | "financials" | "orders" | "listings" | "artists" | "reviews" | "feature-requests" | "bug-reports" | "returns" | "applications" | "invite-codes" | "hero-images" | "messages";
 
 export type Order = {
   id: string;
@@ -102,6 +102,57 @@ export type ReturnRecord = {
   refunded_at: string | null;
 };
 
+export type ConversationRecord = {
+  id: string;
+  artistId: string;
+  artistName: string | null;
+  storeName: string | null;
+  createdAt: string;
+  lastMessageAt: string;
+  messageCount: number;
+  firstResponseMinutes: number | null; // null = no artist reply yet
+  hasArtistReply: boolean;
+};
+
+export type ArtistResponseSummary = {
+  artistId: string;
+  artistName: string | null;
+  storeName: string | null;
+  conversationCount: number;
+  responseRate: number;         // % of their conversations with a reply
+  avgResponseMinutes: number | null;
+  unansweredCount: number;
+};
+
+export type MessagingStats = {
+  totalConversations: number;
+  totalMessages: number;
+  conversationsLast30Days: number;
+  avgFirstResponseMinutes: number | null;  // platform-wide average
+  responseRate: number;                    // % of conversations with any artist reply
+  unansweredOver24h: number;               // conversations with no artist reply > 24h old
+  unansweredOver72h: number;               // conversations with no artist reply > 72h old
+  byArtist: ArtistResponseSummary[];
+  recentConversations: ConversationRecord[];
+};
+
+export type ArtistApplication = {
+  id: string;
+  fullName: string;
+  email: string;
+  location: string | null;
+  craftType: string;
+  craftSummary: string;
+  processDescription: string;
+  websiteUrl: string | null;
+  instagramUrl: string | null;
+  otherUrl: string | null;
+  photoUrls: string[];
+  status: "pending" | "approved" | "declined";
+  adminNotes: string | null;
+  createdAt: string;
+};
+
 export type Stats = {
   totalRevenueCents: number;
   orderCount: number;
@@ -111,6 +162,7 @@ export type Stats = {
   feedbackCount: number;
   featureRequestCount: number;
   returnCount: number;
+  pendingApplicationCount: number;
 };
 
 export const fmt = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -208,6 +260,7 @@ export const useAdminData = () => {
   const [stats, setStats] = useState<Stats>({
     totalRevenueCents: 0, orderCount: 0, artistCount: 0,
     listingCount: 0, reviewCount: 0, feedbackCount: 0, featureRequestCount: 0, returnCount: 0,
+    pendingApplicationCount: 0,
   });
   const [orders, setOrders] = useState<Order[]>([]);
   const [artists, setArtists] = useState<Artist[]>([]);
@@ -222,11 +275,16 @@ export const useAdminData = () => {
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [financialsData, setFinancialsData] = useState<FinancialsData | null>(null);
   const [financialsLoading, setFinancialsLoading] = useState(false);
+  const [messagingStats, setMessagingStats] = useState<MessagingStats | null>(null);
+  const [messagingLoading, setMessagingLoading] = useState(false);
+  const [applications, setApplications] = useState<ArtistApplication[]>([]);
+  const [applicationsLoading, setApplicationsLoading] = useState(false);
+  const [processingApplicationId, setProcessingApplicationId] = useState<string | null>(null);
 
   const fetchAll = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes, flagsRes] = await Promise.all([
+      const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes, flagsRes, pendingApplicationsRes] = await Promise.all([
         supabase.from("orders").select("id, created_at, status, total_amount, user_id, tracking_number").order("created_at", { ascending: false }),
         supabase.from("profiles").select("id, full_name, created_at, artist_accounts(store_name)").eq("role", "artist").order("created_at", { ascending: false }),
         supabase.from("product_reviews").select("id, created_at, rating, comment, reviewer_name, item_id, items(title)").order("created_at", { ascending: false }),
@@ -236,6 +294,7 @@ export const useAdminData = () => {
         supabase.from("order_items").select("item_price, quantity, items(artist_id), orders(created_at, status)"),
         supabase.from("return_requests").select("id, order_id, created_at, reason, status, is_full_refund, carrier_claim_needed, dispute_flagged, customer_photo_url, artist_condition, artist_condition_photo_url, label_cost_cents, refund_amount_cents, claimed_refund_amount_cents, stripe_refund_id, refunded_at, user_id").order("created_at", { ascending: false }),
         supabase.from("artist_performance_flags").select("id, artist_id, flag_type, metric_value, threshold_value, status, created_at, admin_notes").eq("status", "open").order("created_at", { ascending: false }),
+        supabase.from("artist_applications").select("id", { count: "exact", head: true }).eq("status", "pending"),
       ]);
 
       const rawOrders = (ordersRes.data || []) as Omit<Order, "customer_name">[];
@@ -361,6 +420,7 @@ export const useAdminData = () => {
         listingCount: enrichedListings.length, reviewCount: enrichedReviews.length,
         feedbackCount: enrichedFeedbacks.length, featureRequestCount: enrichedFeatureReqs.length,
         returnCount: enrichedReturns.length,
+        pendingApplicationCount: pendingApplicationsRes.count || 0,
       });
       setOrders(enrichedOrders);
       setArtists(enrichedArtists);
@@ -518,6 +578,254 @@ export const useAdminData = () => {
     }
   }, []);
 
+  const fetchMessaging = useCallback(async () => {
+    setMessagingLoading(true);
+    try {
+      const { data: convData, error: convError } = await supabase
+        .from("conversations")
+        .select(`
+          id, created_at, last_message_at, artist_id,
+          artist:profiles!conversations_artist_id_fkey (
+            full_name,
+            artist_accounts (store_name)
+          )
+        `)
+        .order("created_at", { ascending: false });
+      if (convError) throw convError;
+
+      const rawConvs = (convData || []) as unknown as {
+        id: string; created_at: string; last_message_at: string; artist_id: string;
+        artist: { full_name: string | null; artist_accounts: { store_name: string | null }[] | null }[] | null;
+      }[];
+
+      const convIds = rawConvs.map((c) => c.id);
+      const msgData = convIds.length > 0
+        ? (await supabase
+            .from("messages")
+            .select("id, conversation_id, sender_id, created_at")
+            .in("conversation_id", convIds)
+            .order("created_at", { ascending: true })).data
+        : [];
+
+      const msgsByConv = new Map<string, { id: string; conversation_id: string; sender_id: string; created_at: string }[]>();
+      for (const msg of (msgData || []) as { id: string; conversation_id: string; sender_id: string; created_at: string }[]) {
+        if (!msgsByConv.has(msg.conversation_id)) msgsByConv.set(msg.conversation_id, []);
+        msgsByConv.get(msg.conversation_id)!.push(msg);
+      }
+
+      const now = Date.now();
+      const thirtyDaysAgo = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
+
+      const records: ConversationRecord[] = rawConvs.map((conv) => {
+        const msgs = msgsByConv.get(conv.id) || [];
+        const artistId = conv.artist_id;
+        const artistRow = conv.artist?.[0];
+
+        const firstCustomerMsg = msgs.find((m) => m.sender_id !== artistId);
+        const firstArtistReply = firstCustomerMsg
+          ? msgs.find((m) => m.sender_id === artistId && m.created_at > firstCustomerMsg.created_at)
+          : undefined;
+
+        const firstResponseMinutes = firstCustomerMsg && firstArtistReply
+          ? Math.round(
+              (new Date(firstArtistReply.created_at).getTime() -
+               new Date(firstCustomerMsg.created_at).getTime()) / 60000
+            )
+          : null;
+
+        return {
+          id: conv.id,
+          artistId,
+          artistName: artistRow?.full_name ?? null,
+          storeName: artistRow?.artist_accounts?.[0]?.store_name ?? null,
+          createdAt: conv.created_at,
+          lastMessageAt: conv.last_message_at,
+          messageCount: msgs.length,
+          firstResponseMinutes,
+          hasArtistReply: !!firstArtistReply,
+        };
+      });
+
+      const last30 = records.filter((r) => r.createdAt >= thirtyDaysAgo);
+      const withReply = records.filter((r) => r.hasArtistReply);
+      const responseTimes = withReply.map((r) => r.firstResponseMinutes).filter((m): m is number => m !== null);
+      const avgResponseMinutes = responseTimes.length
+        ? Math.round(responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length)
+        : null;
+
+      const unansweredOver24h = records.filter((r) =>
+        !r.hasArtistReply && new Date(r.createdAt).getTime() < now - 24 * 60 * 60 * 1000
+      ).length;
+
+      const unansweredOver72h = records.filter((r) =>
+        !r.hasArtistReply && new Date(r.createdAt).getTime() < now - 72 * 60 * 60 * 1000
+      ).length;
+
+      const artistMap = new Map<string, ArtistResponseSummary>();
+      for (const r of records) {
+        if (!artistMap.has(r.artistId)) {
+          artistMap.set(r.artistId, {
+            artistId: r.artistId,
+            artistName: r.artistName,
+            storeName: r.storeName,
+            conversationCount: 0,
+            responseRate: 0,
+            avgResponseMinutes: null,
+            unansweredCount: 0,
+          });
+        }
+        const entry = artistMap.get(r.artistId)!;
+        entry.conversationCount++;
+        if (!r.hasArtistReply) entry.unansweredCount++;
+      }
+      for (const [artistId, entry] of artistMap) {
+        const artistRecords = records.filter((r) => r.artistId === artistId);
+        const replied = artistRecords.filter((r) => r.hasArtistReply);
+        entry.responseRate = artistRecords.length
+          ? Math.round((replied.length / artistRecords.length) * 100)
+          : 0;
+        const times = replied.map((r) => r.firstResponseMinutes).filter((m): m is number => m !== null);
+        entry.avgResponseMinutes = times.length
+          ? Math.round(times.reduce((a, b) => a + b, 0) / times.length)
+          : null;
+      }
+
+      setMessagingStats({
+        totalConversations: records.length,
+        totalMessages: (msgData || []).length,
+        conversationsLast30Days: last30.length,
+        avgFirstResponseMinutes: avgResponseMinutes,
+        responseRate: records.length
+          ? Math.round((withReply.length / records.length) * 100)
+          : 0,
+        unansweredOver24h,
+        unansweredOver72h,
+        byArtist: [...artistMap.values()].sort((a, b) => b.unansweredCount - a.unansweredCount),
+        recentConversations: records.slice(0, 50),
+      });
+    } catch (err) {
+      toast({ title: "Failed to load messaging data", description: getErrorMessage(err), variant: "destructive" });
+    } finally {
+      setMessagingLoading(false);
+    }
+  }, []);
+
+  const fetchApplications = useCallback(async () => {
+    setApplicationsLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from("artist_applications")
+        .select("id, full_name, email, location, craft_type, craft_summary, process_description, website_url, instagram_url, other_url, photo_urls, status, admin_notes, created_at")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+
+      setApplications(((data || []) as {
+        id: string; full_name: string; email: string; location: string | null;
+        craft_type: string; craft_summary: string; process_description: string;
+        website_url: string | null; instagram_url: string | null; other_url: string | null;
+        photo_urls: string[]; status: "pending" | "approved" | "declined";
+        admin_notes: string | null; created_at: string;
+      }[]).map((a) => ({
+        id: a.id, fullName: a.full_name, email: a.email, location: a.location,
+        craftType: a.craft_type, craftSummary: a.craft_summary, processDescription: a.process_description,
+        websiteUrl: a.website_url, instagramUrl: a.instagram_url, otherUrl: a.other_url,
+        photoUrls: a.photo_urls || [], status: a.status, adminNotes: a.admin_notes, createdAt: a.created_at,
+      })));
+    } catch (err) {
+      toast({ title: "Failed to load applications", description: getErrorMessage(err), variant: "destructive" });
+    } finally {
+      setApplicationsLoading(false);
+    }
+  }, []);
+
+  const approveApplication = async (applicationId: string, notes: string) => {
+    setProcessingApplicationId(applicationId);
+    try {
+      const app = applications.find((a) => a.id === applicationId);
+      if (!app) throw new Error("Application not found");
+
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const code = Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+
+      const { data: invite, error: inviteError } = await supabase
+        .from("invite_codes")
+        .insert({
+          code,
+          label: `Approved: ${app.fullName}`,
+          max_uses: 1,
+          expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+        })
+        .select("id")
+        .single();
+      if (inviteError) throw inviteError;
+
+      const { data: { user } } = await supabase.auth.getUser();
+      const { error: appError } = await supabase
+        .from("artist_applications")
+        .update({
+          status: "approved",
+          invite_code_id: invite.id,
+          admin_notes: notes || null,
+          reviewed_at: new Date().toISOString(),
+          reviewed_by: user?.id ?? null,
+        })
+        .eq("id", applicationId);
+      if (appError) throw appError;
+
+      const { data: { session } } = await supabase.auth.getSession();
+      await supabase.functions.invoke("send-application-decision", {
+        body: { type: "approved", applicantEmail: app.email, applicantName: app.fullName, inviteCode: code },
+        headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : undefined,
+      });
+
+      toast({ title: `${app.fullName} approved`, description: `Invite code ${code} sent to ${app.email}` });
+      setApplications((prev) => prev.map((a) => a.id === applicationId ? { ...a, status: "approved" as const } : a));
+      if (app.status === "pending") {
+        setStats((prev) => ({ ...prev, pendingApplicationCount: Math.max(0, prev.pendingApplicationCount - 1) }));
+      }
+    } catch (err) {
+      toast({ title: "Approval failed", description: getErrorMessage(err), variant: "destructive" });
+    } finally {
+      setProcessingApplicationId(null);
+    }
+  };
+
+  const declineApplication = async (applicationId: string, notes: string) => {
+    setProcessingApplicationId(applicationId);
+    try {
+      const app = applications.find((a) => a.id === applicationId);
+      if (!app) throw new Error("Application not found");
+
+      const { data: { user } } = await supabase.auth.getUser();
+      const { error } = await supabase
+        .from("artist_applications")
+        .update({
+          status: "declined",
+          admin_notes: notes || null,
+          reviewed_at: new Date().toISOString(),
+          reviewed_by: user?.id ?? null,
+        })
+        .eq("id", applicationId);
+      if (error) throw error;
+
+      const { data: { session } } = await supabase.auth.getSession();
+      await supabase.functions.invoke("send-application-decision", {
+        body: { type: "declined", applicantEmail: app.email, applicantName: app.fullName },
+        headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : undefined,
+      });
+
+      toast({ title: `${app.fullName}'s application declined` });
+      setApplications((prev) => prev.map((a) => a.id === applicationId ? { ...a, status: "declined" as const } : a));
+      if (app.status === "pending") {
+        setStats((prev) => ({ ...prev, pendingApplicationCount: Math.max(0, prev.pendingApplicationCount - 1) }));
+      }
+    } catch (err) {
+      toast({ title: "Decline failed", description: getErrorMessage(err), variant: "destructive" });
+    } finally {
+      setProcessingApplicationId(null);
+    }
+  };
+
   const updateOrderStatus = async (orderId: string, status: string) => {
     setUpdatingOrderId(orderId);
     const { error } = await supabase.from("orders").update({ status }).eq("id", orderId);
@@ -653,5 +961,7 @@ export const useAdminData = () => {
     updatingOrderId,
     updateOrderStatus, updateFeedbackStatus, deleteReview, approveDamageClaim, denyDamageClaim, fetchAll, resolveFlag,
     financialsData, financialsLoading, fetchFinancials,
+    messagingStats, messagingLoading, fetchMessaging,
+    applications, applicationsLoading, processingApplicationId, fetchApplications, approveApplication, declineApplication,
   };
 };

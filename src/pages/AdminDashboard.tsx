@@ -6,7 +6,7 @@ import Footer from "@/components/Footer";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import {
   LayoutDashboard, ShoppingBag, Users, Star,
-  TrendingUp, Package, Flag, Lightbulb, RotateCcw, DollarSign, KeyRound, Image,
+  TrendingUp, Package, Flag, Lightbulb, RotateCcw, DollarSign, KeyRound, Image, MessageCircle, ClipboardList,
 } from "lucide-react";
 import { useAdminData, Tab, Stats, fmt } from "@/hooks/useAdminData";
 import AdminOverviewTab from "@/components/admin/AdminOverviewTab";
@@ -21,6 +21,8 @@ import AdminBugReportsTab from "@/components/admin/AdminBugReportsTab";
 import AdminReturnsTab from "@/components/admin/AdminReturnsTab";
 import AdminInviteCodesTab from "@/components/admin/AdminInviteCodesTab";
 import AdminHeroImagesTab from "@/components/admin/AdminHeroImagesTab";
+import AdminMessagesTab from "@/components/admin/AdminMessagesTab";
+import AdminApplicationsTab from "@/components/admin/AdminApplicationsTab";
 
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "overview",         label: "Overview",         icon: LayoutDashboard },
@@ -33,8 +35,10 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "feature-requests", label: "Feature Requests", icon: Lightbulb },
   { id: "bug-reports",      label: "Bug Reports",      icon: Flag },
   { id: "returns",          label: "Returns",          icon: RotateCcw },
+  { id: "applications",     label: "Applications",     icon: ClipboardList },
   { id: "invite-codes",     label: "Invite Codes",     icon: KeyRound },
   { id: "hero-images",      label: "Hero Images",      icon: Image },
+  { id: "messages",         label: "Messages",         icon: MessageCircle },
 ];
 
 const buildOverviewCards = (stats: Stats) => [
@@ -46,6 +50,7 @@ const buildOverviewCards = (stats: Stats) => [
   { label: "Feature Requests",  value: stats.featureRequestCount.toString(), icon: Lightbulb,   note: "from artists",         tab: "feature-requests" as Tab },
   { label: "Bug Reports",       value: stats.feedbackCount.toString(),       icon: Flag,        note: "open + in review",     tab: "bug-reports"      as Tab },
   { label: "Returns",           value: stats.returnCount.toString(),         icon: RotateCcw,   note: "all time",             tab: "returns"          as Tab },
+  { label: "Pending Applications", value: stats.pendingApplicationCount.toString(), icon: ClipboardList, note: "awaiting review", tab: "applications" as Tab },
 ];
 
 const AdminDashboard = () => {
@@ -62,6 +67,8 @@ const AdminDashboard = () => {
     updatingOrderId,
     updateOrderStatus, updateFeedbackStatus, deleteReview, approveDamageClaim, denyDamageClaim, resolveFlag,
     financialsData, financialsLoading, fetchFinancials,
+    messagingStats, messagingLoading, fetchMessaging,
+    applications, applicationsLoading, processingApplicationId, fetchApplications, approveApplication, declineApplication,
   } = useAdminData();
 
   useEffect(() => {
@@ -157,11 +164,28 @@ const AdminDashboard = () => {
               onDenyClaim={denyDamageClaim}
             />
           )}
+          {tab === "applications" && (
+            <AdminApplicationsTab
+              applications={applications}
+              loading={applicationsLoading}
+              processingId={processingApplicationId}
+              fetchApplications={fetchApplications}
+              onApprove={approveApplication}
+              onDecline={declineApplication}
+            />
+          )}
           {tab === "invite-codes" && (
             <AdminInviteCodesTab />
           )}
           {tab === "hero-images" && (
             <AdminHeroImagesTab />
+          )}
+          {tab === "messages" && (
+            <AdminMessagesTab
+              stats={messagingStats}
+              loading={messagingLoading}
+              fetchMessaging={fetchMessaging}
+            />
           )}
 
         </div>
