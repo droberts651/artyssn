@@ -12,6 +12,7 @@ import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { useCartStore } from "@/store/cartStore";
 import { supabase } from "@/lib/supabaseClient";
+import { filterToPublishedShops } from "@/lib/shopVisibility";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 
@@ -223,16 +224,18 @@ const CategoryPage = () => {
       // Fetch all active items — category + image_url for counts and cover photos
       const { data, error } = await supabase
         .from("items")
-        .select("category, image_url")
+        .select("category, image_url, artist_id")
         .eq("status", "active")
         .gt("quantity", 0);
 
       if (error) throw error;
 
+      const visibleItems = await filterToPublishedShops(data || []);
+
       // Build count map and image pool per DB category string
       const countMap: Record<string, number> = {};
       const imagesByCategory: Record<string, string[]> = {};
-      for (const row of data || []) {
+      for (const row of visibleItems) {
         if (!row.category) continue;
         countMap[row.category] = (countMap[row.category] || 0) + 1;
         if (row.image_url) {
@@ -279,10 +282,11 @@ const CategoryPage = () => {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      setItems((data || []).map(item => ({
+      const mapped = (data || []).map(item => ({
         ...item,
         profiles: item.profiles as { full_name: string | null } | null,
-      })) as Product[]);
+      })) as Product[];
+      setItems(await filterToPublishedShops(mapped));
     } catch (err) {
       toast({ title: "Failed to load items", description: getErrorMessage(err), variant: "destructive" });
     } finally {

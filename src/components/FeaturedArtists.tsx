@@ -24,6 +24,7 @@ const FeaturedArtists = () => {
     const fetchArtists = async () => {
       try {
         // Fetch profiles with artist role, joined with artist_accounts
+        // (fetch extra since unpublished shops are filtered out below, then sliced to 4)
         const { data, error } = await supabase
           .from("profiles")
           .select(`
@@ -31,17 +32,26 @@ const FeaturedArtists = () => {
             full_name,
             avatar_url,
             artist_accounts (
-              store_name
+              store_name,
+              is_shop_published
             )
           `)
           .eq("role", "artist")
-          .limit(4);
+          .limit(50);
 
         if (error) throw error;
 
+        const published = (data || [])
+          .map((artist) => ({
+            ...artist,
+            artist_accounts: (artist.artist_accounts as { store_name: string | null; is_shop_published: boolean }[])?.[0] ?? null,
+          }))
+          .filter((artist) => artist.artist_accounts?.is_shop_published)
+          .slice(0, 4);
+
         // For each artist fetch their item count and categories
         const enriched = await Promise.all(
-          (data || []).map(async (artist) => {
+          published.map(async (artist) => {
             const { data: items } = await supabase
               .from("items")
               .select("category")
@@ -54,7 +64,6 @@ const FeaturedArtists = () => {
 
             return {
               ...artist,
-              artist_accounts: (artist.artist_accounts as { store_name: string | null }[])?.[0] ?? null,
               itemCount: items?.length || 0,
               categories,
             };

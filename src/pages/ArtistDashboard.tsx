@@ -61,6 +61,15 @@ type ListingImage = {
   created_at: string;
 };
 
+type ChecklistStep = {
+  id: string;
+  label: string;
+  description: string;
+  complete: boolean;
+  actionLabel: string;
+  actionPath: string;
+};
+
 const ArtistDashboard = () => {
   const { user, profile } = useAuthStore();
   const [isLoading, setIsLoading] = useState(true);
@@ -88,6 +97,7 @@ const ArtistDashboard = () => {
   const [bannerSort, setBannerSort] = useState<"date" | "category">("date");
   const [bannerCategory, setBannerCategory] = useState<string | null>(null);
   const [payoutEnabled, setPayoutEnabled] = useState<boolean>(true);
+  const [isShopPublished, setIsShopPublished] = useState(false);
   const [isConnectingStripe, setIsConnectingStripe] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState<boolean>(true);
   const [acceptsCustomOrders, setAcceptsCustomOrders] = useState(false);
@@ -102,12 +112,13 @@ const ArtistDashboard = () => {
         // Fetch artist account / store name / banner
         const { data: accountData } = await supabase
           .from("artist_accounts")
-          .select("store_name, banner_image_url, payout_enabled, stripe_connect_id")
+          .select("store_name, banner_image_url, payout_enabled, stripe_connect_id, is_shop_published")
           .eq("user_id", user.id)
           .single();
         setStoreName(accountData?.store_name || null);
         setBannerImageUrl(accountData?.banner_image_url || null);
         setPayoutEnabled(accountData?.payout_enabled === true && !!accountData?.stripe_connect_id);
+        setIsShopPublished(accountData?.is_shop_published ?? false);
 
         const { data: profileData } = await supabase
           .from("profiles")
@@ -319,6 +330,29 @@ const ArtistDashboard = () => {
     setIsTogglingCustomOrders(false);
   };
 
+  const handleToggleShopPublished = async () => {
+    if (!user) return;
+    const newValue = !isShopPublished;
+
+    const { error } = await supabase
+      .from("artist_accounts")
+      .update({ is_shop_published: newValue })
+      .eq("user_id", user.id);
+
+    if (error) {
+      toast({ title: "Failed to update shop status", description: getErrorMessage(error), variant: "destructive" });
+      return;
+    }
+
+    setIsShopPublished(newValue);
+    toast({
+      title: newValue ? "Your shop is now live! 🎉" : "Shop hidden from public",
+      description: newValue
+        ? "Customers can now browse and buy from your shop"
+        : "Your listings are no longer publicly visible",
+    });
+  };
+
   const co2Equivalence = (grams: number) => {
     if (grams < 1) {
       const searches = Math.round(grams / 0.3) || 1;
@@ -347,6 +381,61 @@ const ArtistDashboard = () => {
       </>
     );
   }
+
+  const checklistSteps: ChecklistStep[] = [
+    {
+      id: "store_name",
+      label: "Set your store name",
+      description: "Choose the name customers will see on your shop",
+      complete: !!storeName,
+      actionLabel: "Set store name",
+      actionPath: "/artist/profile",
+    },
+    {
+      id: "avatar",
+      label: "Add a profile photo",
+      description: "Put a face to your craft",
+      complete: !!profile?.avatar_url,
+      actionLabel: "Upload photo",
+      actionPath: "/artist/profile",
+    },
+    {
+      id: "bio",
+      label: "Write and publish your bio",
+      description: "Tell your story — customers connect with the maker, not just the product",
+      complete: !!profile?.is_bio_published,
+      actionLabel: "Write bio",
+      actionPath: "/artist/profile",
+    },
+    {
+      id: "banner",
+      label: "Upload a banner image",
+      description: "Your shop's first impression",
+      complete: !!bannerImageUrl,
+      actionLabel: "Upload banner",
+      actionPath: "/artist/dashboard",
+    },
+    {
+      id: "listing",
+      label: "Add at least one listing",
+      description: "A shop needs something to sell",
+      complete: stats.totalListings > 0,
+      actionLabel: "Create listing",
+      actionPath: "/artist/listings",
+    },
+    {
+      id: "stripe",
+      label: "Connect Stripe to receive payments",
+      description: "Required to receive payouts when items sell",
+      complete: payoutEnabled,
+      actionLabel: "Connect Stripe",
+      actionPath: "/artist/dashboard",
+    },
+  ];
+
+  const completedCount = checklistSteps.filter((s) => s.complete).length;
+  const allPrerequisitesDone = completedCount === checklistSteps.length;
+  const progressPercent = Math.round((completedCount / checklistSteps.length) * 100);
 
   return (
     <>
@@ -377,6 +466,130 @@ const ArtistDashboard = () => {
               </div>
             )}
           </div>
+
+          {/* Onboarding checklist — shown until shop is published and all steps complete */}
+          {(!isShopPublished || completedCount < checklistSteps.length) && (
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 mb-6">
+
+              {/* Header + progress */}
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="text-base font-semibold text-gray-800">
+                    {isShopPublished ? "Shop setup" : "Set up your shop"}
+                  </h2>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    {allPrerequisitesDone
+                      ? isShopPublished
+                        ? "Your shop is live — all steps complete"
+                        : "Everything's ready — publish your shop when you're set"
+                      : `${completedCount} of ${checklistSteps.length} steps complete`}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <span className="text-2xl font-bold text-[#4A90A4]">{progressPercent}%</span>
+                </div>
+              </div>
+
+              {/* Progress bar */}
+              <div className="h-2 bg-gray-100 rounded-full overflow-hidden mb-5">
+                <div
+                  className="h-full bg-[#4A90A4] rounded-full transition-all duration-500"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+
+              {/* Steps */}
+              <div className="space-y-2 mb-5">
+                {checklistSteps.map((step) => (
+                  <div
+                    key={step.id}
+                    className={`flex items-center gap-3 p-3 rounded-lg transition-colors ${
+                      step.complete ? "bg-emerald-50" : "bg-gray-50"
+                    }`}
+                  >
+                    <div className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 ${
+                      step.complete ? "bg-emerald-500" : "border-2 border-gray-300"
+                    }`}>
+                      {step.complete && (
+                        <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                          <path d="M1 4L3.5 6.5L9 1" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                      )}
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <p className={`text-sm font-medium ${step.complete ? "text-emerald-700" : "text-gray-700"}`}>
+                        {step.label}
+                      </p>
+                      {!step.complete && (
+                        <p className="text-xs text-gray-400 mt-0.5">{step.description}</p>
+                      )}
+                    </div>
+
+                    {!step.complete && (
+                      <Link
+                        to={step.actionPath}
+                        className="text-xs text-[#4A90A4] hover:text-[#1A4A5C] font-medium whitespace-nowrap flex-shrink-0 transition-colors"
+                      >
+                        {step.actionLabel} →
+                      </Link>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Publish button — only enabled when all prerequisites done */}
+              {!isShopPublished && (
+                <div className={`rounded-lg p-4 ${allPrerequisitesDone ? "bg-[#EEF5F8] border border-[#C2E0EA]" : "bg-gray-50 border border-gray-100"}`}>
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <p className={`text-sm font-medium ${allPrerequisitesDone ? "text-[#1A4A5C]" : "text-gray-400"}`}>
+                        {allPrerequisitesDone
+                          ? "You're ready to go live"
+                          : `Complete all ${checklistSteps.length} steps to publish`}
+                      </p>
+                      {!allPrerequisitesDone && (
+                        <p className="text-xs text-gray-400 mt-0.5">
+                          {checklistSteps.length - completedCount} {checklistSteps.length - completedCount === 1 ? "step" : "steps"} remaining
+                        </p>
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      onClick={handleToggleShopPublished}
+                      disabled={!allPrerequisitesDone}
+                      className={`flex-shrink-0 ${
+                        allPrerequisitesDone
+                          ? "bg-[#2C3E4C] hover:bg-[#2C3E4C]/90 text-white"
+                          : "bg-gray-100 text-gray-400 cursor-not-allowed"
+                      }`}
+                    >
+                      Publish Shop
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* If shop IS published, show a subtle "take offline" option */}
+              {isShopPublished && (
+                <div className="flex items-center justify-between pt-1">
+                  <p className="text-xs text-gray-400">
+                    Your shop is live at{" "}
+                    <Link to={`/artists/${user?.id}/shop`} className="text-[#4A90A4] hover:underline" target="_blank">
+                      artyssn.com/artists/{user?.id}/shop
+                    </Link>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleToggleShopPublished}
+                    className="text-xs text-gray-400 hover:text-gray-600 transition-colors"
+                  >
+                    Take offline
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Terms agreement banner */}
           {!termsAgreed && (

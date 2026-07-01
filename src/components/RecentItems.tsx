@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { useCartStore } from "@/store/cartStore";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
+import { filterToPublishedShops } from "@/lib/shopVisibility";
 import LoadingSpinner from "@/components/LoadingSpinner";
 
 type Item = {
@@ -42,13 +43,15 @@ const RecentItems = () => {
           `)
           .eq("status", "active")
           .order("created_at", { ascending: false })
-          .limit(6);
+          .limit(24); // fetch extra since some may be filtered out below, then slice to 6
 
         if (error) throw error;
-        setItems((data || []).map(item => ({
+        const mapped = (data || []).map(item => ({
           ...item,
           profiles: item.profiles as { full_name: string | null } | null,
-        })));
+        }));
+        const published = await filterToPublishedShops(mapped);
+        setItems(published.slice(0, 6));
       } catch (err) {
         console.error("Failed to fetch items:", err instanceof Error ? err.message : err);
       } finally {

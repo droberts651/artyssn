@@ -11,6 +11,7 @@ import { useCartStore, CartItem } from "@/store/cartStore";
 import { toast } from "@/hooks/use-toast";
 import { useSavedSearches } from "@/hooks/useSavedSearches";
 import { supabase } from "@/lib/supabaseClient";
+import { filterToPublishedShops } from "@/lib/shopVisibility";
 
 type SearchResult = {
   id: string;
@@ -115,7 +116,7 @@ const SearchResultsPage = () => {
         return true;
       });
 
-      setResults(merged);
+      setResults(await filterToPublishedShops(merged));
       setIsLoading(false);
     };
 

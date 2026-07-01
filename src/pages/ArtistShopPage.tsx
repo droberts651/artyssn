@@ -1,12 +1,13 @@
 import { useState, useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
-import { ShoppingCart, Star } from "lucide-react";
+import { useParams, Link, useNavigate } from "react-router-dom";
+import { ShoppingCart, Star, AlertCircle } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { supabase } from "@/lib/supabaseClient";
 import { useCartStore } from "@/store/cartStore";
+import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
 import { WishlistButton } from "@/components/WishlistButton";
 
@@ -14,7 +15,7 @@ type ArtistProfile = {
   id: string;
   full_name: string | null;
   avatar_url: string | null;
-  artist_accounts: { store_name: string | null; banner_image_url: string | null } | null;
+  artist_accounts: { store_name: string | null; banner_image_url: string | null; is_shop_published: boolean } | null;
 };
 
 type Item = {
@@ -74,6 +75,8 @@ const ItemCard = ({ item, onAddToCart }: { item: Item; onAddToCart: (item: Item)
 const ArtistShopPage = () => {
   const { id } = useParams<{ id: string }>();
   const { addItem } = useCartStore();
+  const { user } = useAuthStore();
+  const navigate = useNavigate();
 
   const [artist, setArtist] = useState<ArtistProfile | null>(null);
   const [allItems, setAllItems] = useState<Item[]>([]);
@@ -91,13 +94,13 @@ const ArtistShopPage = () => {
         const [profileRes, accountRes, itemsRes, reviewsRes] = await Promise.all([
           supabase
             .from("profiles")
-            .select("id, full_name, avatar_url")
+            .select("id, full_name, avatar_url, is_bio_published")
             .eq("id", id)
             .eq("role", "artist")
             .single(),
           supabase
             .from("artist_accounts")
-            .select("store_name, banner_image_url")
+            .select("store_name, banner_image_url, is_shop_published")
             .eq("user_id", id)
             .maybeSingle(),
           supabase
@@ -114,6 +117,19 @@ const ArtistShopPage = () => {
 
         if (profileRes.error || !profileRes.data) {
           setNotFound(true);
+          return;
+        }
+
+        const isOwner = user?.id === id;
+        if (!accountRes.data?.is_shop_published && !isOwner) {
+          // If the bio page is also unpublished, redirecting there would bounce
+          // straight back here (ArtistBioPage redirects unpublished bios to /shop).
+          // Show "not found" instead of looping.
+          if (profileRes.data.is_bio_published) {
+            navigate(`/artists/${id}`, { replace: true });
+          } else {
+            setNotFound(true);
+          }
           return;
         }
 
@@ -188,10 +204,30 @@ const ArtistShopPage = () => {
   const storeName = artist.artist_accounts?.store_name;
   const heroImage = artist.artist_accounts?.banner_image_url || allItems.find((i) => i.image_url)?.image_url;
   const hasFeatured = featuredItems.length > 0;
+  const isOwner = user?.id === id;
+  const isShopPublished = artist.artist_accounts?.is_shop_published ?? false;
 
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
+
+      {/* Preview banner — shown to the artist when shop is unpublished */}
+      {!isShopPublished && isOwner && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <AlertCircle size={14} className="text-amber-600 flex-shrink-0" />
+            <p className="text-xs text-amber-800">
+              Preview only — your shop is not yet visible to customers.
+              Complete your setup to publish.
+            </p>
+          </div>
+          <Button size="sm" variant="outline" asChild
+            className="border-amber-400 text-amber-700 hover:bg-amber-100 flex-shrink-0 ml-4">
+            <Link to="/artist/dashboard">Go to setup →</Link>
+          </Button>
+        </div>
+      )}
+
       <main className="flex-grow">
 
         {/* ── Compact hero ── */}

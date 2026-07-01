@@ -9,6 +9,7 @@ import Footer from "@/components/Footer";
 import { Input } from "@/components/ui/input";
 import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
+import { filterToPublishedShops } from "@/lib/shopVisibility";
 import { useCartStore } from "@/store/cartStore";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -91,10 +92,11 @@ const BrowsePage = () => {
 
         if (error) throw error;
 
-        const fetched = (data || []).map((item) => ({
+        const mapped = (data || []).map((item) => ({
           ...item,
           profiles: item.profiles as { full_name: string | null } | null,
         }));
+        const fetched = await filterToPublishedShops(mapped);
         setItems(fetched);
 
         const uniqueCategories = [
