@@ -6,7 +6,7 @@ import Footer from "@/components/Footer";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import {
   LayoutDashboard, ShoppingBag, Users, Star,
-  TrendingUp, Package, Flag, Lightbulb, RotateCcw, DollarSign, KeyRound,
+  TrendingUp, Package, Flag, Lightbulb, RotateCcw, DollarSign, KeyRound, Image,
 } from "lucide-react";
 import { useAdminData, Tab, Stats, fmt } from "@/hooks/useAdminData";
 import AdminOverviewTab from "@/components/admin/AdminOverviewTab";
@@ -20,6 +20,7 @@ import AdminFeatureRequestsTab from "@/components/admin/AdminFeatureRequestsTab"
 import AdminBugReportsTab from "@/components/admin/AdminBugReportsTab";
 import AdminReturnsTab from "@/components/admin/AdminReturnsTab";
 import AdminInviteCodesTab from "@/components/admin/AdminInviteCodesTab";
+import AdminHeroImagesTab from "@/components/admin/AdminHeroImagesTab";
 
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "overview",         label: "Overview",         icon: LayoutDashboard },
@@ -33,6 +34,7 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "bug-reports",      label: "Bug Reports",      icon: Flag },
   { id: "returns",          label: "Returns",          icon: RotateCcw },
   { id: "invite-codes",     label: "Invite Codes",     icon: KeyRound },
+  { id: "hero-images",      label: "Hero Images",      icon: Image },
 ];
 
 const buildOverviewCards = (stats: Stats) => [
@@ -157,6 +159,9 @@ const AdminDashboard = () => {
           )}
           {tab === "invite-codes" && (
             <AdminInviteCodesTab />
+          )}
+          {tab === "hero-images" && (
+            <AdminHeroImagesTab />
           )}
 
         </div>

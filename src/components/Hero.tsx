@@ -1,21 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Parallax } from 'react-scroll-parallax';
-
-const images = [
-  '/images/IMG_2611.jpg',
-  '/images/IMG_2612.jpg',
-  '/images/IMG_2613.jpg',
-  '/images/IMG_2614.jpg',
-  '/images/IMG_2615.jpg',
-  '/images/IMG_2619.jpg',
-  '/images/IMG_2620.jpg',
-
-
-
-
-  // more images...
-];
+import { supabase } from '@/lib/supabaseClient';
 
 const getRandomTransform = () => {
   const x = (Math.random() - 0.5) * 20; // small shifts
@@ -25,6 +11,7 @@ const getRandomTransform = () => {
 };
 
 const Hero = () => {
+  const [images, setImages] = useState<string[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [prevIndex, setPrevIndex] = useState<number | null>(null);
   const [motionVariants, setMotionVariants] = useState({
@@ -33,6 +20,21 @@ const Hero = () => {
   });
 
   useEffect(() => {
+    supabase
+      .from('hero_images')
+      .select('url')
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true })
+      .then(({ data }) => {
+        if (data && data.length > 0) {
+          setImages(data.map((r) => r.url));
+        }
+      });
+  }, []);
+
+  useEffect(() => {
+    if (images.length < 2) return;
+
     const interval = setInterval(() => {
       setPrevIndex(currentIndex);
       setCurrentIndex((prev) => (prev + 1) % images.length);
@@ -57,7 +59,30 @@ const Hero = () => {
     }, 20000);
 
     return () => clearInterval(interval);
-  }, [currentIndex]);
+  }, [currentIndex, images.length]);
+
+  if (images.length === 0) {
+    return (
+      <section className="relative h-[500px] flex items-center justify-start overflow-hidden bg-craft-slateblue">
+        <div className="absolute inset-0 bg-craft-slateblue z-0" />
+
+        <div className="relative z-20 text-white w-full px-6 md:px-12 -mt-60">
+          <Parallax speed={-5}>
+            <div className="w-full">
+              <h1
+                className="font-inter font-bold mb-4 text-[clamp(5rem,10vw+1rem,12rem)] leading-[1.1]"
+                style={{ textShadow: '4px 6px 10px rgba(0, 0, 0, 0.75)' }}
+              >
+                Artyssn
+              </h1>
+
+              <p className="text-fluid-small mb-8"></p>
+            </div>
+          </Parallax>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="relative h-[500px] flex items-center justify-start overflow-hidden bg-craft-slateblue">
