@@ -8,10 +8,14 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { formatRelativeTime } from "@/lib/dateUtils";
 import {
   Package,
   BarChart2,
   MessageSquare,
+  MessageSquarePlus,
+  ThumbsUp,
+  ArrowUpRight,
   Plus,
   User,
   ShoppingBag,
@@ -70,6 +74,16 @@ type ChecklistStep = {
   actionPath: string;
 };
 
+type ForumPreviewPost = {
+  id: string;
+  title: string;
+  created_at: string;
+  is_question: boolean;
+  author: { full_name: string | null } | null;
+  replyCount: number;
+  voteCount: number;
+};
+
 const ArtistDashboard = () => {
   const { user, profile } = useAuthStore();
   const [isLoading, setIsLoading] = useState(true);
@@ -102,6 +116,7 @@ const ArtistDashboard = () => {
   const [termsAgreed, setTermsAgreed] = useState<boolean>(true);
   const [acceptsCustomOrders, setAcceptsCustomOrders] = useState(false);
   const [isTogglingCustomOrders, setIsTogglingCustomOrders] = useState(false);
+  const [forumPosts, setForumPosts] = useState<ForumPreviewPost[]>([]);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -186,6 +201,54 @@ const ArtistDashboard = () => {
           return ["pending", "paid", "processing"].includes(status ?? "");
         }).length;
         setStats((prev) => ({ ...prev, pendingOrders }));
+
+        // Fetch 3 most recent top-level forum posts
+        const { data: recentPosts } = await supabase
+          .from("forum_posts")
+          .select(`
+            id,
+            title,
+            created_at,
+            is_question,
+            author:author_id ( full_name )
+          `)
+          .is("parent_id", null)              // top-level posts only, no replies
+          .eq("is_feature_request", false)    // exclude feature requests (separate tab)
+          .order("created_at", { ascending: false })
+          .limit(3);
+
+        // Get reply counts for these posts in one query
+        const postIds = (recentPosts || []).map((p) => p.id);
+        const { data: replyCounts } = postIds.length > 0
+          ? await supabase.from("forum_posts").select("parent_id").in("parent_id", postIds)
+          : { data: [] as { parent_id: string | null }[] };
+
+        // Get vote counts for these posts in one query
+        const { data: voteCounts } = postIds.length > 0
+          ? await supabase.from("forum_votes").select("post_id").in("post_id", postIds)
+          : { data: [] as { post_id: string }[] };
+
+        const replyMap: Record<string, number> = {};
+        const voteMap: Record<string, number> = {};
+        for (const r of replyCounts || []) {
+          if (!r.parent_id) continue;
+          replyMap[r.parent_id] = (replyMap[r.parent_id] || 0) + 1;
+        }
+        for (const v of voteCounts || []) {
+          voteMap[v.post_id] = (voteMap[v.post_id] || 0) + 1;
+        }
+
+        setForumPosts(
+          (recentPosts || []).map((p) => ({
+            id: p.id,
+            title: p.title,
+            created_at: p.created_at,
+            is_question: p.is_question,
+            author: (p.author as unknown as { full_name: string | null }[])?.[0] ?? null,
+            replyCount: replyMap[p.id] || 0,
+            voteCount: voteMap[p.id] || 0,
+          }))
+        );
 
         // Fetch custom uploaded banners from storage
         const { data: storageFiles } = await supabase.storage
@@ -1192,23 +1255,112 @@ const ArtistDashboard = () => {
                 </div>
               )}
 
-              {/* Forum Teaser */}
-              <div className="bg-white rounded-lg shadow-sm p-6">
-                <h2 className="text-lg font-semibold text-[#4A90A4] mb-2">
-                  Artist Community
-                </h2>
-                <p className="text-sm text-gray-500 mb-4">
-                  Connect with fellow artists, share tips, and get support from the Artyssn community.
-                </p>
-                <Button
-                  variant="outline"
-                  className="w-full justify-start bg-[#4A90A4] hover:bg-[#62A8BC] text-white border-[#4A90A4]"
-                  asChild
-                >
-                  <Link to="/artist/forum">
-                    <MessageSquare size={16} className="mr-2" /> Join the Conversation
+              {/* Forum Activity Feed */}
+              <div className="bg-white rounded-lg shadow-sm overflow-hidden">
+                <div className="px-5 pt-5 pb-3 flex items-center justify-between">
+                  <div>
+                    <h2 className="text-base font-semibold text-gray-800 flex items-center gap-2">
+                      <MessageSquare size={15} className="text-[#4A90A4]" />
+                      Artist Community
+                    </h2>
+                    <p className="text-xs text-gray-400 mt-0.5">Recent discussions</p>
+                  </div>
+                  <Link
+                    to="/artist/forum"
+                    className="text-xs text-[#4A90A4] hover:text-[#1A4A5C] font-medium transition-colors flex items-center gap-1"
+                  >
+                    View all <ArrowUpRight size={11} />
                   </Link>
-                </Button>
+                </div>
+
+                {forumPosts.length === 0 ? (
+                  /* Empty state — forum exists but has no posts yet */
+                  <div className="px-5 pb-5">
+                    <div className="bg-[#EEF5F8] rounded-lg p-4 text-center">
+                      <p className="text-sm text-gray-500 mb-3">
+                        Be the first to start a conversation in the artist community.
+                      </p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="border-[#4A90A4] text-[#4A90A4] hover:bg-[#EEF5F8]"
+                        asChild
+                      >
+                        <Link to="/artist/forum">
+                          <MessageSquarePlus size={13} className="mr-1.5" /> Start a discussion
+                        </Link>
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {/* Post list */}
+                    <div className="divide-y divide-gray-50">
+                      {forumPosts.map((post) => (
+                        <Link
+                          key={post.id}
+                          to="/artist/forum"
+                          className="flex items-start gap-3 px-5 py-3.5 hover:bg-gray-50 transition-colors group"
+                        >
+                          {/* Question/discussion indicator */}
+                          <div className={`mt-0.5 flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                            post.is_question
+                              ? "bg-amber-100 text-amber-700"
+                              : "bg-[#EEF5F8] text-[#4A90A4]"
+                          }`}>
+                            {post.is_question ? "?" : "·"}
+                          </div>
+
+                          {/* Content */}
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-gray-800 truncate group-hover:text-[#1A4A5C] transition-colors">
+                              {post.title}
+                            </p>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <span className="text-xs text-gray-400">
+                                {post.author?.full_name || "Artist"}
+                              </span>
+                              <span className="text-gray-200 text-xs">·</span>
+                              <span className="text-xs text-gray-400">
+                                {formatRelativeTime(post.created_at)}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Stats */}
+                          <div className="flex items-center gap-2.5 flex-shrink-0 text-xs text-gray-400">
+                            {post.replyCount > 0 && (
+                              <span className="flex items-center gap-0.5">
+                                <MessageSquare size={10} />
+                                {post.replyCount}
+                              </span>
+                            )}
+                            {post.voteCount > 0 && (
+                              <span className="flex items-center gap-0.5">
+                                <ThumbsUp size={10} />
+                                {post.voteCount}
+                              </span>
+                            )}
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+
+                    {/* Footer CTA */}
+                    <div className="px-5 py-3 border-t border-gray-50">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="w-full text-[#4A90A4] hover:bg-[#EEF5F8] hover:text-[#1A4A5C] justify-center text-xs"
+                        asChild
+                      >
+                        <Link to="/artist/forum">
+                          <MessageSquarePlus size={12} className="mr-1.5" /> Start a new discussion
+                        </Link>
+                      </Button>
+                    </div>
+                  </>
+                )}
               </div>
 
             </div>

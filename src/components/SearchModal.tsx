@@ -1,20 +1,35 @@
 ﻿
-import React, { useState, useEffect, useRef } from "react";
-import { X, Search } from "lucide-react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { X, Search, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
+import { supabase } from "@/lib/supabaseClient";
+import { filterToPublishedShops } from "@/lib/shopVisibility";
 
 interface SearchModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
+type InstantResult = {
+  id: string;
+  title: string;
+  price: number;
+  image_url: string | null;
+  category: string;
+  artist_id: string;
+  profiles: { full_name: string | null } | null;
+};
+
 const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [instantResults, setInstantResults] = useState<InstantResult[]>([]);
+  const [instantLoading, setInstantLoading] = useState(false);
   const navigate = useNavigate();
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Load recent searches from localStorage
   useEffect(() => {
@@ -45,6 +60,42 @@ const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => {
     };
   }, [isOpen]);
 
+  // Clear instant results when modal closes
+  useEffect(() => {
+    if (!isOpen) {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      setInstantResults([]);
+      setSearchTerm("");
+    }
+  }, [isOpen]);
+
+  const fetchInstant = useCallback(async (term: string) => {
+    if (term.length < 2) { setInstantResults([]); return; }
+    setInstantLoading(true);
+    const pattern = `%${term}%`;
+    const { data } = await supabase
+      .from("items")
+      .select(`
+        id, title, price, image_url, category, artist_id,
+        profiles:artist_id ( full_name )
+      `)
+      .eq("status", "active")
+      .gt("quantity", 0)
+      .or(`title.ilike.${pattern},category.ilike.${pattern},tags.ilike.${pattern}`)
+      .limit(15); // fetch extra since unpublished shops are filtered out below, then sliced to 6
+
+    const published = await filterToPublishedShops((data || []) as unknown as InstantResult[]);
+    setInstantResults(published.slice(0, 6));
+    setInstantLoading(false);
+  }, []);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setSearchTerm(val);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => fetchInstant(val.trim()), 200);
+  };
+
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchTerm.trim()) return;
@@ -57,10 +108,12 @@ const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => {
     
     setRecentSearches(newRecentSearches);
     localStorage.setItem("recentSearches", JSON.stringify(newRecentSearches));
-    
+
     // Clear input and navigate to search results page
+    const term = searchTerm.trim();
     setSearchTerm("");
-    navigate(`/search?q=${encodeURIComponent(searchTerm.trim())}`);
+    setInstantResults([]);
+    navigate(`/search?q=${encodeURIComponent(term)}`);
     onClose();
   };
 
@@ -96,14 +149,60 @@ const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => {
                 placeholder="Search for handmade items..."
                 className="pl-10 py-6"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={handleInputChange}
               />
             </div>
             <Button type="submit" className="bg-craft-navy hover:bg-craft-navy/90 text-white">
               Search
             </Button>
           </form>
-          
+
+          {instantResults.length > 0 && (
+            <div className="border border-gray-100 rounded-xl overflow-hidden mt-2 shadow-sm">
+              {instantResults.map((item) => (
+                <Link
+                  key={item.id}
+                  to={`/product/${item.id}`}
+                  onClick={onClose}
+                  className="flex items-center gap-3 px-4 py-3 hover:bg-[#EEF5F8] transition-colors border-b border-gray-50 last:border-0"
+                >
+                  <div className="w-10 h-10 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0">
+                    {item.image_url ? (
+                      <img src={item.image_url} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full bg-gray-100" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-gray-800 truncate">{item.title}</p>
+                    <p className="text-xs text-gray-400">
+                      {item.profiles?.full_name || "Artist"} · {item.category}
+                    </p>
+                  </div>
+                  <p className="text-sm font-semibold text-[#1A4A5C] flex-shrink-0">
+                    ${item.price.toFixed(2)}
+                  </p>
+                </Link>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  navigate(`/search?q=${encodeURIComponent(searchTerm.trim())}`);
+                  onClose();
+                }}
+                className="w-full text-center text-sm text-[#4A90A4] hover:text-[#1A4A5C] py-3 border-t border-gray-100 transition-colors"
+              >
+                See all results for "{searchTerm}" →
+              </button>
+            </div>
+          )}
+
+          {instantLoading && searchTerm.length >= 2 && instantResults.length === 0 && (
+            <div className="flex items-center justify-center py-4">
+              <Loader2 size={16} className="animate-spin text-gray-400" />
+            </div>
+          )}
+
           {recentSearches.length > 0 && (
             <div className="mt-4">
               <h3 className="text-sm font-medium text-gray-500 mb-2">Recent searches</h3>
