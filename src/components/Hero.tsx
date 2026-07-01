@@ -3,8 +3,17 @@ import { motion } from 'framer-motion';
 import { Parallax } from 'react-scroll-parallax';
 
 const images = [
-  '/images/hero.jpg',
-  '/images/hero1.jpg',
+  '/images/IMG_2611.jpg',
+  '/images/IMG_2612.jpg',
+  '/images/IMG_2613.jpg',
+  '/images/IMG_2614.jpg',
+  '/images/IMG_2615.jpg',
+  '/images/IMG_2619.jpg',
+  '/images/IMG_2620.jpg',
+
+
+
+
   // more images...
 ];
 
