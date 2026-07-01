@@ -516,7 +516,7 @@ const CustomerOrdersPage = () => {
                             {order.return_request && (
                               <div className="space-y-3">
                                 <div className="flex items-center gap-2">
-                                  <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border bg-purple-50 text-purple-700 border-purple-200">
+                                  <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border bg-[#EEF5F8] text-[#1A4A5C] border-[#C2E0EA]">
                                     <RotateCcw className="h-3 w-3" />
                                     Return in progress
                                   </span>

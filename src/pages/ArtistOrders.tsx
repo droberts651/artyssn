@@ -26,7 +26,7 @@ const STATUS_CONFIG: Record<string, { label: string; icon: LucideIcon; badge: st
   completed:        { label: "Completed",        icon: CheckCircle,  badge: "bg-white text-purple-700 border-purple-500" },
   delivered:        { label: "Delivered",        icon: CheckCircle,  badge: "bg-white text-purple-700 border-purple-500" },
   cancelled:        { label: "Cancelled",        icon: AlertCircle,  badge: "bg-transparent text-red-700 border-red-500" },
-  return_requested: { label: "Return Requested", icon: RotateCcw,    badge: "bg-[#EEF5F8] text-[#1A4A5C] border-[#4A90A4]" },
+  return_requested: { label: "Return Requested", icon: RotateCcw,    badge: "bg-[#EEF5F8] text-[#1A4A5C] border-[#C2E0EA]" },
 };
 
 const formatAddress = (address: unknown): string => {
@@ -415,11 +415,11 @@ const ArtistOrders = () => {
                         {order.status === "return_requested" && order.return_request && (
                           <div className="mt-5 border-t border-gray-100 pt-5 space-y-4">
                             <div className="flex items-center gap-2">
-                              <RotateCcw size={14} className="text-purple-600" />
-                              <p className="text-xs font-semibold text-purple-700 uppercase tracking-wider">Return Requested</p>
+                              <RotateCcw size={14} className="text-[#4A90A4]" />
+                              <p className="text-xs font-semibold text-[#1A4A5C] uppercase tracking-wider">Return Requested</p>
                             </div>
 
-                            <div className="bg-purple-50 border border-purple-100 rounded-lg p-3 text-sm space-y-2">
+                            <div className="bg-[#EEF5F8] border border-[#C2E0EA] rounded-lg p-3 text-sm space-y-2">
                               <p className="text-gray-700"><span className="font-medium">Reason: </span>{order.return_request.reason}</p>
                               {order.return_request.is_full_refund && (
                                 <p className="text-xs text-emerald-700 font-medium">Full refund — no deduction from your payout</p>
