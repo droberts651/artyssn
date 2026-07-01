@@ -47,6 +47,7 @@ import {
   ArrowUpRight,
   ThumbsUp,
   Lightbulb,
+  Flag,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
@@ -82,15 +83,61 @@ const ArtistForum = () => {
   const [replyContent, setReplyContent] = useState("");
   const [activeReplyId, setActiveReplyId] = useState<string | null>(null);
   const [editingPost, setEditingPost] = useState<ForumPost | null>(null);
-  
+  const [flaggingPostId, setFlaggingPostId] = useState<string | null>(null);
+  const [flagReason, setFlagReason] = useState("");
+  const [flagSubmitting, setFlagSubmitting] = useState(false);
+  // Track which posts the current user has already flagged
+  const [flaggedPostIds, setFlaggedPostIds] = useState<Set<string>>(new Set());
+
   useEffect(() => {
     if (!user) {
       navigate("/auth");
       return;
     }
-    
+
     fetchPosts();
+    fetchUserFlags();
   }, [user, navigate]);
+
+  const fetchUserFlags = async () => {
+    if (!user) return;
+    const { data } = await supabase
+      .from("forum_flags")
+      .select("post_id")
+      .eq("reporter_id", user.id)
+      .eq("status", "pending");
+    setFlaggedPostIds(new Set((data || []).map((f) => f.post_id)));
+  };
+
+  const handleFlag = async () => {
+    if (!flaggingPostId || !flagReason.trim() || !user) return;
+    setFlagSubmitting(true);
+    try {
+      const { error } = await supabase
+        .from("forum_flags")
+        .insert({
+          post_id: flaggingPostId,
+          reporter_id: user.id,
+          reason: flagReason.trim(),
+        });
+      if (error) {
+        if (error.code === "23505") {
+          toast({ title: "Already reported", description: "You've already reported this post." });
+        } else {
+          throw error;
+        }
+      } else {
+        toast({ title: "Report submitted", description: "An admin will review this post." });
+        setFlaggedPostIds((prev) => new Set([...prev, flaggingPostId]));
+      }
+    } catch (err) {
+      toast({ title: "Failed to submit report", description: getErrorMessage(err), variant: "destructive" });
+    } finally {
+      setFlagSubmitting(false);
+      setFlaggingPostId(null);
+      setFlagReason("");
+    }
+  };
 
   const fetchPosts = async () => {
     try {
@@ -362,16 +409,26 @@ const ArtistForum = () => {
       <Navbar />
       <div className="min-h-screen bg-neutral-200 py-12">
         <div className="container-custom">
+          {profile?.forum_banned && (
+            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl">
+              <p className="text-sm font-medium text-red-800">Your forum access has been restricted</p>
+              <p className="text-xs text-red-600 mt-0.5">
+                You can read discussions but cannot post or reply.
+                Contact <a href="mailto:support@artyssn.com" className="underline">support@artyssn.com</a> if you believe this is an error.
+              </p>
+            </div>
+          )}
+
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
             <div>
               <h1 className="text-3xl font-bold text-[#4A90A4]">Artist Forum</h1>
               <p className="text-gray-600 mt-1">Ask questions and share advice with other artists</p>
             </div>
-            
+
             <div className="mt-4 md:mt-0 flex gap-3">
               <Dialog open={openNewPostDialog} onOpenChange={setOpenNewPostDialog}>
                 <DialogTrigger asChild>
-                  <Button className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white">
+                  <Button className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white" disabled={profile?.forum_banned}>
                     <MessageSquarePlus className="mr-2 h-4 w-4" />
                     Ask a Question
                   </Button>
@@ -448,8 +505,9 @@ const ArtistForum = () => {
                   <p className="text-gray-500 mb-6">
                     Be the first to start a discussion in the artist community
                   </p>
-                  <Button 
+                  <Button
                     onClick={() => setOpenNewPostDialog(true)}
+                    disabled={profile?.forum_banned}
                     className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
                   >
                     <MessageSquarePlus className="mr-2 h-4 w-4" />
@@ -471,7 +529,7 @@ const ArtistForum = () => {
                         <CardTitle className="text-xl text-[#4A90A4]">{post.title}</CardTitle>
                       </div>{/* title block */}
 
-                      {post.author_id === user?.id && (
+                      {post.author_id === user?.id ? (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" className="h-8 w-8 p-0">
@@ -486,6 +544,28 @@ const ArtistForum = () => {
                             <DropdownMenuItem onClick={() => handleDeletePost(post.id)}>
                               <Trash2 className="mr-2 h-4 w-4" />
                               Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      ) : (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0">
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              onClick={() => {
+                                if (!flaggedPostIds.has(post.id)) {
+                                  setFlaggingPostId(post.id);
+                                }
+                              }}
+                              disabled={flaggedPostIds.has(post.id)}
+                              className="text-red-600 focus:text-red-600"
+                            >
+                              <Flag className="mr-2 h-4 w-4" />
+                              {flaggedPostIds.has(post.id) ? "Already reported" : "Report post"}
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -513,6 +593,7 @@ const ArtistForum = () => {
                       <Button
                         variant="ghost"
                         onClick={() => setActiveReplyId(activeReplyId === post.id ? null : post.id)}
+                        disabled={profile?.forum_banned}
                       >
                         <MessageSquare className="mr-2 h-4 w-4" />
                         {activeReplyId === post.id ? "Cancel Reply" : "Reply"}
@@ -673,7 +754,61 @@ const ArtistForum = () => {
           </DialogContent>
         </Dialog>
       )}
-      
+
+      {/* Flag/report post dialog */}
+      <Dialog open={!!flaggingPostId} onOpenChange={(open) => !open && setFlaggingPostId(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Report this post</DialogTitle>
+            <DialogDescription>
+              Tell us briefly why this post is a problem. An admin will review it.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="flex flex-wrap gap-2">
+              {[
+                "Inappropriate content",
+                "Spam or self-promotion",
+                "Harassment",
+                "Off-topic",
+                "Other",
+              ].map((reason) => (
+                <button
+                  key={reason}
+                  type="button"
+                  onClick={() => setFlagReason(reason)}
+                  className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${
+                    flagReason === reason
+                      ? "bg-red-50 border-red-300 text-red-700"
+                      : "border-gray-200 text-gray-600 hover:border-gray-300"
+                  }`}
+                >
+                  {reason}
+                </button>
+              ))}
+            </div>
+            <Textarea
+              placeholder="Or describe the issue in your own words..."
+              value={flagReason}
+              onChange={(e) => setFlagReason(e.target.value)}
+              className="min-h-[80px] text-sm resize-none"
+              rows={3}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setFlaggingPostId(null)}>Cancel</Button>
+            <Button
+              onClick={handleFlag}
+              disabled={!flagReason.trim() || flagSubmitting}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {flagSubmitting ? <Loader2 size={14} className="animate-spin mr-2" /> : null}
+              Submit Report
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Footer />
     </>
   );

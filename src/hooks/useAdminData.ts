@@ -146,6 +146,16 @@ export type ForumPostRecord = {
   isQuestion: boolean;
   replyCount: number;
   voteCount: number;
+  authorBanned: boolean;
+};
+
+export type FlagRecord = {
+  id: string;
+  postId: string;
+  reason: string;
+  reporterName: string | null;
+  createdAt: string;
+  status: string;
 };
 
 export type ArtistApplication = {
@@ -176,6 +186,7 @@ export type Stats = {
   returnCount: number;
   pendingApplicationCount: number;
   forumPostCount: number;
+  forumFlagCount: number;
 };
 
 export const fmt = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -273,7 +284,7 @@ export const useAdminData = () => {
   const [stats, setStats] = useState<Stats>({
     totalRevenueCents: 0, orderCount: 0, artistCount: 0,
     listingCount: 0, reviewCount: 0, feedbackCount: 0, featureRequestCount: 0, returnCount: 0,
-    pendingApplicationCount: 0, forumPostCount: 0,
+    pendingApplicationCount: 0, forumPostCount: 0, forumFlagCount: 0,
   });
   const [orders, setOrders] = useState<Order[]>([]);
   const [artists, setArtists] = useState<Artist[]>([]);
@@ -283,6 +294,7 @@ export const useAdminData = () => {
   const [featureRequests, setFeatureRequests] = useState<FeatureRequest[]>([]);
   const [returns, setReturns] = useState<ReturnRecord[]>([]);
   const [forumPosts, setForumPosts] = useState<ForumPostRecord[]>([]);
+  const [forumFlags, setForumFlags] = useState<FlagRecord[]>([]);
   const [orderFilter, setOrderFilter] = useState("all");
   const [revenueFilter, setRevenueFilter] = useState<RevenueFilter>("allTime");
   const [artistSort, setArtistSort] = useState<{ field: ArtistSortField; dir: "asc" | "desc" }>({ field: "revenue", dir: "desc" });
@@ -298,7 +310,7 @@ export const useAdminData = () => {
   const fetchAll = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes, flagsRes, pendingApplicationsRes, forumPostsRes, forumCountRes] = await Promise.all([
+      const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes, flagsRes, pendingApplicationsRes, forumPostsRes, forumCountRes, forumFlagsRes] = await Promise.all([
         supabase.from("orders").select("id, created_at, status, total_amount, user_id, tracking_number").order("created_at", { ascending: false }),
         supabase.from("profiles").select("id, full_name, created_at, artist_accounts(store_name)").eq("role", "artist").order("created_at", { ascending: false }),
         supabase.from("product_reviews").select("id, created_at, rating, comment, reviewer_name, item_id, items(title)").order("created_at", { ascending: false }),
@@ -309,8 +321,9 @@ export const useAdminData = () => {
         supabase.from("return_requests").select("id, order_id, created_at, reason, status, is_full_refund, carrier_claim_needed, dispute_flagged, customer_photo_url, artist_condition, artist_condition_photo_url, label_cost_cents, refund_amount_cents, claimed_refund_amount_cents, stripe_refund_id, refunded_at, user_id").order("created_at", { ascending: false }),
         supabase.from("artist_performance_flags").select("id, artist_id, flag_type, metric_value, threshold_value, status, created_at, admin_notes").eq("status", "open").order("created_at", { ascending: false }),
         supabase.from("artist_applications").select("id", { count: "exact", head: true }).eq("status", "pending"),
-        supabase.from("forum_posts").select("id, title, content, created_at, author_id, is_question, author:profiles!forum_posts_author_id_fkey(full_name)").eq("is_feature_request", false).is("parent_id", null).order("created_at", { ascending: false }).limit(50),
+        supabase.from("forum_posts").select("id, title, content, created_at, author_id, is_question, author:profiles!forum_posts_author_id_fkey(full_name, forum_banned)").eq("is_feature_request", false).is("parent_id", null).order("created_at", { ascending: false }).limit(50),
         supabase.from("forum_posts").select("id", { count: "exact", head: true }).eq("is_feature_request", false).is("parent_id", null),
+        supabase.from("forum_flags").select("id, post_id, reason, status, created_at, reporter_id").eq("status", "pending").order("created_at", { ascending: false }),
       ]);
 
       const rawOrders = (ordersRes.data || []) as Omit<Order, "customer_name">[];
@@ -418,7 +431,8 @@ export const useAdminData = () => {
 
       const rawForumPosts = (forumPostsRes.data || []) as {
         id: string; title: string; content: string; created_at: string;
-        author_id: string | null; is_question: boolean; author: { full_name: string | null }[] | null;
+        author_id: string | null; is_question: boolean;
+        author: { full_name: string | null; forum_banned: boolean }[] | null;
       }[];
       const forumPostIds = rawForumPosts.map((p) => p.id);
       const { data: forumReplies } = forumPostIds.length > 0
@@ -444,6 +458,24 @@ export const useAdminData = () => {
         isQuestion: p.is_question,
         replyCount: forumReplyMap[p.id] || 0,
         voteCount: forumVoteMap[p.id] || 0,
+        authorBanned: p.author?.[0]?.forum_banned ?? false,
+      }));
+
+      // forum_flags.reporter_id references auth.users, not profiles directly, so it
+      // can't be embedded in the select above — look reporter names up separately.
+      const rawFlags = (forumFlagsRes.data || []) as {
+        id: string; post_id: string; reason: string; status: string;
+        created_at: string; reporter_id: string;
+      }[];
+      const reporterIds = [...new Set(rawFlags.map((f) => f.reporter_id))];
+      const reporterProfiles = reporterIds.length > 0
+        ? (await supabase.from("profiles").select("id, full_name").in("id", reporterIds)).data || []
+        : [];
+      const reporterNameMap = new Map(reporterProfiles.map((p: { id: string; full_name: string | null }) => [p.id, p.full_name]));
+
+      const enrichedFlags: FlagRecord[] = rawFlags.map((f) => ({
+        id: f.id, postId: f.post_id, reason: f.reason, status: f.status, createdAt: f.created_at,
+        reporterName: reporterNameMap.get(f.reporter_id) ?? null,
       }));
 
       const enrichedFeedbacks = (feedbackRes.data || []) as FeedbackSubmission[];
@@ -468,6 +500,7 @@ export const useAdminData = () => {
         returnCount: enrichedReturns.length,
         pendingApplicationCount: pendingApplicationsRes.count || 0,
         forumPostCount: forumCountRes.count || 0,
+        forumFlagCount: enrichedFlags.length,
       });
       setOrders(enrichedOrders);
       setArtists(enrichedArtists);
@@ -477,6 +510,7 @@ export const useAdminData = () => {
       setFeatureRequests(enrichedFeatureReqs);
       setReturns(enrichedReturns);
       setForumPosts(enrichedForumPosts);
+      setForumFlags(enrichedFlags);
     } catch (err) {
       toast({ title: "Failed to load dashboard", description: getErrorMessage(err), variant: "destructive" });
     } finally {
@@ -1001,7 +1035,7 @@ export const useAdminData = () => {
   ).sort((a, b) => new Date(b[0]).getTime() - new Date(a[0]).getTime());
 
   return {
-    isLoading, stats, orders, artists, reviews, feedbacks, listings, featureRequests, returns, forumPosts,
+    isLoading, stats, orders, artists, reviews, feedbacks, listings, featureRequests, returns, forumPosts, forumFlags,
     filteredOrders, sortedArtists, monthlyRevenue,
     orderFilter, setOrderFilter,
     revenueFilter, setRevenueFilter,

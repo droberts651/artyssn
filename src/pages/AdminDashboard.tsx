@@ -6,7 +6,7 @@ import Footer from "@/components/Footer";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import {
   LayoutDashboard, ShoppingBag, Users, Star,
-  TrendingUp, Package, Flag, Lightbulb, RotateCcw, DollarSign, KeyRound, Image, MessageCircle, ClipboardList,
+  TrendingUp, Package, Flag, Lightbulb, RotateCcw, DollarSign, KeyRound, Image, MessageCircle, ClipboardList, MessageSquare,
 } from "lucide-react";
 import { useAdminData, Tab, Stats, fmt } from "@/hooks/useAdminData";
 import AdminOverviewTab from "@/components/admin/AdminOverviewTab";
@@ -23,6 +23,7 @@ import AdminInviteCodesTab from "@/components/admin/AdminInviteCodesTab";
 import AdminHeroImagesTab from "@/components/admin/AdminHeroImagesTab";
 import AdminMessagesTab from "@/components/admin/AdminMessagesTab";
 import AdminApplicationsTab from "@/components/admin/AdminApplicationsTab";
+import AdminForumTab from "@/components/admin/AdminForumTab";
 
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "overview",         label: "Overview",         icon: LayoutDashboard },
@@ -39,6 +40,7 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "invite-codes",     label: "Invite Codes",     icon: KeyRound },
   { id: "hero-images",      label: "Hero Images",      icon: Image },
   { id: "messages",         label: "Messages",         icon: MessageCircle },
+  { id: "forum",            label: "Forum",            icon: MessageSquare },
 ];
 
 const buildOverviewCards = (stats: Stats) => [
@@ -51,6 +53,13 @@ const buildOverviewCards = (stats: Stats) => [
   { label: "Bug Reports",       value: stats.feedbackCount.toString(),       icon: Flag,        note: "open + in review",     tab: "bug-reports"      as Tab },
   { label: "Returns",           value: stats.returnCount.toString(),         icon: RotateCcw,   note: "all time",             tab: "returns"          as Tab },
   { label: "Pending Applications", value: stats.pendingApplicationCount.toString(), icon: ClipboardList, note: "awaiting review", tab: "applications" as Tab },
+  {
+    label: "Forum Posts",
+    value: stats.forumPostCount.toString(),
+    icon: stats.forumFlagCount > 0 ? Flag : MessageSquare,
+    note: stats.forumFlagCount > 0 ? `${stats.forumFlagCount} pending report${stats.forumFlagCount !== 1 ? "s" : ""}` : "community discussions",
+    tab: "forum" as Tab,
+  },
 ];
 
 const AdminDashboard = () => {
@@ -59,13 +68,13 @@ const AdminDashboard = () => {
   const [tab, setTab] = useState<Tab>("overview");
 
   const {
-    isLoading, stats, orders, artists, reviews, feedbacks, listings, featureRequests, returns,
+    isLoading, stats, orders, artists, reviews, feedbacks, listings, featureRequests, returns, forumPosts, forumFlags,
     filteredOrders, sortedArtists, monthlyRevenue,
     orderFilter, setOrderFilter,
     revenueFilter, setRevenueFilter,
     artistSort, toggleArtistSort,
     updatingOrderId,
-    updateOrderStatus, updateFeedbackStatus, deleteReview, approveDamageClaim, denyDamageClaim, resolveFlag,
+    updateOrderStatus, updateFeedbackStatus, deleteReview, approveDamageClaim, denyDamageClaim, resolveFlag, fetchAll,
     financialsData, financialsLoading, fetchFinancials,
     messagingStats, messagingLoading, fetchMessaging,
     applications, applicationsLoading, processingApplicationId, fetchApplications, approveApplication, declineApplication,
@@ -186,6 +195,9 @@ const AdminDashboard = () => {
               loading={messagingLoading}
               fetchMessaging={fetchMessaging}
             />
+          )}
+          {tab === "forum" && (
+            <AdminForumTab posts={forumPosts} flags={forumFlags} onRefresh={fetchAll} />
           )}
 
         </div>
