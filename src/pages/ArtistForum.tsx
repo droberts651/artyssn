@@ -268,7 +268,7 @@ const ArtistForum = () => {
           className="mt-2 text-xs text-gray-400 hover:text-[#4A90A4] flex items-center gap-1 transition-colors"
         >
           <Languages size={11} />
-          Translate to {LANGUAGE_NAMES[targetLang] || targetLang}
+          {targetLang === "EN" ? "Translate" : `Translate to ${LANGUAGE_NAMES[targetLang] || targetLang}`}
         </button>
       );
     }
