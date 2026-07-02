@@ -31,40 +31,43 @@ serve(async (req) => {
       throw new Error("Text too long — maximum 5000 characters per translation");
     }
 
-    const apiKey = Deno.env.get("DEEPL_API_KEY");
+    const apiKey = Deno.env.get("GOOGLE_TRANSLATE_API_KEY");
     if (!apiKey) throw new Error("Translation service not configured");
 
-    // DeepL free tier uses api-free.deepl.com, paid uses api.deepl.com
-    // The key suffix determines which: free keys end in ":fx"
-    const baseUrl = apiKey.endsWith(":fx")
-      ? "https://api-free.deepl.com"
-      : "https://api.deepl.com";
+    // Google Cloud Translation uses simple 2-letter codes ("en", "fr")
+    // The frontend passes DeepL-style codes ("EN-US") — normalise here
+    // so the frontend never needs to know which API is behind this function.
+    const targetLangGoogle = targetLang.split("-")[0].toLowerCase(); // "EN-US" → "en"
 
-    const response = await fetch(`${baseUrl}/v2/translate`, {
-      method: "POST",
-      headers: {
-        "Authorization": `DeepL-Auth-Key ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        text: [text],
-        target_lang: targetLang,
-      }),
-    });
+    const response = await fetch(
+      `https://translation.googleapis.com/language/translate/v2?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          q: text,
+          target: targetLangGoogle,
+          format: "text",
+        }),
+      }
+    );
 
     if (!response.ok) {
       const err = await response.text();
-      throw new Error(`DeepL error: ${response.status} — ${err}`);
+      throw new Error(`Google Translate error: ${response.status} — ${err}`);
     }
 
     const data = await response.json();
-    const translation = data.translations?.[0];
+    const translation = data.data?.translations?.[0];
 
     if (!translation) throw new Error("No translation returned");
 
-    // Don't bother returning a translation if DeepL detected the source
-    // as already being the target language
-    if (translation.detected_source_language === targetLang.split("-")[0]) {
+    // Google returns detected language as lowercase 2-letter code ("fr")
+    // Normalise to uppercase to match the LANGUAGE_NAMES map on the frontend
+    const detectedLang = (translation.detectedSourceLanguage || "").toUpperCase();
+
+    // Don't return a translation if the post is already in the target language
+    if (detectedLang === targetLangGoogle.toUpperCase()) {
       return new Response(
         JSON.stringify({ alreadyInLanguage: true }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -73,8 +76,8 @@ serve(async (req) => {
 
     return new Response(
       JSON.stringify({
-        translatedText: translation.text,
-        detectedLanguage: translation.detected_source_language,
+        translatedText: translation.translatedText,
+        detectedLanguage: detectedLang,   // e.g. "FR", "DE", "JA" — matches LANGUAGE_NAMES keys
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
