@@ -131,7 +131,7 @@ const NewArrivalsPage = () => {
               New Arrivals
             </h1>
             <p className="text-center text-gray-600 max-w-3xl mx-auto mb-8">
-              Discover our latest handcrafted items, fresh from the studios of our talented artisans.
+              Discover our latest handcrafted items, fresh from the studios of our talented artists.
               Each piece is uniquely made with skill and passion.
             </p>
 

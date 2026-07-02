@@ -29,7 +29,7 @@ const AboutUsPage = () => {
                 Artyssn was founded in 2026 with a simple belief: handmade things matter. Not just as objects, but as proof that someone spent time, learned a skill, and made something with their hands that didn't exist before.
               </p>
               <p className="text-gray-600 mb-4">
-                Artisans have always struggled with the gap between making things and reaching people who want them. Big platforms designed for high-volume sellers don't fit the rhythm of a small studio. We built Artyssn to close that gap — a place that takes the work seriously and makes it easier to share.
+                Artists have always struggled with the gap between making things and reaching people who want them. Big platforms designed for high-volume sellers don't fit the rhythm of a small studio. We built Artyssn to close that gap — a place that takes the work seriously and makes it easier to share.
               </p>
               <p className="text-gray-600">
                 We're a small team with a lot of respect for craft, and we're building this alongside the artists who use it.
@@ -38,7 +38,7 @@ const AboutUsPage = () => {
             <div className="rounded-xl overflow-hidden h-72 md:h-auto shadow-md">
               <img
                 src="https://images.unsplash.com/photo-1605902346554-7169ecfe7b79?ixlib=rb-4.0.3&auto=format&fit=crop&w=2670&q=80"
-                alt="Artisan workshop"
+                alt="Artist workshop"
                 className="w-full h-full object-cover"
               />
             </div>

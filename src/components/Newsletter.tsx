@@ -14,7 +14,7 @@ const Newsletter = () => {
     if (email) {
       toast({
         title: "Thanks for subscribing!",
-        description: "You'll receive updates about new artisans and items.",
+        description: "You'll receive updates about new artists and items.",
         variant: "default",
       });
       setEmail("");
@@ -33,7 +33,7 @@ const Newsletter = () => {
         <div className="max-w-3xl mx-auto text-center">
           <h2 className="text-3xl md:text-4xl font-bold mb-6 font-fraunces">Stay Updated with Artyssn</h2>
           <p className="text-lg text-craft-cream/90 mb-8">
-            Subscribe to our newsletter to receive updates about new artisans, items, and exclusive offers.
+            Subscribe to our newsletter to receive updates about new artists, items, and exclusive offers.
           </p>
           
           <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto">

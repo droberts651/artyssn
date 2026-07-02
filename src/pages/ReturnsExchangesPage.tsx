@@ -142,7 +142,7 @@ const ReturnsExchangesPage = () => {
                     <AccordionContent className="text-gray-600 space-y-2">
                       <p>There are two types of damage — choose the reason that matches your situation:</p>
                       <p><strong>Damaged in transit</strong> — the packaging is visibly crushed, punctured, or wet and the damage was clearly caused by the carrier. Select this reason and you'll receive a <strong>full refund with no label cost deducted</strong>. A carrier claim is filed on your behalf. Attaching a photo of the damaged box and item speeds up the process.</p>
-                      <p><strong>Item damaged or defective</strong> — the item arrived broken, defective, or significantly different from its listing photos without any obvious carrier damage. Select this reason, optionally attach a photo, and you'll receive a refund minus the return label cost. If the artist disputes the claim, our team reviews both sides before issuing a final decision.</p>
+                      <p><strong>Item damaged or defective</strong> — the item arrived broken, defective, or significantly different from its listing photos without any obvious carrier damage. Select this reason, optionally attach a photo, and you'll receive a refund minus the return label cost. If the artist disputes the claim, we review both sides before issuing a final decision.</p>
                     </AccordionContent>
                   </AccordionItem>
 

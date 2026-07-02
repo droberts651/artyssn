@@ -12,7 +12,7 @@ const PrivacyPolicyPage = () => {
           <h1 className="text-3xl md:text-4xl font-bold text-[#4A90A4] mb-8">Privacy Policy</h1>
           
           <p className="text-gray-600 mb-8">
-            Last Updated: April 12, 2025
+            Last Updated: July 2026
           </p>
           
           <div className="prose max-w-none text-gray-600">
@@ -83,7 +83,7 @@ const PrivacyPolicyPage = () => {
                 We may share your information in the following situations:
               </p>
               <ul className="list-disc pl-6 mb-4 space-y-2">
-                <li><strong>With Artisans:</strong> To facilitate the processing and fulfillment of your orders.</li>
+                <li><strong>With Artists:</strong> To facilitate the processing and fulfillment of your orders.</li>
                 <li><strong>With Service Providers:</strong> We may share your information with third-party vendors who provide services on our behalf (payment processing, data analysis, email delivery, hosting services, customer service).</li>
                 <li><strong>For Business Transfers:</strong> We may share or transfer your information in connection with a merger, acquisition, reorganization, or sale of all or a portion of our assets.</li>
                 <li><strong>With Your Consent:</strong> We may disclose your information for any other purpose with your consent.</li>

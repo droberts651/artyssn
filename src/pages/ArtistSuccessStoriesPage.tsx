@@ -12,7 +12,7 @@ const ArtistSuccessStoriesPage = () => {
           <div className="bg-white rounded-lg shadow-sm p-8 md:p-12">
             <h1 className="text-3xl font-bold text-craft-navy mb-6">Artist Success Stories</h1>
             <p className="text-gray-600 mb-12 max-w-3xl">
-              Discover how artisans like you have built thriving businesses on Artyssn. From hobbyists to full-time creators, these success stories showcase the diverse journeys of our seller community.
+              Discover how artists like you have built thriving businesses on Artyssn. From hobbyists to full-time creators, these success stories showcase the diverse journeys of our seller community.
             </p>
             
             <div className="space-y-16">
@@ -110,7 +110,7 @@ const ArtistSuccessStoriesPage = () => {
             <div className="mt-16 text-center">
               <h2 className="text-2xl font-semibold text-craft-navy mb-4">Ready to Write Your Success Story?</h2>
               <p className="text-gray-600 mb-6 max-w-2xl mx-auto">
-                Join our community of talented artisans and start building your handcrafted business on Artyssn.
+                Join our community of talented artists and start building your handcrafted business on Artyssn.
               </p>
               <a 
                 href="/artist/login" 

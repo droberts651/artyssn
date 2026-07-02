@@ -107,7 +107,7 @@ const ArtistOrders = () => {
       toast({
         title: isDisputed ? "Dispute filed" : "Condition report saved",
         description: isDisputed
-          ? "Our team has been notified and will review this return."
+          ? "We've been notified and will review this return."
           : "Thank you for confirming receipt.",
       });
 

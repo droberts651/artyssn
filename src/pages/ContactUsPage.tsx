@@ -8,6 +8,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Send, Loader2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { supabase } from "@/lib/supabaseClient";
+import { getErrorMessage } from "@/lib/errorUtils";
 
 const ContactUsPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -15,10 +17,23 @@ const ContactUsPage = () => {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsSubmitting(true);
-    await new Promise((r) => setTimeout(r, 800));
+    const form = e.target as HTMLFormElement;
+    const name = (form.elements.namedItem("name") as HTMLInputElement).value;
+    const email = (form.elements.namedItem("email") as HTMLInputElement).value;
+    const subject = (form.elements.namedItem("subject") as HTMLInputElement).value;
+    const message = (form.elements.namedItem("message") as HTMLTextAreaElement).value;
+
+    const { error } = await supabase.functions.invoke("send-contact-form", {
+      body: { name, email, subject, message },
+    });
     setIsSubmitting(false);
+
+    if (error) {
+      toast({ title: "Couldn't send your message", description: getErrorMessage(error), variant: "destructive" });
+      return;
+    }
     toast({ title: "Message sent!", description: "We'll get back to you within 1–2 business days." });
-    (e.target as HTMLFormElement).reset();
+    form.reset();
   };
 
   return (
@@ -42,6 +57,7 @@ const ContactUsPage = () => {
                       <Label htmlFor="name">Your Name</Label>
                       <Input
                         id="name"
+                        name="name"
                         placeholder="Enter your name"
                         onFocus={(e) => e.target.select()}
                         required
@@ -51,6 +67,7 @@ const ContactUsPage = () => {
                       <Label htmlFor="email">Email Address</Label>
                       <Input
                         id="email"
+                        name="email"
                         type="email"
                         placeholder="your.email@example.com"
                         onFocus={(e) => e.target.select()}
@@ -63,6 +80,7 @@ const ContactUsPage = () => {
                     <Label htmlFor="subject">Subject</Label>
                     <Input
                       id="subject"
+                      name="subject"
                       placeholder="What is your message about?"
                       onFocus={(e) => e.target.select()}
                       required
@@ -73,6 +91,7 @@ const ContactUsPage = () => {
                     <Label htmlFor="message">Message</Label>
                     <Textarea
                       id="message"
+                      name="message"
                       placeholder="Please provide details about your inquiry..."
                       className="min-h-36"
                       onFocus={(e) => e.target.select()}
@@ -94,11 +113,11 @@ const ContactUsPage = () => {
                 </form>
               </div>
 
-              {/* Artisanal image — flush to card edges, fills full column height */}
+              {/* Artist image — flush to card edges, fills full column height */}
               <div className="hidden md:flex relative">
                 <img
                   src="https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80"
-                  alt="Artisan at work"
+                  alt="Artist at work"
                   className="absolute inset-0 w-full h-full object-cover object-top"
                 />
               </div>

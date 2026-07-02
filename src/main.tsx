@@ -21,7 +21,7 @@ const ErrorFallback = ({ error, resetError }: { error: unknown; resetError: () =
     <div className="bg-white rounded-xl shadow-sm border border-red-100 p-8 max-w-md w-full text-center space-y-4">
       <h2 className="text-xl font-semibold text-gray-800">Something went wrong</h2>
       <p className="text-sm text-gray-500">
-        An unexpected error occurred. Our team has been notified.
+        An unexpected error occurred. We've been notified.
       </p>
       <p className="text-xs text-gray-600 font-mono bg-gray-50 rounded px-3 py-2 text-left break-all">
         {error instanceof Error ? error.message : String(error)}

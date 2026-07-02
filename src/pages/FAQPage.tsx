@@ -10,11 +10,11 @@ const faqs = [
   },
   {
     question: "What payment methods do you accept?",
-    answer: "We accept all major credit cards (Visa, Mastercard, American Express), PayPal, and Apple Pay for secure and convenient transactions."
+    answer: "We accept all major credit and debit cards through Stripe — Visa, Mastercard, American Express, and Discover. Payment is processed securely at checkout."
   },
   {
     question: "How long will shipping take?",
-    answer: "Shipping times vary depending on your location and the artisan's production process. Most orders are shipped within 3-5 business days, with delivery typically taking an additional 3-7 business days."
+    answer: "Because every item is handmade, each artist sets their own processing time — how long it takes to prepare your order before shipping. Most artists ship within 3–5 business days. Once shipped, delivery typically takes another 3–7 business days depending on your location and the carrier service chosen."
   },
   {
     question: "Can I return or exchange an item?",
@@ -22,27 +22,31 @@ const faqs = [
   },
   {
     question: "Are all items handcrafted?",
-    answer: "Yes, every item on Artyssn is handcrafted by our verified artisans. We personally vet each maker to ensure they meet our standards for quality and craftsmanship."
+    answer: "Yes, every item on Artyssn is handcrafted by our verified artists. We personally vet each maker to ensure they meet our standards for quality and craftsmanship."
   },
   {
-    question: "How do I contact an artisan with questions?",
-    answer: "Each artisan has a profile page where you can send them a direct message. Alternatively, you can contact our customer service team, and we'll help facilitate communication."
+    question: "How do I contact an artist with questions?",
+    answer: "Each artist has a profile page where you can send them a direct message — that's the fastest way to get a response. If you're having trouble reaching them, you can also contact us at support@artyssn.com."
   },
   {
     question: "Can I request custom orders?",
-    answer: "Many of our artisans accept custom orders. Look for the 'Custom Orders' badge on their profile or products, or message them directly to inquire about customization options."
+    answer: "Many artists accept custom orders. Check the artist's profile to see if they've indicated they're open to commissions, or send them a direct message to ask — most are happy to discuss what's possible."
   },
   {
     question: "How do I become a seller on Artyssn?",
-    answer: "We welcome talented artisans to join our community! Visit our 'Sell on Artyssn' page to learn about our application process and requirements."
+    answer: "Apply at artyssn.com/artist/apply — it takes about 5 minutes. Tell us what you make and how you make it, and share a few photos of your work. We review applications personally."
+  },
+  {
+    question: "How does the artist application work?",
+    answer: "Fill out our 5-minute application at artyssn.com/artist/apply — tell us about your craft, describe your process, and share a few photos of your work. We review every application personally and respond within a few days. If your work is genuinely handmade by you, we'd love to have you."
   },
   {
     question: "Do you ship internationally?",
     answer: "Not at the moment, but that may change in the future as the platform grows."
   },
   {
-    question: "How are artisans compensated?",
-    answer: "Artisans set their own prices and receive the majority of each sale. Artyssn takes a small commission to cover platform maintenance, marketing, and customer service."
+    question: "How are artists compensated?",
+    answer: "Artists set their own prices and keep 85% of every sale. Artyssn takes a 15% platform fee — there are no listing fees, no monthly costs, and no hidden charges."
   }
 ];
 
@@ -55,7 +59,7 @@ const FAQPage = () => {
           <h1 className="text-3xl md:text-4xl font-bold text-[#4A90A4] mb-8">Frequently Asked Questions</h1>
           
           <p className="text-gray-600 mb-8 max-w-3xl">
-            Find answers to common questions about Artyssn, our products, ordering, shipping, and more. If you can't find what you're looking for, please don't hesitate to contact our customer service team.
+            Find answers to common questions about Artyssn, our products, ordering, shipping, and more. If you can't find what you're looking for, please don't hesitate to reach out to us directly.
           </p>
           
           <div className="space-y-6">
@@ -70,7 +74,7 @@ const FAQPage = () => {
           <div className="mt-12 bg-[#E3F2FD] rounded-lg p-8 text-center">
             <h2 className="text-2xl font-semibold text-[#4A90A4] mb-4">Still Have Questions?</h2>
             <p className="text-gray-600 mb-6">
-              Our customer service team is happy to help with any questions you may have about our products or services.
+              We're happy to help. Reach out and we'll respond within 1–2 business days.
             </p>
             <a href="mailto:support@artyssn.com" className="btn-primary">Contact Support</a>
           </div>

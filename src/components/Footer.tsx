@@ -18,7 +18,7 @@ const Footer = () => {
               <h3 className="text-craft-navy text-xl font-bold">Artyssn</h3>
             </div>
             <p className="text-gray-600 mb-4">
-              Connecting local artisans with people who appreciate handcrafted quality and unique items.
+              A marketplace for independent artists and the people who value what they make.
             </p>
             <PWAInstallButton />
             {/* Social icons — uncomment when social accounts are live

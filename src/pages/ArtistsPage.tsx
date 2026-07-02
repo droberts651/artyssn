@@ -122,7 +122,7 @@ const ArtistsPage = () => {
               Meet Our Artists
             </h1>
             <p className="text-center text-gray-600 max-w-3xl mx-auto mb-8">
-              Discover the talented artisans behind our handcrafted items. Each artist brings
+              Discover the talented artists behind our handcrafted items. Each artist brings
               their own unique skills, perspective, and passion to create beautiful, one-of-a-kind pieces.
             </p>
 
