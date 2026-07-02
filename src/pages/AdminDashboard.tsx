@@ -68,7 +68,7 @@ const AdminDashboard = () => {
   const [tab, setTab] = useState<Tab>("overview");
 
   const {
-    isLoading, stats, orders, artists, reviews, feedbacks, listings, featureRequests, returns, forumPosts, forumFlags,
+    isLoading, stats, orders, artists, reviews, feedbacks, listings, featureRequests, returns, forumPosts, forumFlags, moderationLog,
     filteredOrders, sortedArtists, monthlyRevenue,
     orderFilter, setOrderFilter,
     revenueFilter, setRevenueFilter,
@@ -106,18 +106,32 @@ const AdminDashboard = () => {
           <p className="text-gray-700 mb-8">Platform overview and management</p>
 
           <div className="flex flex-wrap gap-1 mb-8 bg-white rounded-xl p-1 border border-gray-100">
-            {TABS.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                onClick={() => setTab(id)}
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  tab === id ? "bg-[#4A90A4] text-white" : "text-gray-500 hover:text-gray-800"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {label}
-              </button>
-            ))}
+            {TABS.map(({ id, label, icon: Icon }) => {
+              const isActive = tab === id;
+              const hasFlagAlert = id === "forum" && stats.forumFlagCount > 0;
+
+              return (
+                <button
+                  key={id}
+                  onClick={() => setTab(id)}
+                  className={`relative flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    isActive
+                      ? "bg-[#4A90A4] text-white"
+                      : hasFlagAlert
+                      ? "bg-amber-50 text-amber-700 hover:bg-amber-100"
+                      : "text-gray-500 hover:text-gray-800"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {label}
+                  {hasFlagAlert && !isActive && (
+                    <span className="absolute -top-1 -right-1 w-4 h-4 bg-amber-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                      {stats.forumFlagCount > 9 ? "9+" : stats.forumFlagCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
 
           {tab === "overview" && (
@@ -154,6 +168,7 @@ const AdminDashboard = () => {
               revenueFilter={revenueFilter}
               setRevenueFilter={setRevenueFilter}
               onResolveFlag={resolveFlag}
+              onRefresh={fetchAll}
             />
           )}
           {tab === "reviews" && (
@@ -197,7 +212,7 @@ const AdminDashboard = () => {
             />
           )}
           {tab === "forum" && (
-            <AdminForumTab posts={forumPosts} flags={forumFlags} onRefresh={fetchAll} />
+            <AdminForumTab posts={forumPosts} flags={forumFlags} moderationLog={moderationLog} onRefresh={fetchAll} />
           )}
 
         </div>

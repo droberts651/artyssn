@@ -51,6 +51,7 @@ import {
   BookOpen,
   ChevronDown,
   Languages,
+  ShieldAlert,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
@@ -138,6 +139,7 @@ type ForumPost = {
   is_feature_request: boolean;
   parent_id: string | null;
   author_id: string | null;
+  is_removed: boolean;
   author?: {
     full_name: string | null;
     avatar_url: string | null;
@@ -840,7 +842,7 @@ const ArtistForum = () => {
                                   </span>
                                 </div>
                                 
-                                {reply.author_id === user?.id && (
+                                {reply.author_id === user?.id && !reply.is_removed && (
                                   <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
                                       <Button variant="ghost" className="h-6 w-6 p-0">
@@ -860,10 +862,19 @@ const ArtistForum = () => {
                                   </DropdownMenu>
                                 )}
                               </div>
-                              <div className="prose max-w-none text-sm">
-                                <p className="whitespace-pre-line">{reply.content}</p>
-                              </div>
-                              {renderTranslation(reply)}
+                              {reply.is_removed ? (
+                                <p className="text-xs text-gray-400 italic flex items-center gap-1.5 py-1">
+                                  <ShieldAlert size={11} className="text-gray-300 flex-shrink-0" />
+                                  This reply was removed by Artyssn moderation.
+                                </p>
+                              ) : (
+                                <>
+                                  <div className="prose max-w-none text-sm">
+                                    <p className="whitespace-pre-line">{reply.content}</p>
+                                  </div>
+                                  {renderTranslation(reply)}
+                                </>
+                              )}
                             </div>
                           ))}
                         </div>

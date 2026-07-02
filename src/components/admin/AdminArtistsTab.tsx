@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ExternalLink, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, X } from "lucide-react";
+import { ExternalLink, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, X, Ban } from "lucide-react";
 import { formatDate } from "@/lib/dateUtils";
 import { Artist, ArtistSortField, PerformanceFlag, RevenueFilter, fmt } from "@/hooks/useAdminData";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { supabase } from "@/lib/supabaseClient";
+import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
 
 type Props = {
   artists: Artist[];
@@ -14,6 +17,7 @@ type Props = {
   revenueFilter: RevenueFilter;
   setRevenueFilter: (f: RevenueFilter) => void;
   onResolveFlag: (flagId: string, status: "reviewed" | "dismissed", notes?: string) => Promise<void>;
+  onRefresh: () => void;
 };
 
 const FLAG_LABELS: Record<PerformanceFlag["flag_type"], string> = {
@@ -117,9 +121,23 @@ const SORT_COLS: { label: string; field: ArtistSortField | null }[] = [
 
 const AdminArtistsTab = ({
   artists, sortedArtists, artistSort, onToggleSort,
-  revenueFilter, setRevenueFilter, onResolveFlag,
+  revenueFilter, setRevenueFilter, onResolveFlag, onRefresh,
 }: Props) => {
   const [flaggedOnly, setFlaggedOnly] = useState(false);
+
+  const handleUnbanForum = async (artistId: string, name: string | null) => {
+    if (!confirm(`Restore forum access for ${name || "this artist"}?`)) return;
+    const { error } = await supabase
+      .from("profiles")
+      .update({ forum_banned: false, forum_ban_reason: null, forum_banned_by: null, forum_banned_at: null })
+      .eq("id", artistId);
+    if (error) {
+      toast({ title: "Failed", description: getErrorMessage(error), variant: "destructive" });
+    } else {
+      toast({ title: `Forum access restored for ${name || "artist"}` });
+      onRefresh();
+    }
+  };
 
   const displayedArtists = flaggedOnly
     ? sortedArtists.filter((a) => a.flags.length > 0)
@@ -195,7 +213,30 @@ const AdminArtistsTab = ({
             <tbody className="divide-y divide-gray-50">
               {displayedArtists.map((artist) => (
                 <tr key={artist.id} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-4 py-3 font-medium text-gray-800">{artist.full_name || "—"}</td>
+                  <td className="px-4 py-3 font-medium text-gray-800">
+                    {artist.full_name || "—"}
+                    {artist.forumBanned && (
+                      <div className="mt-1 space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex items-center gap-1 text-xs bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full">
+                            <Ban size={10} /> Forum banned
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleUnbanForum(artist.id, artist.full_name)}
+                            className="text-xs text-[#4A90A4] hover:underline"
+                          >
+                            Restore access
+                          </button>
+                        </div>
+                        {artist.forumBanReason && (
+                          <p className="text-xs text-gray-400 pl-1">
+                            <span className="text-gray-300">Note:</span> {artist.forumBanReason}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-gray-600">{artist.store_name || "—"}</td>
                   <td className="px-4 py-3 text-gray-600">{artist.item_count}</td>
                   <td className="px-4 py-3">
