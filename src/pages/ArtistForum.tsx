@@ -280,8 +280,8 @@ const ArtistForum = () => {
       );
     }
     if (t.status === "already") {
-      const langName = LANGUAGE_NAMES[targetLang] || targetLang;
-      return <p className="mt-2 text-xs text-gray-400">Already in {langName}</p>;
+      // Post already matches the reader's language — nothing worth showing
+      return null;
     }
     if (t.status === "error") {
       return (
