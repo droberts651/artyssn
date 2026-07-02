@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import { ShoppingCart, Star, AlertCircle } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
@@ -76,7 +76,6 @@ const ArtistShopPage = () => {
   const { id } = useParams<{ id: string }>();
   const { addItem } = useCartStore();
   const { user } = useAuthStore();
-  const navigate = useNavigate();
 
   const [artist, setArtist] = useState<ArtistProfile | null>(null);
   const [allItems, setAllItems] = useState<Item[]>([]);
@@ -94,7 +93,7 @@ const ArtistShopPage = () => {
         const [profileRes, accountRes, itemsRes, reviewsRes] = await Promise.all([
           supabase
             .from("profiles")
-            .select("id, full_name, avatar_url, is_bio_published")
+            .select("id, full_name, avatar_url")
             .eq("id", id)
             .eq("role", "artist")
             .single(),
@@ -122,14 +121,9 @@ const ArtistShopPage = () => {
 
         const isOwner = user?.id === id;
         if (!accountRes.data?.is_shop_published && !isOwner) {
-          // If the bio page is also unpublished, redirecting there would bounce
-          // straight back here (ArtistBioPage redirects unpublished bios to /shop).
-          // Show "not found" instead of looping.
-          if (profileRes.data.is_bio_published) {
-            navigate(`/artists/${id}`, { replace: true });
-          } else {
-            setNotFound(true);
-          }
+          // ArtistBioPage enforces the same is_shop_published gate, so redirecting
+          // there would just hit its own "not found" — show it directly instead.
+          setNotFound(true);
           return;
         }
 

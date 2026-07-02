@@ -127,7 +127,7 @@ const ArtistBioPage = () => {
             .single(),
           supabase
             .from("artist_accounts")
-            .select("store_name, banner_image_url, bio_banner_image_url, social_links")
+            .select("store_name, banner_image_url, bio_banner_image_url, social_links, is_shop_published")
             .eq("user_id", id)
             .maybeSingle(),
           supabase
@@ -150,6 +150,15 @@ const ArtistBioPage = () => {
         const raw = profileRes.data as ArtistProfile;
 
         const isOwner = user?.id === id;
+
+        // The artist isn't discoverable at all — bio or shop — until they publish
+        // their shop. This is the master gate; is_bio_published only matters once
+        // the shop itself is live.
+        if (!accountRes.data?.is_shop_published && !isOwner) {
+          setNotFound(true);
+          return;
+        }
+
         if (!raw.is_bio_published && !isOwner) {
           navigate(`/artists/${id}/shop`, { replace: true });
           return;

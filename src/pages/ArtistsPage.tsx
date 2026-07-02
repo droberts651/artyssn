@@ -15,6 +15,7 @@ type Artist = {
   bio: string | null;
   artist_accounts: {
     store_name: string | null;
+    is_shop_published: boolean;
   } | null;
   categories: string[];
   itemCount: number;
@@ -39,16 +40,23 @@ const ArtistsPage = () => {
             avatar_url,
             bio,
             artist_accounts (
-              store_name
+              store_name,
+              is_shop_published
             )
           `)
           .eq("role", "artist");
 
         if (error) throw error;
 
+        // Artists aren't discoverable until they've published their shop
+        const publishedArtists = (data || []).filter((artist) => {
+          const account = (artist.artist_accounts as { store_name: string | null; is_shop_published: boolean }[])?.[0];
+          return account?.is_shop_published;
+        });
+
         // Enrich each artist with their item categories and count
         const enriched = await Promise.all(
-          (data || []).map(async (artist) => {
+          publishedArtists.map(async (artist) => {
             const { data: items } = await supabase
               .from("items")
               .select("category")
@@ -61,7 +69,7 @@ const ArtistsPage = () => {
 
             return {
               ...artist,
-              artist_accounts: (artist.artist_accounts as { store_name: string | null }[])?.[0] ?? null,
+              artist_accounts: (artist.artist_accounts as { store_name: string | null; is_shop_published: boolean }[])?.[0] ?? null,
               categories: artistCategories,
               itemCount: items?.length || 0,
             };
