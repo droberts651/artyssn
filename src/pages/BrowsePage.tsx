@@ -20,11 +20,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-const heroImages = [
-  "/images/hero.jpg",
-  "/images/hero1.jpg",
-];
-
 type Item = {
   id: string;
   title: string;
@@ -39,6 +34,7 @@ type Item = {
 };
 
 const BrowsePage = () => {
+  const [heroImages, setHeroImages] = useState<string[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [prevIndex, setPrevIndex] = useState<number | null>(null);
   const [motionVariants, setMotionVariants] = useState({
@@ -55,6 +51,21 @@ const BrowsePage = () => {
   const { addItem } = useCartStore();
 
   useEffect(() => {
+    supabase
+      .from("hero_images")
+      .select("url")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true })
+      .then(({ data }) => {
+        if (data && data.length > 0) {
+          setHeroImages(data.map((r) => r.url));
+        }
+      });
+  }, []);
+
+  useEffect(() => {
+    if (heroImages.length < 2) return;
+
     const interval = setInterval(() => {
       setPrevIndex(currentIndex);
       setCurrentIndex((prev) => (prev + 1) % heroImages.length);
@@ -67,7 +78,7 @@ const BrowsePage = () => {
       });
     }, 20000);
     return () => clearInterval(interval);
-  }, [currentIndex]);
+  }, [currentIndex, heroImages.length]);
 
   useEffect(() => {
     const fetchItems = async () => {
@@ -156,7 +167,7 @@ const BrowsePage = () => {
         <section className="relative h-[188px] flex items-center justify-start overflow-hidden bg-craft-slateblue">
           <div className="absolute inset-0 bg-craft-slateblue z-0" />
 
-          {prevIndex !== null && (
+          {prevIndex !== null && heroImages[prevIndex] && (
             <motion.div
               key={`prev-${prevIndex}`}
               initial={{ opacity: 1, scale: 1, x: 0, y: 0, filter: "blur(0px)" }}
@@ -170,14 +181,16 @@ const BrowsePage = () => {
             />
           )}
 
-          <motion.div
-            key={`current-${currentIndex}`}
-            initial={motionVariants.initial}
-            animate={motionVariants.animate}
-            transition={{ duration: 2 }}
-            className="absolute inset-0 bg-cover bg-center z-0"
-            style={{ backgroundImage: `url(${heroImages[currentIndex]})` }}
-          />
+          {heroImages[currentIndex] && (
+            <motion.div
+              key={`current-${currentIndex}`}
+              initial={motionVariants.initial}
+              animate={motionVariants.animate}
+              transition={{ duration: 2 }}
+              className="absolute inset-0 bg-cover bg-center z-0"
+              style={{ backgroundImage: `url(${heroImages[currentIndex]})` }}
+            />
+          )}
 
           <div className="absolute inset-0 bg-black/40 z-10" />
 
