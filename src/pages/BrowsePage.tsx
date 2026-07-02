@@ -198,7 +198,7 @@ const BrowsePage = () => {
             <Parallax speed={-5}>
               <div className="w-full">
                 <h1
-                  className="font-inter font-bold mb-4 text-[clamp(1.875rem,3.75vw+0.375rem,4.5rem)] leading-[1.1]"
+                  className="font-inter font-bold mb-4 text-[clamp(2.8125rem,5.625vw+0.5625rem,6.75rem)] leading-[1.1]"
                   style={{ textShadow: "4px 6px 10px rgba(0, 0, 0, 0.75)" }}
                 >
                   Artyssn
