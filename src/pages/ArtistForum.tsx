@@ -1,5 +1,5 @@
 ﻿
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/lib/auth";
 import { supabase } from "@/lib/supabaseClient";
@@ -80,7 +80,7 @@ type TranslationState = {
 };
 
 const ForumGuidelines = () => {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
 
   const rules: { icon: React.ElementType; title: string; body: string }[] = [
     { icon: Lightbulb, title: "Be genuinely helpful", body: "Share real experience. If you're not sure, say so." },
@@ -181,6 +181,9 @@ const ArtistForum = () => {
   const [translations, setTranslations] = useState<Record<string, TranslationState>>({});
   // Track which top-level posts are collapsed (default: all expanded)
   const [collapsedPosts, setCollapsedPosts] = useState<Set<string>>(new Set());
+  // Only auto-collapse on the very first load — refetches after posting/replying/
+  // editing shouldn't re-collapse posts the artist just interacted with.
+  const hasAppliedInitialCollapse = useRef(false);
 
   const toggleCollapse = (postId: string) => {
     setCollapsedPosts((prev) => {
@@ -353,6 +356,7 @@ const ArtistForum = () => {
       if (error) throw error;
       if (!topLevel || topLevel.length === 0) {
         setPosts([]);
+        hasAppliedInitialCollapse.current = true;
         return;
       }
 
@@ -407,6 +411,11 @@ const ArtistForum = () => {
         vote_count: voteCountMap[p.id] || 0,
         user_voted: userVotedSet.has(p.id),
       })));
+
+      if (!hasAppliedInitialCollapse.current) {
+        setCollapsedPosts(new Set((topLevel as ForumPost[]).map((p) => p.id)));
+        hasAppliedInitialCollapse.current = true;
+      }
     } catch (err) {
       toast({
         title: "Error loading forum",
