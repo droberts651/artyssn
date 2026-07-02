@@ -6,6 +6,15 @@ import { getErrorMessage } from "@/lib/errorUtils";
 
 export type Tab = "overview" | "revenue" | "financials" | "orders" | "listings" | "artists" | "reviews" | "feature-requests" | "bug-reports" | "returns" | "applications" | "invite-codes" | "hero-images" | "messages" | "forum";
 
+// PostgREST embeds a to-one relationship (like forum_posts.author_id -> profiles.id)
+// as a plain object, not a single-item array — despite other to-many-shaped embeds
+// elsewhere in this file coming back as arrays. Normalizes either shape so `?.[0]`
+// mistakes (which silently resolve to undefined on a plain object) can't happen again.
+const firstOrSelf = <T,>(value: T[] | T | null | undefined): T | null => {
+  if (value == null) return null;
+  return Array.isArray(value) ? (value[0] ?? null) : value;
+};
+
 export type Order = {
   id: string;
   created_at: string;
@@ -447,7 +456,7 @@ export const useAdminData = () => {
       }
       const enrichedFeatureReqs: FeatureRequest[] = rawFeatureReqs.map((p) => ({
         id: p.id, title: p.title, content: p.content, created_at: p.created_at,
-        author_name: p.author?.[0]?.full_name ?? null,
+        author_name: firstOrSelf(p.author)?.full_name ?? null,
         vote_count: voteMap[p.id] || 0,
       })).sort((a, b) => b.vote_count - a.vote_count);
 
@@ -482,31 +491,37 @@ export const useAdminData = () => {
         forumVoteMap[v.post_id] = (forumVoteMap[v.post_id] || 0) + 1;
       }
 
-      const enrichedForumPosts: ForumPostRecord[] = rawForumPosts.map((p) => ({
-        id: p.id, title: p.title, content: p.content, createdAt: p.created_at,
-        authorId: p.author_id, authorName: p.author?.[0]?.full_name ?? null,
-        isQuestion: p.is_question,
-        replyCount: forumReplyMap[p.id] || 0,
-        voteCount: forumVoteMap[p.id] || 0,
-        authorBanned: p.author?.[0]?.forum_banned ?? false,
-        authorBanReason: p.author?.[0]?.forum_ban_reason ?? null,
-        parentId: null,
-        isRemoved: p.is_removed ?? false,
-        removedReason: p.removed_reason ?? null,
-      }));
+      const enrichedForumPosts: ForumPostRecord[] = rawForumPosts.map((p) => {
+        const author = firstOrSelf(p.author);
+        return {
+          id: p.id, title: p.title, content: p.content, createdAt: p.created_at,
+          authorId: p.author_id, authorName: author?.full_name ?? null,
+          isQuestion: p.is_question,
+          replyCount: forumReplyMap[p.id] || 0,
+          voteCount: forumVoteMap[p.id] || 0,
+          authorBanned: author?.forum_banned ?? false,
+          authorBanReason: author?.forum_ban_reason ?? null,
+          parentId: null,
+          isRemoved: p.is_removed ?? false,
+          removedReason: p.removed_reason ?? null,
+        };
+      });
 
-      const enrichedForumReplies: ForumPostRecord[] = (forumReplies || []).map((r) => ({
-        id: r.id, title: r.title, content: r.content, createdAt: r.created_at,
-        authorId: r.author_id, authorName: r.author?.[0]?.full_name ?? null,
-        isQuestion: r.is_question,
-        replyCount: 0,
-        voteCount: 0,
-        authorBanned: r.author?.[0]?.forum_banned ?? false,
-        authorBanReason: r.author?.[0]?.forum_ban_reason ?? null,
-        parentId: r.parent_id,
-        isRemoved: r.is_removed ?? false,
-        removedReason: r.removed_reason ?? null,
-      }));
+      const enrichedForumReplies: ForumPostRecord[] = (forumReplies || []).map((r) => {
+        const author = firstOrSelf(r.author);
+        return {
+          id: r.id, title: r.title, content: r.content, createdAt: r.created_at,
+          authorId: r.author_id, authorName: author?.full_name ?? null,
+          isQuestion: r.is_question,
+          replyCount: 0,
+          voteCount: 0,
+          authorBanned: author?.forum_banned ?? false,
+          authorBanReason: author?.forum_ban_reason ?? null,
+          parentId: r.parent_id,
+          isRemoved: r.is_removed ?? false,
+          removedReason: r.removed_reason ?? null,
+        };
+      });
 
       const allForumPosts = [...enrichedForumPosts, ...enrichedForumReplies];
 

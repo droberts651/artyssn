@@ -7,7 +7,7 @@ import { getErrorMessage } from "@/lib/errorUtils";
 import {
   MessageSquare, ThumbsUp, Trash2, ExternalLink,
   HelpCircle, MessagesSquare, AlertTriangle, Flag, UserX, UserCheck,
-  Pencil, MinusCircle, ChevronDown,
+  Pencil, MinusCircle, ChevronDown, ArrowUp, ArrowDown, ChevronsUpDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -43,6 +43,13 @@ const AdminForumTab = ({ posts, flags, moderationLog, onRefresh }: Props) => {
   const [logOpen, setLogOpen] = useState(false);
   const [historyView, setHistoryView] = useState<"activity" | "banned">("activity");
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
+  const [logSort, setLogSort] = useState<{ field: "action" | "artist" | "when"; dir: "asc" | "desc" }>({ field: "when", dir: "desc" });
+
+  const toggleLogSort = (field: "action" | "artist" | "when") => {
+    setLogSort((prev) =>
+      prev.field === field ? { field, dir: prev.dir === "asc" ? "desc" : "asc" } : { field, dir: field === "when" ? "desc" : "asc" }
+    );
+  };
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
@@ -112,6 +119,16 @@ const AdminForumTab = ({ posts, flags, moderationLog, onRefresh }: Props) => {
       })
       .sort((a, b) => b.banCount - a.banCount || new Date(b.events[0].createdAt).getTime() - new Date(a.events[0].createdAt).getTime());
   }, [moderationLog]);
+
+  const sortedModerationLog = useMemo(() => {
+    const { field, dir } = logSort;
+    const sign = dir === "asc" ? 1 : -1;
+    return [...moderationLog].sort((a, b) => {
+      if (field === "action") return sign * (ACTION_LABELS[a.action] || a.action).localeCompare(ACTION_LABELS[b.action] || b.action);
+      if (field === "artist") return sign * (a.targetUserName || "").localeCompare(b.targetUserName || "");
+      return sign * (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    });
+  }, [moderationLog, logSort]);
 
   const [pendingBan, setPendingBan] = useState<BanAction | null>(null);
   const [banNote, setBanNote] = useState("");
@@ -627,15 +644,29 @@ const AdminForumTab = ({ posts, flags, moderationLog, onRefresh }: Props) => {
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50 border-b border-gray-100">
                       <tr>
-                        {["Action", "Artist", "Note", "When"].map((h) => (
-                          <th key={h} className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            {h}
+                        {([["Action", "action"], ["Artist", "artist"], ["Note", null], ["When", "when"]] as const).map(([label, field]) => (
+                          <th
+                            key={label}
+                            onClick={field ? () => toggleLogSort(field) : undefined}
+                            className={`text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider ${field ? "cursor-pointer hover:text-gray-800 select-none" : ""}`}
+                          >
+                            {field ? (
+                              <span className="inline-flex items-center gap-1">
+                                {label}
+                                {logSort.field === field
+                                  ? logSort.dir === "asc"
+                                    ? <ArrowUp className="h-3 w-3 text-[#4A90A4]" />
+                                    : <ArrowDown className="h-3 w-3 text-[#4A90A4]" />
+                                  : <ChevronsUpDown className="h-3 w-3 text-gray-300" />
+                                }
+                              </span>
+                            ) : label}
                           </th>
                         ))}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-50">
-                      {moderationLog.map((entry) => (
+                      {sortedModerationLog.map((entry) => (
                         <tr key={entry.id} className="hover:bg-gray-50 transition-colors">
                           <td className="px-4 py-3">
                             <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full ${
