@@ -56,6 +56,7 @@ import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 
 const LANGUAGE_NAMES: Record<string, string> = {
+  EN: "English",
   AR: "Arabic", BG: "Bulgarian", CS: "Czech", DA: "Danish",
   DE: "German", EL: "Greek", ES: "Spanish", ET: "Estonian",
   FI: "Finnish", FR: "French", HU: "Hungarian", ID: "Indonesian",
@@ -166,6 +167,12 @@ const ArtistForum = () => {
   // Map of postId → translation result
   const [translations, setTranslations] = useState<Record<string, TranslationState>>({});
 
+  // Derive target language from browser preference
+  // navigator.language returns e.g. "fr-FR", "de", "ja", "en-US"
+  // Google Cloud Translation expects 2-letter lowercase codes: "fr", "de", "ja", "en"
+  const browserLang = navigator.language.split("-")[0].toLowerCase(); // "fr-FR" → "fr"
+  const targetLang = browserLang.toUpperCase();                        // "fr" → "FR" for LANGUAGE_NAMES lookup
+
   useEffect(() => {
     if (!user) {
       navigate("/auth");
@@ -221,7 +228,7 @@ const ArtistForum = () => {
 
     try {
       const { data, error } = await supabase.functions.invoke("translate-post", {
-        body: { text, targetLang: "EN-US" },
+        body: { text, targetLang: browserLang }, // e.g. "fr", "de", "en"
       });
 
       if (error) throw error;
@@ -261,7 +268,7 @@ const ArtistForum = () => {
           className="mt-2 text-xs text-gray-400 hover:text-[#4A90A4] flex items-center gap-1 transition-colors"
         >
           <Languages size={11} />
-          Translate
+          Translate to {LANGUAGE_NAMES[targetLang] || targetLang}
         </button>
       );
     }
@@ -273,7 +280,8 @@ const ArtistForum = () => {
       );
     }
     if (t.status === "already") {
-      return <p className="mt-2 text-xs text-gray-400">Already in English</p>;
+      const langName = LANGUAGE_NAMES[targetLang] || targetLang;
+      return <p className="mt-2 text-xs text-gray-400">Already in {langName}</p>;
     }
     if (t.status === "error") {
       return (
