@@ -1,4 +1,5 @@
-// import { Facebook, Instagram, Twitter } from "lucide-react";
+import { Instagram } from "lucide-react";
+// import { Facebook, Twitter } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuthStore } from "@/lib/auth";
 import PWAInstallButton from "@/components/PWAInstallButton";
@@ -21,18 +22,23 @@ const Footer = () => {
               A marketplace for independent artists and the people who value what they make.
             </p>
             <PWAInstallButton />
-            {/* Social icons — uncomment when social accounts are live
-            <div className="flex space-x-4">
-              <a href="#" className="text-craft-navy hover:text-craft-slateblue transition-colors">
-                <Facebook size={20} />
-              </a>
-              <a href="#" className="text-craft-navy hover:text-craft-slateblue transition-colors">
+            <div className="flex space-x-4 mt-4">
+              <a
+                href="https://instagram.com/artyssnmarket"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-craft-navy hover:text-craft-slateblue transition-colors"
+              >
                 <Instagram size={20} />
               </a>
-              <a href="#" className="text-craft-navy hover:text-craft-slateblue transition-colors">
-                <Twitter size={20} />
-              </a>
             </div>
+            {/* Facebook and Twitter — add once accounts exist
+            <a href="#" className="text-craft-navy hover:text-craft-slateblue transition-colors">
+              <Facebook size={20} />
+            </a>
+            <a href="#" className="text-craft-navy hover:text-craft-slateblue transition-colors">
+              <Twitter size={20} />
+            </a>
             */}
           </div>
 
