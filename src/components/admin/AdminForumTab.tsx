@@ -41,6 +41,8 @@ const AdminForumTab = ({ posts, flags, moderationLog, onRefresh }: Props) => {
   const [banningId, setBanningId] = useState<string | null>(null);
   const [view, setView] = useState<"all" | "flagged">("flagged"); // default to flagged so urgent items surface first
   const [logOpen, setLogOpen] = useState(false);
+  const [historyView, setHistoryView] = useState<"activity" | "banned">("activity");
+  const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
@@ -80,6 +82,35 @@ const AdminForumTab = ({ posts, flags, moderationLog, onRefresh }: Props) => {
       }
     }
     return counts;
+  }, [moderationLog]);
+
+  // Group ban/unban log entries by user so admin can review one artist's full
+  // ban history (including notes from bans that have since been lifted, which
+  // clears forum_ban_reason on the profile row — the log is the only place
+  // that history survives).
+  const banHistoryByUser = useMemo(() => {
+    const map = new Map<string, { userId: string; name: string | null; events: ModerationLogEntry[] }>();
+    for (const entry of moderationLog) {
+      if (entry.action !== "ban" && entry.action !== "unban") continue;
+      if (!entry.targetUserId) continue;
+      if (!map.has(entry.targetUserId)) {
+        map.set(entry.targetUserId, { userId: entry.targetUserId, name: entry.targetUserName, events: [] });
+      }
+      const rec = map.get(entry.targetUserId)!;
+      rec.events.push(entry);
+      if (entry.targetUserName) rec.name = entry.targetUserName; // keep the freshest known name
+    }
+    return [...map.values()]
+      .map((u) => {
+        const events = [...u.events].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        return {
+          ...u,
+          events,
+          banCount: events.filter((e) => e.action === "ban").length,
+          currentlyBanned: events[0]?.action === "ban",
+        };
+      })
+      .sort((a, b) => b.banCount - a.banCount || new Date(b.events[0].createdAt).getTime() - new Date(a.events[0].createdAt).getTime());
   }, [moderationLog]);
 
   const [pendingBan, setPendingBan] = useState<BanAction | null>(null);
@@ -570,60 +601,150 @@ const AdminForumTab = ({ posts, flags, moderationLog, onRefresh }: Props) => {
         </button>
 
         {logOpen && (
-          <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
-            {moderationLog.length === 0 ? (
-              <p className="text-center text-gray-400 text-sm py-8">No moderation actions recorded yet.</p>
-            ) : (
-              <table className="w-full text-sm">
-                <thead className="bg-gray-50 border-b border-gray-100">
-                  <tr>
-                    {["Action", "Artist", "Note", "When"].map((h) => (
-                      <th key={h} className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {moderationLog.map((entry) => (
-                    <tr key={entry.id} className="hover:bg-gray-50 transition-colors">
-                      <td className="px-4 py-3">
-                        <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full ${
-                          entry.action === "ban"
-                            ? "bg-red-50 text-red-700"
-                            : entry.action === "unban"
-                            ? "bg-emerald-50 text-emerald-700"
-                            : entry.action === "reply_removed"
-                            ? "bg-amber-50 text-amber-700"
-                            : entry.action === "post_deleted"
-                            ? "bg-red-50 text-red-700"
-                            : "bg-gray-100 text-gray-600"
-                        }`}>
-                          {ACTION_LABELS[entry.action] || entry.action}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-gray-700">
-                        {entry.targetUserName || "—"}
-                        {entry.targetPostPreview && (
-                          <p className="text-xs text-gray-400 truncate max-w-[200px] mt-0.5">
-                            "{entry.targetPostPreview}"
-                          </p>
+          <div className="space-y-3">
+            <div className="flex gap-2">
+              {([["activity", "Activity Log"], ["banned", `Banned Users (${banHistoryByUser.length})`]] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setHistoryView(value)}
+                  className={`text-sm px-3 py-1.5 rounded-lg transition-colors ${
+                    historyView === value
+                      ? "bg-[#2C3E4C] text-white"
+                      : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+              {historyView === "activity" ? (
+                moderationLog.length === 0 ? (
+                  <p className="text-center text-gray-400 text-sm py-8">No moderation actions recorded yet.</p>
+                ) : (
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-50 border-b border-gray-100">
+                      <tr>
+                        {["Action", "Artist", "Note", "When"].map((h) => (
+                          <th key={h} className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-50">
+                      {moderationLog.map((entry) => (
+                        <tr key={entry.id} className="hover:bg-gray-50 transition-colors">
+                          <td className="px-4 py-3">
+                            <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full ${
+                              entry.action === "ban"
+                                ? "bg-red-50 text-red-700"
+                                : entry.action === "unban"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : entry.action === "reply_removed"
+                                ? "bg-amber-50 text-amber-700"
+                                : entry.action === "post_deleted"
+                                ? "bg-red-50 text-red-700"
+                                : "bg-gray-100 text-gray-600"
+                            }`}>
+                              {ACTION_LABELS[entry.action] || entry.action}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-gray-700">
+                            {entry.targetUserName || "—"}
+                            {entry.targetPostPreview && (
+                              <p className="text-xs text-gray-400 truncate max-w-[200px] mt-0.5">
+                                "{entry.targetPostPreview}"
+                              </p>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-gray-500 text-xs max-w-[200px]">
+                            {entry.note || <span className="text-gray-300 italic">No note</span>}
+                          </td>
+                          <td className="px-4 py-3 text-gray-400 text-xs whitespace-nowrap">
+                            {new Date(entry.createdAt).toLocaleDateString("en-US", {
+                              month: "short", day: "numeric",
+                              hour: "numeric", minute: "2-digit",
+                            })}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )
+              ) : banHistoryByUser.length === 0 ? (
+                <p className="text-center text-gray-400 text-sm py-8">No artists have ever been banned.</p>
+              ) : (
+                <div className="divide-y divide-gray-50">
+                  {banHistoryByUser.map((u) => {
+                    const expanded = expandedUserId === u.userId;
+                    return (
+                      <div key={u.userId}>
+                        <button
+                          type="button"
+                          onClick={() => setExpandedUserId(expanded ? null : u.userId)}
+                          className="w-full flex items-center justify-between gap-4 px-4 py-3 hover:bg-gray-50 transition-colors text-left"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <ChevronDown size={13} className={`text-gray-400 flex-shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`} />
+                            <span className="text-sm font-medium text-gray-800 truncate">{u.name || "Unknown artist"}</span>
+                            <span className={`flex-shrink-0 inline-flex items-center text-xs font-medium px-2 py-0.5 rounded-full ${
+                              u.currentlyBanned ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"
+                            }`}>
+                              {u.currentlyBanned ? "Currently banned" : "Not banned"}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-3 flex-shrink-0">
+                            <span className="text-xs text-gray-500">
+                              {u.banCount}× banned
+                            </span>
+                            {u.currentlyBanned && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  initiateBan(u.userId, u.name, false);
+                                }}
+                                className="text-xs text-[#4A90A4] hover:underline"
+                              >
+                                Restore access
+                              </button>
+                            )}
+                          </div>
+                        </button>
+
+                        {expanded && (
+                          <div className="px-4 pb-3 pl-9 space-y-2">
+                            {u.events.map((entry) => (
+                              <div key={entry.id} className="flex items-start gap-2 text-xs">
+                                <span className={`flex-shrink-0 inline-flex items-center px-2 py-0.5 rounded-full font-medium ${
+                                  entry.action === "ban" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"
+                                }`}>
+                                  {ACTION_LABELS[entry.action]}
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="text-gray-500">
+                                    {new Date(entry.createdAt).toLocaleDateString("en-US", {
+                                      month: "short", day: "numeric", year: "numeric",
+                                      hour: "numeric", minute: "2-digit",
+                                    })}
+                                  </p>
+                                  <p className="text-gray-600 mt-0.5">
+                                    {entry.note || <span className="text-gray-300 italic">No note</span>}
+                                  </p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
                         )}
-                      </td>
-                      <td className="px-4 py-3 text-gray-500 text-xs max-w-[200px]">
-                        {entry.note || <span className="text-gray-300 italic">No note</span>}
-                      </td>
-                      <td className="px-4 py-3 text-gray-400 text-xs whitespace-nowrap">
-                        {new Date(entry.createdAt).toLocaleDateString("en-US", {
-                          month: "short", day: "numeric",
-                          hour: "numeric", minute: "2-digit",
-                        })}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
