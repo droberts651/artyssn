@@ -95,7 +95,7 @@ const AccountWishlistPage = () => {
       const profileMap = new Map<string, ProfileRow>(
         (profileData ?? []).map((p) => [
           p.id,
-          { id: p.id, full_name: p.full_name, avatar_url: p.avatar_url, store_name: (p.artist_accounts as { store_name: string | null }[] | null)?.[0]?.store_name ?? null },
+          { id: p.id, full_name: p.full_name, avatar_url: p.avatar_url, store_name: (p.artist_accounts as { store_name: string | null } | null)?.store_name ?? null },
         ])
       );
 

@@ -31,13 +31,11 @@ type Product = {
   profiles: {
     full_name: string | null;
     avatar_url: string | null;
-    // PostgREST returns this nested embed as an array even though it's a to-one
-    // relationship (confirmed empirically — see RelatedItem below and firstOrSelf
-    // in useAdminData.ts for the same class of bug elsewhere in this codebase).
+    // artist_accounts.user_id is UNIQUE, so PostgREST embeds it as an object here.
     artist_accounts: {
       store_name: string | null;
       on_break: boolean;
-    }[] | null;
+    } | null;
   } | null;
 };
 
@@ -69,12 +67,13 @@ type RelatedItem = {
   artist_id: string;
   profiles: {
     full_name: string | null;
-    artist_accounts: { store_name: string | null }[] | null;
+    // artist_accounts.user_id is UNIQUE, so PostgREST embeds it as an object here.
+    artist_accounts: { store_name: string | null } | null;
   } | null;
 };
 
 const RelatedItemCard = ({ item }: { item: RelatedItem }) => {
-  const storeName = item.profiles?.artist_accounts?.[0]?.store_name;
+  const storeName = item.profiles?.artist_accounts?.store_name;
   const artistName = storeName || item.profiles?.full_name || "Artyssn Artist";
 
   return (
@@ -442,8 +441,8 @@ const ProductDetailsPage = () => {
   }
 
   const artistName = product.profiles?.full_name || "Artyssn Artist";
-  const storeName = product.profiles?.artist_accounts?.[0]?.store_name;
-  const artistOnBreak = product.profiles?.artist_accounts?.[0]?.on_break ?? false;
+  const storeName = product.profiles?.artist_accounts?.store_name;
+  const artistOnBreak = product.profiles?.artist_accounts?.on_break ?? false;
   const inStock = product.quantity > 0 && product.status === "active";
 
   return (

@@ -111,13 +111,15 @@ const StoryPage = () => {
           return;
         }
 
-        const rawProfile = (data.profiles as { full_name: string | null; avatar_url: string | null; artist_accounts: { store_name: string | null }[] | null }[] | null)?.[0];
+        // profiles:artist_id (forward FK) and artist_accounts (UNIQUE on user_id)
+        // are both to-one relationships — PostgREST embeds both as plain objects.
+        const rawProfile = data.profiles as { full_name: string | null; avatar_url: string | null; artist_accounts: { store_name: string | null } | null } | null;
         setStory({
           ...data,
           profiles: rawProfile ? {
             full_name: rawProfile.full_name,
             avatar_url: rawProfile.avatar_url,
-            artist_accounts: rawProfile.artist_accounts?.[0] ?? null,
+            artist_accounts: rawProfile.artist_accounts ?? null,
           } : null,
         });
 

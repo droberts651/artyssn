@@ -20,7 +20,8 @@ type Conversation = {
   artist: {
     full_name: string | null;
     avatar_url: string | null;
-    artist_accounts: { store_name: string | null }[] | null;
+    // artist_accounts.user_id is UNIQUE, so PostgREST embeds it as an object here.
+    artist_accounts: { store_name: string | null } | null;
   } | null;
 };
 
@@ -145,7 +146,7 @@ const MessagesPage = () => {
 
   const activeConv = conversations.find((c) => c.id === activeConvId);
   const artistName = activeConv?.artist
-    ? (activeConv.artist.artist_accounts?.[0]?.store_name || activeConv.artist.full_name || "Artist")
+    ? (activeConv.artist.artist_accounts?.store_name || activeConv.artist.full_name || "Artist")
     : "Artist";
 
   return (
@@ -171,7 +172,7 @@ const MessagesPage = () => {
                     No conversations yet
                   </div>
                 ) : conversations.map((conv) => {
-                  const name = conv.artist?.artist_accounts?.[0]?.store_name || conv.artist?.full_name || "Artist";
+                  const name = conv.artist?.artist_accounts?.store_name || conv.artist?.full_name || "Artist";
                   const isActive = conv.id === activeConvId;
                   return (
                     <button key={conv.id} onClick={() => setActiveConvId(conv.id)}

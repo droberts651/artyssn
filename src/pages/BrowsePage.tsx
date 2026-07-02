@@ -152,8 +152,8 @@ const BrowsePage = () => {
     <div className="min-h-screen flex flex-col">
       <Navbar />
       <main className="flex-grow">
-        {/* Hero — 75% of landing hero (500px → 375px, text clamp scaled) */}
-        <section className="relative h-[375px] flex items-center justify-start overflow-hidden bg-craft-slateblue">
+        {/* Hero — 37.5% of landing hero (500px → 188px, text clamp scaled) */}
+        <section className="relative h-[188px] flex items-center justify-start overflow-hidden bg-craft-slateblue">
           <div className="absolute inset-0 bg-craft-slateblue z-0" />
 
           {prevIndex !== null && (
@@ -181,11 +181,11 @@ const BrowsePage = () => {
 
           <div className="absolute inset-0 bg-black/40 z-10" />
 
-          <div className="relative z-20 text-white w-full px-6 md:px-12 -mt-44">
+          <div className="relative z-20 text-white w-full px-6 md:px-12 -mt-[88px]">
             <Parallax speed={-5}>
               <div className="w-full">
                 <h1
-                  className="font-inter font-bold mb-4 text-[clamp(3.75rem,7.5vw+0.75rem,9rem)] leading-[1.1]"
+                  className="font-inter font-bold mb-4 text-[clamp(1.875rem,3.75vw+0.375rem,4.5rem)] leading-[1.1]"
                   style={{ textShadow: "4px 6px 10px rgba(0, 0, 0, 0.75)" }}
                 >
                   Artyssn

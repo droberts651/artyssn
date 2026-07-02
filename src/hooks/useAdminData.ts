@@ -414,13 +414,15 @@ export const useAdminData = () => {
         flagsByArtist[aid].push(flag as unknown as PerformanceFlag);
       }
 
+      // artist_accounts.user_id has a UNIQUE constraint, so PostgREST embeds it
+      // as a single object here, not an array.
       const enrichedArtists: Artist[] = ((artistsRes.data || []) as {
         id: string; full_name: string | null; created_at: string;
         forum_banned: boolean; forum_ban_reason: string | null;
-        artist_accounts: { store_name: string | null; on_break: boolean; break_returns_at: string | null }[] | null;
+        artist_accounts: { store_name: string | null; on_break: boolean; break_returns_at: string | null } | null;
       }[]).map((a) => ({
         id: a.id, full_name: a.full_name, created_at: a.created_at,
-        store_name: a.artist_accounts?.[0]?.store_name ?? null,
+        store_name: a.artist_accounts?.store_name ?? null,
         item_count: countMap[a.id] || 0,
         revenue: revenueMap[a.id] ?? { weekly: 0, monthly: 0, ytd: 0, allTime: 0 },
         rating: ratingAccum[a.id] ? ratingAccum[a.id].sum / ratingAccum[a.id].count : null,
@@ -428,8 +430,8 @@ export const useAdminData = () => {
         flags: flagsByArtist[a.id] ?? [],
         forumBanned: a.forum_banned ?? false,
         forumBanReason: a.forum_ban_reason ?? null,
-        onBreak: a.artist_accounts?.[0]?.on_break ?? false,
-        breakReturnsAt: a.artist_accounts?.[0]?.break_returns_at ?? null,
+        onBreak: a.artist_accounts?.on_break ?? false,
+        breakReturnsAt: a.artist_accounts?.break_returns_at ?? null,
       }));
 
       const enrichedReviews: Review[] = ((reviewsRes.data || []) as {
@@ -758,9 +760,12 @@ export const useAdminData = () => {
         .order("created_at", { ascending: false });
       if (convError) throw convError;
 
+      // Both embeds here are to-one relationships (conversations.artist_id -> profiles.id
+      // is a forward FK; artist_accounts.user_id -> profiles.id is UNIQUE) — PostgREST
+      // returns plain objects for both, not arrays.
       const rawConvs = (convData || []) as unknown as {
         id: string; created_at: string; last_message_at: string; artist_id: string;
-        artist: { full_name: string | null; artist_accounts: { store_name: string | null }[] | null }[] | null;
+        artist: { full_name: string | null; artist_accounts: { store_name: string | null } | null } | null;
       }[];
 
       const convIds = rawConvs.map((c) => c.id);
@@ -784,7 +789,7 @@ export const useAdminData = () => {
       const records: ConversationRecord[] = rawConvs.map((conv) => {
         const msgs = msgsByConv.get(conv.id) || [];
         const artistId = conv.artist_id;
-        const artistRow = conv.artist?.[0];
+        const artistRow = conv.artist;
 
         const firstCustomerMsg = msgs.find((m) => m.sender_id !== artistId);
         const firstArtistReply = firstCustomerMsg
@@ -802,7 +807,7 @@ export const useAdminData = () => {
           id: conv.id,
           artistId,
           artistName: artistRow?.full_name ?? null,
-          storeName: artistRow?.artist_accounts?.[0]?.store_name ?? null,
+          storeName: artistRow?.artist_accounts?.store_name ?? null,
           createdAt: conv.created_at,
           lastMessageAt: conv.last_message_at,
           messageCount: msgs.length,

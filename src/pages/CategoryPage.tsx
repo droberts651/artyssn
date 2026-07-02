@@ -406,6 +406,14 @@ const CategoryPage = () => {
                 ))}
               </div>
             )}
+
+            {items.length > 0 && (
+              <div className="text-center mt-10">
+                <Button className="btn-primary" asChild>
+                  <Link to="/browse">Browse Artyssn</Link>
+                </Button>
+              </div>
+            )}
           </div>
         </main>
         <Footer />
@@ -459,6 +467,12 @@ const CategoryPage = () => {
               ))}
             </div>
           )}
+
+          <div className="text-center mt-10">
+            <Button className="btn-primary" asChild>
+              <Link to="/browse">Browse Artyssn</Link>
+            </Button>
+          </div>
         </div>
       </main>
       <Footer />

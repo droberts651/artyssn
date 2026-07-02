@@ -48,9 +48,11 @@ const ArtistsPage = () => {
 
         if (error) throw error;
 
-        // Artists aren't discoverable until they've published their shop
+        // Artists aren't discoverable until they've published their shop.
+        // artist_accounts.user_id has a UNIQUE constraint, so PostgREST embeds
+        // it as a single object here, not an array.
         const publishedArtists = (data || []).filter((artist) => {
-          const account = (artist.artist_accounts as { store_name: string | null; is_shop_published: boolean }[])?.[0];
+          const account = artist.artist_accounts as { store_name: string | null; is_shop_published: boolean } | null;
           return account?.is_shop_published;
         });
 
@@ -69,7 +71,7 @@ const ArtistsPage = () => {
 
             return {
               ...artist,
-              artist_accounts: (artist.artist_accounts as { store_name: string | null; is_shop_published: boolean }[])?.[0] ?? null,
+              artist_accounts: artist.artist_accounts as { store_name: string | null; is_shop_published: boolean } | null,
               categories: artistCategories,
               itemCount: items?.length || 0,
             };

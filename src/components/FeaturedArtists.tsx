@@ -41,12 +41,10 @@ const FeaturedArtists = () => {
 
         if (error) throw error;
 
+        // artist_accounts.user_id has a UNIQUE constraint, so PostgREST embeds
+        // it as a single object here, not an array.
         const published = (data || [])
-          .map((artist) => ({
-            ...artist,
-            artist_accounts: (artist.artist_accounts as { store_name: string | null; is_shop_published: boolean }[])?.[0] ?? null,
-          }))
-          .filter((artist) => artist.artist_accounts?.is_shop_published)
+          .filter((artist) => (artist.artist_accounts as { is_shop_published: boolean } | null)?.is_shop_published)
           .slice(0, 4);
 
         // For each artist fetch their item count and categories
