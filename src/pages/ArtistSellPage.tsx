@@ -1,79 +1,235 @@
-
 import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import {
+  DollarSign,
+  Truck,
+  BookOpen,
+  Package,
+  MessageCircle,
+  BarChart2,
+  PenTool,
+  Coffee,
+  CheckCircle,
+} from "lucide-react";
 
 const ArtistSellPage = () => {
   return (
     <>
       <Navbar />
-      <div className="min-h-screen bg-neutral-200 py-12">
-        <div className="container-custom">
-          <div className="bg-white rounded-lg shadow-sm p-8 md:p-12">
-            <h1 className="text-3xl font-bold text-craft-navy mb-6">Sell on Artyssn</h1>
-            
-            <div className="space-y-8">
-              <section>
 
-                <p className="text-gray-600 mb-4">
-                  Join our community of talented artisans and reach customers who value authentic, handcrafted goods.
-                  Artyssn provides a platform that celebrates craftsmanship and connects you directly with buyers who appreciate your work.
-                </p>
-                <ul className="list-disc pl-5 text-gray-600 space-y-2">
-                  <li>Access to a growing community of craft enthusiasts</li>
-                  <li>Simple tools to manage your handcrafted inventory</li>
-                  <li>Transparent fee structure with no hidden costs</li>
-                  <li>Marketing support to highlight your unique creations</li>
-                  <li>Seller protection and dedicated support</li>
-                </ul>
-              </section>
-
-              <section>
-                <h2 className="text-2xl font-semibold text-craft-navy mb-4">How It Works</h2>
-                <div className="grid md:grid-cols-3 gap-6">
-                  <div className="bg-neutral-200 p-6 rounded-lg">
-                    <div className="w-12 h-12 bg-craft-slateblue rounded-full flex items-center justify-center mb-4 text-white font-bold">1</div>
-                    <h3 className="font-semibold mb-2">Create Your Shop</h3>
-                    <p className="text-gray-600">Sign up and set up your artist profile with your story and crafting journey.</p>
-                  </div>
-                  <div className="bg-neutral-200 p-6 rounded-lg">
-                    <div className="w-12 h-12 bg-craft-slateblue rounded-full flex items-center justify-center mb-4 text-white font-bold">2</div>
-                    <h3 className="font-semibold mb-2">List Your Items</h3>
-                    <p className="text-gray-600">Upload photos and details about your handcrafted products.</p>
-                  </div>
-                  <div className="bg-neutral-200 p-6 rounded-lg">
-                    <div className="w-12 h-12 bg-craft-slateblue rounded-full flex items-center justify-center mb-4 text-white font-bold">3</div>
-                    <h3 className="font-semibold mb-2">Start Selling</h3>
-                    <p className="text-gray-600">Receive orders, ship your creations, and grow your artisan business.</p>
-                  </div>
-                </div>
-              </section>
-
-              <section className="text-center">
-                <h2 className="text-2xl font-semibold text-craft-navy mb-4">
-                  Ready to share your craft with the world?
-                </h2>
-                <p className="text-gray-500 mb-6 max-w-md mx-auto">
-                  We review each application personally to ensure Artyssn remains a home for
-                  genuinely handmade work. Applications take about 5 minutes.
-                </p>
-                <Link
-                  to="/artist/apply"
-                  className="inline-block bg-[#2C3E4C] hover:bg-[#2C3E4C]/90 text-white px-8 py-3 rounded-lg font-medium transition-colors"
-                >
-                  Apply to Sell on Artyssn →
-                </Link>
-                <p className="text-xs text-gray-400 mt-4">
-                  Already have an invite code?{" "}
-                  <Link to="/artist/invite" className="text-[#4A90A4] hover:underline">
-                    Enter it here →
-                  </Link>
-                </p>
-              </section>
-            </div>
-          </div>
+      {/* Hero */}
+      <div className="bg-[#2C3E4C] text-white py-16 px-6">
+        <div className="container-custom max-w-3xl">
+          <h1 className="text-4xl md:text-5xl font-bold mb-5 leading-tight">
+            A place built for makers,<br />
+            not volume sellers.
+          </h1>
+          <p className="text-white/75 text-lg leading-relaxed max-w-xl">
+            Artyssn is for artists who make things with their hands and want to reach
+            buyers who actually care about that. We review every application personally.
+            There are no listing fees. You keep 85% of every sale.
+          </p>
         </div>
       </div>
+
+      <div className="bg-neutral-200 py-14">
+        <div className="container-custom space-y-14">
+
+          {/* What you actually get */}
+          <section className="bg-white rounded-xl shadow-sm p-8 md:p-10">
+            <h2 className="text-2xl font-semibold text-[#1A4A5C] mb-2">
+              What Artyssn actually gives you
+            </h2>
+            <p className="text-gray-500 mb-8">
+              No vague promises. Here's what's built and how it works.
+            </p>
+
+            <div className="grid sm:grid-cols-2 gap-6">
+              {[
+                {
+                  icon: DollarSign,
+                  title: "85% of every sale, always",
+                  body: "Artyssn takes 15% — that's it. No listing fees, no monthly subscription, no payment processing surprises. You set your prices and you keep the rest.",
+                },
+                {
+                  icon: Truck,
+                  title: "Integrated shipping with automatic payouts",
+                  body: "Buy labels through the platform and your payout releases automatically 7 days after delivery — no chasing payments, no manual requests.",
+                },
+                {
+                  icon: BookOpen,
+                  title: "Your own story library",
+                  body: "Write about your process, your materials, where you learned, what inspires you. Buyers who find your stories find your shop. It's a genuine differentiator.",
+                },
+                {
+                  icon: Package,
+                  title: "Tools built for one-of-a-kind work",
+                  body: "Listings, orders, shipping, analytics — all designed for artists who make things in small quantities, not warehouses managing thousands of SKUs.",
+                },
+                {
+                  icon: MessageCircle,
+                  title: "Direct messaging with buyers",
+                  body: "Customers can reach you directly before and after a sale. Custom orders, questions about materials, care instructions — handled through the platform.",
+                },
+                {
+                  icon: BarChart2,
+                  title: "Simple analytics",
+                  body: "See what's being viewed, what's selling, and what's bringing people to your shop. Enough to be useful, not so much that it becomes a job.",
+                },
+                {
+                  icon: PenTool,
+                  title: "A bio page that's actually yours",
+                  body: "Not a template. Build your artist bio with the same block editor used for stories — text, photos, pull quotes, your process in your words.",
+                },
+                {
+                  icon: Coffee,
+                  title: "Take a break without losing your shop",
+                  body: "Need time away? Put your shop on a break. Your listings hide from browse and search, your profile stays live, and everything comes back exactly as you left it.",
+                },
+              ].map(({ icon: Icon, title, body }) => (
+                <div key={title} className="flex items-start gap-4">
+                  <div className="w-9 h-9 rounded-lg bg-[#EEF5F8] flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <Icon size={16} className="text-[#4A90A4]" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-[#1A4A5C] mb-1">{title}</p>
+                    <p className="text-sm text-gray-500 leading-relaxed">{body}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* The fee */}
+          <section className="bg-[#2C3E4C] text-white rounded-xl p-8 md:p-10">
+            <div className="max-w-2xl">
+              <h2 className="text-2xl font-semibold mb-3">The only fee you'll pay</h2>
+              <p className="text-white/70 leading-relaxed mb-6">
+                Artyssn charges 15% of each sale. That covers payment processing,
+                platform infrastructure, and keeps the lights on. You never pay to list,
+                never pay a monthly fee, and never get surprised by a bill.
+              </p>
+              <div className="bg-white/10 rounded-lg p-5 text-sm font-mono">
+                <div className="flex justify-between mb-2">
+                  <span className="text-white/60">Customer pays</span>
+                  <span>$100.00</span>
+                </div>
+                <div className="flex justify-between mb-2">
+                  <span className="text-white/60">Artyssn fee (15%)</span>
+                  <span className="text-white/60">− $15.00</span>
+                </div>
+                <div className="border-t border-white/20 pt-2 mt-2 flex justify-between font-semibold">
+                  <span>You receive</span>
+                  <span className="text-[#4A90A4]">$85.00</span>
+                </div>
+              </div>
+              <p className="text-white/50 text-xs mt-4">
+                Stripe processes all payments. Their fee (~2.9% + $0.30) is taken from
+                Artyssn's share — not yours.
+              </p>
+            </div>
+          </section>
+
+          {/* How it works */}
+          <section className="bg-white rounded-xl shadow-sm p-8 md:p-10">
+            <h2 className="text-2xl font-semibold text-[#1A4A5C] mb-2">How it works</h2>
+            <p className="text-gray-500 mb-8">
+              From application to your first sale.
+            </p>
+            <div className="space-y-6">
+              {[
+                {
+                  step: "01",
+                  title: "Apply",
+                  body: "Tell us about your craft — what you make, how you make it, and share a few photos of your work. We review every application personally. If your work is genuinely handmade, you're in.",
+                },
+                {
+                  step: "02",
+                  title: "Set up your shop",
+                  body: "Write your bio, upload a banner, add your first listing. We walk you through each step. A checklist on your dashboard tells you exactly what's needed before your shop goes live.",
+                },
+                {
+                  step: "03",
+                  title: "Publish when you're ready",
+                  body: "Nothing goes public until you say so. When your shop is set up the way you want it, you publish — and your listings appear in browse, search, and on your artist page.",
+                },
+                {
+                  step: "04",
+                  title: "Ship and get paid",
+                  body: "When an order comes in, buy your shipping label through the platform. Once it's delivered and 7 days have passed, your payout goes out automatically. No requests, no waiting.",
+                },
+              ].map(({ step, title, body }) => (
+                <div key={step} className="flex items-start gap-5">
+                  <div className="text-2xl font-bold text-[#C2E0EA] flex-shrink-0 w-8 text-right leading-none mt-1">
+                    {step}
+                  </div>
+                  <div className="flex-1 pb-6 border-b border-gray-100 last:border-0 last:pb-0">
+                    <p className="text-base font-semibold text-[#1A4A5C] mb-1">{title}</p>
+                    <p className="text-sm text-gray-500 leading-relaxed">{body}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Who it's for */}
+          <section className="bg-white rounded-xl shadow-sm p-8 md:p-10">
+            <h2 className="text-2xl font-semibold text-[#1A4A5C] mb-2">
+              Artyssn is for you if…
+            </h2>
+            <p className="text-gray-500 mb-6">
+              We're not for everyone — and that's intentional.
+            </p>
+            <div className="grid sm:grid-cols-2 gap-x-12 gap-y-3">
+              {[
+                "You make things yourself, by hand",
+                "You work in small batches or make one-of-a-kind pieces",
+                "You want buyers to know who made their purchase",
+                "You're tired of competing with mass-produced items on big platforms",
+                "You want to tell the story behind your work, not just list a SKU",
+                "You value a curated community over raw volume",
+              ].map(line => (
+                <div key={line} className="flex items-start gap-2.5">
+                  <CheckCircle size={14} className="text-[#4A90A4] flex-shrink-0 mt-0.5" />
+                  <p className="text-sm text-gray-600">{line}</p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-6 pt-5 border-t border-gray-100">
+              <p className="text-sm text-gray-400 italic">
+                Artyssn isn't the right fit for resellers, print-on-demand shops,
+                or anyone selling mass-produced goods. We review applications with that in mind.
+              </p>
+            </div>
+          </section>
+
+          {/* CTA */}
+          <section className="text-center py-4">
+            <h2 className="text-2xl font-semibold text-[#1A4A5C] mb-3">
+              Ready to apply?
+            </h2>
+            <p className="text-gray-500 mb-6 max-w-md mx-auto text-sm leading-relaxed">
+              Applications take about 5 minutes. We review each one personally
+              and aim to respond within a few days.
+            </p>
+            <Link
+              to="/artist/apply"
+              className="inline-block bg-[#2C3E4C] hover:bg-[#2C3E4C]/90 text-white px-8 py-3 rounded-lg font-medium transition-colors"
+            >
+              Apply to Sell on Artyssn →
+            </Link>
+            <p className="text-xs text-gray-400 mt-4">
+              Already have an invite code?{" "}
+              <Link to="/artist/invite" className="text-[#4A90A4] hover:underline">
+                Enter it here →
+              </Link>
+            </p>
+          </section>
+
+        </div>
+      </div>
+
       <Footer />
     </>
   );
