@@ -52,6 +52,10 @@ import {
   ChevronDown,
   Languages,
   ShieldAlert,
+  VolumeX,
+  Heart,
+  Target,
+  BadgeCheck,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
@@ -78,13 +82,13 @@ type TranslationState = {
 const ForumGuidelines = () => {
   const [open, setOpen] = useState(true);
 
-  const rules = [
-    { icon: "💬", title: "Be genuinely helpful", body: "Share real experience. If you're not sure, say so." },
-    { icon: "🚫", title: "No self-promotion", body: "Your shop page is for promoting your work. The forum is for conversation." },
-    { icon: "🤝", title: "Respect each other", body: "Critique ideas, not people. Disagreement is welcome, personal attacks aren't." },
-    { icon: "🎯", title: "Stay on topic", body: "Discussions should relate to craft, selling, running a shop, or the Artyssn platform." },
-    { icon: "✅", title: "Be accurate", body: "When sharing advice on taxes, shipping, or legal matters — be precise, or frame it as your own experience." },
-    { icon: "🌍", title: "Any language welcome", body: "Post in your language — use the Translate button to read posts in other languages." },
+  const rules: { icon: React.ElementType; title: string; body: string }[] = [
+    { icon: Lightbulb, title: "Be genuinely helpful", body: "Share real experience. If you're not sure, say so." },
+    { icon: VolumeX, title: "No self-promotion", body: "Your shop page is for promoting your work. The forum is for conversation." },
+    { icon: Heart, title: "Respect each other", body: "Critique ideas, not people. Disagreement is welcome, personal attacks aren't." },
+    { icon: Target, title: "Stay on topic", body: "Discussions should relate to craft, selling, running a shop, or the Artyssn platform." },
+    { icon: BadgeCheck, title: "Be accurate", body: "When sharing advice on taxes, shipping, or legal matters — be precise, or frame it as your own experience." },
+    { icon: Languages, title: "Any language welcome", body: "Post in your language — use the Translate button to read posts in other languages." },
   ];
 
   return (
@@ -109,15 +113,22 @@ const ForumGuidelines = () => {
           <p className="text-xs text-gray-400 pt-3">
             This forum is for Artyssn artists. Keep it respectful and on topic.
           </p>
-          {rules.map((rule) => (
-            <div key={rule.title} className="flex items-start gap-2.5">
-              <span className="text-base leading-none mt-0.5">{rule.icon}</span>
-              <div>
-                <p className="text-xs font-semibold text-gray-700">{rule.title}</p>
-                <p className="text-xs text-gray-400 leading-relaxed mt-0.5">{rule.body}</p>
+          {rules.map((rule) => {
+            const RuleIcon = rule.icon;
+            return (
+              <div key={rule.title} className="flex items-start gap-2.5">
+                <RuleIcon
+                  size={14}
+                  className="text-[#4A90A4] flex-shrink-0 mt-0.5"
+                  strokeWidth={1.75}
+                />
+                <div>
+                  <p className="text-xs font-semibold text-gray-700">{rule.title}</p>
+                  <p className="text-xs text-gray-400 leading-relaxed mt-0.5">{rule.body}</p>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
           <div className="pt-1 border-t border-gray-50">
             <p className="text-xs text-gray-400">
               See something that violates these guidelines? Use the ··· menu on any post to report it.
@@ -168,6 +179,19 @@ const ArtistForum = () => {
   const [flaggedPostIds, setFlaggedPostIds] = useState<Set<string>>(new Set());
   // Map of postId → translation result
   const [translations, setTranslations] = useState<Record<string, TranslationState>>({});
+  // Track which top-level posts are collapsed (default: all expanded)
+  const [collapsedPosts, setCollapsedPosts] = useState<Set<string>>(new Set());
+
+  const toggleCollapse = (postId: string) => {
+    setCollapsedPosts((prev) => {
+      const next = new Set(prev);
+      next.has(postId) ? next.delete(postId) : next.add(postId);
+      return next;
+    });
+  };
+
+  const collapseAll = () => setCollapsedPosts(new Set(posts.map((p) => p.id)));
+  const expandAll = () => setCollapsedPosts(new Set());
 
   // Derive target language from browser preference
   // navigator.language returns e.g. "fr-FR", "de", "ja", "en-US"
@@ -676,6 +700,25 @@ const ArtistForum = () => {
 
           {/* Forum content */}
           <div className="flex-1 min-w-0 space-y-6">
+            {posts.length > 1 && (
+              <div className="flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={expandAll}
+                  className="text-xs text-gray-400 hover:text-[#4A90A4] transition-colors"
+                >
+                  Expand all
+                </button>
+                <span className="text-gray-200 text-xs">·</span>
+                <button
+                  type="button"
+                  onClick={collapseAll}
+                  className="text-xs text-gray-400 hover:text-[#4A90A4] transition-colors"
+                >
+                  Collapse all
+                </button>
+              </div>
+            )}
             {posts.length === 0 ? (
               <Card className="text-center py-12">
                 <CardContent>
@@ -699,13 +742,31 @@ const ArtistForum = () => {
                 <Card key={post.id} className="overflow-hidden">
                   <CardHeader className="bg-[#F3F8F9] pb-3">
                     <div className="flex justify-between items-start">
-                      <div className="flex-1 min-w-0">
-                        {post.is_feature_request && (
-                          <span className="inline-flex items-center gap-1 text-xs font-medium bg-amber-100 text-amber-700 border border-amber-200 rounded-full px-2 py-0.5 mb-2">
-                            <Lightbulb className="h-3 w-3" /> Feature Request
-                          </span>
-                        )}
-                        <CardTitle className="text-xl text-[#4A90A4]">{post.title}</CardTitle>
+                      <div className="flex items-start gap-2 flex-1 min-w-0">
+
+                        {/* Collapse toggle */}
+                        <button
+                          type="button"
+                          onClick={() => toggleCollapse(post.id)}
+                          className="mt-1 flex-shrink-0 text-gray-400 hover:text-[#4A90A4] transition-colors"
+                          title={collapsedPosts.has(post.id) ? "Expand post" : "Collapse post"}
+                        >
+                          <ChevronDown
+                            size={16}
+                            className={`transition-transform duration-200 ${
+                              collapsedPosts.has(post.id) ? "-rotate-90" : ""
+                            }`}
+                          />
+                        </button>
+
+                        <div className="flex-1 min-w-0">
+                          {post.is_feature_request && (
+                            <span className="inline-flex items-center gap-1 text-xs font-medium bg-amber-100 text-amber-700 border border-amber-200 rounded-full px-2 py-0.5 mb-2">
+                              <Lightbulb className="h-3 w-3" /> Feature Request
+                            </span>
+                          )}
+                          <CardTitle className="text-xl text-[#4A90A4]">{post.title}</CardTitle>
+                        </div>
                       </div>{/* title block */}
 
                       {post.author_id === user?.id ? (
@@ -751,17 +812,25 @@ const ArtistForum = () => {
                       )}
                     </div>
                     
-                    <div className="flex items-center text-sm text-gray-500 mt-1">
+                    <div className="flex items-center text-sm text-gray-500 mt-1 ml-6">
                       <div className="flex items-center mr-4">
                         <User className="h-3.5 w-3.5 mr-1" />
                         {post.author?.full_name || "Anonymous"}
                       </div>
-                      <div className="flex items-center">
+                      <div className="flex items-center mr-4">
                         <Clock className="h-3.5 w-3.5 mr-1" />
                         {formatDateTime(post.created_at)}
                       </div>
+                      {collapsedPosts.has(post.id) && post.replies && post.replies.length > 0 && (
+                        <div className="flex items-center text-[#4A90A4]">
+                          <MessageSquare className="h-3.5 w-3.5 mr-1" />
+                          {post.replies.length} {post.replies.length === 1 ? "reply" : "replies"}
+                        </div>
+                      )}
                     </div>
                   </CardHeader>
+                  {!collapsedPosts.has(post.id) && (
+                  <>
                   <CardContent className="pt-4">
                     <div className="prose max-w-none">
                       <p className="whitespace-pre-line">{post.content}</p>
@@ -881,6 +950,8 @@ const ArtistForum = () => {
                       </div>
                     )}
                   </CardFooter>
+                  </>
+                  )}
                 </Card>
               ))
             )}
