@@ -2,7 +2,7 @@
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   Heart, ShoppingCart, Share2, ArrowLeft,
-  ChevronDown, ChevronUp, ArrowRight, Star, Loader2, Package
+  ChevronDown, ChevronUp, ArrowRight, Star, Loader2, Package, Coffee
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
@@ -31,9 +31,13 @@ type Product = {
   profiles: {
     full_name: string | null;
     avatar_url: string | null;
+    // PostgREST returns this nested embed as an array even though it's a to-one
+    // relationship (confirmed empirically — see RelatedItem below and firstOrSelf
+    // in useAdminData.ts for the same class of bug elsewhere in this codebase).
     artist_accounts: {
       store_name: string | null;
-    } | null;
+      on_break: boolean;
+    }[] | null;
   } | null;
 };
 
@@ -159,7 +163,8 @@ const ProductDetailsPage = () => {
               full_name,
               avatar_url,
               artist_accounts (
-                store_name
+                store_name,
+                on_break
               )
             )
           `)
@@ -437,7 +442,8 @@ const ProductDetailsPage = () => {
   }
 
   const artistName = product.profiles?.full_name || "Artyssn Artist";
-  const storeName = product.profiles?.artist_accounts?.store_name;
+  const storeName = product.profiles?.artist_accounts?.[0]?.store_name;
+  const artistOnBreak = product.profiles?.artist_accounts?.[0]?.on_break ?? false;
   const inStock = product.quantity > 0 && product.status === "active";
 
   return (
@@ -650,23 +656,30 @@ const ProductDetailsPage = () => {
               </div>
 
               {/* CTA buttons */}
-              <div className="flex flex-col sm:flex-row gap-3 mb-6">
-                <Button
-                  className="flex-1 bg-craft-slateblue hover:bg-craft-slateblue/90 text-white"
-                  onClick={handleBuyNow}
-                  disabled={!inStock}
-                >
-                  Buy Now
-                </Button>
-                <Button
-                  variant="outline"
-                  className="flex-1 flex items-center justify-center gap-2 border-craft-slateblue text-craft-slateblue hover:bg-craft-slateblue/10"
-                  onClick={handleAddToCart}
-                  disabled={!inStock}
-                >
-                  <ShoppingCart size={18} /> Add to Cart
-                </Button>
-              </div>
+              {artistOnBreak ? (
+                <div className="w-full flex items-center justify-center gap-2 py-3 px-4 mb-6 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-700">
+                  <Coffee size={14} />
+                  This artist is on a break — check back soon
+                </div>
+              ) : (
+                <div className="flex flex-col sm:flex-row gap-3 mb-6">
+                  <Button
+                    className="flex-1 bg-craft-slateblue hover:bg-craft-slateblue/90 text-white"
+                    onClick={handleBuyNow}
+                    disabled={!inStock}
+                  >
+                    Buy Now
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="flex-1 flex items-center justify-center gap-2 border-craft-slateblue text-craft-slateblue hover:bg-craft-slateblue/10"
+                    onClick={handleAddToCart}
+                    disabled={!inStock}
+                  >
+                    <ShoppingCart size={18} /> Add to Cart
+                  </Button>
+                </div>
+              )}
 
               {/* Save / Share */}
               <div className="flex items-center gap-4 text-gray-600">

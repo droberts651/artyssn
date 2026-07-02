@@ -35,6 +35,7 @@ import {
   Pencil,
   Upload,
   X,
+  Coffee,
 } from "lucide-react";
 import BannerEditor from "@/components/BannerEditor";
 import ImageEditor from "@/components/ImageEditor";
@@ -117,6 +118,10 @@ const ArtistDashboard = () => {
   const [acceptsCustomOrders, setAcceptsCustomOrders] = useState(false);
   const [isTogglingCustomOrders, setIsTogglingCustomOrders] = useState(false);
   const [forumPosts, setForumPosts] = useState<ForumPreviewPost[]>([]);
+  const [onBreak, setOnBreak] = useState(false);
+  const [breakReturnsAt, setBreakReturnsAt] = useState<string>("");
+  const [breakMessage, setBreakMessage] = useState<string>("");
+  const [showBreakModal, setShowBreakModal] = useState(false);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -127,13 +132,18 @@ const ArtistDashboard = () => {
         // Fetch artist account / store name / banner
         const { data: accountData } = await supabase
           .from("artist_accounts")
-          .select("store_name, banner_image_url, payout_enabled, stripe_connect_id, is_shop_published")
+          .select("store_name, banner_image_url, payout_enabled, stripe_connect_id, is_shop_published, on_break, break_returns_at, break_message")
           .eq("user_id", user.id)
           .single();
         setStoreName(accountData?.store_name || null);
         setBannerImageUrl(accountData?.banner_image_url || null);
         setPayoutEnabled(accountData?.payout_enabled === true && !!accountData?.stripe_connect_id);
         setIsShopPublished(accountData?.is_shop_published ?? false);
+        setOnBreak(accountData?.on_break ?? false);
+        setBreakReturnsAt(accountData?.break_returns_at
+          ? new Date(accountData.break_returns_at).toISOString().slice(0, 10)
+          : "");
+        setBreakMessage(accountData?.break_message ?? "");
 
         const { data: profileData } = await supabase
           .from("profiles")
@@ -416,6 +426,46 @@ const ArtistDashboard = () => {
     });
   };
 
+  const handleToggleBreak = async (activate: boolean) => {
+    if (!user) return;
+    const update: Record<string, unknown> = { on_break: activate };
+    if (activate) {
+      update.break_started_at = new Date().toISOString();
+      update.break_returns_at = breakReturnsAt
+        ? new Date(breakReturnsAt).toISOString()
+        : null;
+      update.break_message = breakMessage.trim() || null;
+    } else {
+      // Clearing break — reset all break fields
+      update.break_started_at = null;
+      update.break_returns_at = null;
+      update.break_message = null;
+    }
+
+    const { error } = await supabase
+      .from("artist_accounts")
+      .update(update)
+      .eq("user_id", user.id);
+
+    if (error) {
+      toast({ title: "Failed to update break status", description: getErrorMessage(error), variant: "destructive" });
+      return;
+    }
+
+    setOnBreak(activate);
+    if (!activate) {
+      setBreakReturnsAt("");
+      setBreakMessage("");
+    }
+    setShowBreakModal(false);
+    toast({
+      title: activate ? "Your shop is now on a break" : "Welcome back — your shop is live again!",
+      description: activate
+        ? "Your listings are hidden from browse and search while you're away."
+        : "Your listings are visible again and customers can purchase.",
+    });
+  };
+
   const co2Equivalence = (grams: number) => {
     if (grams < 1) {
       const searches = Math.round(grams / 0.3) || 1;
@@ -651,6 +701,57 @@ const ArtistDashboard = () => {
                   </button>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Break status card — shown once shop is published */}
+          {isShopPublished && (
+            <div className={`rounded-xl border p-4 mb-6 ${
+              onBreak
+                ? "bg-amber-50 border-amber-200"
+                : "bg-white border-gray-100"
+            }`}>
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
+                    onBreak ? "bg-amber-100" : "bg-[#EEF5F8]"
+                  }`}>
+                    <Coffee size={15} className={onBreak ? "text-amber-600" : "text-[#4A90A4]"} />
+                  </div>
+                  <div>
+                    <p className={`text-sm font-semibold ${onBreak ? "text-amber-800" : "text-gray-800"}`}>
+                      {onBreak ? "Your shop is on a break" : "Shop is active"}
+                    </p>
+                    <p className={`text-xs mt-0.5 ${onBreak ? "text-amber-600" : "text-gray-400"}`}>
+                      {onBreak
+                        ? breakReturnsAt
+                          ? `Expected return: ${new Date(breakReturnsAt).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`
+                          : "Return date not set — your listings are hidden from browse and search"
+                        : "Your listings are visible and customers can purchase"
+                      }
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant={onBreak ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => {
+                    if (onBreak) {
+                      handleToggleBreak(false); // End break immediately, no modal needed
+                    } else {
+                      setShowBreakModal(true); // Show modal before activating
+                    }
+                  }}
+                  className={onBreak
+                    ? "bg-emerald-500 hover:bg-emerald-600 text-white flex-shrink-0"
+                    : "border-amber-300 text-amber-700 hover:bg-amber-50 flex-shrink-0"
+                  }
+                >
+                  {onBreak ? "End break" : "Take a break"}
+                </Button>
+              </div>
             </div>
           )}
 
@@ -1368,6 +1469,88 @@ const ArtistDashboard = () => {
         </div>
       </div>
       <Footer />
+      {showBreakModal && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-5">
+            <div>
+              <h3 className="text-base font-semibold text-gray-800">Take a break</h3>
+              <p className="text-xs text-gray-500 mt-1">
+                Your listings will be hidden from browse and search. Customers can still view
+                your shop page and see that you're on a break. Existing orders are unaffected.
+              </p>
+            </div>
+
+            {/* Unfulfilled orders warning */}
+            {stats.pendingOrders > 0 && (
+              <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                <AlertCircle size={15} className="text-amber-600 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-medium text-amber-800">
+                    You have {stats.pendingOrders} unfulfilled {stats.pendingOrders === 1 ? "order" : "orders"}
+                  </p>
+                  <p className="text-xs text-amber-600 mt-0.5">
+                    Please ship these before your break or customers will be waiting.{" "}
+                    <Link
+                      to="/artist/orders"
+                      onClick={() => setShowBreakModal(false)}
+                      className="underline hover:no-underline"
+                    >
+                      View orders →
+                    </Link>
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Optional return date */}
+            <div>
+              <label className="text-xs font-medium text-gray-600 block mb-1.5">
+                Expected return date <span className="text-gray-400">(optional — shown on your shop page)</span>
+              </label>
+              <input
+                type="date"
+                value={breakReturnsAt}
+                onChange={(e) => setBreakReturnsAt(e.target.value)}
+                min={new Date().toISOString().slice(0, 10)}
+                className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-1 focus:ring-[#4A90A4]"
+              />
+            </div>
+
+            {/* Optional message */}
+            <div>
+              <label className="text-xs font-medium text-gray-600 block mb-1.5">
+                Message to customers <span className="text-gray-400">(optional)</span>
+              </label>
+              <textarea
+                value={breakMessage}
+                onChange={(e) => setBreakMessage(e.target.value)}
+                placeholder="e.g. Taking some time to restock materials. Back soon!"
+                className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-[#4A90A4] placeholder:text-gray-300"
+                rows={2}
+                maxLength={200}
+              />
+              <p className="text-xs text-gray-400 mt-1 text-right">{breakMessage.length}/200</p>
+            </div>
+
+            <div className="flex gap-2 justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setShowBreakModal(false)}
+                className="text-sm text-gray-500 hover:text-gray-700 px-4 py-2 border border-gray-200 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleToggleBreak(true)}
+                className="text-sm bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-lg"
+              >
+                Start break
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {bannerEditorSrc && (
         <BannerEditor
           src={bannerEditorSrc}

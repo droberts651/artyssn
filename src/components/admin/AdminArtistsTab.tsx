@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ExternalLink, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, X, Ban } from "lucide-react";
+import { ExternalLink, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, X, Ban, Coffee } from "lucide-react";
 import { formatDate } from "@/lib/dateUtils";
 import { Artist, ArtistSortField, PerformanceFlag, RevenueFilter, fmt } from "@/hooks/useAdminData";
 import { Button } from "@/components/ui/button";
@@ -234,6 +234,18 @@ const AdminArtistsTab = ({
                             <span className="text-gray-300">Note:</span> {artist.forumBanReason}
                           </p>
                         )}
+                      </div>
+                    )}
+                    {artist.onBreak && (
+                      <div className="mt-1">
+                        <span className="inline-flex items-center gap-1 text-xs bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full">
+                          <Coffee size={10} /> On break
+                          {artist.breakReturnsAt && (
+                            <span className="text-amber-500 ml-0.5">
+                              · returns {new Date(artist.breakReturnsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                            </span>
+                          )}
+                        </span>
                       </div>
                     )}
                   </td>

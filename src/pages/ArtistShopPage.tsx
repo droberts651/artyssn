@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
-import { ShoppingCart, Star, AlertCircle } from "lucide-react";
+import { ShoppingCart, Star, AlertCircle, Coffee } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
@@ -15,7 +15,14 @@ type ArtistProfile = {
   id: string;
   full_name: string | null;
   avatar_url: string | null;
-  artist_accounts: { store_name: string | null; banner_image_url: string | null; is_shop_published: boolean } | null;
+  artist_accounts: {
+    store_name: string | null;
+    banner_image_url: string | null;
+    is_shop_published: boolean;
+    on_break: boolean;
+    break_returns_at: string | null;
+    break_message: string | null;
+  } | null;
 };
 
 type Item = {
@@ -28,7 +35,7 @@ type Item = {
   status: string;
 };
 
-const ItemCard = ({ item, onAddToCart }: { item: Item; onAddToCart: (item: Item) => void }) => (
+const ItemCard = ({ item, onAddToCart, onBreak }: { item: Item; onAddToCart: (item: Item) => void; onBreak: boolean }) => (
   <div className="bg-white rounded-lg overflow-hidden shadow-md card-hover">
     <div className="relative h-56 overflow-hidden group bg-gray-100">
       {item.image_url ? (
@@ -45,15 +52,17 @@ const ItemCard = ({ item, onAddToCart }: { item: Item; onAddToCart: (item: Item)
       )}
       <div className="absolute inset-0 bg-black bg-opacity-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center pointer-events-none">
         <div className="pointer-events-auto flex gap-2">
-          <Button
-            type="button"
-            size="icon"
-            variant="secondary"
-            className="rounded-full bg-craft-slateblue text-white hover:bg-craft-slateblue/90"
-            onClick={() => onAddToCart(item)}
-          >
-            <ShoppingCart size={18} />
-          </Button>
+          {!onBreak && (
+            <Button
+              type="button"
+              size="icon"
+              variant="secondary"
+              className="rounded-full bg-craft-slateblue text-white hover:bg-craft-slateblue/90"
+              onClick={() => onAddToCart(item)}
+            >
+              <ShoppingCart size={18} />
+            </Button>
+          )}
           <WishlistButton itemId={item.id} className="bg-white/90 hover:bg-white" />
         </div>
       </div>
@@ -99,7 +108,7 @@ const ArtistShopPage = () => {
             .single(),
           supabase
             .from("artist_accounts")
-            .select("store_name, banner_image_url, is_shop_published")
+            .select("store_name, banner_image_url, is_shop_published, on_break, break_returns_at, break_message")
             .eq("user_id", id)
             .maybeSingle(),
           supabase
@@ -200,6 +209,7 @@ const ArtistShopPage = () => {
   const hasFeatured = featuredItems.length > 0;
   const isOwner = user?.id === id;
   const isShopPublished = artist.artist_accounts?.is_shop_published ?? false;
+  const onBreak = artist.artist_accounts?.on_break ?? false;
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -219,6 +229,41 @@ const ArtistShopPage = () => {
             className="border-amber-400 text-amber-700 hover:bg-amber-100 flex-shrink-0 ml-4">
             <Link to="/artist/dashboard">Go to setup →</Link>
           </Button>
+        </div>
+      )}
+
+      {/* Break notice — visible to everyone including the artist */}
+      {onBreak && (
+        <div className="bg-amber-50 border-b border-amber-200 px-6 py-4">
+          <div className="container-custom flex items-start gap-3">
+            <Coffee size={18} className="text-amber-600 flex-shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-amber-800">
+                {storeName || artist.full_name} is currently on a break
+              </p>
+              {artist.artist_accounts?.break_message && (
+                <p className="text-sm text-amber-700 mt-0.5">{artist.artist_accounts.break_message}</p>
+              )}
+              {artist.artist_accounts?.break_returns_at ? (
+                <p className="text-xs text-amber-600 mt-1">
+                  Expected return:{" "}
+                  {new Date(artist.artist_accounts.break_returns_at).toLocaleDateString("en-US", {
+                    weekday: "long", month: "long", day: "numeric", year: "numeric",
+                  })}
+                </p>
+              ) : (
+                <p className="text-xs text-amber-600 mt-1">
+                  New orders are paused. Check back soon — their work will be available when they return.
+                </p>
+              )}
+            </div>
+            <Link
+              to={`/artists/${id}`}
+              className="text-xs text-amber-600 hover:text-amber-800 underline flex-shrink-0 mt-0.5"
+            >
+              View artist bio →
+            </Link>
+          </div>
         </div>
       )}
 
@@ -297,7 +342,7 @@ const ArtistShopPage = () => {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                 {featuredItems.map((item) => (
-                  <ItemCard key={item.id} item={item} onAddToCart={handleAddToCart} />
+                  <ItemCard key={item.id} item={item} onAddToCart={handleAddToCart} onBreak={onBreak} />
                 ))}
               </div>
             </div>
@@ -322,7 +367,7 @@ const ArtistShopPage = () => {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                 {allItems.map((item) => (
-                  <ItemCard key={item.id} item={item} onAddToCart={handleAddToCart} />
+                  <ItemCard key={item.id} item={item} onAddToCart={handleAddToCart} onBreak={onBreak} />
                 ))}
               </div>
             )}
