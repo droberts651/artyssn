@@ -1,5 +1,5 @@
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
-const FROM_ADDRESS = "Artyssn <onboarding@resend.dev>";
+const FROM_ADDRESS = "Artyssn <hello@artyssn.com>";
 
 export interface EmailPayload {
   to: string;
