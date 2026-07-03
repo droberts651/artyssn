@@ -29,10 +29,20 @@ export default defineConfig(() => ({
   test: {
     globals: true,
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    environmentMatchGlobs: [
+      // Tests that mock browser APIs or Supabase client need jsdom
+      ["src/lib/__tests__/shopVisibility.test.ts", "jsdom"],
+    ],
     coverage: {
       provider: "v8",
-      include: ["src/lib/currency.ts"],
+      include: [
+        "src/lib/currency.ts",
+        "src/lib/trackingUtils.ts",
+        "src/lib/errorUtils.ts",
+        "src/lib/dateUtils.ts",
+        "src/lib/shopVisibility.ts",
+      ],
     },
   },
 }));
