@@ -82,9 +82,7 @@ const ArtistOrders = () => {
         const { data: uploadData, error: uploadError } = await supabase.storage
           .from("return-photos")
           .upload(`artist/${rr.id}.${ext}`, conditionPhotoFile, { upsert: true });
-        if (uploadError) {
-          console.warn("Photo upload failed:", uploadError.message);
-        } else {
+        if (!uploadError) {
           const { data: { publicUrl } } = supabase.storage.from("return-photos").getPublicUrl(uploadData.path);
           photoUrl = publicUrl;
         }

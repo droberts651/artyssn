@@ -55,10 +55,11 @@ serve(async (req) => {
     const EASYPOST_API_KEY = Deno.env.get("EASYPOST_API_KEY")!;
 
     // ── Ownership check ───────────────────────────────────────────────────────
-    // TODO: shipment_id/rate_id are not verified to belong to this order — they
-    // come from get-shipping-rates which also lacks an ownership check. Once that
-    // function is hardened, revisit whether cross-order shipment IDs are a real
-    // attack surface (EasyPost IDs are non-guessable, so risk is low today).
+    // SECURITY TODO (pre-launch): shipment_id/rate_id are not verified to belong
+    // to this order. A malicious artist could pass a rate from a cheaper/different
+    // shipment. Fix: store the EasyPost shipment_id on the order when rates are
+    // fetched (in calculate-shipping), then verify it matches here before purchasing.
+    // Risk is financial (Artyssn pays for the label) not data integrity.
     // Confirm the caller is an artist who has items in this order.
     const { data: ownerCheck } = await supabase
       .from("order_items")

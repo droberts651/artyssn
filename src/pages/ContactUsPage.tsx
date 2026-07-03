@@ -10,6 +10,7 @@ import { Send, Loader2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { FunctionsHttpError } from "@supabase/supabase-js";
 
 const ContactUsPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -29,7 +30,12 @@ const ContactUsPage = () => {
     setIsSubmitting(false);
 
     if (error) {
-      toast({ title: "Couldn't send your message", description: getErrorMessage(error), variant: "destructive" });
+      let description = getErrorMessage(error);
+      if (error instanceof FunctionsHttpError) {
+        const body = await error.context.json().catch(() => null);
+        if (body?.error) description = body.error;
+      }
+      toast({ title: "Couldn't send your message", description, variant: "destructive" });
       return;
     }
     toast({ title: "Message sent!", description: "We'll get back to you within 1–2 business days." });

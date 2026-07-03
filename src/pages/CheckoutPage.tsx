@@ -230,7 +230,6 @@ const CheckoutPage = () => {
       });
       if (error) {
         const body = await (error as any).context?.json?.().catch(() => null);
-        console.log("process-payment error body:", JSON.stringify(body, null, 2));
         throw new Error(body?.error || error.message);
       }
       if (data?.error) throw new Error(data.error);

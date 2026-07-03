@@ -10,6 +10,8 @@
 //   buy-shipping-label       20 / hour  (EasyPost cost)
 //   artist-estimate-shipping 20 / hour  (EasyPost cost, authenticated artist tool)
 //   estimate-shipping       120 / hour  (weight-tier lookup, keyed by IP, no EasyPost)
+//   send-contact-form         3 / hour  (keyed by IP, no auth — Resend quota + inbox flooding)
+//   translate-post            20 / hour  (Google Translate quota, authenticated user)
 
 export type RateLimitConfig = { maxRequests: number; windowSeconds: number };
 
@@ -22,6 +24,8 @@ export const RATE_LIMITS: Record<string, RateLimitConfig> = {
   "buy-shipping-label":        { maxRequests: 20,  windowSeconds: 3600 },
   "artist-estimate-shipping":  { maxRequests: 20,  windowSeconds: 3600 },
   "estimate-shipping":         { maxRequests: 120, windowSeconds: 3600 }, // keyed by IP, no auth
+  "send-contact-form":         { maxRequests: 3,   windowSeconds: 3600 }, // keyed by IP, no auth
+  "translate-post":            { maxRequests: 20,  windowSeconds: 3600 },
 };
 
 /**

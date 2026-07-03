@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
+import { captureException } from "../_shared/sentry.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -97,6 +98,7 @@ serve(async (req) => {
     );
 
   } catch (err: unknown) {
+    await captureException(err, { function: "estimate-shipping" });
     const msg = err instanceof Error ? err.message : "unknown error";
     console.error("estimate-shipping error:", msg);
     return new Response(
