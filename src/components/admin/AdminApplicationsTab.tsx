@@ -2,12 +2,20 @@ import { useState, useEffect } from "react";
 import { ArtistApplication } from "@/hooks/useAdminData";
 import { Button } from "@/components/ui/button";
 import LoadingSpinner from "@/components/LoadingSpinner";
-import { Loader2 } from "lucide-react";
+import { Loader2, MessageCircle } from "lucide-react";
 
 const STATUS_BADGE: Record<ArtistApplication["status"], string> = {
-  pending:  "bg-amber-50 text-amber-700",
-  approved: "bg-emerald-50 text-emerald-700",
-  declined: "bg-red-50 text-red-600",
+  pending:        "bg-amber-50 text-amber-700",
+  info_requested: "bg-blue-50 text-blue-700",
+  approved:       "bg-emerald-50 text-emerald-700",
+  declined:       "bg-red-50 text-red-600",
+};
+
+const STATUS_LABEL: Record<ArtistApplication["status"], string> = {
+  pending:        "pending",
+  info_requested: "info requested",
+  approved:       "approved",
+  declined:       "declined",
 };
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString();
@@ -22,17 +30,22 @@ type Props = {
   fetchApplications: () => void;
   onApprove: (id: string, notes: string) => Promise<void>;
   onDecline: (id: string, notes: string) => Promise<void>;
+  onRequestInfo: (id: string, question: string, notes: string) => Promise<void>;
 };
 
-const AdminApplicationsTab = ({ applications, loading, processingId, fetchApplications, onApprove, onDecline }: Props) => {
+const AdminApplicationsTab = ({ applications, loading, processingId, fetchApplications, onApprove, onDecline, onRequestInfo }: Props) => {
   const [showAll, setShowAll] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [infoRequestId, setInfoRequestId] = useState<string | null>(null);
+  const [infoRequestQuestion, setInfoRequestQuestion] = useState("");
 
   useEffect(() => {
     if (applications.length === 0) fetchApplications();
   }, []);
 
-  const pending = applications.filter((a) => a.status === "pending");
+  const pending = applications.filter(
+    (a) => a.status === "pending" || a.status === "info_requested"
+  );
   const visible = showAll ? applications : pending;
 
   const handleDecline = (app: ArtistApplication) => {
@@ -85,7 +98,7 @@ const AdminApplicationsTab = ({ applications, loading, processingId, fetchApplic
                 <div className="text-right">
                   <p className="text-xs text-gray-400">{formatDate(app.createdAt)}</p>
                   <span className={`text-xs px-2 py-0.5 rounded-full capitalize ${STATUS_BADGE[app.status]}`}>
-                    {app.status}
+                    {STATUS_LABEL[app.status]}
                   </span>
                 </div>
               </div>
@@ -151,7 +164,22 @@ const AdminApplicationsTab = ({ applications, loading, processingId, fetchApplic
                 </div>
               )}
 
-              {app.status === "pending" ? (
+              {app.status === "info_requested" && app.infoRequestQuestion && (
+                <div className="flex items-start gap-2.5 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                  <MessageCircle size={14} className="text-blue-500 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs font-semibold text-blue-800 mb-0.5">More information requested</p>
+                    <p className="text-xs text-blue-700 leading-relaxed">"{app.infoRequestQuestion}"</p>
+                    {app.infoRequestedAt && (
+                      <p className="text-xs text-blue-400 mt-1">
+                        Sent {formatDate(app.infoRequestedAt)} — awaiting reply to support@artyssn.com
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {app.status === "pending" || app.status === "info_requested" ? (
                 <>
                   <textarea
                     value={notes[app.id] || ""}
@@ -170,6 +198,17 @@ const AdminApplicationsTab = ({ applications, loading, processingId, fetchApplic
                     >
                       {processingId === app.id ? <Loader2 size={14} className="animate-spin" /> : "✓ Approve & Send Invite"}
                     </Button>
+                    {app.status === "pending" && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => { setInfoRequestId(app.id); setInfoRequestQuestion(""); }}
+                        disabled={processingId === app.id}
+                        className="flex-1 border-blue-200 text-blue-600 hover:bg-blue-50"
+                      >
+                        Ask a question
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       variant="outline"
@@ -191,6 +230,54 @@ const AdminApplicationsTab = ({ applications, loading, processingId, fetchApplic
           ))}
         </div>
       )}
+
+      {infoRequestId && (() => {
+        const app = applications.find(a => a.id === infoRequestId);
+        if (!app) return null;
+        return (
+          <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+              <div>
+                <h3 className="text-base font-semibold text-gray-800">Request more information</h3>
+                <p className="text-xs text-gray-500 mt-1">from {app.fullName} ({app.email})</p>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-gray-600 block mb-1.5">Your question</label>
+                <textarea
+                  value={infoRequestQuestion}
+                  onChange={e => setInfoRequestQuestion(e.target.value)}
+                  placeholder="e.g. Could you share a few more photos of your finished pieces?"
+                  className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-[#4A90A4] placeholder:text-gray-300"
+                  rows={4}
+                  autoFocus
+                />
+                <p className="text-xs text-gray-400 mt-1">
+                  Sent by email — applicant replies to support@artyssn.com.
+                </p>
+              </div>
+              <div className="flex gap-2 justify-end">
+                <button type="button" onClick={() => setInfoRequestId(null)}
+                  className="text-sm text-gray-500 px-4 py-2 border border-gray-200 rounded-lg">
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!infoRequestQuestion.trim() || processingId === infoRequestId}
+                  onClick={async () => {
+                    if (!infoRequestQuestion.trim()) return;
+                    await onRequestInfo(infoRequestId, infoRequestQuestion, notes[infoRequestId] || "");
+                    setInfoRequestId(null);
+                    setInfoRequestQuestion("");
+                  }}
+                  className="text-sm bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg disabled:opacity-50"
+                >
+                  {processingId === infoRequestId ? "Sending…" : "Send question"}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

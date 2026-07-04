@@ -51,6 +51,7 @@ serve(async (req) => {
       },
       body: JSON.stringify({
         from: "Artyssn <messages@artyssn.com>",
+        reply_to: "support@artyssn.com",
         to: [recipient.email],
         subject: `New message from ${senderName}`,
         html: `

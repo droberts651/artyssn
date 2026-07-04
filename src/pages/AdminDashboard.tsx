@@ -77,7 +77,7 @@ const AdminDashboard = () => {
     updateOrderStatus, updateFeedbackStatus, deleteReview, approveDamageClaim, denyDamageClaim, resolveFlag, fetchAll,
     financialsData, financialsLoading, fetchFinancials,
     messagingStats, messagingLoading, fetchMessaging,
-    applications, applicationsLoading, processingApplicationId, fetchApplications, approveApplication, declineApplication,
+    applications, applicationsLoading, processingApplicationId, fetchApplications, approveApplication, declineApplication, requestApplicationInfo,
   } = useAdminData();
 
   useEffect(() => {
@@ -196,6 +196,7 @@ const AdminDashboard = () => {
               fetchApplications={fetchApplications}
               onApprove={approveApplication}
               onDecline={declineApplication}
+              onRequestInfo={requestApplicationInfo}
             />
           )}
           {tab === "invite-codes" && (

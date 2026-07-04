@@ -9,6 +9,11 @@ export interface ApplicationDeclinedEmailData {
   applicantName: string;
 }
 
+export interface ApplicationInfoRequestEmailData {
+  applicantName: string;
+  question: string;
+}
+
 export function applicationApprovedEmail(data: ApplicationApprovedEmailData): string {
   const inviteUrl = "https://artyssn.com/artist/invite";
 
@@ -68,4 +73,28 @@ export function applicationDeclinedEmail(data: ApplicationDeclinedEmailData): st
   `;
 
   return baseTemplate(content, "An update on your Artyssn application");
+}
+
+export function applicationInfoRequestEmail(data: ApplicationInfoRequestEmailData): string {
+  const content = `
+    <h2 style="margin:0 0 8px;font-size:22px;color:#1A4A5C;">
+      A quick question about your application
+    </h2>
+    <p style="margin:0 0 24px;font-size:15px;color:#666666;">Hi ${data.applicantName},</p>
+    <p style="margin:0 0 16px;font-size:15px;color:#666666;">
+      Thank you for applying to sell on Artyssn. We're reviewing your application
+      and had one question before we make a decision:
+    </p>
+    <div style="margin:0 0 24px;padding:16px 20px;background:#EEF5F8;border-left:3px solid #4A90A4;border-radius:4px;">
+      <p style="margin:0;font-size:15px;color:#1A4A5C;font-style:italic;line-height:1.6;">
+        "${data.question}"
+      </p>
+    </div>
+    <p style="margin:0 0 24px;font-size:15px;color:#666666;">
+      Just reply to this email with your answer and we'll continue reviewing your application.
+    </p>
+    ${divider()}
+    <p style="margin:0;font-size:14px;color:#2C3E4C;">The Artyssn Team</p>
+  `;
+  return baseTemplate(content, "A question about your Artyssn application");
 }

@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { captureException } from "../_shared/sentry.ts";
 import { sendEmail } from "../_shared/resend.ts";
-import { applicationApprovedEmail, applicationDeclinedEmail } from "../_shared/applicationDecisionEmail.ts";
+import { applicationApprovedEmail, applicationDeclinedEmail, applicationInfoRequestEmail } from "../_shared/applicationDecisionEmail.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -37,7 +37,7 @@ serve(async (req) => {
       .single();
     if (profile?.role !== "admin") throw new Error("Admin access required");
 
-    const { type, applicantEmail, applicantName, inviteCode } = await req.json();
+    const { type, applicantEmail, applicantName, inviteCode, question } = await req.json();
     if (!type || !applicantEmail || !applicantName) {
       throw new Error("Missing type, applicantEmail, or applicantName");
     }
@@ -54,6 +54,14 @@ serve(async (req) => {
         to: applicantEmail,
         subject: "Your Artyssn application",
         html: applicationDeclinedEmail({ applicantName }),
+      });
+    } else if (type === "info_requested") {
+      if (!question) throw new Error("Missing question for info_requested decision");
+      await sendEmail({
+        to: applicantEmail,
+        subject: "A question about your Artyssn application",
+        html: applicationInfoRequestEmail({ applicantName, question }),
+        replyTo: "support@artyssn.com",
       });
     } else {
       throw new Error(`Unknown decision type: ${type}`);

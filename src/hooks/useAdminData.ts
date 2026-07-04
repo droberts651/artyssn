@@ -198,9 +198,11 @@ export type ArtistApplication = {
   instagramUrl: string | null;
   otherUrl: string | null;
   photoUrls: string[];
-  status: "pending" | "approved" | "declined";
+  status: "pending" | "info_requested" | "approved" | "declined";
   adminNotes: string | null;
   createdAt: string;
+  infoRequestQuestion: string | null;
+  infoRequestedAt: string | null;
 };
 
 export type Stats = {
@@ -885,7 +887,7 @@ export const useAdminData = () => {
     try {
       const { data, error } = await supabase
         .from("artist_applications")
-        .select("id, full_name, email, location, craft_type, craft_summary, process_description, website_url, instagram_url, other_url, photo_urls, status, admin_notes, created_at")
+        .select("id, full_name, email, location, craft_type, craft_summary, process_description, website_url, instagram_url, other_url, photo_urls, status, admin_notes, created_at, info_request_question, info_requested_at")
         .order("created_at", { ascending: false });
       if (error) throw error;
 
@@ -893,13 +895,15 @@ export const useAdminData = () => {
         id: string; full_name: string; email: string; location: string | null;
         craft_type: string; craft_summary: string; process_description: string;
         website_url: string | null; instagram_url: string | null; other_url: string | null;
-        photo_urls: string[]; status: "pending" | "approved" | "declined";
+        photo_urls: string[]; status: "pending" | "info_requested" | "approved" | "declined";
         admin_notes: string | null; created_at: string;
+        info_request_question: string | null; info_requested_at: string | null;
       }[]).map((a) => ({
         id: a.id, fullName: a.full_name, email: a.email, location: a.location,
         craftType: a.craft_type, craftSummary: a.craft_summary, processDescription: a.process_description,
         websiteUrl: a.website_url, instagramUrl: a.instagram_url, otherUrl: a.other_url,
         photoUrls: a.photo_urls || [], status: a.status, adminNotes: a.admin_notes, createdAt: a.created_at,
+        infoRequestQuestion: a.info_request_question ?? null, infoRequestedAt: a.info_requested_at ?? null,
       })));
     } catch (err) {
       toast({ title: "Failed to load applications", description: getErrorMessage(err), variant: "destructive" });
@@ -991,6 +995,45 @@ export const useAdminData = () => {
       }
     } catch (err) {
       toast({ title: "Decline failed", description: getErrorMessage(err), variant: "destructive" });
+    } finally {
+      setProcessingApplicationId(null);
+    }
+  };
+
+  const requestApplicationInfo = async (applicationId: string, question: string, notes: string) => {
+    setProcessingApplicationId(applicationId);
+    try {
+      const app = applications.find((a) => a.id === applicationId);
+      if (!app) throw new Error("Application not found");
+
+      const { data: { user } } = await supabase.auth.getUser();
+      const { error } = await supabase
+        .from("artist_applications")
+        .update({
+          status: "info_requested",
+          info_request_question: question.trim(),
+          info_requested_at: new Date().toISOString(),
+          info_requested_by: user?.id ?? null,
+          admin_notes: notes || null,
+        })
+        .eq("id", applicationId);
+      if (error) throw error;
+
+      const { data: { session } } = await supabase.auth.getSession();
+      await supabase.functions.invoke("send-application-decision", {
+        body: { type: "info_requested", applicantEmail: app.email, applicantName: app.fullName, question: question.trim() },
+        headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : undefined,
+      });
+
+      toast({ title: "Info request sent", description: `Email sent to ${app.email}` });
+      setApplications((prev) => prev.map((a) => a.id === applicationId
+        ? { ...a, status: "info_requested" as const, infoRequestQuestion: question.trim(), infoRequestedAt: new Date().toISOString() }
+        : a));
+      if (app.status === "pending") {
+        setStats((prev) => ({ ...prev, pendingApplicationCount: Math.max(0, prev.pendingApplicationCount - 1) }));
+      }
+    } catch (err) {
+      toast({ title: "Failed to send question", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setProcessingApplicationId(null);
     }
@@ -1132,6 +1175,6 @@ export const useAdminData = () => {
     updateOrderStatus, updateFeedbackStatus, deleteReview, approveDamageClaim, denyDamageClaim, fetchAll, resolveFlag,
     financialsData, financialsLoading, fetchFinancials,
     messagingStats, messagingLoading, fetchMessaging,
-    applications, applicationsLoading, processingApplicationId, fetchApplications, approveApplication, declineApplication,
+    applications, applicationsLoading, processingApplicationId, fetchApplications, approveApplication, declineApplication, requestApplicationInfo,
   };
 };
