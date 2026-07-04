@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ExternalLink, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, X, Ban, Coffee, Percent, EyeOff, Eye, UserX, UserCheck } from "lucide-react";
+import { ExternalLink, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, X, Ban, Coffee, Percent, EyeOff, Eye, UserX, UserCheck, Trash2 } from "lucide-react";
 import { formatDate } from "@/lib/dateUtils";
 import { Artist, ArtistSortField, PerformanceFlag, RevenueFilter, fmt } from "@/hooks/useAdminData";
 import { Button } from "@/components/ui/button";
@@ -147,6 +147,8 @@ const AdminArtistsTab = ({
   const [savingFee, setSavingFee] = useState(false);
   const [actionEdit, setActionEdit] = useState<ActionEdit | null>(null);
   const [savingAction, setSavingAction] = useState(false);
+  const [purgeEdit, setPurgeEdit] = useState<{ artistId: string; confirmName: string } | null>(null);
+  const [purging, setPurging] = useState(false);
 
   const handleSaveFee = async (edit: FeeEdit) => {
     const percent = parseInt(edit.customFeePercent, 10);
@@ -258,6 +260,26 @@ const AdminArtistsTab = ({
       onRefresh();
     } catch (err) {
       toast({ title: "Failed", description: getErrorMessage(err), variant: "destructive" });
+    }
+  };
+
+  const handlePurge = async (edit: { artistId: string; confirmName: string }) => {
+    setPurging(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const { data, error } = await supabase.functions.invoke("admin-purge-artist", {
+        body: { artistId: edit.artistId, confirmName: edit.confirmName },
+        headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : undefined,
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      toast({ title: "Artist permanently deleted", description: "Their listings, orders, and account are gone." });
+      setPurgeEdit(null);
+      onRefresh();
+    } catch (err) {
+      toast({ title: "Failed", description: getErrorMessage(err), variant: "destructive" });
+    } finally {
+      setPurging(false);
     }
   };
 
@@ -519,6 +541,13 @@ const AdminArtistsTab = ({
                           </button>
                         </>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => setPurgeEdit({ artistId: artist.id, confirmName: "" })}
+                        className="inline-flex items-center gap-1 text-xs text-gray-300 hover:text-red-700"
+                      >
+                        <Trash2 className="h-3 w-3" /> Permanently delete
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -656,6 +685,64 @@ const AdminArtistsTab = ({
                   className="text-sm bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg disabled:opacity-50"
                 >
                   {savingAction ? "Saving…" : isDeactivate ? "Deactivate artist" : "Suspend shop"}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {purgeEdit && (() => {
+        const artist = artists.find(a => a.id === purgeEdit.artistId);
+        const expectedName = (artist?.full_name || "").trim();
+        const matches = expectedName.length > 0 && purgeEdit.confirmName.trim().toLowerCase() === expectedName.toLowerCase();
+        return (
+          <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
+              <div>
+                <h3 className="text-base font-semibold text-red-700">Permanently delete artist</h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {artist?.store_name || expectedName || "this artist"}
+                </p>
+              </div>
+
+              <div className="rounded-lg p-3 text-xs leading-relaxed bg-red-50 border border-red-200 text-red-700">
+                This cannot be undone. It permanently deletes:
+                <ul className="list-disc pl-4 mt-1 space-y-0.5">
+                  <li>Every listing this artist has</li>
+                  <li>Any order made up entirely of their items (orders that also contain another artist's items are left intact — only this artist's line items are removed from those)</li>
+                  <li>Their reviews, messages, and forum activity</li>
+                  <li>Their account and login, entirely</li>
+                </ul>
+                Use this for test/fake accounts only. For a real artist, use Deactivate instead —
+                it keeps order and financial history intact.
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-gray-600 block mb-1.5">
+                  Type <strong>{expectedName || "the artist's name"}</strong> to confirm
+                </label>
+                <input
+                  type="text"
+                  value={purgeEdit.confirmName}
+                  onChange={e => setPurgeEdit(prev => prev ? { ...prev, confirmName: e.target.value } : null)}
+                  className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-1 focus:ring-red-400"
+                  autoFocus
+                />
+              </div>
+
+              <div className="flex gap-2 justify-end">
+                <button type="button" onClick={() => setPurgeEdit(null)}
+                  className="text-sm text-gray-500 px-4 py-2 border border-gray-200 rounded-lg">
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={purging || !matches}
+                  onClick={() => handlePurge(purgeEdit)}
+                  className="text-sm bg-red-700 hover:bg-red-800 text-white px-4 py-2 rounded-lg disabled:opacity-50"
+                >
+                  {purging ? "Deleting…" : "Permanently delete"}
                 </button>
               </div>
             </div>
