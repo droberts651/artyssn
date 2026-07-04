@@ -434,7 +434,13 @@ const AdminArtistsTab = ({
                       </div>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-gray-600">{artist.store_name || "—"}</td>
+                  <td className="px-4 py-3 text-gray-600">
+                    {artist.store_name ? (
+                      <Link to={`/artists/${artist.id}`} className="text-[#4A90A4] hover:underline">
+                        {artist.store_name}
+                      </Link>
+                    ) : "—"}
+                  </td>
                   <td className="px-4 py-3 text-gray-600">{artist.item_count}</td>
                   <td className="px-4 py-3">
                     <span className={`font-semibold ${artist.revenue[revenueFilter] > 0 ? "text-emerald-600" : "text-gray-500"}`}>
