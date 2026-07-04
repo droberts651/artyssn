@@ -436,7 +436,7 @@ const AdminArtistsTab = ({
                   </td>
                   <td className="px-4 py-3 text-gray-600">
                     {artist.store_name ? (
-                      <Link to={`/artists/${artist.id}`} className="text-[#4A90A4] hover:underline">
+                      <Link to={`/artists/${artist.id}/shop`} className="text-[#4A90A4] hover:underline">
                         {artist.store_name}
                       </Link>
                     ) : "—"}
@@ -508,7 +508,7 @@ const AdminArtistsTab = ({
                   <td className="px-4 py-3 text-gray-500">{formatDate(artist.created_at)}</td>
                   <td className="px-4 py-3">
                     <div className="flex flex-col items-start gap-1.5">
-                      <Link to={`/artists/${artist.id}`} className="inline-flex items-center gap-1 text-xs text-[#4A90A4] hover:underline">
+                      <Link to={`/artists/${artist.id}/shop`} className="inline-flex items-center gap-1 text-xs text-[#4A90A4] hover:underline">
                         View shop <ExternalLink className="h-3 w-3" />
                       </Link>
                       {artist.accountDeactivatedAt ? (
