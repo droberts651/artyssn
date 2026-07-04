@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ExternalLink, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, X, Ban, Coffee } from "lucide-react";
+import { ExternalLink, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, X, Ban, Coffee, Percent } from "lucide-react";
 import { formatDate } from "@/lib/dateUtils";
 import { Artist, ArtistSortField, PerformanceFlag, RevenueFilter, fmt } from "@/hooks/useAdminData";
 import { Button } from "@/components/ui/button";
@@ -119,11 +119,67 @@ const SORT_COLS: { label: string; field: ArtistSortField | null }[] = [
   { label: "",          field: null },
 ];
 
+type FeeEdit = {
+  artistId: string;
+  customFeePercent: string;   // string for form input, convert to number on save
+  customFeeExpiresAt: string; // date string
+};
+
+const isRateActive = (percent: number | null, expiresAt: string | null): boolean => {
+  if (percent == null) return false;
+  if (!expiresAt) return true;
+  return new Date(expiresAt) > new Date();
+};
+
 const AdminArtistsTab = ({
   artists, sortedArtists, artistSort, onToggleSort,
   revenueFilter, setRevenueFilter, onResolveFlag, onRefresh,
 }: Props) => {
   const [flaggedOnly, setFlaggedOnly] = useState(false);
+  const [feeEdit, setFeeEdit] = useState<FeeEdit | null>(null);
+  const [savingFee, setSavingFee] = useState(false);
+
+  const handleSaveFee = async (edit: FeeEdit) => {
+    const percent = parseInt(edit.customFeePercent, 10);
+    if (isNaN(percent) || percent < 0 || percent > 50) {
+      toast({ title: "Invalid rate", description: "Rate must be between 0 and 50%.", variant: "destructive" });
+      return;
+    }
+    setSavingFee(true);
+    try {
+      const { error } = await supabase
+        .from("artist_accounts")
+        .update({
+          custom_fee_percent: percent,
+          custom_fee_expires_at: edit.customFeeExpiresAt
+            ? new Date(edit.customFeeExpiresAt).toISOString()
+            : null,
+        })
+        .eq("user_id", edit.artistId);
+      if (error) throw error;
+      toast({ title: "Custom rate saved" });
+      setFeeEdit(null);
+      onRefresh();
+    } catch (err) {
+      toast({ title: "Failed", description: getErrorMessage(err), variant: "destructive" });
+    } finally {
+      setSavingFee(false);
+    }
+  };
+
+  const handleClearFee = async (artistId: string) => {
+    if (!confirm("Remove custom rate? This artist will revert to the standard 15% immediately.")) return;
+    const { error } = await supabase
+      .from("artist_accounts")
+      .update({ custom_fee_percent: null, custom_fee_expires_at: null })
+      .eq("user_id", artistId);
+    if (error) {
+      toast({ title: "Failed", description: getErrorMessage(error), variant: "destructive" });
+    } else {
+      toast({ title: "Custom rate removed — standard 15% now applies" });
+      onRefresh();
+    }
+  };
 
   const handleUnbanForum = async (artistId: string, name: string | null) => {
     if (!confirm(`Restore forum access for ${name || "this artist"}?`)) return;
@@ -248,6 +304,51 @@ const AdminArtistsTab = ({
                         </span>
                       </div>
                     )}
+                    <div className="flex items-center gap-2 mt-1">
+                      {isRateActive(artist.customFeePercent, artist.customFeeExpiresAt) ? (
+                        <>
+                          <span className="inline-flex items-center gap-1 text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">
+                            <Percent size={10} /> {artist.customFeePercent}% rate
+                            {artist.customFeeExpiresAt && (
+                              <span className="text-emerald-500 ml-0.5">
+                                · expires {new Date(artist.customFeeExpiresAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                              </span>
+                            )}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setFeeEdit({
+                              artistId: artist.id,
+                              customFeePercent: String(artist.customFeePercent),
+                              customFeeExpiresAt: artist.customFeeExpiresAt
+                                ? new Date(artist.customFeeExpiresAt).toISOString().slice(0, 10)
+                                : "",
+                            })}
+                            className="text-xs text-gray-400 hover:text-gray-600"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleClearFee(artist.id)}
+                            className="text-xs text-gray-400 hover:text-red-500"
+                          >
+                            Clear
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-xs text-gray-400">Standard rate (15%)</span>
+                          <button
+                            type="button"
+                            onClick={() => setFeeEdit({ artistId: artist.id, customFeePercent: "10", customFeeExpiresAt: "" })}
+                            className="text-xs text-[#4A90A4] hover:underline"
+                          >
+                            Set custom rate
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-gray-600">{artist.store_name || "—"}</td>
                   <td className="px-4 py-3 text-gray-600">{artist.item_count}</td>
@@ -279,6 +380,77 @@ const AdminArtistsTab = ({
           </table>
         )}
       </div>
+
+      {feeEdit && (() => {
+        const artist = artists.find(a => a.id === feeEdit.artistId);
+        return (
+          <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
+              <div>
+                <h3 className="text-base font-semibold text-gray-800">Custom fee rate</h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  for {artist?.store_name || artist?.full_name}
+                </p>
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-gray-600 block mb-1.5">
+                  Fee percentage
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    max="50"
+                    step="1"
+                    value={feeEdit.customFeePercent}
+                    onChange={e => setFeeEdit(prev => prev ? { ...prev, customFeePercent: e.target.value } : null)}
+                    className="w-24 text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-1 focus:ring-[#4A90A4]"
+                  />
+                  <span className="text-sm text-gray-500">% (standard is 15%)</span>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-gray-600 block mb-1.5">
+                  Expiry date <span className="text-gray-400">(optional — leave blank for no expiry)</span>
+                </label>
+                <input
+                  type="date"
+                  value={feeEdit.customFeeExpiresAt}
+                  onChange={e => setFeeEdit(prev => prev ? { ...prev, customFeeExpiresAt: e.target.value } : null)}
+                  min={new Date().toISOString().slice(0, 10)}
+                  className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-1 focus:ring-[#4A90A4]"
+                />
+              </div>
+
+              <div className="bg-[#EEF5F8] rounded-lg p-3">
+                <p className="text-xs text-[#1A4A5C]">
+                  On a $100 sale at {feeEdit.customFeePercent || 0}%: artist receives{" "}
+                  <strong>${(100 - Number(feeEdit.customFeePercent || 0)).toFixed(2)}</strong>
+                  {" "}and Artyssn earns{" "}
+                  <strong>${Number(feeEdit.customFeePercent || 0).toFixed(2)}</strong>.
+                </p>
+              </div>
+
+              <div className="flex gap-2 justify-end">
+                <button type="button" onClick={() => setFeeEdit(null)}
+                  className="text-sm text-gray-500 px-4 py-2 border border-gray-200 rounded-lg">
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={savingFee || !feeEdit.customFeePercent}
+                  onClick={() => handleSaveFee(feeEdit)}
+                  className="text-sm bg-[#4A90A4] hover:bg-[#62A8BC] text-white px-4 py-2 rounded-lg disabled:opacity-50"
+                >
+                  {savingFee ? "Saving…" : "Save rate"}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

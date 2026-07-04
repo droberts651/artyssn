@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { platformFeeCents } from "../_shared/currency.ts";
+import { platformFeeCents, resolveArtistFeePercent } from "../_shared/currency.ts";
 import { captureException } from "../_shared/sentry.ts";
 
 export async function handler(req: Request): Promise<Response> {
@@ -90,7 +90,7 @@ export async function handler(req: Request): Promise<Response> {
       // Fetch Stripe Connect accounts for all artists in this order
       const { data: accounts } = await supabase
         .from("artist_accounts")
-        .select("user_id, stripe_connect_id, payout_enabled")
+        .select("user_id, stripe_connect_id, payout_enabled, custom_fee_percent, custom_fee_expires_at")
         .in("user_id", artistIds);
 
       const accountMap = new Map((accounts || []).map((a: any) => [a.user_id, a]));
@@ -104,7 +104,11 @@ export async function handler(req: Request): Promise<Response> {
           continue;
         }
 
-        const platformFee = platformFeeCents(itemsCents);
+        const effectiveFeePercent = resolveArtistFeePercent(
+          account?.custom_fee_percent,
+          account?.custom_fee_expires_at,
+        );
+        const platformFee = platformFeeCents(itemsCents, effectiveFeePercent);
         // Each artist is charged only their own actual label cost — no cross-artist splitting.
         // label_cost_cents is written to the artist's first order_item row by buy-shipping-label.
         const artistLabelCost = (order.order_items as any[])

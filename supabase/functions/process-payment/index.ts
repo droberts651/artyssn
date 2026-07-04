@@ -4,7 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { z } from "https://esm.sh/zod@3.22.4";
 import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
 import { sendOrderEmails } from "../_shared/orderEmails.ts";
-import { priceToCents, platformFeeCents, artistPayoutCents, resolveShippingCents } from "../_shared/currency.ts";
+import { priceToCents, platformFeeCents, artistPayoutCents, resolveShippingCents, resolveArtistFeePercent, PLATFORM_FEE_PERCENT } from "../_shared/currency.ts";
 import { captureException } from "../_shared/sentry.ts";
 
 const PaymentRequestSchema = z.object({
@@ -202,16 +202,48 @@ export async function handler(req: Request): Promise<Response> {
 
     if (orderError) throw new Error(`Failed to create order: ${orderError.message}`);
 
-    // Create transaction record
-    const platformFee = platformFeeCents(totalAmount);
-    const artistPayout = artistPayoutCents(totalAmount);
+    // Resolve each artist's effective platform fee rate (custom rate if set and not expired).
+    const orderArtistIds = Object.keys(itemsByArtist);
+    const { data: artistAccounts } = await supabaseAdmin
+      .from("artist_accounts")
+      .select("user_id, custom_fee_percent, custom_fee_expires_at")
+      .in("user_id", orderArtistIds);
 
+    const accountMap = new Map(
+      (artistAccounts ?? []).map((a: { user_id: string; custom_fee_percent: number | null; custom_fee_expires_at: string | null }) => [a.user_id, a])
+    );
+
+    // Sum each artist's fee/payout using their own effective rate, then total them for
+    // the single transaction record. For multi-artist orders (rare), effective_fee_percent
+    // on the transaction stores the rate of the first artist only — the per-artist math
+    // above is still correct regardless of what's displayed as "the" rate on that record.
+    let platformFee = 0;
+    let artistPayout = 0;
+    let primaryEffectiveFeePercent = PLATFORM_FEE_PERCENT;
+
+    orderArtistIds.forEach((artistId, index) => {
+      const account = accountMap.get(artistId);
+      const effectiveFeePercent = resolveArtistFeePercent(
+        account?.custom_fee_percent,
+        account?.custom_fee_expires_at,
+      );
+      const artistSubtotal = itemsByArtist[artistId].reduce(
+        (sum: number, item: { dbPrice: number; quantity: number }) => sum + priceToCents(item.dbPrice) * item.quantity,
+        0,
+      );
+      platformFee += platformFeeCents(artistSubtotal, effectiveFeePercent);
+      artistPayout += artistPayoutCents(artistSubtotal, effectiveFeePercent);
+      if (index === 0) primaryEffectiveFeePercent = effectiveFeePercent;
+    });
+
+    // Create transaction record
     await supabaseAdmin.from("transactions").insert({
       order_id: order.id,
       customer_id: user.id,
       amount_total: grandTotal,
       platform_fee: platformFee,
       artist_payout: artistPayout,
+      effective_fee_percent: primaryEffectiveFeePercent,
       status: "pending",
       stripe_payment_intent_id: paymentIntent.id,
       payout_status: "holding",

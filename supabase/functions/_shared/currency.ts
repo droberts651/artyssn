@@ -43,3 +43,18 @@ export function resolveShippingCents(shippingCents: number | undefined): number 
   }
   return DEFAULT_SHIPPING_CENTS;
 }
+
+/**
+ * Resolves the platform fee percent that actually applies to an artist right now.
+ * A custom rate that has passed its expiry date reverts to the platform default.
+ */
+export function resolveArtistFeePercent(
+  customFeePercent: number | null | undefined,
+  customFeeExpiresAt: string | null | undefined,
+): number {
+  if (customFeePercent == null) return PLATFORM_FEE_PERCENT;
+  if (customFeeExpiresAt && new Date(customFeeExpiresAt) < new Date()) {
+    return PLATFORM_FEE_PERCENT; // expired — revert to standard
+  }
+  return customFeePercent;
+}

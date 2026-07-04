@@ -24,16 +24,36 @@ import {
   ImageIcon,
   Film,
   Wallet,
+  Percent,
 } from "lucide-react";
+import { resolveArtistFeePercent } from "@/lib/currency";
 
 // Pricing Calculator
 const PricingCalculator = () => {
+  const { user } = useAuthStore();
   const [materialCost, setMaterialCost] = useState("");
   const [timeHours, setTimeHours] = useState("");
   const [hourlyRate, setHourlyRate] = useState("");
   const [overhead, setOverhead] = useState("");
   const [margin, setMargin] = useState("30");
   const [includeRefundReserve, setIncludeRefundReserve] = useState(false);
+  const [effectiveFeePercent, setEffectiveFeePercent] = useState(15);
+  const [customFeeExpiresAt, setCustomFeeExpiresAt] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    supabase
+      .from("artist_accounts")
+      .select("custom_fee_percent, custom_fee_expires_at")
+      .eq("user_id", user.id)
+      .single()
+      .then(({ data }) => {
+        if (data) {
+          setEffectiveFeePercent(resolveArtistFeePercent(data.custom_fee_percent, data.custom_fee_expires_at));
+          setCustomFeeExpiresAt(data.custom_fee_expires_at);
+        }
+      });
+  }, [user?.id]);
 
   const materials = parseFloat(materialCost) || 0;
   const labor = (parseFloat(timeHours) || 0) * (parseFloat(hourlyRate) || 0);
@@ -41,13 +61,13 @@ const PricingCalculator = () => {
   const marginPct = parseFloat(margin) || 0;
 
   const baseCost = materials + labor + overheadCost;
-  const platformFee = baseCost * 0.15;
+  const platformFee = baseCost * (effectiveFeePercent / 100);
   const suggestedPrice = baseCost / (1 - marginPct / 100);
   const yourProfit = suggestedPrice - baseCost - platformFee;
 
   // Breakdown of what happens to the sale price
   const stripeFee      = suggestedPrice > 0 ? suggestedPrice * 0.029 + 0.30 : 0;
-  const platformFee15  = suggestedPrice * 0.15;
+  const platformFee15  = suggestedPrice * (effectiveFeePercent / 100);
   const refundReserve  = suggestedPrice * 0.03;
   const payoutAfterFees = suggestedPrice - stripeFee - platformFee15 - (includeRefundReserve ? refundReserve : 0);
   const effectiveRate  = suggestedPrice > 0 ? (payoutAfterFees / suggestedPrice) * 100 : 0;
@@ -56,8 +76,31 @@ const PricingCalculator = () => {
     <div className="space-y-6">
       <p className="text-sm text-gray-500">
         Enter your costs below to find a price that covers expenses and earns you a fair profit.
-        Artyssn takes a 15% platform fee on each sale.
+        Artyssn takes a {effectiveFeePercent}% platform fee on each sale.
       </p>
+
+      {effectiveFeePercent !== 15 && (
+        <div className="flex items-start gap-2 p-3 bg-emerald-50 border border-emerald-200 rounded-lg">
+          <Percent size={13} className="text-emerald-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="text-xs font-medium text-emerald-800">
+              You're on an introductory {effectiveFeePercent}% rate
+            </p>
+            {customFeeExpiresAt ? (
+              <p className="text-xs text-emerald-600 mt-0.5">
+                This rate applies until{" "}
+                {new Date(customFeeExpiresAt).toLocaleDateString("en-US", {
+                  month: "long", day: "numeric", year: "numeric"
+                })}, after which the standard 15% applies.
+              </p>
+            ) : (
+              <p className="text-xs text-emerald-600 mt-0.5">
+                This rate has no expiry date.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="space-y-4">
@@ -162,7 +205,7 @@ const PricingCalculator = () => {
               <span className="font-medium text-gray-700">${baseCost.toFixed(2)}</span>
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-gray-500">Platform fee (15%)</span>
+              <span className="text-gray-500">Platform fee ({effectiveFeePercent}%)</span>
               <span className="text-gray-500">-${platformFee.toFixed(2)}</span>
             </div>
           </div>
@@ -214,7 +257,7 @@ const PricingCalculator = () => {
               <span className="text-red-500">−${stripeFee.toFixed(2)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-500">Platform fee (15%)</span>
+              <span className="text-gray-500">Platform fee ({effectiveFeePercent}%)</span>
               <span className="text-red-500">−${platformFee15.toFixed(2)}</span>
             </div>
             {includeRefundReserve && (

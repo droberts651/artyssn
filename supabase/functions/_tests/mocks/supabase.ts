@@ -10,6 +10,8 @@ type DbResult = { data: unknown; error: unknown };
 
 const _queue: DbResult[] = [];
 const _rpcLog: Array<{ fn: string; params: unknown }> = [];
+const _insertLog: Array<{ table: string; data: unknown }> = [];
+const _updateLog: Array<{ table: string; data: unknown }> = [];
 
 export const supabaseMock = {
   queue(data: unknown, error: unknown = null): void {
@@ -18,9 +20,17 @@ export const supabaseMock = {
   reset(): void {
     _queue.length = 0;
     _rpcLog.length = 0;
+    _insertLog.length = 0;
+    _updateLog.length = 0;
   },
   get rpcLog(): Array<{ fn: string; params: unknown }> {
     return [..._rpcLog];
+  },
+  get insertLog(): Array<{ table: string; data: unknown }> {
+    return [..._insertLog];
+  },
+  get updateLog(): Array<{ table: string; data: unknown }> {
+    return [..._updateLog];
   },
 };
 
@@ -34,6 +44,8 @@ function dequeue(): DbResult {
 }
 
 class QueryBuilder {
+  constructor(private table?: string) {}
+
   select(_cols?: string): this { return this; }
   eq(_col: string, _val: unknown): this { return this; }
   neq(_col: string, _val: unknown): this { return this; }
@@ -46,8 +58,14 @@ class QueryBuilder {
   limit(_n: number): this { return this; }
   single(): this { return this; }
   maybeSingle(): this { return this; }
-  insert(_data: unknown): this { return this; }
-  update(_data: unknown): this { return this; }
+  insert(data: unknown): this {
+    if (this.table) _insertLog.push({ table: this.table, data });
+    return this;
+  }
+  update(data: unknown): this {
+    if (this.table) _updateLog.push({ table: this.table, data });
+    return this;
+  }
   delete(): this { return this; }
   upsert(_data: unknown): this { return this; }
 
@@ -65,8 +83,8 @@ class MockAuth {
 class MockClient {
   auth = new MockAuth();
 
-  from(_table: string): QueryBuilder {
-    return new QueryBuilder();
+  from(table: string): QueryBuilder {
+    return new QueryBuilder(table);
   }
 
   rpc(fn: string, params?: unknown): QueryBuilder {

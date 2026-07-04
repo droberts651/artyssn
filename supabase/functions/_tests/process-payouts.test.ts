@@ -126,3 +126,63 @@ Deno.test("deducts each artist's own label cost independently in a multi-artist 
   assertEquals(byDest["acct_A"], 2250);
   assertEquals(byDest["acct_B"], 750);
 });
+
+Deno.test("uses the artist's custom fee rate instead of the platform default", async () => {
+  reset();
+
+  // itemsCents = 2000 (1 item × $20), custom rate 10%
+  // platformFee = Math.round(2000 × 10 / 100) = 200
+  // transferAmount = 2000 - 200 - 0 (no label cost) = 1800
+  const order = {
+    id: ORDER_ID,
+    order_items: [{ artist_id: ARTIST_ID, item_price: 2000, quantity: 1, label_cost_cents: 0 }],
+  };
+
+  supabaseMock.queue([order]);
+  supabaseMock.queue([{ id: ORDER_ID }]); // lock succeeds
+  supabaseMock.queue([{                    // artist_accounts — 10% custom rate, no expiry
+    user_id: ARTIST_ID,
+    stripe_connect_id: "acct_test123",
+    payout_enabled: true,
+    custom_fee_percent: 10,
+    custom_fee_expires_at: null,
+  }]);
+  supabaseMock.queue(null); // orders.update paid
+  supabaseMock.queue(null); // transactions.update paid
+
+  const res = await handler(makeRequest());
+  const json = await res.json();
+
+  assertEquals(res.status, 200);
+  assertEquals(json.processed, [ORDER_ID]);
+  assertEquals(stripeRecorder.transferCalls.length, 1);
+  assertEquals(stripeRecorder.transferCalls[0].params.amount, 1800);
+});
+
+Deno.test("falls back to the platform default rate when the artist's custom rate has expired", async () => {
+  reset();
+
+  // itemsCents = 2000, expired 10% rate → falls back to 15%
+  // platformFee = Math.round(2000 × 15 / 100) = 300
+  // transferAmount = 2000 - 300 = 1700
+  const order = {
+    id: ORDER_ID,
+    order_items: [{ artist_id: ARTIST_ID, item_price: 2000, quantity: 1, label_cost_cents: 0 }],
+  };
+
+  supabaseMock.queue([order]);
+  supabaseMock.queue([{ id: ORDER_ID }]);
+  supabaseMock.queue([{
+    user_id: ARTIST_ID,
+    stripe_connect_id: "acct_test123",
+    payout_enabled: true,
+    custom_fee_percent: 10,
+    custom_fee_expires_at: "2020-01-01T00:00:00Z", // expired
+  }]);
+  supabaseMock.queue(null);
+  supabaseMock.queue(null);
+
+  const res = await handler(makeRequest());
+  assertEquals(res.status, 200);
+  assertEquals(stripeRecorder.transferCalls[0].params.amount, 1700);
+});

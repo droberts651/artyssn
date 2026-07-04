@@ -65,6 +65,7 @@ function queueHappyPath(): void {
     id: ORDER_ID,
     shipping_address: JSON.stringify(shippingInfo),
   });
+  supabaseMock.queue([]);                                                     // artist_accounts fetch (no custom rate → platform default)
   supabaseMock.queue(null);                                                   // transactions insert
   supabaseMock.queue(null);                                                   // order_items insert
   supabaseMock.queue([{                                                       // profiles (for emails)
@@ -184,4 +185,52 @@ Deno.test("rolls back earlier decrements when a later decrement fails", async ()
     (rollback!.params as Record<string, unknown>).p_item_id,
     ITEM_ID,
   );
+});
+
+Deno.test("applies a custom, non-expired fee rate to the transaction record", async () => {
+  reset();
+  supabaseMock.queue({ user: { id: USER_ID, email: shippingInfo.email } }); // auth
+  supabaseMock.queue(true);                                                   // rate limit
+  supabaseMock.queue([dbItem]);                                               // items ($25 × 1 = 2500 cents)
+  supabaseMock.queue([{ item_id: ITEM_ID, quantity: 1 }]);                   // reservation
+  supabaseMock.queue(true);                                                   // decrement stock
+  supabaseMock.queue(null);                                                   // reservations delete
+  supabaseMock.queue({ id: ORDER_ID, shipping_address: JSON.stringify(shippingInfo) }); // orders insert
+  supabaseMock.queue([{ user_id: ARTIST_ID, custom_fee_percent: 10, custom_fee_expires_at: null }]); // artist_accounts — 10% rate, no expiry
+  supabaseMock.queue(null);                                                   // transactions insert
+  supabaseMock.queue(null);                                                   // order_items insert
+  supabaseMock.queue([{ id: ARTIST_ID, full_name: "Alice", username: "alice@example.com" }]); // profiles for email
+
+  const res = await handler(makeRequest(standardBody));
+  assertEquals(res.status, 200);
+
+  const txInsert = supabaseMock.insertLog.find((i) => i.table === "transactions");
+  const tx = txInsert!.data as { platform_fee: number; artist_payout: number; effective_fee_percent: number };
+  // itemsCents = 2500 (1 × $25). 10% fee = 250, payout = 2250.
+  assertEquals(tx.effective_fee_percent, 10);
+  assertEquals(tx.platform_fee, 250);
+  assertEquals(tx.artist_payout, 2250);
+});
+
+Deno.test("reverts to the standard 15% rate once the artist's custom rate has expired", async () => {
+  reset();
+  supabaseMock.queue({ user: { id: USER_ID, email: shippingInfo.email } });
+  supabaseMock.queue(true);
+  supabaseMock.queue([dbItem]);
+  supabaseMock.queue([{ item_id: ITEM_ID, quantity: 1 }]);
+  supabaseMock.queue(true);
+  supabaseMock.queue(null);
+  supabaseMock.queue({ id: ORDER_ID, shipping_address: JSON.stringify(shippingInfo) });
+  supabaseMock.queue([{ user_id: ARTIST_ID, custom_fee_percent: 10, custom_fee_expires_at: "2020-01-01T00:00:00Z" }]); // expired
+  supabaseMock.queue(null);
+  supabaseMock.queue(null);
+  supabaseMock.queue([{ id: ARTIST_ID, full_name: "Alice", username: "alice@example.com" }]);
+
+  const res = await handler(makeRequest(standardBody));
+  assertEquals(res.status, 200);
+
+  const txInsert = supabaseMock.insertLog.find((i) => i.table === "transactions");
+  const tx = txInsert!.data as { platform_fee: number; effective_fee_percent: number };
+  assertEquals(tx.effective_fee_percent, 15);
+  assertEquals(tx.platform_fee, 375); // 2500 × 15% = 375
 });
