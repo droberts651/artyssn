@@ -215,6 +215,9 @@ export type Stats = {
   featureRequestCount: number;
   returnCount: number;
   pendingApplicationCount: number;
+  pendingOrderCount: number;
+  pendingReturnCount: number;
+  unansweredMessagesOver24h: number;
   forumPostCount: number;
   forumFlagCount: number;
 };
@@ -314,7 +317,8 @@ export const useAdminData = () => {
   const [stats, setStats] = useState<Stats>({
     totalRevenueCents: 0, orderCount: 0, artistCount: 0,
     listingCount: 0, reviewCount: 0, feedbackCount: 0, featureRequestCount: 0, returnCount: 0,
-    pendingApplicationCount: 0, forumPostCount: 0, forumFlagCount: 0,
+    pendingApplicationCount: 0, pendingOrderCount: 0, pendingReturnCount: 0, unansweredMessagesOver24h: 0,
+    forumPostCount: 0, forumFlagCount: 0,
   });
   const [orders, setOrders] = useState<Order[]>([]);
   const [artists, setArtists] = useState<Artist[]>([]);
@@ -341,7 +345,7 @@ export const useAdminData = () => {
   const fetchAll = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes, flagsRes, pendingApplicationsRes, forumPostsRes, forumCountRes, forumFlagsRes, moderationLogRes] = await Promise.all([
+      const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes, flagsRes, pendingApplicationsRes, forumPostsRes, forumCountRes, forumFlagsRes, moderationLogRes, unansweredMessagesRes] = await Promise.all([
         supabase.from("orders").select("id, created_at, status, total_amount, user_id, tracking_number").order("created_at", { ascending: false }),
         supabase.from("profiles").select("id, full_name, created_at, forum_banned, forum_ban_reason, artist_accounts(store_name, on_break, break_returns_at)").eq("role", "artist").order("created_at", { ascending: false }),
         supabase.from("product_reviews").select("id, created_at, rating, comment, reviewer_name, item_id, items(title)").order("created_at", { ascending: false }),
@@ -351,11 +355,12 @@ export const useAdminData = () => {
         supabase.from("order_items").select("item_price, quantity, items(artist_id), orders(created_at, status)"),
         supabase.from("return_requests").select("id, order_id, created_at, reason, status, is_full_refund, carrier_claim_needed, dispute_flagged, customer_photo_url, artist_condition, artist_condition_photo_url, label_cost_cents, refund_amount_cents, claimed_refund_amount_cents, stripe_refund_id, refunded_at, user_id").order("created_at", { ascending: false }),
         supabase.from("artist_performance_flags").select("id, artist_id, flag_type, metric_value, threshold_value, status, created_at, admin_notes").eq("status", "open").order("created_at", { ascending: false }),
-        supabase.from("artist_applications").select("id", { count: "exact", head: true }).eq("status", "pending"),
+        supabase.from("artist_applications").select("id", { count: "exact", head: true }).in("status", ["pending", "info_requested"]),
         supabase.from("forum_posts").select("id, title, content, created_at, author_id, is_question, is_removed, removed_reason, author:profiles!forum_posts_author_id_fkey(full_name, forum_banned, forum_ban_reason)").eq("is_feature_request", false).is("parent_id", null).order("created_at", { ascending: false }).limit(50),
         supabase.from("forum_posts").select("id", { count: "exact", head: true }).eq("is_feature_request", false).is("parent_id", null),
         supabase.from("forum_flags").select("id, post_id, reason, status, created_at, reporter_id").eq("status", "pending").order("created_at", { ascending: false }),
         supabase.from("forum_moderation_log").select("id, action, target_user_id, target_user_name, target_post_preview, note, created_at, admin_id").order("created_at", { ascending: false }).limit(100),
+        supabase.rpc("count_unanswered_conversations", { p_cutoff: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString() }),
       ]);
 
       const rawOrders = (ordersRes.data || []) as Omit<Order, "customer_name">[];
@@ -571,6 +576,9 @@ export const useAdminData = () => {
         feedbackCount: enrichedFeedbacks.length, featureRequestCount: enrichedFeatureReqs.length,
         returnCount: enrichedReturns.length,
         pendingApplicationCount: pendingApplicationsRes.count || 0,
+        pendingOrderCount: enrichedOrders.filter((o) => ["pending", "paid", "processing"].includes(o.status)).length,
+        pendingReturnCount: enrichedReturns.filter((r) => r.status === "pending_review").length,
+        unansweredMessagesOver24h: (unansweredMessagesRes.data as number | null) ?? 0,
         forumPostCount: forumCountRes.count || 0,
         forumFlagCount: enrichedFlags.length,
       });
@@ -954,7 +962,7 @@ export const useAdminData = () => {
 
       toast({ title: `${app.fullName} approved`, description: `Invite code ${code} sent to ${app.email}` });
       setApplications((prev) => prev.map((a) => a.id === applicationId ? { ...a, status: "approved" as const } : a));
-      if (app.status === "pending") {
+      if (app.status === "pending" || app.status === "info_requested") {
         setStats((prev) => ({ ...prev, pendingApplicationCount: Math.max(0, prev.pendingApplicationCount - 1) }));
       }
     } catch (err) {
@@ -990,7 +998,7 @@ export const useAdminData = () => {
 
       toast({ title: `${app.fullName}'s application declined` });
       setApplications((prev) => prev.map((a) => a.id === applicationId ? { ...a, status: "declined" as const } : a));
-      if (app.status === "pending") {
+      if (app.status === "pending" || app.status === "info_requested") {
         setStats((prev) => ({ ...prev, pendingApplicationCount: Math.max(0, prev.pendingApplicationCount - 1) }));
       }
     } catch (err) {
@@ -1029,9 +1037,8 @@ export const useAdminData = () => {
       setApplications((prev) => prev.map((a) => a.id === applicationId
         ? { ...a, status: "info_requested" as const, infoRequestQuestion: question.trim(), infoRequestedAt: new Date().toISOString() }
         : a));
-      if (app.status === "pending") {
-        setStats((prev) => ({ ...prev, pendingApplicationCount: Math.max(0, prev.pendingApplicationCount - 1) }));
-      }
+      // pendingApplicationCount already counts both "pending" and "info_requested" —
+      // this transition doesn't leave that bucket, so no decrement here.
     } catch (err) {
       toast({ title: "Failed to send question", description: getErrorMessage(err), variant: "destructive" });
     } finally {

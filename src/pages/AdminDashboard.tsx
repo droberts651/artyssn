@@ -43,6 +43,15 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "forum",            label: "Forum",            icon: MessageSquare },
 ];
 
+type AlertLevel = "red" | "amber" | "blue";
+type AlertConfig = { count: number; level: AlertLevel } | null;
+
+const ALERT_STYLES: Record<AlertLevel, { tab: string; badge: string }> = {
+  red:   { tab: "bg-red-50 text-red-700 hover:bg-red-100",       badge: "bg-red-500" },
+  amber: { tab: "bg-amber-50 text-amber-700 hover:bg-amber-100", badge: "bg-amber-500" },
+  blue:  { tab: "bg-blue-50 text-blue-700 hover:bg-blue-100",    badge: "bg-blue-500" },
+};
+
 const buildOverviewCards = (stats: Stats) => [
   { label: "Total Revenue",     value: fmt(stats.totalRevenueCents),        icon: TrendingUp,  note: "non-cancelled orders", tab: "revenue"          as Tab },
   { label: "Total Orders",      value: stats.orderCount.toString(),          icon: ShoppingBag, note: "all time",             tab: "orders"           as Tab },
@@ -84,6 +93,31 @@ const AdminDashboard = () => {
     if (profile && !isAdmin()) navigate("/unauthorized");
   }, [profile, isAdmin, navigate]);
 
+  const alertForTab = (id: Tab): AlertConfig => {
+    switch (id) {
+      case "applications":
+        return stats.pendingApplicationCount > 0
+          ? { count: stats.pendingApplicationCount, level: "amber" } : null;
+      case "orders":
+        return stats.pendingOrderCount > 0
+          ? { count: stats.pendingOrderCount, level: "amber" } : null;
+      case "returns":
+        return stats.pendingReturnCount > 0
+          ? { count: stats.pendingReturnCount, level: "red" } : null;
+      case "messages":
+        return stats.unansweredMessagesOver24h > 0
+          ? { count: stats.unansweredMessagesOver24h, level: "red" } : null;
+      case "forum":
+        return stats.forumFlagCount > 0
+          ? { count: stats.forumFlagCount, level: "amber" } : null;
+      case "feature-requests":
+        return stats.featureRequestCount > 0
+          ? { count: stats.featureRequestCount, level: "blue" } : null;
+      default:
+        return null;
+    }
+  };
+
   if (!profile || isLoading) {
     return (
       <>
@@ -108,7 +142,8 @@ const AdminDashboard = () => {
           <div className="flex flex-wrap gap-1 mb-8 bg-white rounded-xl p-1 border border-gray-100">
             {TABS.map(({ id, label, icon: Icon }) => {
               const isActive = tab === id;
-              const hasFlagAlert = id === "forum" && stats.forumFlagCount > 0;
+              const alert = alertForTab(id);
+              const alertStyle = alert ? ALERT_STYLES[alert.level] : null;
 
               return (
                 <button
@@ -117,16 +152,16 @@ const AdminDashboard = () => {
                   className={`relative flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                     isActive
                       ? "bg-[#4A90A4] text-white"
-                      : hasFlagAlert
-                      ? "bg-amber-50 text-amber-700 hover:bg-amber-100"
+                      : alertStyle
+                      ? alertStyle.tab
                       : "text-gray-500 hover:text-gray-800"
                   }`}
                 >
                   <Icon className="h-4 w-4" />
                   {label}
-                  {hasFlagAlert && !isActive && (
-                    <span className="absolute -top-1 -right-1 w-4 h-4 bg-amber-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-                      {stats.forumFlagCount > 9 ? "9+" : stats.forumFlagCount}
+                  {alert && !isActive && (
+                    <span className={`absolute -top-1 -right-1 min-w-[16px] h-4 ${alertStyle!.badge} text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1`}>
+                      {alert.count > 9 ? "9+" : alert.count}
                     </span>
                   )}
                 </button>
