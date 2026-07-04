@@ -94,6 +94,10 @@ export function applicationInfoRequestEmail(data: ApplicationInfoRequestEmailDat
 
     ${button("Answer This Question", data.replyUrl)}
 
+    <p style="margin:16px 0 0;font-size:12px;color:#999999;text-align:center;word-break:break-all;">
+      Button not working? Copy this link instead: ${data.replyUrl}
+    </p>
+
     <p style="margin:24px 0 0;font-size:13px;color:#666666;text-align:center;">
       Or just reply to this email with your answer — either way it reaches us directly.
     </p>
