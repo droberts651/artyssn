@@ -5,12 +5,20 @@ import { Button } from "@/components/ui/button";
 import { Loader2, CheckCircle } from "lucide-react";
 import { getErrorMessage } from "@/lib/errorUtils";
 
+type HistoryRound = {
+  question: string;
+  askedAt: string | null;
+  reply: string | null;
+  repliedAt: string | null;
+};
+
 type Context = {
   applicantName: string;
   question: string;
   alreadyReplied: boolean;
   existingReply: string | null;
   repliedAt: string | null;
+  history: HistoryRound[];
 };
 
 const ArtistApplicationReplyPage = () => {
@@ -69,6 +77,19 @@ const ArtistApplicationReplyPage = () => {
           <h1 className="text-2xl font-semibold text-[#1A4A5C] tracking-tight">Artyssn</h1>
           <p className="text-sm text-gray-500 mt-1">Your artist application</p>
         </div>
+
+        {!loading && !error && context && context.history.length > 0 && (
+          <div className="mb-5 space-y-3">
+            {context.history.map((round, i) => (
+              <div key={i} className="pl-3 border-l-2 border-gray-200 space-y-1">
+                <p className="text-xs text-gray-500">"{round.question}"</p>
+                {round.reply && (
+                  <p className="text-xs text-gray-600 whitespace-pre-wrap">You replied: {round.reply}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
 
         {loading ? (
           <div className="flex justify-center py-8">

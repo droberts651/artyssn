@@ -32,7 +32,7 @@ serve(async (req) => {
 
     const { data: app, error } = await supabaseAdmin
       .from("artist_applications")
-      .select("full_name, status, info_request_question, info_reply_token, applicant_reply, applicant_replied_at")
+      .select("full_name, status, info_request_question, info_reply_token, applicant_reply, applicant_replied_at, info_request_history")
       .eq("id", applicationId)
       .single();
 
@@ -47,6 +47,7 @@ serve(async (req) => {
         alreadyReplied: !!app.applicant_reply,
         existingReply: app.applicant_reply,
         repliedAt: app.applicant_replied_at,
+        history: app.info_request_history || [],
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );

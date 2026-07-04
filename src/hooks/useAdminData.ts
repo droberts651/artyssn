@@ -207,6 +207,14 @@ export type ArtistApplication = {
   infoRequestedAt: string | null;
   applicantReply: string | null;
   applicantRepliedAt: string | null;
+  infoRequestHistory: InfoRequestRound[];
+};
+
+export type InfoRequestRound = {
+  question: string;
+  askedAt: string | null;
+  reply: string | null;
+  repliedAt: string | null;
 };
 
 export type Stats = {
@@ -904,7 +912,7 @@ export const useAdminData = () => {
     try {
       const { data, error } = await supabase
         .from("artist_applications")
-        .select("id, full_name, email, location, craft_type, craft_summary, process_description, website_url, instagram_url, other_url, photo_urls, status, admin_notes, created_at, info_request_question, info_requested_at, applicant_reply, applicant_replied_at")
+        .select("id, full_name, email, location, craft_type, craft_summary, process_description, website_url, instagram_url, other_url, photo_urls, status, admin_notes, created_at, info_request_question, info_requested_at, applicant_reply, applicant_replied_at, info_request_history")
         .order("created_at", { ascending: false });
       if (error) throw error;
 
@@ -916,11 +924,13 @@ export const useAdminData = () => {
         admin_notes: string | null; created_at: string;
         info_request_question: string | null; info_requested_at: string | null;
         applicant_reply: string | null; applicant_replied_at: string | null;
+        info_request_history: InfoRequestRound[] | null;
       }[]).map((a) => ({
         id: a.id, fullName: a.full_name, email: a.email, location: a.location,
         craftType: a.craft_type, craftSummary: a.craft_summary, processDescription: a.process_description,
         websiteUrl: a.website_url, instagramUrl: a.instagram_url, otherUrl: a.other_url,
         photoUrls: a.photo_urls || [], status: a.status, adminNotes: a.admin_notes, createdAt: a.created_at,
+        infoRequestHistory: a.info_request_history || [],
         infoRequestQuestion: a.info_request_question ?? null, infoRequestedAt: a.info_requested_at ?? null,
         applicantReply: a.applicant_reply ?? null, applicantRepliedAt: a.applicant_replied_at ?? null,
       })));
@@ -1029,6 +1039,21 @@ export const useAdminData = () => {
       // account — submit-application-reply checks this token before writing back.
       const replyToken = crypto.randomUUID();
 
+      // If there's already an active question (answered or not), archive it instead
+      // of overwriting it — this is what lets admin ask a follow-up after a reply
+      // without losing the earlier exchange.
+      const newHistory = app.infoRequestQuestion
+        ? [
+            ...app.infoRequestHistory,
+            {
+              question: app.infoRequestQuestion,
+              askedAt: app.infoRequestedAt,
+              reply: app.applicantReply,
+              repliedAt: app.applicantRepliedAt,
+            },
+          ]
+        : app.infoRequestHistory;
+
       const { data: { user } } = await supabase.auth.getUser();
       const { error } = await supabase
         .from("artist_applications")
@@ -1040,6 +1065,7 @@ export const useAdminData = () => {
           info_reply_token: replyToken,
           applicant_reply: null,
           applicant_replied_at: null,
+          info_request_history: newHistory,
           admin_notes: notes || null,
         })
         .eq("id", applicationId);
@@ -1063,6 +1089,7 @@ export const useAdminData = () => {
         ? {
             ...a, status: "info_requested" as const, infoRequestQuestion: question.trim(),
             infoRequestedAt: new Date().toISOString(), applicantReply: null, applicantRepliedAt: null,
+            infoRequestHistory: newHistory,
           }
         : a));
       // pendingApplicationCount already counts both "pending" and "info_requested" —
