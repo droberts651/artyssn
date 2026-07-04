@@ -55,6 +55,10 @@ export type Artist = {
   breakReturnsAt: string | null;
   customFeePercent: number | null;
   customFeeExpiresAt: string | null;
+  adminSuspended: boolean;
+  adminSuspendedReason: string | null;
+  adminSuspendedAt: string | null;
+  accountDeactivatedAt: string | null;
 };
 
 export type Review = {
@@ -359,7 +363,7 @@ export const useAdminData = () => {
     try {
       const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes, flagsRes, pendingApplicationsRes, forumPostsRes, forumCountRes, forumFlagsRes, moderationLogRes, unansweredMessagesRes] = await Promise.all([
         supabase.from("orders").select("id, created_at, status, total_amount, user_id, tracking_number").order("created_at", { ascending: false }),
-        supabase.from("profiles").select("id, full_name, created_at, forum_banned, forum_ban_reason, artist_accounts(store_name, on_break, break_returns_at, custom_fee_percent, custom_fee_expires_at)").eq("role", "artist").order("created_at", { ascending: false }),
+        supabase.from("profiles").select("id, full_name, created_at, forum_banned, forum_ban_reason, artist_accounts(store_name, on_break, break_returns_at, custom_fee_percent, custom_fee_expires_at, admin_suspended, admin_suspended_reason, admin_suspended_at, account_deactivated_at)").eq("role", "artist").order("created_at", { ascending: false }),
         supabase.from("product_reviews").select("id, created_at, rating, comment, reviewer_name, item_id, items(title)").order("created_at", { ascending: false }),
         supabase.from("items").select("id, title, price, category, created_at, image_url, artist_id").eq("status", "active").order("created_at", { ascending: false }),
         supabase.from("feedback_submissions").select("id, created_at, submitter_name, title, description, status, user_id").order("created_at", { ascending: false }),
@@ -441,6 +445,8 @@ export const useAdminData = () => {
         artist_accounts: {
           store_name: string | null; on_break: boolean; break_returns_at: string | null;
           custom_fee_percent: number | null; custom_fee_expires_at: string | null;
+          admin_suspended: boolean; admin_suspended_reason: string | null; admin_suspended_at: string | null;
+          account_deactivated_at: string | null;
         } | null;
       }[]).map((a) => ({
         id: a.id, full_name: a.full_name, created_at: a.created_at,
@@ -456,6 +462,10 @@ export const useAdminData = () => {
         breakReturnsAt: a.artist_accounts?.break_returns_at ?? null,
         customFeePercent: a.artist_accounts?.custom_fee_percent ?? null,
         customFeeExpiresAt: a.artist_accounts?.custom_fee_expires_at ?? null,
+        adminSuspended: a.artist_accounts?.admin_suspended ?? false,
+        adminSuspendedReason: a.artist_accounts?.admin_suspended_reason ?? null,
+        adminSuspendedAt: a.artist_accounts?.admin_suspended_at ?? null,
+        accountDeactivatedAt: a.artist_accounts?.account_deactivated_at ?? null,
       }));
 
       const enrichedReviews: Review[] = ((reviewsRes.data || []) as {

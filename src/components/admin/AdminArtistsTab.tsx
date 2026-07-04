@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ExternalLink, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, X, Ban, Coffee, Percent } from "lucide-react";
+import { ExternalLink, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, X, Ban, Coffee, Percent, EyeOff, Eye, UserX, UserCheck } from "lucide-react";
 import { formatDate } from "@/lib/dateUtils";
 import { Artist, ArtistSortField, PerformanceFlag, RevenueFilter, fmt } from "@/hooks/useAdminData";
 import { Button } from "@/components/ui/button";
@@ -112,6 +112,7 @@ const SORT_COLS: { label: string; field: ArtistSortField | null }[] = [
   { label: "Store",     field: null },
   { label: "Listings",  field: "listings" },
   { label: "Revenue",   field: "revenue" },
+  { label: "Fee Rate",  field: null },
   { label: "Rating",    field: "rating" },
   { label: "Flags",     field: "flagged" },
   { label: "Last Sale", field: "lastSale" },
@@ -131,6 +132,12 @@ const isRateActive = (percent: number | null, expiresAt: string | null): boolean
   return new Date(expiresAt) > new Date();
 };
 
+type ActionEdit = {
+  artistId: string;
+  mode: "suspend" | "deactivate";
+  reason: string;
+};
+
 const AdminArtistsTab = ({
   artists, sortedArtists, artistSort, onToggleSort,
   revenueFilter, setRevenueFilter, onResolveFlag, onRefresh,
@@ -138,6 +145,8 @@ const AdminArtistsTab = ({
   const [flaggedOnly, setFlaggedOnly] = useState(false);
   const [feeEdit, setFeeEdit] = useState<FeeEdit | null>(null);
   const [savingFee, setSavingFee] = useState(false);
+  const [actionEdit, setActionEdit] = useState<ActionEdit | null>(null);
+  const [savingAction, setSavingAction] = useState(false);
 
   const handleSaveFee = async (edit: FeeEdit) => {
     const percent = parseInt(edit.customFeePercent, 10);
@@ -178,6 +187,77 @@ const AdminArtistsTab = ({
     } else {
       toast({ title: "Custom rate removed — standard 15% now applies" });
       onRefresh();
+    }
+  };
+
+  const handleConfirmAction = async () => {
+    if (!actionEdit || !actionEdit.reason.trim()) {
+      toast({ title: "Reason required", description: "Please explain why, for the audit record.", variant: "destructive" });
+      return;
+    }
+    setSavingAction(true);
+    try {
+      if (actionEdit.mode === "suspend") {
+        const { data: { user } } = await supabase.auth.getUser();
+        const { error } = await supabase
+          .from("artist_accounts")
+          .update({
+            admin_suspended: true,
+            is_shop_published: false,
+            admin_suspended_reason: actionEdit.reason.trim(),
+            admin_suspended_at: new Date().toISOString(),
+            admin_suspended_by: user?.id ?? null,
+          })
+          .eq("user_id", actionEdit.artistId);
+        if (error) throw error;
+        toast({ title: "Shop suspended", description: "Hidden from browse, search, and the artist directory." });
+      } else {
+        const { data: { session } } = await supabase.auth.getSession();
+        const { data, error } = await supabase.functions.invoke("admin-deactivate-artist", {
+          body: { artistId: actionEdit.artistId, action: "deactivate", reason: actionEdit.reason.trim() },
+          headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : undefined,
+        });
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+        toast({ title: "Artist deactivated", description: "Listings hidden and login disabled." });
+      }
+      setActionEdit(null);
+      onRefresh();
+    } catch (err) {
+      toast({ title: "Failed", description: getErrorMessage(err), variant: "destructive" });
+    } finally {
+      setSavingAction(false);
+    }
+  };
+
+  const handleRestoreShop = async (artistId: string, name: string | null) => {
+    if (!confirm(`Restore shop visibility for ${name || "this artist"}? They'll be able to publish again.`)) return;
+    const { error } = await supabase
+      .from("artist_accounts")
+      .update({ admin_suspended: false, admin_suspended_reason: null, admin_suspended_at: null, admin_suspended_by: null })
+      .eq("user_id", artistId);
+    if (error) {
+      toast({ title: "Failed", description: getErrorMessage(error), variant: "destructive" });
+    } else {
+      toast({ title: "Suspension lifted", description: "The artist can publish their shop again." });
+      onRefresh();
+    }
+  };
+
+  const handleReactivate = async (artistId: string, name: string | null) => {
+    if (!confirm(`Reactivate ${name || "this artist"}? Their login will be restored, but their shop and listings stay hidden until republished.`)) return;
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const { data, error } = await supabase.functions.invoke("admin-deactivate-artist", {
+        body: { artistId, action: "reactivate" },
+        headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : undefined,
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      toast({ title: "Artist reactivated" });
+      onRefresh();
+    } catch (err) {
+      toast({ title: "Failed", description: getErrorMessage(err), variant: "destructive" });
     }
   };
 
@@ -271,6 +351,33 @@ const AdminArtistsTab = ({
                 <tr key={artist.id} className="hover:bg-gray-50 transition-colors">
                   <td className="px-4 py-3 font-medium text-gray-800">
                     {artist.full_name || "—"}
+                    {artist.accountDeactivatedAt && (
+                      <div className="mt-1">
+                        <span className="inline-flex items-center gap-1 text-xs bg-red-50 text-red-700 border border-red-200 px-2 py-0.5 rounded-full">
+                          <UserX size={10} /> Deactivated
+                          <span className="text-red-400 ml-0.5">
+                            · {formatDate(artist.accountDeactivatedAt)}
+                          </span>
+                        </span>
+                        {artist.adminSuspendedReason && (
+                          <p className="text-xs text-gray-400 pl-1 mt-0.5">
+                            <span className="text-gray-300">Reason:</span> {artist.adminSuspendedReason}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {artist.adminSuspended && !artist.accountDeactivatedAt && (
+                      <div className="mt-1">
+                        <span className="inline-flex items-center gap-1 text-xs bg-red-50 text-red-700 border border-red-200 px-2 py-0.5 rounded-full">
+                          <EyeOff size={10} /> Shop suspended
+                        </span>
+                        {artist.adminSuspendedReason && (
+                          <p className="text-xs text-gray-400 pl-1 mt-0.5">
+                            <span className="text-gray-300">Reason:</span> {artist.adminSuspendedReason}
+                          </p>
+                        )}
+                      </div>
+                    )}
                     {artist.forumBanned && (
                       <div className="mt-1 space-y-0.5">
                         <div className="flex items-center gap-2">
@@ -304,14 +411,23 @@ const AdminArtistsTab = ({
                         </span>
                       </div>
                     )}
-                    <div className="flex items-center gap-2 mt-1">
+                  </td>
+                  <td className="px-4 py-3 text-gray-600">{artist.store_name || "—"}</td>
+                  <td className="px-4 py-3 text-gray-600">{artist.item_count}</td>
+                  <td className="px-4 py-3">
+                    <span className={`font-semibold ${artist.revenue[revenueFilter] > 0 ? "text-emerald-600" : "text-gray-500"}`}>
+                      {fmt(artist.revenue[revenueFilter])}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2">
                       {isRateActive(artist.customFeePercent, artist.customFeeExpiresAt) ? (
                         <>
-                          <span className="inline-flex items-center gap-1 text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">
-                            <Percent size={10} /> {artist.customFeePercent}% rate
+                          <span className="inline-flex items-center gap-1 text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full whitespace-nowrap">
+                            <Percent size={10} /> {artist.customFeePercent}%
                             {artist.customFeeExpiresAt && (
                               <span className="text-emerald-500 ml-0.5">
-                                · expires {new Date(artist.customFeeExpiresAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                                · until {new Date(artist.customFeeExpiresAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                               </span>
                             )}
                           </span>
@@ -338,24 +454,17 @@ const AdminArtistsTab = ({
                         </>
                       ) : (
                         <>
-                          <span className="text-xs text-gray-400">Standard rate (15%)</span>
+                          <span className="text-xs text-gray-400 whitespace-nowrap">Standard (15%)</span>
                           <button
                             type="button"
                             onClick={() => setFeeEdit({ artistId: artist.id, customFeePercent: "10", customFeeExpiresAt: "" })}
                             className="text-xs text-[#4A90A4] hover:underline"
                           >
-                            Set custom rate
+                            Set custom
                           </button>
                         </>
                       )}
                     </div>
-                  </td>
-                  <td className="px-4 py-3 text-gray-600">{artist.store_name || "—"}</td>
-                  <td className="px-4 py-3 text-gray-600">{artist.item_count}</td>
-                  <td className="px-4 py-3">
-                    <span className={`font-semibold ${artist.revenue[revenueFilter] > 0 ? "text-emerald-600" : "text-gray-500"}`}>
-                      {fmt(artist.revenue[revenueFilter])}
-                    </span>
                   </td>
                   <td className="px-4 py-3 text-gray-600">
                     {artist.rating !== null
@@ -370,9 +479,47 @@ const AdminArtistsTab = ({
                   </td>
                   <td className="px-4 py-3 text-gray-500">{formatDate(artist.created_at)}</td>
                   <td className="px-4 py-3">
-                    <Link to={`/artists/${artist.id}`} className="inline-flex items-center gap-1 text-xs text-[#4A90A4] hover:underline">
-                      View shop <ExternalLink className="h-3 w-3" />
-                    </Link>
+                    <div className="flex flex-col items-start gap-1.5">
+                      <Link to={`/artists/${artist.id}`} className="inline-flex items-center gap-1 text-xs text-[#4A90A4] hover:underline">
+                        View shop <ExternalLink className="h-3 w-3" />
+                      </Link>
+                      {artist.accountDeactivatedAt ? (
+                        <button
+                          type="button"
+                          onClick={() => handleReactivate(artist.id, artist.full_name)}
+                          className="inline-flex items-center gap-1 text-xs text-emerald-600 hover:underline"
+                        >
+                          <UserCheck className="h-3 w-3" /> Reactivate
+                        </button>
+                      ) : (
+                        <>
+                          {artist.adminSuspended ? (
+                            <button
+                              type="button"
+                              onClick={() => handleRestoreShop(artist.id, artist.full_name)}
+                              className="inline-flex items-center gap-1 text-xs text-emerald-600 hover:underline"
+                            >
+                              <Eye className="h-3 w-3" /> Restore visibility
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setActionEdit({ artistId: artist.id, mode: "suspend", reason: "" })}
+                              className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-red-600"
+                            >
+                              <EyeOff className="h-3 w-3" /> Suspend shop
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setActionEdit({ artistId: artist.id, mode: "deactivate", reason: "" })}
+                            className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-red-600"
+                          >
+                            <UserX className="h-3 w-3" /> Deactivate
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -445,6 +592,70 @@ const AdminArtistsTab = ({
                   className="text-sm bg-[#4A90A4] hover:bg-[#62A8BC] text-white px-4 py-2 rounded-lg disabled:opacity-50"
                 >
                   {savingFee ? "Saving…" : "Save rate"}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {actionEdit && (() => {
+        const artist = artists.find(a => a.id === actionEdit.artistId);
+        const isDeactivate = actionEdit.mode === "deactivate";
+        return (
+          <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
+              <div>
+                <h3 className="text-base font-semibold text-gray-800">
+                  {isDeactivate ? "Deactivate artist" : "Suspend shop visibility"}
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  for {artist?.store_name || artist?.full_name}
+                </p>
+              </div>
+
+              <div className={`rounded-lg p-3 text-xs leading-relaxed ${isDeactivate ? "bg-red-50 border border-red-200 text-red-700" : "bg-amber-50 border border-amber-200 text-amber-700"}`}>
+                {isDeactivate ? (
+                  <>
+                    This immediately hides the shop, marks all of their active listings as
+                    removed, and locks them out of logging in. Past orders, reviews, and
+                    payout records are untouched. This can be undone with "Reactivate" —
+                    login is restored, but the shop and listings stay hidden until
+                    manually republished.
+                  </>
+                ) : (
+                  <>
+                    This hides the shop from browse, search, and the artist directory
+                    right away. The artist keeps their login but can't re-publish until
+                    you restore visibility.
+                  </>
+                )}
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-gray-600 block mb-1.5">Reason (required)</label>
+                <textarea
+                  value={actionEdit.reason}
+                  onChange={e => setActionEdit(prev => prev ? { ...prev, reason: e.target.value } : null)}
+                  placeholder="e.g. Repeated customer complaints about undelivered orders"
+                  className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-[#4A90A4] placeholder:text-gray-300"
+                  rows={3}
+                  autoFocus
+                />
+              </div>
+
+              <div className="flex gap-2 justify-end">
+                <button type="button" onClick={() => setActionEdit(null)}
+                  className="text-sm text-gray-500 px-4 py-2 border border-gray-200 rounded-lg">
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={savingAction || !actionEdit.reason.trim()}
+                  onClick={handleConfirmAction}
+                  className="text-sm bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg disabled:opacity-50"
+                >
+                  {savingAction ? "Saving…" : isDeactivate ? "Deactivate artist" : "Suspend shop"}
                 </button>
               </div>
             </div>
