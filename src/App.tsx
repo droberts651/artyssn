@@ -56,6 +56,7 @@ const ArtistAgreementPage      = lazy(() => import("./pages/ArtistAgreementPage"
 const AccountWishlistPage      = lazy(() => import("./pages/AccountWishlistPage"));
 const ArtistInvitePage         = lazy(() => import("./pages/ArtistInvitePage"));
 const ArtistApplyPage          = lazy(() => import("./pages/ArtistApplyPage"));
+const ArtistApplicationReplyPage = lazy(() => import("./pages/ArtistApplicationReplyPage"));
 
 // Components
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -106,6 +107,7 @@ const App = () => {
               <Route path="/artist/login" element={<ArtistLogin />} />
               <Route path="/artist/invite" element={<ArtistInvitePage />} />
               <Route path="/artist/apply" element={<ArtistApplyPage />} />
+              <Route path="/artist/apply/reply" element={<ArtistApplicationReplyPage />} />
               <Route path="/artist/profile" element={
                 <ProtectedRoute allowedRoles={["artist", "admin"]}>
                   <ArtistProfilePage />

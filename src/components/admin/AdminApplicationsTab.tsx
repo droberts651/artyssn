@@ -165,17 +165,35 @@ const AdminApplicationsTab = ({ applications, loading, processingId, fetchApplic
               )}
 
               {app.status === "info_requested" && app.infoRequestQuestion && (
-                <div className="flex items-start gap-2.5 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                  <MessageCircle size={14} className="text-blue-500 flex-shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-xs font-semibold text-blue-800 mb-0.5">More information requested</p>
-                    <p className="text-xs text-blue-700 leading-relaxed">"{app.infoRequestQuestion}"</p>
-                    {app.infoRequestedAt && (
-                      <p className="text-xs text-blue-400 mt-1">
-                        Sent {formatDate(app.infoRequestedAt)} — awaiting reply to support@artyssn.com
-                      </p>
-                    )}
+                <div className="space-y-2">
+                  <div className="flex items-start gap-2.5 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                    <MessageCircle size={14} className="text-blue-500 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-xs font-semibold text-blue-800 mb-0.5">More information requested</p>
+                      <p className="text-xs text-blue-700 leading-relaxed">"{app.infoRequestQuestion}"</p>
+                      {app.infoRequestedAt && (
+                        <p className="text-xs text-blue-400 mt-1">
+                          Sent {formatDate(app.infoRequestedAt)}
+                          {!app.applicantReply && " — awaiting their reply"}
+                        </p>
+                      )}
+                    </div>
                   </div>
+
+                  {app.applicantReply && (
+                    <div className="flex items-start gap-2.5 p-3 bg-emerald-50 border border-emerald-200 rounded-lg">
+                      <MessageCircle size={14} className="text-emerald-500 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-xs font-semibold text-emerald-800 mb-0.5">Their reply</p>
+                        <p className="text-xs text-emerald-700 leading-relaxed whitespace-pre-wrap">{app.applicantReply}</p>
+                        {app.applicantRepliedAt && (
+                          <p className="text-xs text-emerald-400 mt-1">
+                            Replied {formatDate(app.applicantRepliedAt)}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

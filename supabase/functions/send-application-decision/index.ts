@@ -37,7 +37,7 @@ serve(async (req) => {
       .single();
     if (profile?.role !== "admin") throw new Error("Admin access required");
 
-    const { type, applicantEmail, applicantName, inviteCode, question } = await req.json();
+    const { type, applicantEmail, applicantName, inviteCode, question, applicationId, replyToken } = await req.json();
     if (!type || !applicantEmail || !applicantName) {
       throw new Error("Missing type, applicantEmail, or applicantName");
     }
@@ -57,10 +57,13 @@ serve(async (req) => {
       });
     } else if (type === "info_requested") {
       if (!question) throw new Error("Missing question for info_requested decision");
+      if (!applicationId || !replyToken) throw new Error("Missing applicationId or replyToken for info_requested decision");
+      const siteUrl = Deno.env.get("SITE_URL") || "https://artyssn.com";
+      const replyUrl = `${siteUrl}/artist/apply/reply?id=${applicationId}&token=${replyToken}`;
       await sendEmail({
         to: applicantEmail,
         subject: "A question about your Artyssn application",
-        html: applicationInfoRequestEmail({ applicantName, question }),
+        html: applicationInfoRequestEmail({ applicantName, question, replyUrl }),
         replyTo: "support@artyssn.com",
       });
     } else {

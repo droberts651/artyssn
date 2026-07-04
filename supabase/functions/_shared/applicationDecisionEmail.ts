@@ -12,6 +12,7 @@ export interface ApplicationDeclinedEmailData {
 export interface ApplicationInfoRequestEmailData {
   applicantName: string;
   question: string;
+  replyUrl: string;
 }
 
 export function applicationApprovedEmail(data: ApplicationApprovedEmailData): string {
@@ -90,8 +91,11 @@ export function applicationInfoRequestEmail(data: ApplicationInfoRequestEmailDat
         "${data.question}"
       </p>
     </div>
-    <p style="margin:0 0 24px;font-size:15px;color:#666666;">
-      Just reply to this email with your answer and we'll continue reviewing your application.
+
+    ${button("Answer This Question", data.replyUrl)}
+
+    <p style="margin:24px 0 0;font-size:13px;color:#666666;text-align:center;">
+      Or just reply to this email with your answer — either way it reaches us directly.
     </p>
     ${divider()}
     <p style="margin:0;font-size:14px;color:#2C3E4C;">The Artyssn Team</p>

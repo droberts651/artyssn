@@ -205,6 +205,8 @@ export type ArtistApplication = {
   createdAt: string;
   infoRequestQuestion: string | null;
   infoRequestedAt: string | null;
+  applicantReply: string | null;
+  applicantRepliedAt: string | null;
 };
 
 export type Stats = {
@@ -902,7 +904,7 @@ export const useAdminData = () => {
     try {
       const { data, error } = await supabase
         .from("artist_applications")
-        .select("id, full_name, email, location, craft_type, craft_summary, process_description, website_url, instagram_url, other_url, photo_urls, status, admin_notes, created_at, info_request_question, info_requested_at")
+        .select("id, full_name, email, location, craft_type, craft_summary, process_description, website_url, instagram_url, other_url, photo_urls, status, admin_notes, created_at, info_request_question, info_requested_at, applicant_reply, applicant_replied_at")
         .order("created_at", { ascending: false });
       if (error) throw error;
 
@@ -913,12 +915,14 @@ export const useAdminData = () => {
         photo_urls: string[]; status: "pending" | "info_requested" | "approved" | "declined";
         admin_notes: string | null; created_at: string;
         info_request_question: string | null; info_requested_at: string | null;
+        applicant_reply: string | null; applicant_replied_at: string | null;
       }[]).map((a) => ({
         id: a.id, fullName: a.full_name, email: a.email, location: a.location,
         craftType: a.craft_type, craftSummary: a.craft_summary, processDescription: a.process_description,
         websiteUrl: a.website_url, instagramUrl: a.instagram_url, otherUrl: a.other_url,
         photoUrls: a.photo_urls || [], status: a.status, adminNotes: a.admin_notes, createdAt: a.created_at,
         infoRequestQuestion: a.info_request_question ?? null, infoRequestedAt: a.info_requested_at ?? null,
+        applicantReply: a.applicant_reply ?? null, applicantRepliedAt: a.applicant_replied_at ?? null,
       })));
     } catch (err) {
       toast({ title: "Failed to load applications", description: getErrorMessage(err), variant: "destructive" });
@@ -1021,6 +1025,10 @@ export const useAdminData = () => {
       const app = applications.find((a) => a.id === applicationId);
       if (!app) throw new Error("Application not found");
 
+      // Included in the reply-link email so the applicant can answer without an
+      // account — submit-application-reply checks this token before writing back.
+      const replyToken = crypto.randomUUID();
+
       const { data: { user } } = await supabase.auth.getUser();
       const { error } = await supabase
         .from("artist_applications")
@@ -1029,6 +1037,9 @@ export const useAdminData = () => {
           info_request_question: question.trim(),
           info_requested_at: new Date().toISOString(),
           info_requested_by: user?.id ?? null,
+          info_reply_token: replyToken,
+          applicant_reply: null,
+          applicant_replied_at: null,
           admin_notes: notes || null,
         })
         .eq("id", applicationId);
@@ -1036,13 +1047,23 @@ export const useAdminData = () => {
 
       const { data: { session } } = await supabase.auth.getSession();
       await supabase.functions.invoke("send-application-decision", {
-        body: { type: "info_requested", applicantEmail: app.email, applicantName: app.fullName, question: question.trim() },
+        body: {
+          type: "info_requested",
+          applicantEmail: app.email,
+          applicantName: app.fullName,
+          question: question.trim(),
+          applicationId,
+          replyToken,
+        },
         headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : undefined,
       });
 
       toast({ title: "Info request sent", description: `Email sent to ${app.email}` });
       setApplications((prev) => prev.map((a) => a.id === applicationId
-        ? { ...a, status: "info_requested" as const, infoRequestQuestion: question.trim(), infoRequestedAt: new Date().toISOString() }
+        ? {
+            ...a, status: "info_requested" as const, infoRequestQuestion: question.trim(),
+            infoRequestedAt: new Date().toISOString(), applicantReply: null, applicantRepliedAt: null,
+          }
         : a));
       // pendingApplicationCount already counts both "pending" and "info_requested" —
       // this transition doesn't leave that bucket, so no decrement here.
