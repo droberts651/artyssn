@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
@@ -22,6 +22,7 @@ import ImageEditor from "@/components/ImageEditor";
 const ArtistProfilePage = () => {
   const { user, profile, fetchProfile } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [bioBlocks, setBioBlocks] = useState<StoryBlock[]>([]);
@@ -120,6 +121,15 @@ const ArtistProfilePage = () => {
 
     fetchData();
   }, [user?.id]);
+
+  // Scroll to the checklist's target section once its content has actually
+  // mounted — React Router's client-side navigation doesn't do the browser's
+  // native scroll-to-#hash behavior, so this has to happen manually.
+  useEffect(() => {
+    if (isLoading || !location.hash) return;
+    const el = document.getElementById(location.hash.slice(1));
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [isLoading, location.hash]);
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -332,7 +342,7 @@ const ArtistProfilePage = () => {
           <div className="bg-white rounded-lg shadow-sm p-8 space-y-8">
 
             {/* Avatar */}
-            <div className="flex items-center gap-6">
+            <div id="avatar" className="flex items-center gap-6">
               <div className="relative">
                 <div className="w-24 h-24 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center">
                   {avatarPreview ? (

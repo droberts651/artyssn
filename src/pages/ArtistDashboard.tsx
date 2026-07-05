@@ -515,7 +515,7 @@ const ArtistDashboard = () => {
       description: "Choose the name customers will see on your shop",
       complete: !!storeName,
       actionLabel: "Set store name",
-      actionPath: "/artist/profile",
+      actionPath: "/artist/profile#store_name",
     },
     {
       id: "avatar",
@@ -523,7 +523,7 @@ const ArtistDashboard = () => {
       description: "Put a face to your craft",
       complete: !!profile?.avatar_url,
       actionLabel: "Upload photo",
-      actionPath: "/artist/profile",
+      actionPath: "/artist/profile#avatar",
     },
     {
       id: "bio",
@@ -531,7 +531,7 @@ const ArtistDashboard = () => {
       description: "Tell your story — customers connect with the maker, not just the product",
       complete: !!profile?.is_bio_published,
       actionLabel: "Write bio",
-      actionPath: "/artist/profile",
+      actionPath: "/artist/profile#bio",
     },
     {
       id: "banner",
@@ -652,14 +652,16 @@ const ArtistDashboard = () => {
                       )}
                     </div>
 
-                    {!step.complete && (
-                      <Link
-                        to={step.actionPath}
-                        className="text-xs text-[#4A90A4] hover:text-[#1A4A5C] font-medium whitespace-nowrap flex-shrink-0 transition-colors"
-                      >
-                        {step.actionLabel} →
-                      </Link>
-                    )}
+                    <Link
+                      to={step.actionPath}
+                      className={`text-xs font-medium whitespace-nowrap flex-shrink-0 transition-colors ${
+                        step.complete
+                          ? "text-emerald-600 hover:text-emerald-800"
+                          : "text-[#4A90A4] hover:text-[#1A4A5C]"
+                      }`}
+                    >
+                      {step.complete ? "Edit →" : `${step.actionLabel} →`}
+                    </Link>
                   </div>
                 ))}
               </div>
