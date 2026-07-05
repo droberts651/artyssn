@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
+import { useAuthStore } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
@@ -10,6 +11,7 @@ const ArtistInvitePage = () => {
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const navigate = useNavigate();
+  const { user } = useAuthStore();
 
   const handleSubmit = async () => {
     if (!code.trim()) return;
@@ -45,7 +47,11 @@ const ArtistInvitePage = () => {
     const then = new URLSearchParams(window.location.search).get("then");
     if (then === "agreement") {
       navigate("/artist/agreement");
+    } else if (user) {
+      // Already logged in — go straight to the agreement page
+      navigate("/artist/agreement");
     } else {
+      // Not logged in — go to auth page
       navigate("/auth?role=artist");
     }
   };

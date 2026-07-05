@@ -163,6 +163,19 @@ const AuthPage = () => {
 
               {/* Auth form side */}
               <div className="p-8 md:p-12">
+                {hasValidInvite && (
+                  <p className="text-xs text-center text-gray-500 mb-4">
+                    Already have an account?{" "}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("login")}
+                      className="text-[#4A90A4] hover:underline font-medium"
+                    >
+                      Log in here
+                    </button>
+                    {" "}— your invite code is saved.
+                  </p>
+                )}
                 <Tabs defaultValue="login" value={activeTab} onValueChange={setActiveTab}>
                   <TabsList className="grid w-full grid-cols-2 mb-8">
                     <TabsTrigger value="login">Login</TabsTrigger>
