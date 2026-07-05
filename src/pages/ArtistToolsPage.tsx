@@ -1057,7 +1057,11 @@ const ArtistToolsPage = () => {
               {[
                 {
                   label: "Listing images",
-                  body: "Your listing photos appear in browse pages, search results, category pages, and the homepage. When your shop is published, a listing image may also appear on the login page — as a clickable link that takes visitors directly to that product. This is how new customers discover your work.",
+                  body: "Your listing photos appear in browse pages, search results, category pages, and the homepage. When your shop is published, a listing image may also appear on the login page as a clickable link that takes visitors directly to that product — helping new customers discover your work.",
+                },
+                {
+                  label: "Hero images",
+                  body: "Images from your listings, bio, or stories may be manually selected by Artyssn to feature as full-width hero images on the landing page. These images are chosen because they represent the quality and character of handmade work on Artyssn. A subtle photo credit linking to your shop appears on the hero when your image is featured. If you'd prefer your content not be used this way, contact support@artyssn.com.",
                 },
                 {
                   label: "Profile photo & bio",
@@ -1065,7 +1069,7 @@ const ArtistToolsPage = () => {
                 },
                 {
                   label: "Stories",
-                  body: "Published stories appear on your bio page and story detail pages. Story cover images may appear in story browse surfaces.",
+                  body: "Published stories appear on your bio page and story detail pages. Story cover images may appear in story browse surfaces and may be selected for platform hero use as described above.",
                 },
                 {
                   label: "What we don't do",

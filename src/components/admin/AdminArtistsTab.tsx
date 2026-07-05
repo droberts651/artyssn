@@ -283,6 +283,19 @@ const AdminArtistsTab = ({
     }
   };
 
+  const handleToggleHeroOptOut = async (artistId: string, optOut: boolean) => {
+    const { error } = await supabase
+      .from("artist_accounts")
+      .update({ hero_opt_out: optOut })
+      .eq("user_id", artistId);
+    if (error) {
+      toast({ title: "Failed", description: getErrorMessage(error), variant: "destructive" });
+    } else {
+      toast({ title: optOut ? "Hero opt-out set" : "Hero opt-out removed" });
+      onRefresh();
+    }
+  };
+
   const handleUnbanForum = async (artistId: string, name: string | null) => {
     if (!confirm(`Restore forum access for ${name || "this artist"}?`)) return;
     const { error } = await supabase
@@ -432,6 +445,28 @@ const AdminArtistsTab = ({
                           )}
                         </span>
                       </div>
+                    )}
+                    {artist.heroOptOut ? (
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="inline-flex items-center gap-1 text-xs bg-gray-50 text-gray-500 border border-gray-200 px-2 py-0.5 rounded-full">
+                          <EyeOff size={10} /> Hero opt-out
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleHeroOptOut(artist.id, false)}
+                          className="text-xs text-[#4A90A4] hover:underline"
+                        >
+                          Remove opt-out
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleHeroOptOut(artist.id, true)}
+                        className="text-xs text-gray-300 hover:text-gray-500 mt-1 block transition-colors"
+                      >
+                        Set hero opt-out
+                      </button>
                     )}
                   </td>
                   <td className="px-4 py-3 text-gray-600">

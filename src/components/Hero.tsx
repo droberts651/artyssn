@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Parallax } from 'react-scroll-parallax';
 import { supabase } from '@/lib/supabaseClient';
+
+type HeroImageData = {
+  url: string;
+  attribution_name: string | null;
+  attribution_url: string | null;
+};
 
 const getRandomTransform = () => {
   const x = (Math.random() - 0.5) * 20; // small shifts
@@ -11,7 +18,7 @@ const getRandomTransform = () => {
 };
 
 const Hero = () => {
-  const [images, setImages] = useState<string[]>([]);
+  const [images, setImages] = useState<HeroImageData[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [prevIndex, setPrevIndex] = useState<number | null>(null);
   const [motionVariants, setMotionVariants] = useState({
@@ -22,12 +29,12 @@ const Hero = () => {
   useEffect(() => {
     supabase
       .from('hero_images')
-      .select('url')
+      .select('url, attribution_name, attribution_url')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
       .then(({ data }) => {
         if (data && data.length > 0) {
-          setImages(data.map((r) => r.url));
+          setImages(data as HeroImageData[]);
         }
       });
   }, []);
@@ -98,7 +105,7 @@ const Hero = () => {
           transition={{ duration: 2 }}
           className="absolute inset-0 bg-cover bg-center z-0"
           style={{
-            backgroundImage: `url(${images[prevIndex]})`,
+            backgroundImage: `url(${images[prevIndex].url})`,
             mixBlendMode: 'overlay',
           }}
         />
@@ -112,7 +119,7 @@ const Hero = () => {
         transition={{ duration: 2 }}
         className="absolute inset-0 bg-cover bg-center z-0"
         style={{
-          backgroundImage: `url(${images[currentIndex]})`,
+          backgroundImage: `url(${images[currentIndex].url})`,
         }}
       />
 
@@ -135,6 +142,24 @@ style={{ textShadow: '4px 6px 10px rgba(0, 0, 0, 0.75)' }}
           </div>
         </Parallax>
       </div>
+
+      {/* Photo credit — only shown if attribution_name is set */}
+      {images[currentIndex]?.attribution_name && (
+        <div className="absolute bottom-4 right-4 z-20">
+          {images[currentIndex].attribution_url ? (
+            <Link
+              to={images[currentIndex].attribution_url!}
+              className="text-white/40 text-[10px] hover:text-white/60 transition-colors"
+            >
+              Photo: {images[currentIndex].attribution_name}
+            </Link>
+          ) : (
+            <p className="text-white/40 text-[10px]">
+              Photo: {images[currentIndex].attribution_name}
+            </p>
+          )}
+        </div>
+      )}
     </section>
   );
 };
