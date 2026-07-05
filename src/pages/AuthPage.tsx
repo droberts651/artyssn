@@ -70,11 +70,14 @@ const AuthPage = () => {
         navigate("/artist/dashboard");
       } else if (profile.role === "admin") {
         navigate("/admin/dashboard");
+      } else if (hasValidInvite) {
+        // Customer with a valid invite — send to agreement page to convert role
+        navigate("/artist/agreement");
       } else {
         navigate("/");
       }
     }
-  }, [profile, navigate, redirectTo]);
+  }, [profile, navigate, redirectTo, hasValidInvite]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
