@@ -1061,7 +1061,8 @@ const ArtistToolsPage = () => {
                 },
                 {
                   label: "Hero images",
-                  body: "Images from your listings, bio, or stories may be manually selected by Artyssn to feature as full-width hero images on the landing page. These images are chosen because they represent the quality and character of handmade work on Artyssn. A subtle photo credit linking to your shop appears on the hero when your image is featured. If you'd prefer your content not be used this way, contact support@artyssn.com.",
+                  body: "Images from your listings, bio, or stories may be manually selected by Artyssn to feature as full-width hero images on the landing page. These images are chosen because they represent the quality and character of handmade work on Artyssn. A subtle photo credit linking to your shop appears on the hero when your image is featured.",
+                  action: { label: "Manage this preference →", path: "/artist/dashboard" },
                 },
                 {
                   label: "Profile photo & bio",
@@ -1075,10 +1076,15 @@ const ArtistToolsPage = () => {
                   label: "What we don't do",
                   body: "Artyssn does not sell your content, share it with third-party advertisers, or use it for any purpose outside the Artyssn marketplace. You retain full ownership of everything you create.",
                 },
-              ].map(({ label, body }) => (
+              ].map(({ label, body, action }: { label: string; body: string; action?: { label: string; path: string } }) => (
                 <div key={label}>
                   <p className="text-sm font-semibold text-gray-700 mb-0.5">{label}</p>
                   <p className="text-sm text-gray-500 leading-relaxed">{body}</p>
+                  {action && (
+                    <Link to={action.path} className="text-xs text-[#4A90A4] hover:underline mt-1 inline-block">
+                      {action.label}
+                    </Link>
+                  )}
                 </div>
               ))}
             </div>

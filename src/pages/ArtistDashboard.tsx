@@ -36,6 +36,7 @@ import {
   Upload,
   X,
   Coffee,
+  Settings,
 } from "lucide-react";
 import BannerEditor from "@/components/BannerEditor";
 import ImageEditor from "@/components/ImageEditor";
@@ -124,6 +125,7 @@ const ArtistDashboard = () => {
   const [breakReturnsAt, setBreakReturnsAt] = useState<string>("");
   const [breakMessage, setBreakMessage] = useState<string>("");
   const [showBreakModal, setShowBreakModal] = useState(false);
+  const [heroOptOut, setHeroOptOut] = useState(false);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -134,7 +136,7 @@ const ArtistDashboard = () => {
         // Fetch artist account / store name / banner
         const { data: accountData } = await supabase
           .from("artist_accounts")
-          .select("store_name, banner_image_url, payout_enabled, stripe_connect_id, is_shop_published, on_break, break_returns_at, break_message")
+          .select("store_name, banner_image_url, payout_enabled, stripe_connect_id, is_shop_published, on_break, break_returns_at, break_message, hero_opt_out")
           .eq("user_id", user.id)
           .single();
         setStoreName(accountData?.store_name || null);
@@ -146,6 +148,7 @@ const ArtistDashboard = () => {
           ? new Date(accountData.break_returns_at).toISOString().slice(0, 10)
           : "");
         setBreakMessage(accountData?.break_message ?? "");
+        setHeroOptOut(accountData?.hero_opt_out ?? false);
 
         const { data: profileData } = await supabase
           .from("profiles")
@@ -489,6 +492,24 @@ const ArtistDashboard = () => {
     });
   };
 
+  const handleToggleHeroOptOut = async (optOut: boolean) => {
+    if (!user) return;
+    const { error } = await supabase
+      .from("artist_accounts")
+      .update({ hero_opt_out: optOut })
+      .eq("user_id", user.id);
+    if (error) {
+      toast({ title: "Failed to update preference", description: getErrorMessage(error), variant: "destructive" });
+      return;
+    }
+    setHeroOptOut(optOut);
+    toast({
+      title: optOut
+        ? "Your images will no longer be featured on platform surfaces"
+        : "Your images may now be featured on platform surfaces",
+    });
+  };
+
   const co2Equivalence = (grams: number) => {
     if (grams < 1) {
       const searches = Math.round(grams / 0.3) || 1;
@@ -777,6 +798,52 @@ const ArtistDashboard = () => {
                   {onBreak ? "End break" : "Take a break"}
                 </Button>
               </div>
+            </div>
+          )}
+
+          {/* Platform preferences card — shown once shop is published */}
+          {isShopPublished && (
+            <div className="bg-white rounded-xl border border-gray-100 p-4 mb-6">
+              <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                <Settings size={14} className="text-gray-400" />
+                Platform Preferences
+              </h3>
+
+              {/* Hero / promotional image use */}
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-700">
+                    Feature my images on Artyssn
+                  </p>
+                  <p className="text-xs text-gray-400 mt-0.5 leading-relaxed">
+                    Allow Artyssn to use images from your listings, bio, and stories
+                    in platform hero images and discovery surfaces.{" "}
+                    <Link to="/artist/tools" className="text-[#4A90A4] hover:underline">
+                      Learn more →
+                    </Link>
+                  </p>
+                </div>
+                {/* Toggle */}
+                <button
+                  type="button"
+                  onClick={() => handleToggleHeroOptOut(!heroOptOut)}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors flex-shrink-0 mt-0.5 ${
+                    !heroOptOut ? "bg-[#4A90A4]" : "bg-gray-200"
+                  }`}
+                  aria-label={heroOptOut ? "Enable platform image use" : "Disable platform image use"}
+                >
+                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    !heroOptOut ? "translate-x-6" : "translate-x-1"
+                  }`} />
+                </button>
+              </div>
+
+              {heroOptOut && (
+                <p className="text-xs text-amber-600 mt-2 flex items-center gap-1.5">
+                  <AlertCircle size={11} className="flex-shrink-0" />
+                  Your images are excluded from platform hero and promotional surfaces.
+                </p>
+              )}
             </div>
           )}
 
