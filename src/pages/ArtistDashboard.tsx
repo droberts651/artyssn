@@ -318,15 +318,15 @@ const ArtistDashboard = () => {
     setIsSavingBanner(false);
   };
 
-  const handleCustomBannerFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleCustomBannerFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    const inputEl = e.target;
     if (!file) return;
+    e.target.value = ""; // reset synchronously before async work
     // Convert HEIC before passing to the image editor — Edge/Chrome can't
     // decode HEIC in canvas so the editor would fail silently
-    const converted = await convertHeicToJpeg(file);
-    setBannerEditorSrc(URL.createObjectURL(converted));
-    inputEl.value = "";
+    convertHeicToJpeg(file).then((converted) => {
+      setBannerEditorSrc(URL.createObjectURL(converted));
+    });
   };
 
   const handleCustomBannerConfirm = (croppedFile: File) => {
