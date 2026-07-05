@@ -72,8 +72,7 @@ const ArtistInvitePage = () => {
         </div>
 
         <p className="text-sm text-gray-600 mb-6 leading-relaxed text-center">
-          Artyssn is currently in early access for invited artists.
-          Enter your invite code to create your artist account.
+          "You've been invited to sell on Artyssn. Enter your invite code below to get started."
         </p>
 
         <div className="space-y-4">
