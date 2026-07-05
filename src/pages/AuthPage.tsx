@@ -14,6 +14,14 @@ import { FcGoogle } from "react-icons/fc";
 import { supabase } from "@/lib/supabaseClient";
 import { authQuotes } from "@/data/authQuotes";
 
+type PanelItem = {
+  id: string;
+  image_url: string;
+  title: string | null;
+  artist_id: string;
+  artistName: string | null;
+};
+
 const AuthPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -25,7 +33,7 @@ const AuthPage = () => {
     !!sessionStorage.getItem("artyssn_invite_id");
   const [activeTab, setActiveTab] = useState<string>("login");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [panelImage, setPanelImage] = useState<string | null>(null);
+  const [panelItem, setPanelItem] = useState<PanelItem | null>(null);
   const [quote] = useState(() => authQuotes[Math.floor(Math.random() * authQuotes.length)]);
 
   useEffect(() => {
@@ -33,16 +41,31 @@ const AuthPage = () => {
       try {
         const { data } = await supabase
           .from("items")
-          .select("image_url")
+          .select(`
+            id,
+            image_url,
+            title,
+            artist_id,
+            profiles:artist_id ( full_name, artist_accounts ( store_name ) )
+          `)
           .eq("status", "active")
           .not("image_url", "is", null)
           .limit(50);
         if (data && data.length > 0) {
-          const random = data[Math.floor(Math.random() * data.length)];
-          setPanelImage(random.image_url);
+          const random = data[Math.floor(Math.random() * data.length)] as any;
+          setPanelItem({
+            id: random.id,
+            image_url: random.image_url,
+            title: random.title || null,
+            artist_id: random.artist_id,
+            artistName:
+              random.profiles?.artist_accounts?.store_name ||
+              random.profiles?.full_name ||
+              null,
+          });
         }
       } catch {
-        // leave panelImage null — box stays as subtle placeholder
+        // leave panelItem null — box stays as subtle placeholder
       }
     };
     fetchImage();
@@ -144,17 +167,41 @@ const AuthPage = () => {
                     </p>
                   </div>
 
-                  <div className="my-6 rounded-xl overflow-hidden shadow-lg flex-1 min-h-[200px] max-h-64">
-                    {panelImage ? (
+                  {panelItem ? (
+                    <Link
+                      to={`/product/${panelItem.id}`}
+                      className="my-6 rounded-xl overflow-hidden shadow-lg flex-1 min-h-[200px] max-h-64 block group relative"
+                      tabIndex={-1}
+                    >
                       <img
-                        src={panelImage}
-                        alt="Handmade craft"
-                        className="w-full h-full object-cover"
+                        src={panelItem.image_url}
+                        alt={panelItem.title || "Handmade craft"}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
-                    ) : (
-                      <div className="w-full h-full bg-white/10 animate-pulse" />
-                    )}
-                  </div>
+                      {/* Hover overlay — desktop only */}
+                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors duration-300 flex items-end">
+                        <div className="w-full px-4 pb-4 translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300">
+                          {panelItem.title && (
+                            <p className="text-white text-sm font-medium truncate">{panelItem.title}</p>
+                          )}
+                          {panelItem.artistName && (
+                            <p className="text-white/70 text-xs">by {panelItem.artistName}</p>
+                          )}
+                        </div>
+                      </div>
+                    </Link>
+                  ) : (
+                    <div className="my-6 rounded-xl overflow-hidden shadow-lg flex-1 min-h-[200px] max-h-64 bg-white/10 animate-pulse" />
+                  )}
+
+                  {/* Subtle always-visible link below image on desktop for discoverability */}
+                  {panelItem && (
+                    <p className="hidden md:block text-white/40 text-xs mb-4 -mt-4">
+                      <Link to="/browse" className="hover:text-white/60 transition-colors">
+                        Browse handmade goods →
+                      </Link>
+                    </p>
+                  )}
 
                   <div className="border-l-2 border-white/30 pl-4">
                     <p className="text-white/80 text-sm italic leading-relaxed">
@@ -163,6 +210,18 @@ const AuthPage = () => {
                   </div>
                 </div>
               </div>
+
+              {/* Mobile fallback — the desktop image panel above is hidden below md, so show a text link instead */}
+              {panelItem && (
+                <div className="md:hidden px-8 pt-6 -mb-2">
+                  <Link
+                    to={`/product/${panelItem.id}`}
+                    className="text-[#4A90A4] text-xs hover:underline"
+                  >
+                    Browse handmade goods →
+                  </Link>
+                </div>
+              )}
 
               {/* Auth form side */}
               <div className="p-8 md:p-12">

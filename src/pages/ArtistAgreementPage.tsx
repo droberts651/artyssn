@@ -203,6 +203,14 @@ const ArtistAgreementPage = () => {
 
               <Separator />
 
+              <Section title="Content Use">
+                <p className="text-sm leading-relaxed">
+                  By listing on Artyssn, you grant Artyssn a non-exclusive, royalty-free license to display your listing images, profile photo, bio, and story content within the Artyssn platform. This includes use in discovery surfaces such as the homepage, browse pages, search results, and the login page — where listing images may appear as clickable links leading directly to your product page. You retain full ownership of all your content. This license ends if you remove the content from the platform.
+                </p>
+              </Section>
+
+              <Separator />
+
               <Section title="Seller Conduct">
                 <BulletList items={[
                   "Respond to customer messages within 72 hours — buyers should never be left without a response for more than 3 days",

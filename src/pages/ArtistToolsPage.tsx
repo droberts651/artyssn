@@ -25,6 +25,7 @@ import {
   Film,
   Wallet,
   Percent,
+  Eye,
 } from "lucide-react";
 import { resolveArtistFeePercent } from "@/lib/currency";
 
@@ -1034,6 +1035,49 @@ const ArtistToolsPage = () => {
             <p className="text-gray-700 mt-1">
               Resources to help you price, photograph, ship, and grow your shop.
             </p>
+          </div>
+
+          {/* Content use transparency */}
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 mb-6">
+            <div className="flex items-start gap-4 mb-4">
+              <div className="w-8 h-8 rounded-lg bg-[#EEF5F8] flex items-center justify-center flex-shrink-0">
+                <Eye size={15} className="text-[#4A90A4]" />
+              </div>
+              <div>
+                <h3 className="text-base font-semibold text-gray-800 mb-1">
+                  How your content is used on Artyssn
+                </h3>
+                <p className="text-sm text-gray-500 leading-relaxed">
+                  We believe you should know exactly how your work appears across the platform.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-4 pl-12">
+              {[
+                {
+                  label: "Listing images",
+                  body: "Your listing photos appear in browse pages, search results, category pages, and the homepage. When your shop is published, a listing image may also appear on the login page — as a clickable link that takes visitors directly to that product. This is how new customers discover your work.",
+                },
+                {
+                  label: "Profile photo & bio",
+                  body: "Your profile photo and bio appear on your public artist page and may appear in featured artist sections on the homepage and browse pages.",
+                },
+                {
+                  label: "Stories",
+                  body: "Published stories appear on your bio page and story detail pages. Story cover images may appear in story browse surfaces.",
+                },
+                {
+                  label: "What we don't do",
+                  body: "Artyssn does not sell your content, share it with third-party advertisers, or use it for any purpose outside the Artyssn marketplace. You retain full ownership of everything you create.",
+                },
+              ].map(({ label, body }) => (
+                <div key={label}>
+                  <p className="text-sm font-semibold text-gray-700 mb-0.5">{label}</p>
+                  <p className="text-sm text-gray-500 leading-relaxed">{body}</p>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* Accordion sections */}
