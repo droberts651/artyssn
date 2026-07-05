@@ -23,7 +23,7 @@ const AuthPage = () => {
     urlRole === "artist" &&
     !!sessionStorage.getItem("artyssn_invite_code") &&
     !!sessionStorage.getItem("artyssn_invite_id");
-  const [activeTab, setActiveTab] = useState<string>(hasValidInvite ? "signup" : "login");
+  const [activeTab, setActiveTab] = useState<string>("login");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [panelImage, setPanelImage] = useState<string | null>(null);
   const [quote] = useState(() => authQuotes[Math.floor(Math.random() * authQuotes.length)]);
@@ -165,13 +165,13 @@ const AuthPage = () => {
               <div className="p-8 md:p-12">
                 {hasValidInvite && (
                   <p className="text-xs text-center text-gray-500 mb-4">
-                    Already have an account?{" "}
+                    Need to create an account?{" "}
                     <button
                       type="button"
-                      onClick={() => setActiveTab("login")}
+                      onClick={() => setActiveTab("signup")}
                       className="text-[#4A90A4] hover:underline font-medium"
                     >
-                      Log in here
+                      Sign up here
                     </button>
                     {" "}— your invite code is saved.
                   </p>
