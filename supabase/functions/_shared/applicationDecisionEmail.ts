@@ -3,6 +3,7 @@ import { baseTemplate, button, divider } from "./emailBase.ts";
 export interface ApplicationApprovedEmailData {
   applicantName: string;
   inviteCode: string;
+  siteUrl: string;
 }
 
 export interface ApplicationDeclinedEmailData {
@@ -16,7 +17,7 @@ export interface ApplicationInfoRequestEmailData {
 }
 
 export function applicationApprovedEmail(data: ApplicationApprovedEmailData): string {
-  const inviteUrl = "https://artyssn.com/artist/invite";
+  const inviteUrl = `${data.siteUrl}/artist/invite`;
 
   const content = `
     <h2 style="margin:0 0 8px;font-size:22px;color:#1A4A5C;">You're in, ${data.applicantName}!</h2>

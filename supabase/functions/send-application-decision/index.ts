@@ -42,12 +42,14 @@ serve(async (req) => {
       throw new Error("Missing type, applicantEmail, or applicantName");
     }
 
+    const siteUrl = Deno.env.get("SITE_URL") || "https://artyssn.com";
+
     if (type === "approved") {
       if (!inviteCode) throw new Error("Missing inviteCode for approved decision");
       await sendEmail({
         to: applicantEmail,
         subject: "You're in — your Artyssn artist invite",
-        html: applicationApprovedEmail({ applicantName, inviteCode }),
+        html: applicationApprovedEmail({ applicantName, inviteCode, siteUrl }),
       });
     } else if (type === "declined") {
       await sendEmail({
@@ -58,7 +60,6 @@ serve(async (req) => {
     } else if (type === "info_requested") {
       if (!question) throw new Error("Missing question for info_requested decision");
       if (!applicationId || !replyToken) throw new Error("Missing applicationId or replyToken for info_requested decision");
-      const siteUrl = Deno.env.get("SITE_URL") || "https://artyssn.com";
       const replyUrl = `${siteUrl}/artist/apply/reply?id=${applicationId}&token=${replyToken}`;
       await sendEmail({
         to: applicantEmail,
