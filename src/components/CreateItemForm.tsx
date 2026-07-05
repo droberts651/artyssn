@@ -23,7 +23,7 @@ import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { useUpdateGuardStore } from "@/store/updateGuardStore";
-import { compressImage } from "@/lib/imageUtils";
+import { compressImage, convertHeicToJpeg } from "@/lib/imageUtils";
 import { getErrorMessage } from "@/lib/errorUtils";
 import {
   DndContext,
@@ -286,10 +286,13 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
     }
   };
 
-  const resizeImageToBase64 = (file: File, maxSize = 1024): Promise<string> => {
+  const resizeImageToBase64 = async (file: File, maxSize = 1024): Promise<string> => {
+    // Convert HEIC before loading into <img> — canvas can't decode it any more
+    // than the image editor can, so the AI Assist feature would fail silently
+    const converted = await convertHeicToJpeg(file);
     return new Promise((resolve, reject) => {
       const img = new window.Image();
-      const url = URL.createObjectURL(file);
+      const url = URL.createObjectURL(converted);
       img.onload = () => {
         URL.revokeObjectURL(url);
         const canvas = document.createElement("canvas");

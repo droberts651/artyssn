@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
-import { compressImage } from "@/lib/imageUtils";
+import { compressImage, convertHeicToJpeg } from "@/lib/imageUtils";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { Loader2, Camera } from "lucide-react";
 import AvatarEditor from "@/components/AvatarEditor";
@@ -119,12 +119,15 @@ const ArtistProfilePage = () => {
     fetchData();
   }, [user?.id]);
 
-  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files?.[0]) {
-      const src = URL.createObjectURL(e.target.files[0]);
-      setAvatarEditorSrc(src);
-      e.target.value = "";
-    }
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const inputEl = e.target;
+    if (!file) return;
+    // Convert HEIC before passing to the image editor — Edge/Chrome can't
+    // decode HEIC in canvas so the editor would fail silently
+    const converted = await convertHeicToJpeg(file);
+    setAvatarEditorSrc(URL.createObjectURL(converted));
+    inputEl.value = "";
   };
 
   const handleAvatarEditorConfirm = (croppedFile: File) => {
@@ -139,11 +142,15 @@ const ArtistProfilePage = () => {
     setAvatarEditorSrc(null);
   };
 
-  const handleBioBannerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleBioBannerChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    const inputEl = e.target;
     if (!file) return;
-    setBioBannerEditorSrc(URL.createObjectURL(file));
-    e.target.value = "";
+    // Convert HEIC before passing to the image editor — Edge/Chrome can't
+    // decode HEIC in canvas so the editor would fail silently
+    const converted = await convertHeicToJpeg(file);
+    setBioBannerEditorSrc(URL.createObjectURL(converted));
+    inputEl.value = "";
   };
 
   const handleBioBannerEditorConfirm = (croppedFile: File) => {

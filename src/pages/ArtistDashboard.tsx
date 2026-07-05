@@ -39,7 +39,7 @@ import {
 } from "lucide-react";
 import BannerEditor from "@/components/BannerEditor";
 import ImageEditor from "@/components/ImageEditor";
-import { compressImage } from "@/lib/imageUtils";
+import { compressImage, convertHeicToJpeg } from "@/lib/imageUtils";
 
 type Stats = {
   totalListings: number;
@@ -318,11 +318,15 @@ const ArtistDashboard = () => {
     setIsSavingBanner(false);
   };
 
-  const handleCustomBannerFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleCustomBannerFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    const inputEl = e.target;
     if (!file) return;
-    setBannerEditorSrc(URL.createObjectURL(file));
-    e.target.value = "";
+    // Convert HEIC before passing to the image editor — Edge/Chrome can't
+    // decode HEIC in canvas so the editor would fail silently
+    const converted = await convertHeicToJpeg(file);
+    setBannerEditorSrc(URL.createObjectURL(converted));
+    inputEl.value = "";
   };
 
   const handleCustomBannerConfirm = (croppedFile: File) => {
