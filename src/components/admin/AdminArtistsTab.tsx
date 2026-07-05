@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLink, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, X, Ban, Coffee, Percent, EyeOff, Eye, UserX, UserCheck, Trash2 } from "lucide-react";
-import { formatDate } from "@/lib/dateUtils";
+import { formatDate, formatRelativeTime } from "@/lib/dateUtils";
 import { Artist, ArtistSortField, PerformanceFlag, RevenueFilter, fmt } from "@/hooks/useAdminData";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/lib/supabaseClient";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { CURRENT_TERMS_VERSION, TERMS_REAGREEMENT_GRACE_DAYS } from "@/lib/termsVersion";
 
 type Props = {
   artists: Artist[];
@@ -386,6 +387,28 @@ const AdminArtistsTab = ({
                 <tr key={artist.id} className="hover:bg-gray-50 transition-colors">
                   <td className="px-4 py-3 font-medium text-gray-800">
                     {artist.full_name || "—"}
+                    {artist.termsVersion !== null && artist.termsVersion < CURRENT_TERMS_VERSION ? (() => {
+                      const notifiedAt = artist.termsReagreementNotifiedAt;
+                      const daysSinceNotified = notifiedAt
+                        ? Math.floor((Date.now() - new Date(notifiedAt).getTime()) / 86400000)
+                        : null;
+                      const pastGrace = daysSinceNotified !== null && daysSinceNotified >= TERMS_REAGREEMENT_GRACE_DAYS;
+                      return (
+                        <span
+                          title={notifiedAt ? undefined : "Artist hasn't logged in since this version was released — the grace period hasn't started yet."}
+                          className={`ml-2 text-xs px-1.5 py-0.5 rounded ${pastGrace ? "bg-red-50 text-red-600" : "bg-amber-50 text-amber-600"}`}
+                        >
+                          Terms v{artist.termsVersion} — needs update
+                          {notifiedAt
+                            ? ` · notified ${formatRelativeTime(notifiedAt)}${pastGrace ? ` (past ${TERMS_REAGREEMENT_GRACE_DAYS}-day grace period)` : ""}`
+                            : " · not yet seen"}
+                        </span>
+                      );
+                    })() : (
+                      <span className="ml-2 text-xs px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-600">
+                        Terms v{artist.termsVersion ?? "none"}
+                      </span>
+                    )}
                     {artist.accountDeactivatedAt && (
                       <div className="mt-1">
                         <span className="inline-flex items-center gap-1 text-xs bg-red-50 text-red-700 border border-red-200 px-2 py-0.5 rounded-full">

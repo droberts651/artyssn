@@ -39,6 +39,7 @@ import {
   Settings,
 } from "lucide-react";
 import BannerEditor from "@/components/BannerEditor";
+import { CURRENT_TERMS_VERSION, TERMS_CHANGE_SUMMARY } from "@/lib/termsVersion";
 import ImageEditor from "@/components/ImageEditor";
 import { compressImage, convertHeicToJpeg, isHeicFile } from "@/lib/imageUtils";
 
@@ -118,6 +119,7 @@ const ArtistDashboard = () => {
   const [isShopPublished, setIsShopPublished] = useState(false);
   const [isConnectingStripe, setIsConnectingStripe] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState<boolean>(true);
+  const [termsVersion, setTermsVersion] = useState<number | null>(null);
   const [acceptsCustomOrders, setAcceptsCustomOrders] = useState(false);
   const [isTogglingCustomOrders, setIsTogglingCustomOrders] = useState(false);
   const [forumPosts, setForumPosts] = useState<ForumPreviewPost[]>([]);
@@ -152,11 +154,26 @@ const ArtistDashboard = () => {
 
         const { data: profileData } = await supabase
           .from("profiles")
-          .select("terms_agreed_at, accepts_custom_orders")
+          .select("terms_agreed_at, terms_version, terms_reagreement_notified_at, accepts_custom_orders")
           .eq("id", user.id)
           .single();
         setTermsAgreed(!!profileData?.terms_agreed_at);
+        setTermsVersion(profileData?.terms_version ?? null);
         setAcceptsCustomOrders(profileData?.accepts_custom_orders ?? false);
+
+        // First time this artist sees the re-agreement banner for the current
+        // version, stamp it — this is the clock admin uses to judge how long
+        // someone has been on notice. Only stamped once per version bump.
+        const needsReagreement = !!profileData?.terms_agreed_at
+          && (profileData?.terms_version ?? 0) < CURRENT_TERMS_VERSION;
+        if (needsReagreement && !profileData?.terms_reagreement_notified_at) {
+          const notifiedAt = new Date().toISOString();
+          supabase
+            .from("profiles")
+            .update({ terms_reagreement_notified_at: notifiedAt })
+            .eq("id", user.id)
+            .then(({ error }) => { if (error) console.error("Failed to stamp re-agreement notice:", error); });
+        }
 
         // Fetch listings
         const { data: listings } = await supabase
@@ -862,6 +879,30 @@ const ArtistDashboard = () => {
                 className="bg-red-500 hover:bg-red-600 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors shrink-0 text-center"
               >
                 Review & Agree
+              </Link>
+            </div>
+          )}
+
+          {/* Re-agreement banner — shown when artist has agreed but to an older version */}
+          {termsAgreed && termsVersion !== null && termsVersion < CURRENT_TERMS_VERSION && (
+            <div className="bg-amber-50 border border-amber-300 rounded-lg p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <AlertCircle size={20} className="text-amber-600 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-amber-800">
+                    We've updated our Artist Agreement
+                  </p>
+                  <p className="text-sm text-amber-700 mt-0.5">
+                    {TERMS_CHANGE_SUMMARY[CURRENT_TERMS_VERSION] ||
+                      "Please review and accept the updated terms to continue selling on Artyssn."}
+                  </p>
+                </div>
+              </div>
+              <Link
+                to="/artist/agreement"
+                className="bg-amber-500 hover:bg-amber-600 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors shrink-0 text-center"
+              >
+                Review & Re-agree
               </Link>
             </div>
           )}

@@ -10,6 +10,7 @@ import { formatDate } from "@/lib/dateUtils";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { AlertCircle, CheckCircle, XCircle, Loader2 } from "lucide-react";
+import { CURRENT_TERMS_VERSION } from "@/lib/termsVersion";
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <section>
@@ -28,6 +29,7 @@ const ArtistAgreementPage = () => {
   const { user, fetchProfile } = useAuthStore();
   const navigate = useNavigate();
   const [agreedAt, setAgreedAt] = useState<string | null>(null);
+  const [termsVersion, setTermsVersion] = useState<number | null>(null);
   const [isCustomer, setIsCustomer] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -35,11 +37,12 @@ const ArtistAgreementPage = () => {
     if (!user) return;
     supabase
       .from("profiles")
-      .select("terms_agreed_at, role")
+      .select("terms_agreed_at, terms_version, role")
       .eq("id", user.id)
       .single()
       .then(({ data }) => {
         if (data?.terms_agreed_at) setAgreedAt(data.terms_agreed_at);
+        if (data?.terms_version) setTermsVersion(data.terms_version);
         if (data?.role === "customer") setIsCustomer(true);
       });
   }, [user?.id]);
@@ -79,13 +82,15 @@ const ArtistAgreementPage = () => {
       }
 
       // Record agreement timestamp — not privilege-sensitive, safe as a direct update.
+      // Clear the re-agreement notice clock so it restarts cleanly on the next version bump.
       const { error } = await supabase
         .from("profiles")
-        .update({ terms_agreed_at: now })
+        .update({ terms_agreed_at: now, terms_version: CURRENT_TERMS_VERSION, terms_reagreement_notified_at: null })
         .eq("id", user.id);
       if (error) throw error;
 
       setAgreedAt(now);
+      setTermsVersion(CURRENT_TERMS_VERSION);
       if (isCustomer) await fetchProfile();
       toast({ title: "Agreement recorded", description: "You can now set up your shop." });
       navigate("/artist/dashboard");
@@ -107,7 +112,9 @@ const ArtistAgreementPage = () => {
               <p className="text-gray-500 text-sm">Last updated May 19, 2026</p>
               {agreedAt && (
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
-                  <CheckCircle size={12} /> Agreed {formatDate(agreedAt)}
+                  <CheckCircle size={12} />
+                  Agreed {formatDate(agreedAt)}
+                  {termsVersion && <span className="text-gray-400 ml-1">(v{termsVersion})</span>}
                 </span>
               )}
             </div>

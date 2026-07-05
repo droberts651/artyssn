@@ -60,6 +60,8 @@ export type Artist = {
   adminSuspendedAt: string | null;
   accountDeactivatedAt: string | null;
   heroOptOut: boolean;
+  termsVersion: number | null;
+  termsReagreementNotifiedAt: string | null;
 };
 
 export type Review = {
@@ -364,7 +366,7 @@ export const useAdminData = () => {
     try {
       const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes, flagsRes, pendingApplicationsRes, forumPostsRes, forumCountRes, forumFlagsRes, moderationLogRes, unansweredMessagesRes] = await Promise.all([
         supabase.from("orders").select("id, created_at, status, total_amount, user_id, tracking_number").order("created_at", { ascending: false }),
-        supabase.from("profiles").select("id, full_name, created_at, forum_banned, forum_ban_reason, artist_accounts(store_name, on_break, break_returns_at, custom_fee_percent, custom_fee_expires_at, admin_suspended, admin_suspended_reason, admin_suspended_at, account_deactivated_at, hero_opt_out)").eq("role", "artist").order("created_at", { ascending: false }),
+        supabase.from("profiles").select("id, full_name, created_at, forum_banned, forum_ban_reason, terms_version, terms_reagreement_notified_at, artist_accounts(store_name, on_break, break_returns_at, custom_fee_percent, custom_fee_expires_at, admin_suspended, admin_suspended_reason, admin_suspended_at, account_deactivated_at, hero_opt_out)").eq("role", "artist").order("created_at", { ascending: false }),
         supabase.from("product_reviews").select("id, created_at, rating, comment, reviewer_name, item_id, items(title)").order("created_at", { ascending: false }),
         supabase.from("items").select("id, title, price, category, created_at, image_url, artist_id").eq("status", "active").order("created_at", { ascending: false }),
         supabase.from("feedback_submissions").select("id, created_at, submitter_name, title, description, status, user_id").order("created_at", { ascending: false }),
@@ -443,6 +445,8 @@ export const useAdminData = () => {
       const enrichedArtists: Artist[] = ((artistsRes.data || []) as {
         id: string; full_name: string | null; created_at: string;
         forum_banned: boolean; forum_ban_reason: string | null;
+        terms_version: number | null;
+        terms_reagreement_notified_at: string | null;
         artist_accounts: {
           store_name: string | null; on_break: boolean; break_returns_at: string | null;
           custom_fee_percent: number | null; custom_fee_expires_at: string | null;
@@ -469,6 +473,8 @@ export const useAdminData = () => {
         adminSuspendedAt: a.artist_accounts?.admin_suspended_at ?? null,
         accountDeactivatedAt: a.artist_accounts?.account_deactivated_at ?? null,
         heroOptOut: a.artist_accounts?.hero_opt_out ?? false,
+        termsVersion: a.terms_version ?? null,
+        termsReagreementNotifiedAt: a.terms_reagreement_notified_at ?? null,
       }));
 
       const enrichedReviews: Review[] = ((reviewsRes.data || []) as {
