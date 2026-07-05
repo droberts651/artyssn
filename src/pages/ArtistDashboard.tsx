@@ -37,6 +37,7 @@ import {
   X,
   Coffee,
   Settings,
+  Info,
 } from "lucide-react";
 import BannerEditor from "@/components/BannerEditor";
 import { CURRENT_TERMS_VERSION, TERMS_CHANGE_SUMMARY } from "@/lib/termsVersion";
@@ -870,7 +871,7 @@ const ArtistDashboard = () => {
               <div className="flex items-start gap-3">
                 <AlertCircle size={20} className="text-red-500 flex-shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-semibold text-red-800">You must agree to the Artist Agreement before opening your shop</p>
+                  <p className="font-semibold text-red-800">Please agree to the Artist Agreement before opening your shop</p>
                   <p className="text-sm text-red-700 mt-0.5">Review and accept the platform's seller standards to activate your account.</p>
                 </div>
               </div>
@@ -887,14 +888,14 @@ const ArtistDashboard = () => {
           {termsAgreed && termsVersion !== null && termsVersion < CURRENT_TERMS_VERSION && (
             <div className="bg-amber-50 border border-amber-300 rounded-lg p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-start gap-3">
-                <AlertCircle size={20} className="text-amber-600 flex-shrink-0 mt-0.5" />
+                <Info size={20} className="text-amber-600 flex-shrink-0 mt-0.5" />
                 <div>
                   <p className="font-semibold text-amber-800">
                     We've updated our Artist Agreement
                   </p>
                   <p className="text-sm text-amber-700 mt-0.5">
                     {TERMS_CHANGE_SUMMARY[CURRENT_TERMS_VERSION] ||
-                      "Please review and accept the updated terms to continue selling on Artyssn."}
+                      "Some terms have changed. Please take a moment to review the updates."}
                   </p>
                 </div>
               </div>
@@ -902,7 +903,7 @@ const ArtistDashboard = () => {
                 to="/artist/agreement"
                 className="bg-amber-500 hover:bg-amber-600 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors shrink-0 text-center"
               >
-                Review & Re-agree
+                See what's new
               </Link>
             </div>
           )}
