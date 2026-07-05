@@ -5,37 +5,67 @@
 // iPhones save photos as HEIC by default, which most browsers (Chrome,
 // Firefox) can't decode — the file passes an image/* accept filter but the
 // canvas in compressImage can't read it, so uploads silently fail. Converts
-// to JPEG before that happens. Dynamically imports heic2any so the library
-// only loads when a HEIC file is actually encountered.
+// to JPEG before that happens.
+//
+// Conversion runs server-side via the convert-heic edge function, not the
+// client-side heic2any library — heic2any uses `new Function()` internally,
+// which violates Vercel's CSP (unsafe-eval blocked), so it worked in local
+// dev but failed silently in production.
 // ---------------------------------------------------------------------------
 
-export async function convertHeicToJpeg(file: File): Promise<File> {
-  const isHeic =
+import { supabase } from "@/lib/supabaseClient";
+
+export function isHeicFile(file: File): boolean {
+  return (
     file.type === "image/heic" ||
     file.type === "image/heif" ||
     file.name.toLowerCase().endsWith(".heic") ||
-    file.name.toLowerCase().endsWith(".heif");
+    file.name.toLowerCase().endsWith(".heif")
+  );
+}
 
-  if (!isHeic) return file;
+export async function convertHeicToJpeg(file: File): Promise<File> {
+  if (!isHeicFile(file)) return file;
 
   try {
-    const heic2any = (await import("heic2any")).default;
-    const converted = await heic2any({
-      blob: file,
-      toType: "image/jpeg",
-      quality: 0.9,
-    });
-    const blob = Array.isArray(converted) ? converted[0] : converted;
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) throw new Error("Not authenticated");
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const response = await fetch(
+      `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/convert-heic`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          // Don't set Content-Type — browser sets it automatically with boundary for FormData
+        },
+        body: formData,
+      }
+    );
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error || `Conversion failed: ${response.status}`);
+    }
+
+    const blob = await response.blob();
     const newName = file.name
       .replace(/\.heic$/i, ".jpg")
       .replace(/\.heif$/i, ".jpg");
+
     return new File([blob], newName, {
       type: "image/jpeg",
       lastModified: Date.now(),
     });
   } catch (err) {
     console.error("HEIC conversion failed:", err);
-    return file;
+    // Don't silently return original — throw so the caller can show a meaningful error
+    throw new Error(
+      "Could not convert this photo format. Please try a different photo or save it as JPEG from your camera roll."
+    );
   }
 }
 

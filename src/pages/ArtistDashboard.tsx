@@ -39,7 +39,7 @@ import {
 } from "lucide-react";
 import BannerEditor from "@/components/BannerEditor";
 import ImageEditor from "@/components/ImageEditor";
-import { compressImage, convertHeicToJpeg } from "@/lib/imageUtils";
+import { compressImage, convertHeicToJpeg, isHeicFile } from "@/lib/imageUtils";
 
 type Stats = {
   totalListings: number;
@@ -105,6 +105,7 @@ const ArtistDashboard = () => {
   const [bannerEditorSrc, setBannerEditorSrc] = useState<string | null>(null);
   const [shopBannerEditItem, setShopBannerEditItem] = useState<{ id: string; file: File; preview: string } | null>(null);
   const [isUploadingCustomBanner, setIsUploadingCustomBanner] = useState(false);
+  const [convertingBannerHeic, setConvertingBannerHeic] = useState(false);
   const [customBannerUrls, setCustomBannerUrls] = useState<string[]>([]);
   const [deletingBannerUrls, setDeletingBannerUrls] = useState<Set<string>>(new Set());
   const deleteTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
@@ -322,11 +323,19 @@ const ArtistDashboard = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = ""; // reset synchronously before async work
+
+    if (isHeicFile(file)) setConvertingBannerHeic(true);
+
     // Convert HEIC before passing to the image editor — Edge/Chrome can't
     // decode HEIC in canvas so the editor would fail silently
-    convertHeicToJpeg(file).then((converted) => {
-      setBannerEditorSrc(URL.createObjectURL(converted));
-    });
+    convertHeicToJpeg(file)
+      .then((converted) => {
+        setBannerEditorSrc(URL.createObjectURL(converted));
+      })
+      .catch((err) => {
+        toast({ title: "Photo format issue", description: getErrorMessage(err), variant: "destructive" });
+      })
+      .finally(() => setConvertingBannerHeic(false));
   };
 
   const handleCustomBannerConfirm = (croppedFile: File) => {
@@ -1108,14 +1117,14 @@ const ArtistDashboard = () => {
                 </div>
                 <div className="grid grid-cols-8 gap-1 max-h-48 overflow-y-auto pr-0.5">
                   {/* Custom upload tile */}
-                  <label className={`relative aspect-square rounded-md overflow-hidden border-2 border-dashed cursor-pointer transition-all flex flex-col items-center justify-center gap-0.5 ${isUploadingCustomBanner ? "opacity-50 pointer-events-none" : "border-gray-300 hover:border-[#4A90A4] hover:bg-[#EEF5F8]"}`}>
-                    {isUploadingCustomBanner
+                  <label className={`relative aspect-square rounded-md overflow-hidden border-2 border-dashed cursor-pointer transition-all flex flex-col items-center justify-center gap-0.5 ${isUploadingCustomBanner || convertingBannerHeic ? "opacity-50 pointer-events-none" : "border-gray-300 hover:border-[#4A90A4] hover:bg-[#EEF5F8]"}`}>
+                    {isUploadingCustomBanner || convertingBannerHeic
                       ? <Loader2 size={12} className="animate-spin text-[#4A90A4]" />
                       : <Upload size={12} className="text-gray-400" />}
                     <span className="text-[8px] text-gray-500 text-center leading-tight px-0.5">
-                      {isUploadingCustomBanner ? "…" : "Upload"}
+                      {convertingBannerHeic ? "Converting…" : isUploadingCustomBanner ? "…" : "Upload"}
                     </span>
-                    <input type="file" accept="image/*,.heic,.heif" className="hidden" onChange={handleCustomBannerFile} disabled={isUploadingCustomBanner} />
+                    <input type="file" accept="image/*,.heic,.heif" className="hidden" onChange={handleCustomBannerFile} disabled={isUploadingCustomBanner || convertingBannerHeic} />
                   </label>
 
                   {/* Custom uploaded banner tiles */}

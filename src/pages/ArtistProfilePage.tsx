@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
-import { compressImage, convertHeicToJpeg } from "@/lib/imageUtils";
+import { compressImage, convertHeicToJpeg, isHeicFile } from "@/lib/imageUtils";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { Loader2, Camera } from "lucide-react";
 import AvatarEditor from "@/components/AvatarEditor";
@@ -32,6 +32,8 @@ const ArtistProfilePage = () => {
   const [bioBannerPreview, setBioBannerPreview] = useState<string | null>(null);
   const [bioBannerEditorSrc, setBioBannerEditorSrc] = useState<string | null>(null);
   const [bioBannerEditItem, setBioBannerEditItem] = useState<{ id: string; file: File; preview: string } | null>(null);
+  const [convertingAvatarHeic, setConvertingAvatarHeic] = useState(false);
+  const [convertingBioBannerHeic, setConvertingBioBannerHeic] = useState(false);
 
   const [formData, setFormData] = useState({
     full_name: "",
@@ -123,11 +125,19 @@ const ArtistProfilePage = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = ""; // reset synchronously before async work
+
+    if (isHeicFile(file)) setConvertingAvatarHeic(true);
+
     // Convert HEIC before passing to the image editor — Edge/Chrome can't
     // decode HEIC in canvas so the editor would fail silently
-    convertHeicToJpeg(file).then((converted) => {
-      setAvatarEditorSrc(URL.createObjectURL(converted));
-    });
+    convertHeicToJpeg(file)
+      .then((converted) => {
+        setAvatarEditorSrc(URL.createObjectURL(converted));
+      })
+      .catch((err) => {
+        toast({ title: "Photo format issue", description: getErrorMessage(err), variant: "destructive" });
+      })
+      .finally(() => setConvertingAvatarHeic(false));
   };
 
   const handleAvatarEditorConfirm = (croppedFile: File) => {
@@ -146,11 +156,19 @@ const ArtistProfilePage = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = ""; // reset synchronously before async work
+
+    if (isHeicFile(file)) setConvertingBioBannerHeic(true);
+
     // Convert HEIC before passing to the image editor — Edge/Chrome can't
     // decode HEIC in canvas so the editor would fail silently
-    convertHeicToJpeg(file).then((converted) => {
-      setBioBannerEditorSrc(URL.createObjectURL(converted));
-    });
+    convertHeicToJpeg(file)
+      .then((converted) => {
+        setBioBannerEditorSrc(URL.createObjectURL(converted));
+      })
+      .catch((err) => {
+        toast({ title: "Photo format issue", description: getErrorMessage(err), variant: "destructive" });
+      })
+      .finally(() => setConvertingBioBannerHeic(false));
   };
 
   const handleBioBannerEditorConfirm = (croppedFile: File) => {
@@ -332,19 +350,23 @@ const ArtistProfilePage = () => {
                   )}
                 </div>
                 <label className="absolute bottom-0 right-0 bg-[#4A90A4] rounded-full p-1.5 cursor-pointer hover:bg-[#4A90A4]/90">
-                  <Camera size={14} className="text-white" />
+                  {convertingAvatarHeic
+                    ? <Loader2 size={14} className="text-white animate-spin" />
+                    : <Camera size={14} className="text-white" />
+                  }
                   <input
                     type="file"
                     accept="image/*,.heic,.heif"
                     className="hidden"
                     onChange={handleAvatarChange}
+                    disabled={convertingAvatarHeic}
                   />
                 </label>
               </div>
               <div>
                 <p className="font-medium text-gray-800">Profile Photo</p>
                 <p className="text-sm text-gray-500">
-                  Click the camera icon to upload a photo.
+                  {convertingAvatarHeic ? "Converting photo…" : "Click the camera icon to upload a photo."}
                 </p>
               </div>
             </div>
@@ -396,8 +418,17 @@ const ArtistProfilePage = () => {
                   </p>
                 </div>
                 <label className="absolute top-2 right-2 bg-[#4A90A4] text-white text-xs px-3 py-1.5 rounded-md cursor-pointer hover:bg-[#4A90A4]/90 flex items-center gap-1.5">
-                  <Camera size={13} /> {bioBannerPreview ? "Change" : "Upload"}
-                  <input type="file" accept="image/*,.heic,.heif" className="hidden" onChange={handleBioBannerChange} />
+                  {convertingBioBannerHeic
+                    ? <><Loader2 size={13} className="animate-spin" /> Converting…</>
+                    : <><Camera size={13} /> {bioBannerPreview ? "Change" : "Upload"}</>
+                  }
+                  <input
+                    type="file"
+                    accept="image/*,.heic,.heif"
+                    className="hidden"
+                    onChange={handleBioBannerChange}
+                    disabled={convertingBioBannerHeic}
+                  />
                 </label>
               </div>
             </div>

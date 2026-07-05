@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Loader2, RotateCcw, Scissors, Palette, Move, ImagePlus, Copy, Check } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
 import { convertHeicToJpeg } from "@/lib/imageUtils";
 
 type EditorSettings = {
@@ -333,18 +334,22 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     const file = e.target.files?.[0];
     const inputEl = e.target;
     if (!file) return;
+    inputEl.value = "";
     // Browsers can't decode HEIC into an <img>/canvas any more than they can upload
     // it, so convert before loading it — not a full compressImage, since this is
     // an in-editor preview, not an upload (no need to resize/lossy-recompress yet).
-    const converted = await convertHeicToJpeg(file);
-    if (bgImageUrl) URL.revokeObjectURL(bgImageUrl);
-    const url = URL.createObjectURL(converted);
-    setBgImageUrl(url);
-    setBgFill(null);
-    const img = new window.Image();
-    img.onload = () => { bgImgEl.current = img; };
-    img.src = url;
-    inputEl.value = "";
+    try {
+      const converted = await convertHeicToJpeg(file);
+      if (bgImageUrl) URL.revokeObjectURL(bgImageUrl);
+      const url = URL.createObjectURL(converted);
+      setBgImageUrl(url);
+      setBgFill(null);
+      const img = new window.Image();
+      img.onload = () => { bgImgEl.current = img; };
+      img.src = url;
+    } catch (err) {
+      toast({ title: "Photo format issue", description: getErrorMessage(err), variant: "destructive" });
+    }
   };
 
   const applyLastSettings = () => {
