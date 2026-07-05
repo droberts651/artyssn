@@ -119,7 +119,7 @@ const ArtistApplyPage = () => {
 
     if (insertError) {
       if (insertError.code === "23505" || insertError.message?.includes("unique")) {
-        setError("We already have an application from this email address.");
+        setError("You already have an application under review. If you were previously declined and would like to reapply, please contact us at support@artyssn.com.");
       } else {
         setError(getErrorMessage(insertError, "Something went wrong — please try again."));
       }
