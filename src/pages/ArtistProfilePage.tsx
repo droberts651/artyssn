@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
@@ -12,7 +12,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { compressImage, convertHeicToJpeg, isHeicFile } from "@/lib/imageUtils";
 import { getErrorMessage } from "@/lib/errorUtils";
-import { Loader2, Camera } from "lucide-react";
+import { Loader2, Camera, User, BookOpen, Package } from "lucide-react";
 import AvatarEditor from "@/components/AvatarEditor";
 import { FaInstagram, FaPinterest, FaFacebook, FaTiktok, FaYoutube } from "react-icons/fa";
 import StoryBlockEditor, { StoryBlock } from "@/components/StoryBlockEditor";
@@ -21,8 +21,9 @@ import ImageEditor from "@/components/ImageEditor";
 
 const ArtistProfilePage = () => {
   const { user, profile, fetchProfile } = useAuthStore();
-  const navigate = useNavigate();
-  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const initialTab = (searchParams.get("tab") as "profile" | "bio" | "shipping") || "profile";
+  const [activeTab, setActiveTab] = useState<"profile" | "bio" | "shipping">(initialTab);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [bioBlocks, setBioBlocks] = useState<StoryBlock[]>([]);
@@ -122,14 +123,13 @@ const ArtistProfilePage = () => {
     fetchData();
   }, [user?.id]);
 
-  // Scroll to the checklist's target section once its content has actually
-  // mounted — React Router's client-side navigation doesn't do the browser's
-  // native scroll-to-#hash behavior, so this has to happen manually.
+  // Checklist links now land on a specific tab (?tab=profile/bio/shipping)
+  // rather than a scroll position within one long page, so jump to the top
+  // on every tab change — otherwise the artist could land mid-scroll and
+  // miss the tab navigation entirely.
   useEffect(() => {
-    if (isLoading || !location.hash) return;
-    const el = document.getElementById(location.hash.slice(1));
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [isLoading, location.hash]);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [activeTab]);
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -317,6 +317,12 @@ const ArtistProfilePage = () => {
     return name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
   };
 
+  const tabSubtitles = {
+    profile:  "Your name, store name, avatar, location and social links.",
+    bio:      "Your artist bio and the hero image shown on your bio page.",
+    shipping: "Your default ship-from address used when buying shipping labels.",
+  };
+
   if (isLoading) {
     return (
       <>
@@ -335,314 +341,384 @@ const ArtistProfilePage = () => {
       <div className="min-h-screen bg-neutral-200 py-12">
         <div className="container-custom max-w-3xl">
           <h1 className="text-3xl font-bold text-[#4A90A4] mb-2">My Profile</h1>
-          <p className="text-gray-600 mb-8">
-            This information appears on your public artist page.
-          </p>
+          <p className="text-gray-600 mb-6">{tabSubtitles[activeTab]}</p>
 
-          <div className="bg-white rounded-lg shadow-sm p-8 space-y-8">
+          <div className="flex gap-1 mb-6 bg-white rounded-xl p-1 border border-gray-100 w-fit">
+            {([
+              { id: "profile",  label: "Profile",  icon: User },
+              { id: "bio",      label: "Bio",      icon: BookOpen },
+              { id: "shipping", label: "Shipping", icon: Package },
+            ] as const).map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveTab(id)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  activeTab === id
+                    ? "bg-[#4A90A4] text-white"
+                    : "text-gray-500 hover:text-gray-800"
+                }`}
+              >
+                <Icon size={14} />
+                {label}
+              </button>
+            ))}
+          </div>
 
-            {/* Avatar */}
-            <div id="avatar" className="flex items-center gap-6">
-              <div className="relative">
-                <div className="w-24 h-24 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center">
-                  {avatarPreview ? (
-                    <img
-                      src={avatarPreview}
-                      alt="Avatar"
-                      className="w-full h-full object-cover"
+          {activeTab === "profile" && (
+            <div className="bg-white rounded-lg shadow-sm p-8 space-y-8">
+
+              {/* Avatar */}
+              <div id="avatar" className="flex items-center gap-6">
+                <div className="relative">
+                  <div className="w-24 h-24 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center">
+                    {avatarPreview ? (
+                      <img
+                        src={avatarPreview}
+                        alt="Avatar"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-[#4A90A4] flex items-center justify-center">
+                        <span className="text-white text-2xl font-bold">
+                          {getInitials(formData.full_name)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  <label className="absolute bottom-0 right-0 bg-[#4A90A4] rounded-full p-1.5 cursor-pointer hover:bg-[#4A90A4]/90">
+                    {convertingAvatarHeic
+                      ? <Loader2 size={14} className="text-white animate-spin" />
+                      : <Camera size={14} className="text-white" />
+                    }
+                    <input
+                      type="file"
+                      accept="image/*,.heic,.heif"
+                      className="hidden"
+                      onChange={handleAvatarChange}
+                      disabled={convertingAvatarHeic}
                     />
-                  ) : (
-                    <div className="w-full h-full bg-[#4A90A4] flex items-center justify-center">
-                      <span className="text-white text-2xl font-bold">
-                        {getInitials(formData.full_name)}
-                      </span>
-                    </div>
-                  )}
+                  </label>
                 </div>
-                <label className="absolute bottom-0 right-0 bg-[#4A90A4] rounded-full p-1.5 cursor-pointer hover:bg-[#4A90A4]/90">
-                  {convertingAvatarHeic
-                    ? <Loader2 size={14} className="text-white animate-spin" />
-                    : <Camera size={14} className="text-white" />
-                  }
-                  <input
-                    type="file"
-                    accept="image/*,.heic,.heif"
-                    className="hidden"
-                    onChange={handleAvatarChange}
-                    disabled={convertingAvatarHeic}
-                  />
-                </label>
-              </div>
-              <div>
-                <p className="font-medium text-gray-800">Profile Photo</p>
-                <p className="text-sm text-gray-500">
-                  {convertingAvatarHeic ? "Converting photo…" : "Click the camera icon to upload a photo."}
-                </p>
-              </div>
-            </div>
-
-            {/* Full Name */}
-            <div className="space-y-2">
-              <Label htmlFor="full_name">Full Name</Label>
-              <Input
-                id="full_name"
-                name="full_name"
-                value={formData.full_name}
-                onChange={handleChange}
-                placeholder="Your full name"
-              />
-            </div>
-
-            {/* Store Name */}
-            <div className="space-y-2">
-              <Label htmlFor="store_name">Store Name</Label>
-              <Input
-                id="store_name"
-                name="store_name"
-                value={formData.store_name}
-                onChange={handleChange}
-                placeholder="Your shop name (e.g. Emma's Ceramics)"
-              />
-              <p className="text-xs text-gray-500">
-                This is the name customers will see on your shop page.
-              </p>
-            </div>
-
-            {/* Bio Page Banner Image */}
-            <div className="space-y-2">
-              <Label>Bio Page Hero Image</Label>
-              <p className="text-xs text-gray-500">
-                Displayed at the top of your bio/about page. Landscape images work best (at least 1200 × 400 px).
-              </p>
-              {/* Preview styled like the actual bio page hero */}
-              <div className="relative w-full h-56 rounded-lg overflow-hidden bg-gray-200">
-                {bioBannerPreview ? (
-                  <img src={bioBannerPreview} alt="Bio banner preview" className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full" style={{ background: "linear-gradient(135deg, #D1E8E2 0%, #A9D6E5 60%, #B8D4D0 100%)" }} />
-                )}
-                <div className="absolute inset-0 bg-black/40" />
-                <div className="absolute bottom-0 left-0 right-0 px-4 py-3 bg-gradient-to-t from-black/70 via-black/20 to-transparent">
-                  <p className="text-white text-sm font-bold font-fraunces leading-tight drop-shadow-md truncate">
-                    {formData.full_name || "Your Name"}
+                <div>
+                  <p className="font-medium text-gray-800">Profile Photo</p>
+                  <p className="text-sm text-gray-500">
+                    {convertingAvatarHeic ? "Converting photo…" : "Click the camera icon to upload a photo."}
                   </p>
                 </div>
-                <label className="absolute top-2 right-2 bg-[#4A90A4] text-white text-xs px-3 py-1.5 rounded-md cursor-pointer hover:bg-[#4A90A4]/90 flex items-center gap-1.5">
-                  {convertingBioBannerHeic
-                    ? <><Loader2 size={13} className="animate-spin" /> Converting…</>
-                    : <><Camera size={13} /> {bioBannerPreview ? "Change" : "Upload"}</>
-                  }
-                  <input
-                    type="file"
-                    accept="image/*,.heic,.heif"
-                    className="hidden"
-                    onChange={handleBioBannerChange}
-                    disabled={convertingBioBannerHeic}
-                  />
-                </label>
-              </div>
-            </div>
-
-            {/* Location */}
-            <div className="space-y-2">
-              <Label htmlFor="location">Location</Label>
-              <Input
-                id="location"
-                name="location"
-                value={formData.location}
-                onChange={handleChange}
-                placeholder="e.g. Portland, OR"
-              />
-            </div>
-
-            {/* Bio */}
-            <div className="space-y-3">
-              <div>
-                <Label>Bio</Label>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Use blocks to tell your story — text, pull quotes, photos, and more.
-                  This appears on your public profile page.
-                </p>
               </div>
 
-              <div className="space-y-1">
-                <div className="flex justify-between items-baseline">
-                  <Label htmlFor="bio" className="text-xs font-normal text-gray-600">
-                    Short summary <span className="text-gray-600">(shown on artist cards and in search results)</span>
-                  </Label>
-                  <span className={`text-xs tabular-nums ${formData.bio.length >= 52 ? "text-red-500" : "text-gray-600"}`}>
-                    {62 - formData.bio.length} left
-                  </span>
-                </div>
-                <Textarea
-                  id="bio"
-                  name="bio"
-                  value={formData.bio}
+              {/* Full Name */}
+              <div className="space-y-2">
+                <Label htmlFor="full_name">Full Name</Label>
+                <Input
+                  id="full_name"
+                  name="full_name"
+                  value={formData.full_name}
                   onChange={handleChange}
-                  placeholder="e.g. Hand-thrown stoneware from a small studio in rural New Hampshire."
-                  className="min-h-[3rem] text-sm"
-                  rows={2}
-                  maxLength={62}
+                  placeholder="Your full name"
                 />
               </div>
 
-              <div className="space-y-1">
-                <Label className="text-xs font-normal text-gray-600">
-                  Full bio <span className="text-gray-600">(shown on your profile page)</span>
-                </Label>
-                <StoryBlockEditor blocks={bioBlocks} onChange={setBioBlocks} />
+              {/* Store Name */}
+              <div className="space-y-2">
+                <Label htmlFor="store_name">Store Name</Label>
+                <Input
+                  id="store_name"
+                  name="store_name"
+                  value={formData.store_name}
+                  onChange={handleChange}
+                  placeholder="Your shop name (e.g. Emma's Ceramics)"
+                />
+                <p className="text-xs text-gray-500">
+                  This is the name customers will see on your shop page.
+                </p>
+              </div>
+
+              {/* Location */}
+              <div className="space-y-2">
+                <Label htmlFor="location">Location</Label>
+                <Input
+                  id="location"
+                  name="location"
+                  value={formData.location}
+                  onChange={handleChange}
+                  placeholder="e.g. Portland, OR"
+                />
+              </div>
+
+              {/* Social Media */}
+              <div className="space-y-4 pt-4 border-t border-gray-100">
+                <div>
+                  <h2 className="text-base font-semibold text-gray-800">Social Media</h2>
+                  <p className="text-xs text-gray-500 mt-0.5">Only links you fill in will appear on your shop page. Leave blank to hide.</p>
+                </div>
+                {[
+                  { name: "instagram", label: "Instagram", icon: FaInstagram, placeholder: "https://instagram.com/yourname", color: "text-pink-500" },
+                  { name: "pinterest", label: "Pinterest", icon: FaPinterest, placeholder: "https://pinterest.com/yourname", color: "text-red-500" },
+                  { name: "facebook",  label: "Facebook",  icon: FaFacebook,  placeholder: "https://facebook.com/yourpage", color: "text-blue-600" },
+                  { name: "tiktok",    label: "TikTok",    icon: FaTiktok,    placeholder: "https://tiktok.com/@yourname",  color: "text-gray-800" },
+                  { name: "youtube",   label: "YouTube",   icon: FaYoutube,   placeholder: "https://youtube.com/@yourchannel", color: "text-red-600" },
+                ].map(({ name, label, icon: Icon, placeholder, color }) => (
+                  <div key={name} className="flex items-center gap-3">
+                    <Icon size={20} className={`${color} flex-shrink-0`} />
+                    <div className="flex-1 space-y-1">
+                      <Label htmlFor={name} className="text-sm">{label}</Label>
+                      <Input
+                        id={name}
+                        name={name}
+                        value={formData[name as keyof typeof formData] as string}
+                        onChange={handleChange}
+                        placeholder={placeholder}
+                        type="url"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Custom Orders */}
+              <div className="flex items-start justify-between gap-6 pt-4 border-t border-gray-100">
+                <div>
+                  <p className="font-medium text-gray-800">Accept Custom Orders</p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Show a "Commission Custom Work" button on your shop page so customers can send you custom inquiries directly.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFormData((prev) => ({ ...prev, accepts_custom_orders: !prev.accepts_custom_orders }))}
+                  className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none ${
+                    formData.accepts_custom_orders ? "bg-[#4A90A4]" : "bg-gray-200"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                      formData.accepts_custom_orders ? "translate-x-5" : "translate-x-0"
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Save */}
+              <div className="flex justify-end pt-4 border-t border-gray-100">
+                <Button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={isSaving}
+                  className="bg-[#4A90A4] hover:bg-[#4A90A4]/90"
+                >
+                  {isSaving ? (
+                    <>
+                      <Loader2 size={16} className="mr-2 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    "Save Profile"
+                  )}
+                </Button>
               </div>
             </div>
+          )}
 
-            {/* Social Media */}
-            <div className="space-y-4 pt-4 border-t border-gray-100">
-              <div>
-                <h2 className="text-base font-semibold text-gray-800">Social Media</h2>
-                <p className="text-xs text-gray-500 mt-0.5">Only links you fill in will appear on your shop page. Leave blank to hide.</p>
-              </div>
-              {[
-                { name: "instagram", label: "Instagram", icon: FaInstagram, placeholder: "https://instagram.com/yourname", color: "text-pink-500" },
-                { name: "pinterest", label: "Pinterest", icon: FaPinterest, placeholder: "https://pinterest.com/yourname", color: "text-red-500" },
-                { name: "facebook",  label: "Facebook",  icon: FaFacebook,  placeholder: "https://facebook.com/yourpage", color: "text-blue-600" },
-                { name: "tiktok",    label: "TikTok",    icon: FaTiktok,    placeholder: "https://tiktok.com/@yourname",  color: "text-gray-800" },
-                { name: "youtube",   label: "YouTube",   icon: FaYoutube,   placeholder: "https://youtube.com/@yourchannel", color: "text-red-600" },
-              ].map(({ name, label, icon: Icon, placeholder, color }) => (
-                <div key={name} className="flex items-center gap-3">
-                  <Icon size={20} className={`${color} flex-shrink-0`} />
-                  <div className="flex-1 space-y-1">
-                    <Label htmlFor={name} className="text-sm">{label}</Label>
-                    <Input
-                      id={name}
-                      name={name}
-                      value={formData[name as keyof typeof formData] as string}
-                      onChange={handleChange}
-                      placeholder={placeholder}
-                      type="url"
+          {activeTab === "bio" && (
+            <div className="bg-white rounded-lg shadow-sm p-8 space-y-8">
+
+              {/* Bio Page Banner Image */}
+              <div className="space-y-2">
+                <Label>Bio Page Hero Image</Label>
+                <p className="text-xs text-gray-500">
+                  Displayed at the top of your bio/about page. Landscape images work best (at least 1200 × 400 px).
+                </p>
+                {/* Preview styled like the actual bio page hero */}
+                <div className="relative w-full h-56 rounded-lg overflow-hidden bg-gray-200">
+                  {bioBannerPreview ? (
+                    <img src={bioBannerPreview} alt="Bio banner preview" className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full" style={{ background: "linear-gradient(135deg, #D1E8E2 0%, #A9D6E5 60%, #B8D4D0 100%)" }} />
+                  )}
+                  <div className="absolute inset-0 bg-black/40" />
+                  <div className="absolute bottom-0 left-0 right-0 px-4 py-3 bg-gradient-to-t from-black/70 via-black/20 to-transparent">
+                    <p className="text-white text-sm font-bold font-fraunces leading-tight drop-shadow-md truncate">
+                      {formData.full_name || "Your Name"}
+                    </p>
+                  </div>
+                  <label className="absolute top-2 right-2 bg-[#4A90A4] text-white text-xs px-3 py-1.5 rounded-md cursor-pointer hover:bg-[#4A90A4]/90 flex items-center gap-1.5">
+                    {convertingBioBannerHeic
+                      ? <><Loader2 size={13} className="animate-spin" /> Converting…</>
+                      : <><Camera size={13} /> {bioBannerPreview ? "Change" : "Upload"}</>
+                    }
+                    <input
+                      type="file"
+                      accept="image/*,.heic,.heif"
+                      className="hidden"
+                      onChange={handleBioBannerChange}
+                      disabled={convertingBioBannerHeic}
                     />
+                  </label>
+                </div>
+              </div>
+
+              {/* Bio */}
+              <div className="space-y-3">
+                <div>
+                  <Label>Bio</Label>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Use blocks to tell your story — text, pull quotes, photos, and more.
+                    This appears on your public profile page.
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex justify-between items-baseline">
+                    <Label htmlFor="bio" className="text-xs font-normal text-gray-600">
+                      Short summary <span className="text-gray-600">(shown on artist cards and in search results)</span>
+                    </Label>
+                    <span className={`text-xs tabular-nums ${formData.bio.length >= 52 ? "text-red-500" : "text-gray-600"}`}>
+                      {62 - formData.bio.length} left
+                    </span>
+                  </div>
+                  <Textarea
+                    id="bio"
+                    name="bio"
+                    value={formData.bio}
+                    onChange={handleChange}
+                    placeholder="e.g. Hand-thrown stoneware from a small studio in rural New Hampshire."
+                    className="min-h-[3rem] text-sm"
+                    rows={2}
+                    maxLength={62}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs font-normal text-gray-600">
+                    Full bio <span className="text-gray-600">(shown on your profile page)</span>
+                  </Label>
+                  <StoryBlockEditor blocks={bioBlocks} onChange={setBioBlocks} />
+                </div>
+              </div>
+
+              {/* Bio publish toggle */}
+              <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-100">
+                <div>
+                  <p className="text-sm font-medium text-gray-800">
+                    {formData.is_bio_published ? "Bio page is live" : "Bio page is draft"}
+                  </p>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    {formData.is_bio_published ? (
+                      <>
+                        Customers can visit your bio page at{" "}
+                        <a
+                          href={`/artists/${user?.id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[#4A90A4] hover:underline"
+                        >
+                          artyssn.com/artists/{user?.id}
+                        </a>
+                      </>
+                    ) : "Your bio page is hidden — customers are sent to your shop instead"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFormData((prev) => ({ ...prev, is_bio_published: !prev.is_bio_published }))}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                    formData.is_bio_published ? "bg-[#4A90A4]" : "bg-gray-200"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                      formData.is_bio_published ? "translate-x-6" : "translate-x-1"
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Save */}
+              <div className="flex justify-end pt-4 border-t border-gray-100">
+                <Button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={isSaving}
+                  className="bg-[#4A90A4] hover:bg-[#4A90A4]/90"
+                >
+                  {isSaving ? (
+                    <>
+                      <Loader2 size={16} className="mr-2 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    "Save Bio"
+                  )}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "shipping" && (
+            <div className="bg-white rounded-lg shadow-sm p-8 space-y-8">
+
+              {/* Ship-From Address */}
+              <div className="space-y-4">
+                <div>
+                  <h2 className="text-base font-semibold text-gray-800">Ship-From Address</h2>
+                  <p className="text-xs text-gray-500 mt-0.5">Used to generate shipping labels for your orders.</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="ship_from_name">Full Name / Business Name</Label>
+                  <Input id="ship_from_name" name="ship_from_name" value={formData.ship_from_name} onChange={handleChange} placeholder="e.g. Emma Rivera" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="ship_from_street1">Street Address</Label>
+                  <Input id="ship_from_street1" name="ship_from_street1" value={formData.ship_from_street1} onChange={handleChange} placeholder="e.g. 123 Main St" />
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="col-span-1 space-y-2">
+                    <Label htmlFor="ship_from_city">City</Label>
+                    <Input id="ship_from_city" name="ship_from_city" value={formData.ship_from_city} onChange={handleChange} placeholder="Portland" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="ship_from_state">State</Label>
+                    <Input id="ship_from_state" name="ship_from_state" value={formData.ship_from_state} onChange={handleChange} placeholder="OR" maxLength={2} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="ship_from_zip">ZIP</Label>
+                    <Input id="ship_from_zip" name="ship_from_zip" value={formData.ship_from_zip} onChange={handleChange} placeholder="97201" />
                   </div>
                 </div>
-              ))}
-            </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="ship_from_phone">Phone</Label>
+                    <Input id="ship_from_phone" name="ship_from_phone" value={formData.ship_from_phone} onChange={handleChange} placeholder="555-123-4567" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="ship_from_email">Email</Label>
+                    <Input id="ship_from_email" name="ship_from_email" type="email" value={formData.ship_from_email} onChange={handleChange} placeholder="you@example.com" />
+                  </div>
+                </div>
+              </div>
 
-            {/* Custom Orders */}
-            <div className="flex items-start justify-between gap-6 pt-4 border-t border-gray-100">
-              <div>
-                <p className="font-medium text-gray-800">Accept Custom Orders</p>
-                <p className="text-xs text-gray-500 mt-1">
-                  Show a "Commission Custom Work" button on your shop page so customers can send you custom inquiries directly.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setFormData((prev) => ({ ...prev, accepts_custom_orders: !prev.accepts_custom_orders }))}
-                className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none ${
-                  formData.accepts_custom_orders ? "bg-[#4A90A4]" : "bg-gray-200"
-                }`}
-              >
-                <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
-                    formData.accepts_custom_orders ? "translate-x-5" : "translate-x-0"
-                  }`}
-                />
-              </button>
-            </div>
-
-            {/* Ship-From Address */}
-            <div className="space-y-4 pt-4 border-t border-gray-100">
-              <div>
-                <h2 className="text-base font-semibold text-gray-800">Ship-From Address</h2>
-                <p className="text-xs text-gray-500 mt-0.5">Used to generate shipping labels for your orders.</p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="ship_from_name">Full Name / Business Name</Label>
-                <Input id="ship_from_name" name="ship_from_name" value={formData.ship_from_name} onChange={handleChange} placeholder="e.g. Emma Rivera" />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="ship_from_street1">Street Address</Label>
-                <Input id="ship_from_street1" name="ship_from_street1" value={formData.ship_from_street1} onChange={handleChange} placeholder="e.g. 123 Main St" />
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div className="col-span-1 space-y-2">
-                  <Label htmlFor="ship_from_city">City</Label>
-                  <Input id="ship_from_city" name="ship_from_city" value={formData.ship_from_city} onChange={handleChange} placeholder="Portland" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="ship_from_state">State</Label>
-                  <Input id="ship_from_state" name="ship_from_state" value={formData.ship_from_state} onChange={handleChange} placeholder="OR" maxLength={2} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="ship_from_zip">ZIP</Label>
-                  <Input id="ship_from_zip" name="ship_from_zip" value={formData.ship_from_zip} onChange={handleChange} placeholder="97201" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-2">
-                  <Label htmlFor="ship_from_phone">Phone</Label>
-                  <Input id="ship_from_phone" name="ship_from_phone" value={formData.ship_from_phone} onChange={handleChange} placeholder="555-123-4567" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="ship_from_email">Email</Label>
-                  <Input id="ship_from_email" name="ship_from_email" type="email" value={formData.ship_from_email} onChange={handleChange} placeholder="you@example.com" />
-                </div>
-              </div>
-            </div>
-
-            {/* Bio publish toggle */}
-            <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-100">
-              <div>
-                <p className="text-sm font-medium text-gray-800">
-                  {formData.is_bio_published ? "Bio page is live" : "Bio page is draft"}
-                </p>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  {formData.is_bio_published ? (
+              {/* Save */}
+              <div className="flex justify-end pt-4 border-t border-gray-100">
+                <Button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={isSaving}
+                  className="bg-[#4A90A4] hover:bg-[#4A90A4]/90"
+                >
+                  {isSaving ? (
                     <>
-                      Customers can visit your bio page at{" "}
-                      <a
-                        href={`/artists/${user?.id}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[#4A90A4] hover:underline"
-                      >
-                        artyssn.com/artists/{user?.id}
-                      </a>
+                      <Loader2 size={16} className="mr-2 animate-spin" />
+                      Saving...
                     </>
-                  ) : "Your bio page is hidden — customers are sent to your shop instead"}
-                </p>
+                  ) : (
+                    "Save Shipping"
+                  )}
+                </Button>
               </div>
-              <button
-                type="button"
-                onClick={() => setFormData((prev) => ({ ...prev, is_bio_published: !prev.is_bio_published }))}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                  formData.is_bio_published ? "bg-[#4A90A4]" : "bg-gray-200"
-                }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                    formData.is_bio_published ? "translate-x-6" : "translate-x-1"
-                  }`}
-                />
-              </button>
             </div>
-
-            {/* Save Button */}
-            <div className="flex justify-end pt-4 border-t border-gray-100">
-              <Button
-                type="button"
-                onClick={handleSave}
-                disabled={isSaving}
-                className="bg-[#4A90A4] hover:bg-[#4A90A4]/90"
-              >
-                {isSaving ? (
-                  <>
-                    <Loader2 size={16} className="mr-2 animate-spin" />
-                    Saving...
-                  </>
-                ) : (
-                  "Save Profile"
-                )}
-              </Button>
-            </div>
-          </div>
+          )}
         </div>
       </div>
       <Footer />

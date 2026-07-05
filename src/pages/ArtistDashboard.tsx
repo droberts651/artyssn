@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
@@ -87,6 +87,7 @@ type ForumPreviewPost = {
 
 const ArtistDashboard = () => {
   const { user, profile } = useAuthStore();
+  const location = useLocation();
   const [isLoading, setIsLoading] = useState(true);
   const [stats, setStats] = useState<Stats>({
     totalListings: 0,
@@ -283,6 +284,15 @@ const ArtistDashboard = () => {
 
     fetchDashboardData();
   }, [user?.id]);
+
+  // Scroll to the checklist's target section once its content has actually
+  // mounted — React Router's client-side navigation doesn't do the browser's
+  // native scroll-to-#hash behavior, so this has to happen manually.
+  useEffect(() => {
+    if (isLoading || !location.hash) return;
+    const el = document.getElementById(location.hash.slice(1));
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [isLoading, location.hash]);
 
   const handleConnectStripe = async () => {
     if (!user) return;
@@ -515,7 +525,7 @@ const ArtistDashboard = () => {
       description: "Choose the name customers will see on your shop",
       complete: !!storeName,
       actionLabel: "Set store name",
-      actionPath: "/artist/profile#store_name",
+      actionPath: "/artist/profile?tab=profile",
     },
     {
       id: "avatar",
@@ -523,7 +533,7 @@ const ArtistDashboard = () => {
       description: "Put a face to your craft",
       complete: !!profile?.avatar_url,
       actionLabel: "Upload photo",
-      actionPath: "/artist/profile#avatar",
+      actionPath: "/artist/profile?tab=profile",
     },
     {
       id: "bio",
@@ -531,7 +541,7 @@ const ArtistDashboard = () => {
       description: "Tell your story — customers connect with the maker, not just the product",
       complete: !!profile?.is_bio_published,
       actionLabel: "Write bio",
-      actionPath: "/artist/profile#bio",
+      actionPath: "/artist/profile?tab=bio",
     },
     {
       id: "banner",
@@ -539,7 +549,7 @@ const ArtistDashboard = () => {
       description: "Your shop's first impression",
       complete: !!bannerImageUrl,
       actionLabel: "Upload banner",
-      actionPath: "/artist/dashboard",
+      actionPath: "/artist/dashboard#shop-banner",
     },
     {
       id: "listing",
@@ -1022,7 +1032,7 @@ const ArtistDashboard = () => {
               </div>
 
               {/* Shop Banner */}
-              <div className="bg-white rounded-lg shadow-sm p-6">
+              <div id="shop-banner" className="bg-white rounded-lg shadow-sm p-6">
                 <div className="flex items-center justify-between mb-4">
                   <h2 className="text-[1.7rem] font-semibold text-[#4A90A4] flex items-center gap-2">
                     <LayoutTemplate size={22} /> Shop Banner
