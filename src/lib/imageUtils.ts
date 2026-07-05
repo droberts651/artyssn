@@ -7,10 +7,12 @@
 // canvas in compressImage can't read it, so uploads silently fail. Converts
 // to JPEG before that happens.
 //
-// Conversion runs server-side via the convert-heic edge function, not the
-// client-side heic2any library — heic2any uses `new Function()` internally,
-// which violates Vercel's CSP (unsafe-eval blocked), so it worked in local
-// dev but failed silently in production.
+// Conversion runs server-side via the /api/convert-heic Vercel serverless
+// function — not the client-side heic2any library (uses `new Function()`
+// internally, violating Vercel's CSP) and not the Supabase edge function
+// (hit Supabase's CPU time limits on larger photos). Same domain as the
+// app, so no CORS or CSP issues, and works identically on localhost/Vercel
+// since the URL is relative.
 // ---------------------------------------------------------------------------
 
 import { supabase } from "@/lib/supabaseClient";
@@ -34,17 +36,15 @@ export async function convertHeicToJpeg(file: File): Promise<File> {
     const formData = new FormData();
     formData.append("file", file);
 
-    const response = await fetch(
-      `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/convert-heic`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-          // Don't set Content-Type — browser sets it automatically with boundary for FormData
-        },
-        body: formData,
-      }
-    );
+    // Relative URL — same domain, works on localhost and Vercel with no env var
+    const response = await fetch("/api/convert-heic", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        // Don't set Content-Type — browser sets it automatically with boundary for FormData
+      },
+      body: formData,
+    });
 
     if (!response.ok) {
       const err = await response.json().catch(() => ({}));

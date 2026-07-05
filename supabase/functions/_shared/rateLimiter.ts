@@ -14,7 +14,6 @@
 //   translate-post            20 / hour  (Google Translate quota, authenticated user)
 //   get-application-reply-context 30 / hour (keyed by IP, no auth — read-only token lookup)
 //   submit-application-reply  10 / hour  (keyed by IP, no auth — writes to the application row)
-//   convert-heic              30 / hour  (server-side image conversion cost, authenticated user)
 
 export type RateLimitConfig = { maxRequests: number; windowSeconds: number };
 
@@ -31,7 +30,6 @@ export const RATE_LIMITS: Record<string, RateLimitConfig> = {
   "translate-post":            { maxRequests: 20,  windowSeconds: 3600 },
   "get-application-reply-context": { maxRequests: 30, windowSeconds: 3600 }, // keyed by IP, no auth
   "submit-application-reply":  { maxRequests: 10,  windowSeconds: 3600 }, // keyed by IP, no auth
-  "convert-heic":              { maxRequests: 30,  windowSeconds: 3600 },
 };
 
 /**
