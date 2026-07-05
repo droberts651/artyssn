@@ -433,7 +433,7 @@ const ArtistStoriesPage = () => {
                       <Upload size={24} className="text-gray-600 mb-2" />
                       <span className="text-sm text-gray-500">Upload a cover image</span>
                       <span className="text-xs text-gray-600 mt-1">Appears at the top of your story page</span>
-                      <input type="file" accept="image/*" className="hidden" onChange={handleCoverUpload} />
+                      <input type="file" accept="image/*,.heic,.heif" className="hidden" onChange={handleCoverUpload} />
                     </label>
                   )}
                 </div>

@@ -9,6 +9,7 @@ import Footer from "@/components/Footer";
 import FeedbackForm from "@/components/FeedbackForm";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { compressImage } from "@/lib/imageUtils";
 import {
   Package,
   Loader2,
@@ -225,10 +226,11 @@ const CustomerOrdersPage = () => {
 
       let customerPhotoUrl: string | null = null;
       if (returnPhotoFile && reasonMeta.isDamage) {
-        const ext = returnPhotoFile.name.split(".").pop() ?? "jpg";
+        const compressedPhoto = await compressImage(returnPhotoFile);
+        const ext = compressedPhoto.name.split(".").pop() ?? "jpg";
         const { data: uploadData, error: uploadError } = await supabase.storage
           .from("return-photos")
-          .upload(`customer/${order.id}.${ext}`, returnPhotoFile, { upsert: true });
+          .upload(`customer/${order.id}.${ext}`, compressedPhoto, { upsert: true });
         if (!uploadError) {
           const { data: { publicUrl } } = supabase.storage.from("return-photos").getPublicUrl(uploadData.path);
           customerPhotoUrl = publicUrl;
@@ -620,7 +622,7 @@ const CustomerOrdersPage = () => {
                                         </span>
                                         <input
                                           type="file"
-                                          accept="image/*"
+                                          accept="image/*,.heic,.heif"
                                           className="hidden"
                                           onChange={(e) => setReturnPhotoFile(e.target.files?.[0] ?? null)}
                                         />

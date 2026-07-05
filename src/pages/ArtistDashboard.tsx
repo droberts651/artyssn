@@ -1111,7 +1111,7 @@ const ArtistDashboard = () => {
                     <span className="text-[8px] text-gray-500 text-center leading-tight px-0.5">
                       {isUploadingCustomBanner ? "…" : "Upload"}
                     </span>
-                    <input type="file" accept="image/*" className="hidden" onChange={handleCustomBannerFile} disabled={isUploadingCustomBanner} />
+                    <input type="file" accept="image/*,.heic,.heif" className="hidden" onChange={handleCustomBannerFile} disabled={isUploadingCustomBanner} />
                   </label>
 
                   {/* Custom uploaded banner tiles */}

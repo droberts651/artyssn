@@ -55,7 +55,7 @@ const ConditionReportForm = ({
         </span>
         <input
           type="file"
-          accept="image/*"
+          accept="image/*,.heic,.heif"
           className="hidden"
           onChange={(e) => setConditionPhotoFile(e.target.files?.[0] ?? null)}
         />

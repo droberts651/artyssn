@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import CategoryCombobox from "@/components/ui/CategoryCombobox";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { compressImage } from "@/lib/imageUtils";
 import { CheckCircle, Loader2, X, Upload } from "lucide-react";
 
 type Step = 1 | 2 | 3 | 4;
@@ -79,7 +80,8 @@ const ArtistApplyPage = () => {
     setUploading(true);
     setError(null);
     try {
-      for (const file of Array.from(files).slice(0, 6 - photoUrls.length)) {
+      for (const rawFile of Array.from(files).slice(0, 6 - photoUrls.length)) {
+        const file = await compressImage(rawFile);
         const ext = file.name.split(".").pop()?.toLowerCase();
         const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
         const { error: uploadError } = await supabase.storage
@@ -269,7 +271,7 @@ const ArtistApplyPage = () => {
                       <input
                         ref={fileInputRef}
                         type="file"
-                        accept="image/*"
+                        accept="image/*,.heic,.heif"
                         multiple
                         className="hidden"
                         onChange={(e) => uploadPhotos(e.target.files)}

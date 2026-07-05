@@ -118,7 +118,7 @@ const ImageBlockEditor = ({
         <input
           ref={inputRef}
           type="file"
-          accept="image/*"
+          accept="image/*,.heic,.heif"
           className="hidden"
           onChange={(e) => {
             if (e.target.files?.[0]) {

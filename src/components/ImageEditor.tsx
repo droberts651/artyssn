@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Loader2, RotateCcw, Scissors, Palette, Move, ImagePlus, Copy, Check } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { convertHeicToJpeg } from "@/lib/imageUtils";
 
 type EditorSettings = {
   brightness: number;
@@ -328,17 +329,22 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     onClose();
   };
 
-  const handleBgImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleBgImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    const inputEl = e.target;
     if (!file) return;
+    // Browsers can't decode HEIC into an <img>/canvas any more than they can upload
+    // it, so convert before loading it — not a full compressImage, since this is
+    // an in-editor preview, not an upload (no need to resize/lossy-recompress yet).
+    const converted = await convertHeicToJpeg(file);
     if (bgImageUrl) URL.revokeObjectURL(bgImageUrl);
-    const url = URL.createObjectURL(file);
+    const url = URL.createObjectURL(converted);
     setBgImageUrl(url);
     setBgFill(null);
     const img = new window.Image();
     img.onload = () => { bgImgEl.current = img; };
     img.src = url;
-    e.target.value = "";
+    inputEl.value = "";
   };
 
   const applyLastSettings = () => {
@@ -578,7 +584,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                           style={{ filter: "drop-shadow(0 0 2px white)" }}
                         />
                       )}
-                      <input type="file" accept="image/*" className="sr-only" onChange={handleBgImageUpload} />
+                      <input type="file" accept="image/*,.heic,.heif" className="sr-only" onChange={handleBgImageUpload} />
                     </label>
                   </div>
                 </div>

@@ -8,6 +8,7 @@ import { useAuthStore } from "@/lib/auth";
 import { formatDate } from "@/lib/dateUtils";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { compressImage } from "@/lib/imageUtils";
 import {
   Package, Truck, CheckCircle, Clock, AlertCircle, RotateCcw, ShieldCheck, LayoutList, type LucideIcon,
 } from "lucide-react";
@@ -78,10 +79,11 @@ const ArtistOrders = () => {
     try {
       let photoUrl: string | null = null;
       if (conditionPhotoFile) {
-        const ext = conditionPhotoFile.name.split(".").pop() ?? "jpg";
+        const compressedPhoto = await compressImage(conditionPhotoFile);
+        const ext = compressedPhoto.name.split(".").pop() ?? "jpg";
         const { data: uploadData, error: uploadError } = await supabase.storage
           .from("return-photos")
-          .upload(`artist/${rr.id}.${ext}`, conditionPhotoFile, { upsert: true });
+          .upload(`artist/${rr.id}.${ext}`, compressedPhoto, { upsert: true });
         if (!uploadError) {
           const { data: { publicUrl } } = supabase.storage.from("return-photos").getPublicUrl(uploadData.path);
           photoUrl = publicUrl;

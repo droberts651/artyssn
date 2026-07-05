@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { compressImage } from "@/lib/imageUtils";
 import {
   Image, Upload, Trash2, Eye, EyeOff,
   GripVertical, Loader2, Plus,
@@ -39,8 +40,9 @@ const AdminHeroImagesTab = () => {
   const handleUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setUploading(true);
-    for (const file of Array.from(files)) {
+    for (const rawFile of Array.from(files)) {
       try {
+        const file = await compressImage(rawFile, { maxWidth: 1600 });
         const ext = file.name.split(".").pop()?.toLowerCase();
         const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
@@ -68,7 +70,7 @@ const AdminHeroImagesTab = () => {
           });
         if (insertError) throw insertError;
 
-        toast({ title: `${file.name} uploaded` });
+        toast({ title: `${rawFile.name} uploaded` });
       } catch (err) {
         toast({ title: "Upload failed", description: getErrorMessage(err), variant: "destructive" });
       }
@@ -149,7 +151,7 @@ const AdminHeroImagesTab = () => {
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept="image/*,.heic,.heif"
           multiple
           className="hidden"
           onChange={(e) => handleUpload(e.target.files)}

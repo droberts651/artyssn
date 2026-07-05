@@ -398,7 +398,7 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
                     <label className="border-2 border-dashed border-gray-200 rounded flex flex-col items-center justify-center aspect-square cursor-pointer hover:border-gray-300 transition-colors">
                       <Image size={20} className="text-gray-400 mb-1" />
                       <span className="text-xs text-gray-600">Add</span>
-                      <input type="file" accept="image/*" multiple className="hidden" onChange={handleAddImages} />
+                      <input type="file" accept="image/*,.heic,.heif" multiple className="hidden" onChange={handleAddImages} />
                     </label>
                   )}
                 </div>

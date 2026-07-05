@@ -328,7 +328,7 @@ const ArtistProfilePage = () => {
                   <Camera size={14} className="text-white" />
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/*,.heic,.heif"
                     className="hidden"
                     onChange={handleAvatarChange}
                   />
@@ -390,7 +390,7 @@ const ArtistProfilePage = () => {
                 </div>
                 <label className="absolute top-2 right-2 bg-[#4A90A4] text-white text-xs px-3 py-1.5 rounded-md cursor-pointer hover:bg-[#4A90A4]/90 flex items-center gap-1.5">
                   <Camera size={13} /> {bioBannerPreview ? "Change" : "Upload"}
-                  <input type="file" accept="image/*" className="hidden" onChange={handleBioBannerChange} />
+                  <input type="file" accept="image/*,.heic,.heif" className="hidden" onChange={handleBioBannerChange} />
                 </label>
               </div>
             </div>

@@ -1,6 +1,45 @@
 // Image utility functions for compression and optimized delivery.
 
 // ---------------------------------------------------------------------------
+// convertHeicToJpeg
+// iPhones save photos as HEIC by default, which most browsers (Chrome,
+// Firefox) can't decode — the file passes an image/* accept filter but the
+// canvas in compressImage can't read it, so uploads silently fail. Converts
+// to JPEG before that happens. Dynamically imports heic2any so the library
+// only loads when a HEIC file is actually encountered.
+// ---------------------------------------------------------------------------
+
+export async function convertHeicToJpeg(file: File): Promise<File> {
+  const isHeic =
+    file.type === "image/heic" ||
+    file.type === "image/heif" ||
+    file.name.toLowerCase().endsWith(".heic") ||
+    file.name.toLowerCase().endsWith(".heif");
+
+  if (!isHeic) return file;
+
+  try {
+    const heic2any = (await import("heic2any")).default;
+    const converted = await heic2any({
+      blob: file,
+      toType: "image/jpeg",
+      quality: 0.9,
+    });
+    const blob = Array.isArray(converted) ? converted[0] : converted;
+    const newName = file.name
+      .replace(/\.heic$/i, ".jpg")
+      .replace(/\.heif$/i, ".jpg");
+    return new File([blob], newName, {
+      type: "image/jpeg",
+      lastModified: Date.now(),
+    });
+  } catch (err) {
+    console.error("HEIC conversion failed:", err);
+    return file;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // compressImage
 // Resizes and re-encodes an image to JPEG in the browser before upload,
 // dramatically reducing storage and bandwidth costs. Skips non-images and
@@ -17,6 +56,9 @@ export async function compressImage(
   file: File,
   options: CompressOptions = {},
 ): Promise<File> {
+  // Convert HEIC/HEIF before anything else — canvas can't decode it natively
+  file = await convertHeicToJpeg(file);
+
   const { maxWidth = 1600, maxHeight = 1600, quality = 0.82 } = options;
 
   // Skip non-images and files already under 150 KB (no meaningful gain)
