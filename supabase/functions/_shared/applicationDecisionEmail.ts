@@ -17,7 +17,7 @@ export interface ApplicationInfoRequestEmailData {
 }
 
 export function applicationApprovedEmail(data: ApplicationApprovedEmailData): string {
-  const inviteUrl = `${data.siteUrl}/artist/invite`;
+  const inviteUrl = `${data.siteUrl}/artist/invite?code=${encodeURIComponent(data.inviteCode)}`;
 
   const content = `
     <h2 style="margin:0 0 8px;font-size:22px;color:#1A4A5C;">You're in, ${data.applicantName}!</h2>

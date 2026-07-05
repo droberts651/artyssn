@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
@@ -12,6 +12,13 @@ const ArtistInvitePage = () => {
   const [checking, setChecking] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuthStore();
+
+  useEffect(() => {
+    const urlCode = new URLSearchParams(window.location.search).get("code");
+    if (urlCode) {
+      setCode(urlCode.toUpperCase());
+    }
+  }, []);
 
   const handleSubmit = async () => {
     if (!code.trim()) return;
