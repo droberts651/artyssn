@@ -199,20 +199,21 @@ const ImageBlockEditor = ({
                   rows={6}
                 />
                 {(() => {
-                  // Portrait images are roughly half the height of landscape ones at the
-                  // same width, so the comfortable character range is smaller. Default to
+                  // Rendered at the same sm:w-2/5 width, a portrait image is taller than a
+                  // landscape one, so it needs more side text to fill its height. Default to
                   // landscape ranges until orientation is detected (or if detection fails).
-                  const ideal    = orientation === "portrait" ? 150 : 600;
-                  const idealMax = orientation === "portrait" ? 350 : 900;
-                  const tooShort = orientation === "portrait" ? 75  : 300;
-
-                  const len = normalisedBlock.sideText.length;
+                  const len      = normalisedBlock.sideText.length;
+                  const ideal    = orientation === "portrait" ? 900  : 600;
+                  const idealMax = orientation === "portrait" ? 1400 : 900;
+                  const tooShort = orientation === "portrait" ? 500  : 300;
+                  const tooClose = orientation === "portrait" ? 700  : 450;
+                  const orientationLabel = orientation === "portrait" ? "portrait" : "landscape";
 
                   const guidance =
-                    len === 0       ? { label: `Tip: ~${ideal}–${idealMax} characters works well for this ${orientation || "image"}`, color: "text-gray-400" } :
+                    len === 0       ? { label: `Tip: ~${ideal}–${idealMax} characters fills a typical ${orientationLabel} image`, color: "text-gray-400" } :
                     len < tooShort  ? { label: "Too short — text won't fill the image height", color: "text-amber-500" } :
-                    len < ideal     ? { label: "Getting there — add a bit more for a balanced look", color: "text-amber-500" } :
-                    len <= idealMax ? { label: `Good length for a ${orientation || "landscape"} image ✓`, color: "text-emerald-600" } :
+                    len < tooClose  ? { label: "Getting there — add a bit more for a balanced look", color: "text-amber-500" } :
+                    len <= idealMax ? { label: `Good length for a ${orientationLabel} image ✓`, color: "text-emerald-600" } :
                                       { label: "Getting long — may overflow below the image", color: "text-amber-500" };
 
                   return (
