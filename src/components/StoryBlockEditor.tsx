@@ -228,10 +228,10 @@ const ImageBlockEditor = ({
                   // landscape one, so it needs more side text to fill its height. Default to
                   // landscape ranges until orientation is detected (or if detection fails).
                   const len      = normalisedBlock.sideText.length;
-                  const ideal    = orientation === "portrait" ? 900  : 600;
-                  const idealMax = orientation === "portrait" ? 1400 : 900;
-                  const tooShort = orientation === "portrait" ? 500  : 300;
-                  const tooClose = orientation === "portrait" ? 700  : 450;
+                  const ideal    = orientation === "portrait" ? 1500 : 600;
+                  const idealMax = orientation === "portrait" ? 2000 : 900;
+                  const tooShort = orientation === "portrait" ? 800  : 300;
+                  const tooClose = orientation === "portrait" ? 1200 : 450;
                   const orientationLabel = orientation === "portrait" ? "portrait" : "landscape";
 
                   const guidance =
