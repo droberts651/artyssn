@@ -178,13 +178,33 @@ const ImageBlockEditor = ({
             </div>
 
             {(normalisedBlock.layout === "left" || normalisedBlock.layout === "right") && (
-              <textarea
-                value={normalisedBlock.sideText}
-                onChange={(e) => onChange({ ...normalisedBlock, sideText: e.target.value })}
-                placeholder="Text that appears beside this image..."
-                className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#4A90A4] resize-none"
-                rows={4}
-              />
+              <div className="space-y-1.5">
+                <textarea
+                  value={normalisedBlock.sideText}
+                  onChange={(e) => onChange({ ...normalisedBlock, sideText: e.target.value })}
+                  placeholder="Text that appears beside this image..."
+                  className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#4A90A4] resize-none"
+                  rows={6}
+                />
+                <div className="flex items-center justify-between text-xs">
+                  <span className={
+                    normalisedBlock.sideText.length === 0 ? "text-gray-400" :
+                    normalisedBlock.sideText.length < 300 ? "text-amber-500" :
+                    normalisedBlock.sideText.length < 600 ? "text-amber-500" :
+                    normalisedBlock.sideText.length <= 900 ? "text-emerald-600" :
+                    "text-amber-500"
+                  }>
+                    {normalisedBlock.sideText.length === 0 ? "Tip: ~600–900 characters fills a typical landscape image" :
+                     normalisedBlock.sideText.length < 300 ? "Too short — text won't fill the image height" :
+                     normalisedBlock.sideText.length < 600 ? "Getting there — add a bit more for a balanced look" :
+                     normalisedBlock.sideText.length <= 900 ? "Good length for a landscape image ✓" :
+                     "Getting long — may overflow below the image"}
+                  </span>
+                  <span className={`font-mono ${normalisedBlock.sideText.length > 900 ? "text-amber-500" : "text-gray-400"}`}>
+                    {normalisedBlock.sideText.length}
+                  </span>
+                </div>
+              </div>
             )}
           </div>
         )}
