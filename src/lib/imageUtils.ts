@@ -26,8 +26,31 @@ export function isHeicFile(file: File): boolean {
   );
 }
 
+// Some iOS/Edge combinations report HEIC files with type="" or "application/octet-stream",
+// bypassing the MIME/extension check above. HEIC files always have 'ftyp' at bytes 4-7
+// regardless of reported MIME type, so fall back to reading the magic bytes.
+async function isHeicFileAsync(file: File): Promise<boolean> {
+  if (isHeicFile(file)) return true; // fast path — no file read needed
+
+  try {
+    const buffer = await file.slice(0, 12).arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    const ftyp  = String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]);
+    const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
+    return ftyp === "ftyp" && (
+      brand.startsWith("heic") ||
+      brand.startsWith("heix") ||
+      brand.startsWith("hevc") ||
+      brand.startsWith("mif1") ||
+      brand.startsWith("msf1")
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function convertHeicToJpeg(file: File): Promise<File> {
-  if (!isHeicFile(file)) return file;
+  if (!(await isHeicFileAsync(file))) return file;
 
   try {
     const { data: { session } } = await supabase.auth.getSession();

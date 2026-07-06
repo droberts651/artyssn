@@ -15,6 +15,7 @@ import { formatLongDate } from "@/lib/dateUtils";
 import StoryBlockEditor, { StoryBlock, TextBlock, StepBlock, QuoteBlock } from "@/components/StoryBlockEditor";
 import AIStoryAssistant from "@/components/AIStoryAssistant";
 import StoryPreview from "@/components/StoryPreview";
+import BannerEditor from "@/components/BannerEditor";
 import {
   Plus,
   Loader2,
@@ -174,6 +175,7 @@ const ArtistStoriesPage = () => {
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [existingCoverUrl, setExistingCoverUrl] = useState<string | null>(null);
+  const [coverEditorSrc, setCoverEditorSrc] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [previewingStory, setPreviewingStory] = useState<Story | null>(null);
 
@@ -218,12 +220,24 @@ const ArtistStoriesPage = () => {
     e.target.value = "";
     convertHeicToJpeg(file)
       .then((converted) => {
-        setCoverFile(converted);
-        setCoverPreview(URL.createObjectURL(converted));
+        // Open the banner editor for crop/reframe rather than using the raw file
+        setCoverEditorSrc(URL.createObjectURL(converted));
       })
       .catch((err) => {
         toast({ title: "Could not load image", description: getErrorMessage(err), variant: "destructive" });
       });
+  };
+
+  const handleCoverEditorConfirm = (croppedFile: File) => {
+    if (coverEditorSrc) URL.revokeObjectURL(coverEditorSrc);
+    setCoverEditorSrc(null);
+    setCoverFile(croppedFile);
+    setCoverPreview(URL.createObjectURL(croppedFile));
+  };
+
+  const handleCoverEditorCancel = () => {
+    if (coverEditorSrc) URL.revokeObjectURL(coverEditorSrc);
+    setCoverEditorSrc(null);
   };
 
   const removeCover = () => {
@@ -695,6 +709,13 @@ const ArtistStoriesPage = () => {
     artistName={profile?.full_name || "Artist"}
     storeName={null}
     onClose={() => setPreviewingStory(null)}
+  />
+)}
+{coverEditorSrc && (
+  <BannerEditor
+    src={coverEditorSrc}
+    onConfirm={handleCoverEditorConfirm}
+    onCancel={handleCoverEditorCancel}
   />
 )}
 </>
