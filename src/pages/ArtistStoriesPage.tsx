@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
-import { compressImage } from "@/lib/imageUtils";
+import { compressImage, convertHeicToJpeg } from "@/lib/imageUtils";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { formatLongDate } from "@/lib/dateUtils";
 import StoryBlockEditor, { StoryBlock, TextBlock, StepBlock, QuoteBlock } from "@/components/StoryBlockEditor";
@@ -213,11 +213,17 @@ const ArtistStoriesPage = () => {
   };
 
   const handleCoverUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files?.[0]) {
-      const file = e.target.files[0];
-      setCoverFile(file);
-      setCoverPreview(URL.createObjectURL(file));
-    }
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    convertHeicToJpeg(file)
+      .then((converted) => {
+        setCoverFile(converted);
+        setCoverPreview(URL.createObjectURL(converted));
+      })
+      .catch((err) => {
+        toast({ title: "Could not load image", description: getErrorMessage(err), variant: "destructive" });
+      });
   };
 
   const removeCover = () => {
