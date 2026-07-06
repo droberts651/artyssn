@@ -265,155 +265,179 @@ const ArtistBioPage = () => {
           </Link>
 
           <div className="absolute bottom-0 left-0 right-0 px-6 md:px-12 py-8 bg-gradient-to-t from-black/70 via-black/30 to-transparent">
-            <div className="max-w-6xl mx-auto flex items-end gap-5">
-              <div className="flex-shrink-0 mb-1">
-                {artist.avatar_url ? (
-                  <img src={artist.avatar_url} alt={artist.full_name || "Artist"} className="w-20 h-20 md:w-24 md:h-24 rounded-full object-cover ring-4 ring-white/60 shadow-lg" />
-                ) : (
-                  <div className="w-20 h-20 md:w-24 md:h-24 rounded-full bg-[#2E7D7A] flex items-center justify-center ring-4 ring-white/60 shadow-lg">
-                    <span className="text-white text-2xl md:text-3xl font-bold">{getInitials(artist.full_name)}</span>
-                  </div>
-                )}
-              </div>
-              <div className="pb-1">
-                <h1 className="text-3xl md:text-4xl font-bold text-white font-fraunces leading-tight drop-shadow-md">
-                  {artist.full_name || "Artyssn Artist"}
-                </h1>
-                {storeName && (
-                  <Link to={`/artists/${id}/shop`} className="text-white/90 font-medium mt-0.5 hover:text-white hover:underline inline-block">
-                    {storeName}
-                  </Link>
-                )}
-                {artist.location && (
-                  <p className="flex items-center gap-1 text-white text-sm mt-1">
-                    <MapPin size={13} /> {artist.location}
-                  </p>
-                )}
-                {(() => {
-                  const sl = artist.artist_accounts?.social_links || {};
-                  const links = [
-                    { key: "instagram", icon: FaInstagram, label: "Instagram" },
-                    { key: "pinterest", icon: FaPinterest, label: "Pinterest" },
-                    { key: "facebook",  icon: FaFacebook,  label: "Facebook"  },
-                    { key: "tiktok",    icon: FaTiktok,    label: "TikTok"    },
-                    { key: "youtube",   icon: FaYoutube,   label: "YouTube"   },
-                  ].filter(({ key }) => sl[key]);
-                  if (!links.length) return null;
-                  return (
-                    <div className="flex items-center gap-3 mt-2">
-                      {links.map(({ key, icon: Icon, label }) => (
-                        <a key={key} href={sl[key]} target="_blank" rel="noopener noreferrer" aria-label={label} className="text-white/80 hover:text-white transition-colors">
-                          <Icon size={18} />
-                        </a>
-                      ))}
+            <div className="max-w-6xl mx-auto flex items-end justify-between gap-5">
+
+              {/* Left — avatar + name */}
+              <div className="flex items-end gap-5">
+                <div className="flex-shrink-0 mb-1">
+                  {artist.avatar_url ? (
+                    <img src={artist.avatar_url} alt={artist.full_name || "Artist"} className="w-20 h-20 md:w-24 md:h-24 rounded-full object-cover ring-4 ring-white/60 shadow-lg" />
+                  ) : (
+                    <div className="w-20 h-20 md:w-24 md:h-24 rounded-full bg-[#2E7D7A] flex items-center justify-center ring-4 ring-white/60 shadow-lg">
+                      <span className="text-white text-2xl md:text-3xl font-bold">{getInitials(artist.full_name)}</span>
                     </div>
-                  );
-                })()}
+                  )}
+                </div>
+                <div className="pb-1">
+                  <h1 className="text-3xl md:text-4xl font-bold text-white font-fraunces leading-tight drop-shadow-md">
+                    {artist.full_name || "Artyssn Artist"}
+                  </h1>
+                  {storeName && (
+                    <Link to={`/artists/${id}/shop`} className="text-white/90 font-medium mt-0.5 hover:text-white hover:underline inline-block">
+                      {storeName}
+                    </Link>
+                  )}
+                  {artist.location && (
+                    <p className="flex items-center gap-1 text-white text-sm mt-1">
+                      <MapPin size={13} /> {artist.location}
+                    </p>
+                  )}
+                  {(() => {
+                    const sl = artist.artist_accounts?.social_links || {};
+                    const links = [
+                      { key: "instagram", icon: FaInstagram, label: "Instagram" },
+                      { key: "pinterest", icon: FaPinterest, label: "Pinterest" },
+                      { key: "facebook",  icon: FaFacebook,  label: "Facebook"  },
+                      { key: "tiktok",    icon: FaTiktok,    label: "TikTok"    },
+                      { key: "youtube",   icon: FaYoutube,   label: "YouTube"   },
+                    ].filter(({ key }) => sl[key]);
+                    if (!links.length) return null;
+                    return (
+                      <div className="flex items-center gap-3 mt-2">
+                        {links.map(({ key, icon: Icon, label }) => (
+                          <a key={key} href={sl[key]} target="_blank" rel="noopener noreferrer" aria-label={label} className="text-white/80 hover:text-white transition-colors">
+                            <Icon size={18} />
+                          </a>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
               </div>
+
+              {/* Right — At a glance stats */}
+              <div className="hidden md:flex flex-col items-end gap-2 pb-1 flex-shrink-0">
+                <p className="text-white/50 text-[10px] uppercase tracking-wider font-medium">At a glance</p>
+                <div className="flex items-center gap-3">
+                  <div className="text-center">
+                    <p className="text-2xl font-bold text-white leading-none">{allItems.length}</p>
+                    <p className="text-white/60 text-[10px] mt-0.5">{allItems.length !== 1 ? "Items" : "Item"}</p>
+                  </div>
+                  <div className="w-px h-8 bg-white/20" />
+                  <div className="text-center">
+                    <p className="text-2xl font-bold text-white leading-none">{categoryCount}</p>
+                    <p className="text-white/60 text-[10px] mt-0.5">{categoryCount === 1 ? "Category" : "Categories"}</p>
+                  </div>
+                  {reviews.length > 0 && (
+                    <>
+                      <div className="w-px h-8 bg-white/20" />
+                      <div className="text-center">
+                        <p className="text-2xl font-bold text-white leading-none">
+                          {(reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)}
+                        </p>
+                        <p className="text-white/60 text-[10px] mt-0.5">Rating</p>
+                      </div>
+                    </>
+                  )}
+                  {publishedStoryCount > 0 && (
+                    <>
+                      <div className="w-px h-8 bg-white/20" />
+                      <div className="text-center">
+                        <p className="text-2xl font-bold text-white leading-none">{publishedStoryCount}</p>
+                        <p className="text-white/60 text-[10px] mt-0.5">{publishedStoryCount === 1 ? "Story" : "Stories"}</p>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+
             </div>
           </div>
         </div>
 
-        {/* ── Profile section ── */}
+        {/* ── Action bar ── */}
+        <section className="bg-white border-b border-gray-100 py-4 sticky top-0 z-10">
+          <div className="max-w-6xl mx-auto px-4 md:px-8">
+            <div className="flex items-center gap-3 flex-wrap">
+
+              {/* Shop button */}
+              <Button type="button" size="sm" className="bg-[#2E7D7A] hover:bg-[#2E7D7A]/90 text-white" asChild>
+                <Link to={`/artists/${id}/shop`}>
+                  Shop {storeName || artist.full_name || "this artist"} →
+                </Link>
+              </Button>
+
+              {/* Message button */}
+              <Button type="button" size="sm" variant="outline"
+                className="border-[#4A90A4] text-[#4A90A4] hover:bg-[#EEF5F8]"
+                onClick={handleMessageArtist}>
+                <MessageCircle size={14} className="mr-1.5" />
+                Message
+              </Button>
+
+              {/* Follow */}
+              <FollowButton
+                artistId={id!}
+                artistName={storeName || artist.full_name || undefined}
+                size="sm"
+              />
+
+              {/* Custom orders */}
+              {artist.accepts_custom_orders && (
+                <Button type="button" size="sm"
+                  className="bg-[#2E7D7A] hover:bg-[#2E7D7A]/90 text-white"
+                  onClick={handleOpenInquiry}>
+                  <Pencil size={14} className="mr-1.5" />
+                  Commission Custom Work
+                </Button>
+              )}
+
+              {/* Reviews link */}
+              {reviews.length > 0 && (
+                <Link to={`/artists/${id}/reviews`}
+                  className="flex items-center gap-1.5 text-sm text-gray-600 hover:text-[#4A90A4] transition-colors ml-auto">
+                  <Star className="h-3.5 w-3.5 text-yellow-400 fill-yellow-400" />
+                  {(reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)}
+                  <span className="text-gray-400">({reviews.length})</span>
+                </Link>
+              )}
+
+              {/* Mobile at-a-glance stats */}
+              <div className="flex items-center gap-3 md:hidden ml-auto text-sm text-gray-500">
+                <span>{allItems.length} items</span>
+                {reviews.length > 0 && (
+                  <span className="flex items-center gap-1">
+                    <Star className="h-3.5 w-3.5 text-yellow-400 fill-yellow-400" />
+                    {(reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)}
+                  </span>
+                )}
+              </div>
+
+            </div>
+          </div>
+        </section>
+
+        {/* ── Bio content — full width ── */}
         <section className="bg-white py-12">
           <div className="max-w-6xl mx-auto px-4 md:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
-
-              {/* Left — bio + stories teaser */}
-              <div className="lg:col-span-2">
-                {bioBlocks && bioBlocks.length > 0 ? (
-                  <div>
-                    {bioBlocks.map((block, i) => (
-                      <StoryBlockRenderer key={i} block={block} accentColor="#2E7D7A" />
-                    ))}
-                  </div>
-                ) : artist.bio ? (
-                  <>
-                    <blockquote className="border-l-4 pl-5 italic text-lg text-gray-600 leading-relaxed mb-6" style={{ borderColor: "#2E7D7A" }}>
-                      {artist.bio.split("\n")[0]}
-                    </blockquote>
-                    {artist.bio.split("\n").slice(1).filter(Boolean).map((para, i) => (
-                      <p key={i} className="text-gray-700 leading-relaxed mb-4">{para}</p>
-                    ))}
-                  </>
-                ) : (
-                  <p className="text-gray-600 italic">This artist hasn't added a bio yet.</p>
-                )}
-
+            {bioBlocks && bioBlocks.length > 0 ? (
+              <div>
+                {bioBlocks.map((block, i) => (
+                  <StoryBlockRenderer key={i} block={block} accentColor="#2E7D7A" />
+                ))}
               </div>
-
-              {/* Right — sidebar */}
-              <div className="space-y-4">
-                {/* At a glance */}
-                <div className="bg-[#F8FAFA] rounded-xl p-5 border border-gray-100">
-                  <p className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-4">At a glance</p>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="bg-white rounded-lg p-3 text-center border border-gray-100">
-                      <p className="text-2xl font-bold text-[#4A90A4]">{allItems.length}</p>
-                      <p className="text-xs text-gray-500 mt-0.5">Item{allItems.length !== 1 ? "s" : ""}</p>
-                    </div>
-                    <div className="bg-white rounded-lg p-3 text-center border border-gray-100">
-                      <p className="text-2xl font-bold text-[#4A90A4]">{categoryCount}</p>
-                      <p className="text-xs text-gray-500 mt-0.5">{categoryCount === 1 ? "Category" : "Categories"}</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Shop CTA */}
-                <Button type="button" className="w-full bg-[#2E7D7A] hover:bg-[#2E7D7A]/90 text-white" asChild>
-                  <Link to={`/artists/${id}/shop`}>
-                    Shop {storeName || artist.full_name || "this artist"} →
-                  </Link>
-                </Button>
-
-                {/* Message artist */}
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full border-[#4A90A4] text-[#4A90A4] hover:bg-[#EEF5F8]"
-                  onClick={handleMessageArtist}
-                >
-                  <MessageCircle size={16} className="mr-2" />
-                  Message {storeName || artist.full_name || "Artist"}
-                </Button>
-
-                {/* Follow */}
-                <FollowButton
-                  artistId={id!}
-                  artistName={storeName || artist.full_name || undefined}
-                />
-
-                {/* Custom orders */}
-                {artist.accepts_custom_orders && (
-                  <Button
-                    type="button"
-                    className="w-full bg-[#2E7D7A] hover:bg-[#2E7D7A]/90 text-white"
-                    onClick={handleOpenInquiry}
-                  >
-                    <Pencil size={16} className="mr-2" />
-                    Commission Custom Work
-                  </Button>
-                )}
-
-                {/* Reviews summary link */}
-                {reviews.length > 0 && (
-                  <Link
-                    to={`/artists/${id}/reviews`}
-                    className="flex items-center justify-between w-full bg-[#F8FAFA] rounded-xl px-4 py-3 border border-gray-100 hover:border-[#2E7D7A]/40 transition-colors group"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Star className="h-4 w-4 text-yellow-400 fill-yellow-400" />
-                      <span className="text-sm font-medium text-gray-700">
-                        {(reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)} avg rating
-                      </span>
-                    </div>
-                    <span className="text-xs text-[#4A90A4] group-hover:underline">
-                      {reviews.length} {reviews.length === 1 ? "review" : "reviews"} &rarr;
-                    </span>
-                  </Link>
-                )}
-              </div>
-            </div>
+            ) : artist.bio ? (
+              <>
+                <blockquote className="border-l-4 pl-5 italic text-lg text-gray-600 leading-relaxed mb-6" style={{ borderColor: "#2E7D7A" }}>
+                  {artist.bio.split("\n")[0]}
+                </blockquote>
+                {artist.bio.split("\n").slice(1).filter(Boolean).map((para, i) => (
+                  <p key={i} className="text-gray-700 leading-relaxed mb-4">{para}</p>
+                ))}
+              </>
+            ) : (
+              <p className="text-gray-600 italic">This artist hasn't added a bio yet.</p>
+            )}
           </div>
         </section>
 
