@@ -22,6 +22,7 @@ type ArtistProfile = {
     on_break: boolean;
     break_returns_at: string | null;
     break_message: string | null;
+    shop_logo_url: string | null;
   } | null;
 };
 
@@ -108,7 +109,7 @@ const ArtistShopPage = () => {
             .single(),
           supabase
             .from("artist_accounts")
-            .select("store_name, banner_image_url, is_shop_published, on_break, break_returns_at, break_message")
+            .select("store_name, banner_image_url, is_shop_published, on_break, break_returns_at, break_message, shop_logo_url")
             .eq("user_id", id)
             .maybeSingle(),
           supabase
@@ -279,18 +280,29 @@ const ArtistShopPage = () => {
           <div className="absolute inset-0 bg-black/40" />
 
           <div className="absolute bottom-0 left-0 right-0 px-6 md:px-12 py-6 bg-gradient-to-t from-black/70 via-black/30 to-transparent">
-            <div className="max-w-6xl mx-auto">
-              <h1 className="text-2xl md:text-3xl font-bold text-white font-fraunces leading-tight drop-shadow-md">
-                {storeName || artist.full_name || "Shop"}
-              </h1>
-              {storeName && artist.full_name && (
-                <Link
-                  to={`/artists/${id}`}
-                  className="text-white/70 text-sm mt-0.5 hover:text-white transition-colors inline-block"
-                >
-                  {artist.full_name}
-                </Link>
+            <div className="max-w-6xl mx-auto flex items-end gap-4">
+              {artist.artist_accounts?.shop_logo_url && (
+                <div className="w-14 h-14 rounded-xl bg-white/90 flex items-center justify-center overflow-hidden flex-shrink-0 mb-1 shadow-md">
+                  <img
+                    src={artist.artist_accounts.shop_logo_url}
+                    alt={storeName || "Shop logo"}
+                    className="max-w-full max-h-full object-contain p-1"
+                  />
+                </div>
               )}
+              <div>
+                <h1 className="text-2xl md:text-3xl font-bold text-white font-fraunces leading-tight drop-shadow-md">
+                  {storeName || artist.full_name || "Shop"}
+                </h1>
+                {storeName && artist.full_name && (
+                  <Link
+                    to={`/artists/${id}`}
+                    className="text-white/70 text-sm mt-0.5 hover:text-white transition-colors inline-block"
+                  >
+                    {artist.full_name}
+                  </Link>
+                )}
+              </div>
             </div>
           </div>
         </div>

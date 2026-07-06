@@ -10,6 +10,8 @@ type PreviewProps = {
   blocks: StoryBlock[];
   artistName: string;
   storeName: string | null;
+  avatarUrl?: string | null;
+  shopLogoUrl?: string | null;
   onClose: () => void;
 };
 
@@ -141,6 +143,8 @@ const StoryPreview = ({
   blocks,
   artistName,
   storeName,
+  avatarUrl,
+  shopLogoUrl,
   onClose,
 }: PreviewProps) => {
   const storyType = getStoryType(story_type);
@@ -232,16 +236,32 @@ const StoryPreview = ({
               </>
             )}
 
-            {/* Artist byline */}
+            {/* Artist byline avatar — logo > avatar > initials */}
             <div className="flex items-center gap-3 mb-6 pb-6 border-b border-gray-100">
-              <div
-                className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
-                style={{ background: storyType.accent }}
-              >
-                <span className="text-white text-xs font-medium">
-                  {getInitials(artistName)}
-                </span>
-              </div>
+              {shopLogoUrl ? (
+                <div className="w-9 h-9 rounded-lg border border-gray-200 bg-white flex items-center justify-center overflow-hidden flex-shrink-0">
+                  <img
+                    src={shopLogoUrl}
+                    alt={storeName || artistName}
+                    className="max-w-full max-h-full object-contain p-0.5"
+                  />
+                </div>
+              ) : avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={artistName}
+                  className="w-9 h-9 rounded-full object-cover flex-shrink-0"
+                />
+              ) : (
+                <div
+                  className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
+                  style={{ background: storyType.accent }}
+                >
+                  <span className="text-white text-xs font-medium">
+                    {getInitials(artistName)}
+                  </span>
+                </div>
+              )}
               <div>
                 <p className="text-sm font-medium" style={{ color: storyType.accent }}>
                   {artistName}

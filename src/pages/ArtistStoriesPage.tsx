@@ -178,7 +178,17 @@ const ArtistStoriesPage = () => {
   const [coverEditorSrc, setCoverEditorSrc] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [previewingStory, setPreviewingStory] = useState<Story | null>(null);
+  const [shopLogoUrl, setShopLogoUrl] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!user) return;
+    supabase
+      .from("artist_accounts")
+      .select("shop_logo_url")
+      .eq("user_id", user.id)
+      .single()
+      .then(({ data }) => setShopLogoUrl(data?.shop_logo_url ?? null));
+  }, [user?.id]);
 
   const fetchStories = useCallback(async () => {
     if (!user) return;
@@ -696,6 +706,8 @@ const ArtistStoriesPage = () => {
     blocks={blocks}
     artistName={profile?.full_name || "Artist"}
     storeName={null}
+    avatarUrl={profile?.avatar_url}
+    shopLogoUrl={shopLogoUrl}
     onClose={() => setShowPreview(false)}
   />
 )}
@@ -708,6 +720,8 @@ const ArtistStoriesPage = () => {
     blocks={previewingStory.blocks ?? []}
     artistName={profile?.full_name || "Artist"}
     storeName={null}
+    avatarUrl={profile?.avatar_url}
+    shopLogoUrl={shopLogoUrl}
     onClose={() => setPreviewingStory(null)}
   />
 )}

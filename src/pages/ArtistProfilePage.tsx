@@ -12,7 +12,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { compressImage, convertHeicToJpeg, isHeicFile } from "@/lib/imageUtils";
 import { getErrorMessage } from "@/lib/errorUtils";
-import { Loader2, Camera, User, BookOpen, Package, Eye } from "lucide-react";
+import { Loader2, Camera, User, BookOpen, Package, Eye, ImageIcon } from "lucide-react";
 import AvatarEditor from "@/components/AvatarEditor";
 import { FaInstagram, FaPinterest, FaFacebook, FaTiktok, FaYoutube } from "react-icons/fa";
 import StoryBlockEditor, { StoryBlock } from "@/components/StoryBlockEditor";
@@ -78,6 +78,9 @@ const ArtistProfilePage = () => {
   const [bioBannerEditItem, setBioBannerEditItem] = useState<{ id: string; file: File; preview: string } | null>(null);
   const [convertingAvatarHeic, setConvertingAvatarHeic] = useState(false);
   const [convertingBioBannerHeic, setConvertingBioBannerHeic] = useState(false);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [logoEditItem, setLogoEditItem] = useState<{ id: string; file: File; preview: string } | null>(null);
 
   const [formData, setFormData] = useState({
     full_name: "",
@@ -117,7 +120,7 @@ const ArtistProfilePage = () => {
         // Fetch artist account
         const { data: accountData } = await supabase
           .from("artist_accounts")
-          .select("store_name, banner_image_url, bio_banner_image_url, ship_from_address, social_links")
+          .select("store_name, banner_image_url, bio_banner_image_url, ship_from_address, social_links, shop_logo_url")
           .eq("user_id", user.id)
           .single();
 
@@ -154,6 +157,9 @@ const ArtistProfilePage = () => {
         }
         if (accountData?.bio_banner_image_url) {
           setBioBannerPreview(accountData.bio_banner_image_url);
+        }
+        if (accountData?.shop_logo_url) {
+          setLogoPreview(accountData.shop_logo_url);
         }
       } catch (err) {
         console.error("Failed to load profile:", err instanceof Error ? err.message : err);
@@ -241,6 +247,54 @@ const ArtistProfilePage = () => {
     setBioBannerEditorSrc(null);
   };
 
+  // Logos have no forced crop (they come in various shapes, pre-prepared by the
+  // artist) — go straight to ImageEditor for optional brightness/contrast only.
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    convertHeicToJpeg(file)
+      .then((converted) => {
+        setLogoEditItem({ id: "shop-logo", file: converted, preview: URL.createObjectURL(converted) });
+      })
+      .catch((err) => {
+        toast({ title: "Could not load image", description: getErrorMessage(err), variant: "destructive" });
+      });
+  };
+
+  // Staged like avatar/bio banner — uploaded together with the rest of the
+  // profile in handleSave, not immediately, so "Save Changes" stays the single
+  // point where edits actually persist.
+  const handleLogoEditorApply = (updated: { id: string; file: File; preview: string }) => {
+    if (logoEditItem) URL.revokeObjectURL(logoEditItem.preview);
+    setLogoEditItem(null);
+    setLogoFile(updated.file);
+    setLogoPreview(updated.preview);
+  };
+
+  const handleLogoEditorCancel = () => {
+    if (logoEditItem) URL.revokeObjectURL(logoEditItem.preview);
+    setLogoEditItem(null);
+  };
+
+  // Removal is immediate rather than staged — there's no further editing step
+  // to lose, so there's no benefit to deferring it to "Save Changes".
+  const handleLogoRemove = async () => {
+    if (!user) return;
+    try {
+      const { error } = await supabase
+        .from("artist_accounts")
+        .update({ shop_logo_url: null })
+        .eq("user_id", user.id);
+      if (error) throw error;
+      setLogoFile(null);
+      setLogoPreview(null);
+      toast({ title: "Logo removed" });
+    } catch (err) {
+      toast({ title: "Failed to remove logo", description: getErrorMessage(err), variant: "destructive" });
+    }
+  };
+
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
@@ -281,6 +335,21 @@ const ArtistProfilePage = () => {
         if (bioBannerUploadError) throw new Error(`Bio banner upload failed: ${bioBannerUploadError.message}`);
         const { data: bioBannerData } = supabase.storage.from("artist-banners").getPublicUrl(fileName);
         bioBannerUrl = bioBannerData.publicUrl;
+      }
+
+      // Upload shop logo if changed — no forced resize dimensions since logos vary
+      // in shape; just cap file size the same way other images are compressed.
+      let logoUrl: string | null = null;
+      if (logoFile) {
+        const compressed = await compressImage(logoFile, { maxWidth: 800 });
+        const ext = compressed.name.split(".").pop();
+        const fileName = `logos/${user.id}/${Date.now()}.${ext}`;
+        const { error: logoUploadError } = await supabase.storage
+          .from("artist-logos")
+          .upload(fileName, compressed, { upsert: true });
+        if (logoUploadError) throw new Error(`Logo upload failed: ${logoUploadError.message}`);
+        const { data: logoData } = supabase.storage.from("artist-logos").getPublicUrl(fileName);
+        logoUrl = logoData.publicUrl;
       }
 
       // Update profiles table
@@ -326,6 +395,7 @@ const ArtistProfilePage = () => {
           user_id: user.id,
           store_name: formData.store_name,
           ...(bioBannerUrl ? { bio_banner_image_url: bioBannerUrl } : {}),
+          ...(logoUrl ? { shop_logo_url: logoUrl } : {}),
           ship_from_address: shipFromAddress,
           social_links: socialLinks,
           updated_at: new Date().toISOString(),
@@ -448,6 +518,58 @@ const ArtistProfilePage = () => {
                     {convertingAvatarHeic ? "Converting photo…" : "Click the camera icon to upload a photo."}
                   </p>
                 </div>
+              </div>
+
+              {/* Shop Logo */}
+              <div className="space-y-2">
+                <div>
+                  <Label>Shop Logo</Label>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Optional. Appears on your shop page and story bylines.
+                    Use a PNG with transparent background for best results.
+                  </p>
+                </div>
+
+                {logoPreview ? (
+                  <div className="flex items-start gap-4">
+                    <div className="w-24 h-24 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
+                      <img
+                        src={logoPreview}
+                        alt="Shop logo"
+                        className="max-w-full max-h-full object-contain p-2"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-2 pt-1">
+                      <label className="cursor-pointer">
+                        <span className="text-xs text-[#4A90A4] hover:underline">Change logo</span>
+                        <input
+                          type="file"
+                          accept="image/*,.heic,.heif"
+                          className="hidden"
+                          onChange={handleLogoChange}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleLogoRemove}
+                        className="text-xs text-red-400 hover:text-red-600 text-left"
+                      >
+                        Remove logo
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <label className="flex items-center gap-3 border-2 border-dashed border-gray-200 rounded-xl p-4 cursor-pointer hover:border-[#4A90A4] transition-colors w-fit">
+                    <ImageIcon size={20} className="text-gray-400" />
+                    <span className="text-sm text-gray-500">Upload shop logo</span>
+                    <input
+                      type="file"
+                      accept="image/*,.heic,.heif"
+                      className="hidden"
+                      onChange={handleLogoChange}
+                    />
+                  </label>
+                )}
               </div>
 
               {/* Full Name */}
@@ -782,6 +904,12 @@ const ArtistProfilePage = () => {
         open={!!bioBannerEditItem}
         onClose={() => setBioBannerEditItem(null)}
         onApply={handleBioBannerImageEditorApply as any}
+      />
+      <ImageEditor
+        image={logoEditItem}
+        open={!!logoEditItem}
+        onClose={handleLogoEditorCancel}
+        onApply={handleLogoEditorApply}
       />
     </>
   );

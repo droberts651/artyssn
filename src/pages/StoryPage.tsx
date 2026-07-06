@@ -35,6 +35,7 @@ type Story = {
     avatar_url: string | null;
     artist_accounts: {
       store_name: string | null;
+      shop_logo_url: string | null;
     } | null;
   } | null;
 };
@@ -98,7 +99,8 @@ const StoryPage = () => {
               full_name,
               avatar_url,
               artist_accounts (
-                store_name
+                store_name,
+                shop_logo_url
               )
             )
           `)
@@ -113,7 +115,7 @@ const StoryPage = () => {
 
         // profiles:artist_id (forward FK) and artist_accounts (UNIQUE on user_id)
         // are both to-one relationships — PostgREST embeds both as plain objects.
-        const rawProfile = data.profiles as { full_name: string | null; avatar_url: string | null; artist_accounts: { store_name: string | null } | null } | null;
+        const rawProfile = data.profiles as { full_name: string | null; avatar_url: string | null; artist_accounts: { store_name: string | null; shop_logo_url: string | null } | null } | null;
         setStory({
           ...data,
           profiles: rawProfile ? {
@@ -271,24 +273,34 @@ const StoryPage = () => {
           {Header}
 
           <div className="max-w-6xl mx-auto px-4 py-10">
-            {/* Artist byline */}
+            {/* Artist byline avatar — logo > avatar > initials */}
             <div className="flex items-center gap-3 mb-8 pb-8 border-b border-gray-100">
-              <div
-                className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden"
-                style={{ background: storyType.accent }}
-              >
-                {story.profiles?.avatar_url ? (
+              {story.profiles?.artist_accounts?.shop_logo_url ? (
+                <div className="w-10 h-10 rounded-lg border border-gray-200 bg-white flex items-center justify-center overflow-hidden flex-shrink-0">
                   <img
-                    src={story.profiles.avatar_url}
-                    alt={artistName}
-                    className="w-full h-full object-cover"
+                    src={story.profiles.artist_accounts.shop_logo_url}
+                    alt={storeName || artistName}
+                    className="max-w-full max-h-full object-contain p-0.5"
                   />
-                ) : (
-                  <span className="text-white text-sm font-medium">
-                    {getInitials(artistName)}
-                  </span>
-                )}
-              </div>
+                </div>
+              ) : (
+                <div
+                  className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden"
+                  style={{ background: storyType.accent }}
+                >
+                  {story.profiles?.avatar_url ? (
+                    <img
+                      src={story.profiles.avatar_url}
+                      alt={artistName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-white text-sm font-medium">
+                      {getInitials(artistName)}
+                    </span>
+                  )}
+                </div>
+              )}
               <div>
                 <Link
                   to={`/artists/${story.artist_id}`}
@@ -448,24 +460,34 @@ const StoryPage = () => {
             {story.title}
           </h1>
 
-          {/* Artist byline */}
+          {/* Artist byline avatar — logo > avatar > initials */}
           <div className="flex items-center gap-3 mb-8 pb-8 border-b border-gray-100">
-            <div
-              className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden"
-              style={{ background: storyType.accent }}
-            >
-              {story.profiles?.avatar_url ? (
+            {story.profiles?.artist_accounts?.shop_logo_url ? (
+              <div className="w-10 h-10 rounded-lg border border-gray-200 bg-white flex items-center justify-center overflow-hidden flex-shrink-0">
                 <img
-                  src={story.profiles.avatar_url}
-                  alt={artistName}
-                  className="w-full h-full object-cover"
+                  src={story.profiles.artist_accounts.shop_logo_url}
+                  alt={storeName || artistName}
+                  className="max-w-full max-h-full object-contain p-0.5"
                 />
-              ) : (
-                <span className="text-white text-sm font-medium">
-                  {getInitials(artistName)}
-                </span>
-              )}
-            </div>
+              </div>
+            ) : (
+              <div
+                className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden"
+                style={{ background: storyType.accent }}
+              >
+                {story.profiles?.avatar_url ? (
+                  <img
+                    src={story.profiles.avatar_url}
+                    alt={artistName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="text-white text-sm font-medium">
+                    {getInitials(artistName)}
+                  </span>
+                )}
+              </div>
+            )}
             <div>
               <Link
                 to="/artists"
