@@ -113,6 +113,7 @@ const ImageBlockEditor = ({
   isUploading?: boolean;
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
   const [orientation, setOrientation] = useState<"landscape" | "portrait" | null>(null);
 
   // Normalise fields missing on blocks saved before layout was added.
@@ -122,13 +123,26 @@ const ImageBlockEditor = ({
     sideText: block.sideText || "",
   };
 
-  // Detect orientation when the uploaded image URL changes. Uses window.Image
-  // explicitly since `Image` in this file's scope is the lucide-react icon.
+  // Detect orientation when the uploaded image URL changes. Prefer the thumbnail
+  // <img> already rendered below — it's already loaded by the browser, so reading
+  // its naturalWidth/naturalHeight avoids a second network request and sidesteps
+  // any cross-origin quirks with loading a fresh Image() against Supabase Storage.
+  // Falls back to a fresh Image() load (below) if the thumbnail isn't ready yet.
   useEffect(() => {
     if (!normalisedBlock.url) { setOrientation(null); return; }
+
+    if (imgRef.current && imgRef.current.naturalWidth > 0) {
+      setOrientation(imgRef.current.naturalWidth >= imgRef.current.naturalHeight ? "landscape" : "portrait");
+      return;
+    }
+
+    // Uses window.Image explicitly since `Image` in this file's scope is the lucide-react icon.
     const img = new window.Image();
+    img.crossOrigin = "anonymous";
     img.onload = () => {
-      setOrientation(img.naturalWidth >= img.naturalHeight ? "landscape" : "portrait");
+      if (img.naturalWidth > 0) {
+        setOrientation(img.naturalWidth >= img.naturalHeight ? "landscape" : "portrait");
+      }
     };
     img.src = normalisedBlock.url;
   }, [normalisedBlock.url]);
@@ -140,7 +154,18 @@ const ImageBlockEditor = ({
         onClick={() => inputRef.current?.click()}
       >
         {normalisedBlock.url ? (
-          <img src={normalisedBlock.url} alt="block" className="w-full h-full object-cover" />
+          <img
+            ref={imgRef}
+            src={normalisedBlock.url}
+            alt="block"
+            className="w-full h-full object-cover"
+            onLoad={(e) => {
+              const el = e.currentTarget;
+              if (el.naturalWidth > 0) {
+                setOrientation(el.naturalWidth >= el.naturalHeight ? "landscape" : "portrait");
+              }
+            }}
+          />
         ) : (
           <div className="text-center">
             <Image size={20} className="text-gray-300 mx-auto mb-1" />
