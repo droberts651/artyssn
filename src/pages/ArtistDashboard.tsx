@@ -121,6 +121,9 @@ const ArtistDashboard = () => {
   const [isConnectingStripe, setIsConnectingStripe] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState<boolean>(true);
   const [termsVersion, setTermsVersion] = useState<number | null>(null);
+  const [reagreementDismissed, setReagreementDismissed] = useState(
+    () => sessionStorage.getItem("reagreement_dismissed_v" + CURRENT_TERMS_VERSION) === "true"
+  );
   const [acceptsCustomOrders, setAcceptsCustomOrders] = useState(false);
   const [isTogglingCustomOrders, setIsTogglingCustomOrders] = useState(false);
   const [forumPosts, setForumPosts] = useState<ForumPreviewPost[]>([]);
@@ -528,6 +531,11 @@ const ArtistDashboard = () => {
     });
   };
 
+  const handleReagreementDismiss = () => {
+    sessionStorage.setItem("reagreement_dismissed_v" + CURRENT_TERMS_VERSION, "true");
+    setReagreementDismissed(true);
+  };
+
   const co2Equivalence = (grams: number) => {
     if (grams < 1) {
       const searches = Math.round(grams / 0.3) || 1;
@@ -898,7 +906,7 @@ const ArtistDashboard = () => {
           )}
 
           {/* Re-agreement banner — shown when artist has agreed but to an older version */}
-          {termsAgreed && termsVersion !== null && termsVersion < CURRENT_TERMS_VERSION && (
+          {termsAgreed && termsVersion !== null && termsVersion < CURRENT_TERMS_VERSION && !reagreementDismissed && (
             <div className="bg-amber-50 border border-amber-300 rounded-lg p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-start gap-3">
                 <Info size={20} className="text-amber-600 flex-shrink-0 mt-0.5" />
@@ -912,12 +920,23 @@ const ArtistDashboard = () => {
                   </p>
                 </div>
               </div>
-              <Link
-                to="/artist/agreement"
-                className="bg-amber-500 hover:bg-amber-600 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors shrink-0 text-center"
-              >
-                See what's new
-              </Link>
+              <div className="flex items-center gap-2 shrink-0">
+                <Link
+                  to="/artist/agreement"
+                  onClick={handleReagreementDismiss}
+                  className="bg-amber-500 hover:bg-amber-600 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors text-center"
+                >
+                  See what's new
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleReagreementDismiss}
+                  className="text-amber-400 hover:text-amber-600 flex-shrink-0"
+                  aria-label="Dismiss"
+                >
+                  <X size={16} />
+                </button>
+              </div>
             </div>
           )}
 
