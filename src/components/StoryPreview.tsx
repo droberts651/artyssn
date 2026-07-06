@@ -28,6 +28,37 @@ const NarrativeBlock = ({
     );
   }
   if (block.type === "image" && block.url) {
+    const layout = block.layout || "full";
+
+    if (layout === "contained") {
+      return (
+        <figure className="my-6 max-w-lg mx-auto">
+          <img src={block.url} alt={block.caption || ""} className="w-full rounded-lg object-cover" />
+          {block.caption && (
+            <figcaption className="text-sm text-gray-600 text-center mt-2 italic">{block.caption}</figcaption>
+          )}
+        </figure>
+      );
+    }
+
+    if (layout === "left" || layout === "right") {
+      return (
+        <div className={`my-6 flex flex-col sm:flex-row${layout === "right" ? "-reverse" : ""} gap-5 items-start`}>
+          <figure className="sm:w-2/5 flex-shrink-0">
+            <img src={block.url} alt={block.caption || ""} className="w-full rounded-lg object-cover" />
+            {block.caption && (
+              <figcaption className="text-xs text-gray-500 text-center mt-1.5 italic">{block.caption}</figcaption>
+            )}
+          </figure>
+          {block.sideText && (
+            <div className="flex-1">
+              <p className="text-gray-700 leading-relaxed whitespace-pre-wrap">{block.sideText}</p>
+            </div>
+          )}
+        </div>
+      );
+    }
+
     return (
       <figure className="my-6">
         <img

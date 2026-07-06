@@ -13,8 +13,61 @@ const StoryBlockRenderer = ({ block, accentColor = "#4A90A4" }: Props) => {
       </p>
     );
   }
-  if (block.type === "image" && (block as any).url) {
-    const b = block as any;
+  if (block.type === "image" && block.url) {
+    const b = block;
+    const layout = b.layout || "full";
+
+    // Contained — narrower centered image, good for portrait/detail shots
+    if (layout === "contained") {
+      return (
+        <figure className="my-6 max-w-lg mx-auto">
+          <img src={b.url} alt={b.caption || ""} className="w-full rounded-lg object-cover" />
+          {b.caption && (
+            <figcaption className="text-sm text-gray-600 text-center mt-2 italic">{b.caption}</figcaption>
+          )}
+        </figure>
+      );
+    }
+
+    // Image left, text right (stacks vertically below sm)
+    if (layout === "left") {
+      return (
+        <div className="my-6 flex flex-col sm:flex-row gap-5 items-start">
+          <figure className="sm:w-2/5 flex-shrink-0">
+            <img src={b.url} alt={b.caption || ""} className="w-full rounded-lg object-cover" />
+            {b.caption && (
+              <figcaption className="text-xs text-gray-500 text-center mt-1.5 italic">{b.caption}</figcaption>
+            )}
+          </figure>
+          {b.sideText && (
+            <div className="flex-1">
+              <p className="text-gray-700 leading-relaxed whitespace-pre-wrap">{b.sideText}</p>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Image right, text left (stacks vertically below sm)
+    if (layout === "right") {
+      return (
+        <div className="my-6 flex flex-col sm:flex-row-reverse gap-5 items-start">
+          <figure className="sm:w-2/5 flex-shrink-0">
+            <img src={b.url} alt={b.caption || ""} className="w-full rounded-lg object-cover" />
+            {b.caption && (
+              <figcaption className="text-xs text-gray-500 text-center mt-1.5 italic">{b.caption}</figcaption>
+            )}
+          </figure>
+          {b.sideText && (
+            <div className="flex-1">
+              <p className="text-gray-700 leading-relaxed whitespace-pre-wrap">{b.sideText}</p>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Full width — default/fallback for existing blocks with no layout field
     return (
       <figure className="my-6">
         <img src={b.url} alt={b.caption || ""} className="w-full rounded-lg object-cover" />

@@ -19,9 +19,10 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, X, Image, Film, Type, Quote, ListOrdered } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
-import { compressImage } from "@/lib/imageUtils";
+import { compressImage, convertHeicToJpeg } from "@/lib/imageUtils";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { toast } from "@/hooks/use-toast";
+import ImageEditor from "@/components/ImageEditor";
 
 // Block types
 export type TextBlock = {
@@ -35,6 +36,8 @@ export type ImageBlock = {
   type: "image";
   url: string;
   caption: string;
+  layout: "full" | "contained" | "left" | "right";
+  sideText: string; // used when layout is "left" or "right"
 };
 
 export type VideoBlock = {
@@ -90,16 +93,33 @@ const TextBlockEditor = ({
   />
 );
 
+const IMAGE_LAYOUT_OPTIONS = [
+  { value: "full",      label: "Full width",  icon: "▬" },
+  { value: "contained", label: "Centered",    icon: "▭" },
+  { value: "left",      label: "Image left",  icon: "▤" },
+  { value: "right",     label: "Image right", icon: "▧" },
+] as const;
+
 const ImageBlockEditor = ({
   block,
   onChange,
-  onUpload,
+  onSelect,
+  isUploading,
 }: {
   block: ImageBlock;
   onChange: (b: ImageBlock) => void;
+  onSelect: (file: File, blockId: string) => void;
   onUpload: (file: File, blockId: string, type: "image") => Promise<void>;
+  isUploading?: boolean;
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Normalise fields missing on blocks saved before layout was added.
+  const normalisedBlock: ImageBlock = {
+    ...block,
+    layout: block.layout || "full",
+    sideText: block.sideText || "",
+  };
 
   return (
     <div className="p-3 flex gap-3 items-start">
@@ -107,12 +127,12 @@ const ImageBlockEditor = ({
         className="w-32 h-24 rounded-lg border border-gray-200 bg-gray-50 flex-shrink-0 flex items-center justify-center cursor-pointer overflow-hidden hover:border-[#4A90A4] transition-colors"
         onClick={() => inputRef.current?.click()}
       >
-        {block.url ? (
-          <img src={block.url} alt="block" className="w-full h-full object-cover" />
+        {normalisedBlock.url ? (
+          <img src={normalisedBlock.url} alt="block" className="w-full h-full object-cover" />
         ) : (
           <div className="text-center">
             <Image size={20} className="text-gray-300 mx-auto mb-1" />
-            <p className="text-xs text-gray-600">Upload photo</p>
+            <p className="text-xs text-gray-600">{isUploading ? "Uploading..." : "Upload photo"}</p>
           </div>
         )}
         <input
@@ -122,20 +142,58 @@ const ImageBlockEditor = ({
           className="hidden"
           onChange={(e) => {
             if (e.target.files?.[0]) {
-              onUpload(e.target.files[0], block.id, "image");
+              onSelect(e.target.files[0], block.id);
+              e.target.value = "";
             }
           }}
         />
       </div>
       <div className="flex-1 space-y-2">
         <input
-          value={block.caption}
-          onChange={(e) => onChange({ ...block, caption: e.target.value })}
+          value={normalisedBlock.caption}
+          onChange={(e) => onChange({ ...normalisedBlock, caption: e.target.value })}
           placeholder="Caption (optional)"
           className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#4A90A4]"
         />
+
+        {normalisedBlock.url && (
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-gray-600">Layout</p>
+            <div className="flex gap-2 flex-wrap">
+              {IMAGE_LAYOUT_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => onChange({ ...normalisedBlock, layout: opt.value })}
+                  className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border transition-colors ${
+                    normalisedBlock.layout === opt.value
+                      ? "border-[#4A90A4] bg-[#EEF5F8] text-[#1A4A5C]"
+                      : "border-gray-200 text-gray-500 hover:border-gray-300"
+                  }`}
+                >
+                  <span className="text-[10px]">{opt.icon}</span>
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {(normalisedBlock.layout === "left" || normalisedBlock.layout === "right") && (
+              <textarea
+                value={normalisedBlock.sideText}
+                onChange={(e) => onChange({ ...normalisedBlock, sideText: e.target.value })}
+                placeholder="Text that appears beside this image..."
+                className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#4A90A4] resize-none"
+                rows={4}
+              />
+            )}
+          </div>
+        )}
+
         <p className="text-xs text-gray-600">
-          Renders full-width on the story page with caption below.
+          {normalisedBlock.layout === "full" && "Renders full-width on the story page with caption below."}
+          {normalisedBlock.layout === "contained" && "Renders as a narrower, centered image."}
+          {normalisedBlock.layout === "left" && "Image on the left, side text on the right."}
+          {normalisedBlock.layout === "right" && "Image on the right, side text on the left."}
         </p>
       </div>
     </div>
@@ -276,13 +334,17 @@ const SortableBlock = ({
   stepIndex,
   onChange,
   onRemove,
+  onSelect,
   onUpload,
+  isUploading,
 }: {
   block: StoryBlock;
   stepIndex: number;
   onChange: (b: StoryBlock) => void;
   onRemove: (id: string) => void;
+  onSelect: (file: File, blockId: string) => void;
   onUpload: (file: File, blockId: string, type: "image" | "video") => Promise<void>;
+  isUploading?: boolean;
 }) => {
   const {
     attributes,
@@ -337,7 +399,9 @@ const SortableBlock = ({
         <ImageBlockEditor
           block={block}
           onChange={onChange as (b: ImageBlock) => void}
+          onSelect={onSelect}
           onUpload={onUpload}
+          isUploading={isUploading}
         />
       )}
       {block.type === "video" && (
@@ -375,6 +439,12 @@ const StoryBlockEditor = ({
 }) => {
   const { user } = useAuthStore();
   const [uploadingIds, setUploadingIds] = useState<Set<string>>(new Set());
+  const [pendingEditItem, setPendingEditItem] = useState<{
+    id: string;
+    file: File;
+    preview: string;
+    blockId: string;
+  } | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -401,7 +471,7 @@ const StoryBlockEditor = ({
         newBlock = { id, type: "text", content: "" };
         break;
       case "image":
-        newBlock = { id, type: "image", url: "", caption: "" };
+        newBlock = { id, type: "image", url: "", caption: "", layout: "full", sideText: "" };
         break;
       case "video":
         newBlock = { id, type: "video", url: "", caption: "" };
@@ -476,6 +546,35 @@ const StoryBlockEditor = ({
     }
   };
 
+  // Convert HEIC before it ever reaches the editor canvas, which can't decode it.
+  const handleImageSelect = (file: File, blockId: string) => {
+    convertHeicToJpeg(file)
+      .then((converted) => {
+        setPendingEditItem({
+          id: `block-img-${blockId}`,
+          file: converted,
+          preview: URL.createObjectURL(converted),
+          blockId,
+        });
+      })
+      .catch((err) => {
+        toast({ title: "Could not load image", description: getErrorMessage(err), variant: "destructive" });
+      });
+  };
+
+  const handleEditorApply = async (updated: { id: string; file: File; preview: string }) => {
+    if (!pendingEditItem) return;
+    const blockId = pendingEditItem.blockId;
+    URL.revokeObjectURL(pendingEditItem.preview);
+    setPendingEditItem(null);
+    await handleUpload(updated.file, blockId, "image");
+  };
+
+  const handleEditorClose = () => {
+    if (pendingEditItem) URL.revokeObjectURL(pendingEditItem.preview);
+    setPendingEditItem(null);
+  };
+
   // Count steps for numbering
   const stepCounts: Record<string, number> = {};
   let stepCounter = 0;
@@ -506,7 +605,9 @@ const StoryBlockEditor = ({
                   stepIndex={stepCounts[block.id] ?? 0}
                   onChange={updateBlock}
                   onRemove={removeBlock}
+                  onSelect={handleImageSelect}
                   onUpload={handleUpload}
+                  isUploading={uploadingIds.has(block.id)}
                 />
               ))}
             </div>
@@ -539,6 +640,17 @@ const StoryBlockEditor = ({
           Uploading media...
         </p>
       )}
+
+      <ImageEditor
+        image={pendingEditItem ? {
+          id: pendingEditItem.id,
+          file: pendingEditItem.file,
+          preview: pendingEditItem.preview,
+        } : null}
+        open={!!pendingEditItem}
+        onClose={handleEditorClose}
+        onApply={handleEditorApply}
+      />
     </div>
   );
 };

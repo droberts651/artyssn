@@ -78,7 +78,7 @@ const AboutUsPage = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
             <div className="rounded-xl overflow-hidden h-72 md:h-auto shadow-md order-2 md:order-1">
               <img
-                src="https://images.unsplash.com/photo-1558618666-fcd25c85cd64?ixlib=rb-4.0.3&auto=format&fit=crop&w=2670&q=80"
+                src="/images/IMG_1216.jpg"
                 alt="Handmade ceramics"
                 className="w-full h-full object-cover"
               />
