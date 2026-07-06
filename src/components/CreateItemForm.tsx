@@ -183,7 +183,7 @@ const SortableImage = ({
   );
 };
 
-const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }: { onSuccess?: () => void; initialValues?: InitialValues | null; onHasChanges?: (hasChanges: boolean) => void; saveTrigger?: number }) => {
+const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }: { onSuccess?: (newItemId?: string) => void; initialValues?: InitialValues | null; onHasChanges?: (hasChanges: boolean) => void; saveTrigger?: number }) => {
   const [images, setImages] = useState<ImageItem[]>([]);
   const [video, setVideo] = useState<VideoItem | null>(null);
   const [pendingVideoFile, setPendingVideoFile] = useState<File | null>(null);
@@ -378,7 +378,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
       setImages([]);
       setVideo(null);
       pendingFormDataRef.current = null;
-      onSuccess?.();
+      onSuccess?.(newItem?.id);
     } catch (err) {
       toast({ title: "Failed to create listing", description: getErrorMessage(err), variant: "destructive" });
     } finally {

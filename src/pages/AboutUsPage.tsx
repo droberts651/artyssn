@@ -37,7 +37,7 @@ const AboutUsPage = () => {
             </div>
             <div className="rounded-xl overflow-hidden h-72 md:h-auto shadow-md">
               <img
-                src="https://images.unsplash.com/photo-1605902346554-7169ecfe7b79?ixlib=rb-4.0.3&auto=format&fit=crop&w=2670&q=80"
+                src="C:\Users\Drob\Desktop\Artyssn\public\images\IMG_1216.jpg"
                 alt="Artist workshop"
                 className="w-full h-full object-cover"
               />

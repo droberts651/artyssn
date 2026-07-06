@@ -12,12 +12,54 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { compressImage, convertHeicToJpeg, isHeicFile } from "@/lib/imageUtils";
 import { getErrorMessage } from "@/lib/errorUtils";
-import { Loader2, Camera, User, BookOpen, Package } from "lucide-react";
+import { Loader2, Camera, User, BookOpen, Package, Eye } from "lucide-react";
 import AvatarEditor from "@/components/AvatarEditor";
 import { FaInstagram, FaPinterest, FaFacebook, FaTiktok, FaYoutube } from "react-icons/fa";
 import StoryBlockEditor, { StoryBlock } from "@/components/StoryBlockEditor";
 import BannerEditor from "@/components/BannerEditor";
 import ImageEditor from "@/components/ImageEditor";
+
+// Artists only type their handle — the domain (and, for platforms that use one, the
+// leading @) is fixed and shown as a prefix in the input. Full URLs are still stored
+// in social_links so existing consumers (ArtistBioPage, etc.) don't need to change.
+const SOCIAL_PLATFORMS = [
+  { name: "instagram", label: "Instagram", icon: FaInstagram, color: "text-pink-500",  prefix: "https://instagram.com/" },
+  { name: "pinterest", label: "Pinterest", icon: FaPinterest, color: "text-red-500",   prefix: "https://pinterest.com/" },
+  { name: "facebook",  label: "Facebook",  icon: FaFacebook,  color: "text-blue-600",  prefix: "https://facebook.com/" },
+  { name: "tiktok",    label: "TikTok",    icon: FaTiktok,    color: "text-gray-800",  prefix: "https://tiktok.com/@" },
+  { name: "youtube",   label: "YouTube",   icon: FaYoutube,   color: "text-red-600",   prefix: "https://youtube.com/@" },
+] as const;
+
+// Known variants of a prefix (protocol, www) to recognize when pulling a handle back
+// out of a previously-saved full URL.
+const prefixVariants = (prefix: string): string[] => {
+  const withoutProtocol = prefix.replace(/^https?:\/\//, "");
+  return [
+    prefix,
+    prefix.replace("https://", "http://"),
+    `https://www.${withoutProtocol}`,
+    `http://www.${withoutProtocol}`,
+    withoutProtocol,
+  ];
+};
+
+const extractSocialHandle = (value: string, prefix: string): string => {
+  if (!value) return "";
+  const lower = value.toLowerCase();
+  for (const variant of prefixVariants(prefix)) {
+    if (lower.startsWith(variant.toLowerCase())) return value.slice(variant.length);
+  }
+  // Doesn't match the expected pattern (a custom/legacy URL) — show it as-is so nothing is lost.
+  return value;
+};
+
+const buildSocialUrl = (handle: string, prefix: string): string => {
+  const trimmed = handle.trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed; // pasted a full URL — keep it verbatim
+  const withoutLeadingAt = prefix.endsWith("@") ? trimmed.replace(/^@/, "") : trimmed;
+  return prefix + withoutLeadingAt.replace(/^\/+/, "");
+};
 
 const ArtistProfilePage = () => {
   const { user, profile, fetchProfile } = useAuthStore();
@@ -89,11 +131,11 @@ const ArtistProfilePage = () => {
           store_name: accountData?.store_name || "",
           accepts_custom_orders: profileData?.accepts_custom_orders ?? false,
           is_bio_published: profileData?.is_bio_published ?? false,
-          instagram: sl.instagram || "",
-          pinterest: sl.pinterest || "",
-          facebook: sl.facebook || "",
-          tiktok: sl.tiktok || "",
-          youtube: sl.youtube || "",
+          instagram: extractSocialHandle(sl.instagram || "", "https://instagram.com/"),
+          pinterest: extractSocialHandle(sl.pinterest || "", "https://pinterest.com/"),
+          facebook: extractSocialHandle(sl.facebook || "", "https://facebook.com/"),
+          tiktok: extractSocialHandle(sl.tiktok || "", "https://tiktok.com/@"),
+          youtube: extractSocialHandle(sl.youtube || "", "https://youtube.com/@"),
           ship_from_name: sfa.name || "",
           ship_from_street1: sfa.street1 || "",
           ship_from_city: sfa.city || "",
@@ -272,11 +314,11 @@ const ArtistProfilePage = () => {
       } : null;
 
       const socialLinks: Record<string, string> = {};
-      if (formData.instagram.trim()) socialLinks.instagram = formData.instagram.trim();
-      if (formData.pinterest.trim()) socialLinks.pinterest = formData.pinterest.trim();
-      if (formData.facebook.trim())  socialLinks.facebook  = formData.facebook.trim();
-      if (formData.tiktok.trim())    socialLinks.tiktok    = formData.tiktok.trim();
-      if (formData.youtube.trim())   socialLinks.youtube   = formData.youtube.trim();
+      if (formData.instagram.trim()) socialLinks.instagram = buildSocialUrl(formData.instagram, "https://instagram.com/");
+      if (formData.pinterest.trim()) socialLinks.pinterest = buildSocialUrl(formData.pinterest, "https://pinterest.com/");
+      if (formData.facebook.trim())  socialLinks.facebook  = buildSocialUrl(formData.facebook, "https://facebook.com/");
+      if (formData.tiktok.trim())    socialLinks.tiktok    = buildSocialUrl(formData.tiktok, "https://tiktok.com/@");
+      if (formData.youtube.trim())   socialLinks.youtube   = buildSocialUrl(formData.youtube, "https://youtube.com/@");
 
       const { error: accountError } = await supabase
         .from("artist_accounts")
@@ -453,25 +495,24 @@ const ArtistProfilePage = () => {
                   <h2 className="text-base font-semibold text-gray-800">Social Media</h2>
                   <p className="text-xs text-gray-500 mt-0.5">Only links you fill in will appear on your shop page. Leave blank to hide.</p>
                 </div>
-                {[
-                  { name: "instagram", label: "Instagram", icon: FaInstagram, placeholder: "https://instagram.com/yourname", color: "text-pink-500" },
-                  { name: "pinterest", label: "Pinterest", icon: FaPinterest, placeholder: "https://pinterest.com/yourname", color: "text-red-500" },
-                  { name: "facebook",  label: "Facebook",  icon: FaFacebook,  placeholder: "https://facebook.com/yourpage", color: "text-blue-600" },
-                  { name: "tiktok",    label: "TikTok",    icon: FaTiktok,    placeholder: "https://tiktok.com/@yourname",  color: "text-gray-800" },
-                  { name: "youtube",   label: "YouTube",   icon: FaYoutube,   placeholder: "https://youtube.com/@yourchannel", color: "text-red-600" },
-                ].map(({ name, label, icon: Icon, placeholder, color }) => (
+                {SOCIAL_PLATFORMS.map(({ name, label, icon: Icon, color, prefix }) => (
                   <div key={name} className="flex items-center gap-3">
                     <Icon size={20} className={`${color} flex-shrink-0`} />
                     <div className="flex-1 space-y-1">
                       <Label htmlFor={name} className="text-sm">{label}</Label>
-                      <Input
-                        id={name}
-                        name={name}
-                        value={formData[name as keyof typeof formData] as string}
-                        onChange={handleChange}
-                        placeholder={placeholder}
-                        type="url"
-                      />
+                      <div className="flex h-10 w-full items-center rounded-md border border-input bg-background ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 overflow-hidden">
+                        <span className="h-full flex items-center px-3 text-sm text-muted-foreground bg-muted border-r border-input select-none whitespace-nowrap">
+                          {prefix.replace(/^https:\/\//, "")}
+                        </span>
+                        <input
+                          id={name}
+                          name={name}
+                          value={formData[name as keyof typeof formData] as string}
+                          onChange={handleChange}
+                          placeholder="yourname"
+                          className="flex-1 min-w-0 h-full px-3 text-sm bg-transparent placeholder:text-muted-foreground focus:outline-none"
+                        />
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -604,21 +645,21 @@ const ArtistProfilePage = () => {
                   <p className="text-sm font-medium text-gray-800">
                     {formData.is_bio_published ? "Bio page is live" : "Bio page is draft"}
                   </p>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    {formData.is_bio_published ? (
-                      <>
-                        Customers can visit your bio page at{" "}
-                        <a
-                          href={`/artists/${user?.id}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[#4A90A4] hover:underline"
-                        >
-                          artyssn.com/artists/{user?.id}
-                        </a>
-                      </>
-                    ) : "Your bio page is hidden — customers are sent to your shop instead"}
-                  </p>
+                  <span className="text-xs text-gray-500 mt-0.5 flex items-center gap-2 flex-wrap">
+                    {formData.is_bio_published
+                      ? "Your bio page is live."
+                      : "Your bio page is hidden — customers are sent to your shop instead."
+                    }
+                    <a
+                      href={`/artists/${user?.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#4A90A4] hover:underline inline-flex items-center gap-1 text-xs"
+                    >
+                      <Eye size={11} />
+                      {formData.is_bio_published ? "View live page →" : "Preview →"}
+                    </a>
+                  </span>
                 </div>
                 <button
                   type="button"

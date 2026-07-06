@@ -317,7 +317,28 @@ const ArtistListings = () => {
               </SheetHeader>
               <div className="mt-6">
                 <CreateItemForm
-                  onSuccess={() => { setCreateSheetOpen(false); setDuplicatingItem(null); setCreateHasChanges(false); fetchListings(); }}
+                  onSuccess={(newItemId) => {
+                    setCreateSheetOpen(false);
+                    setDuplicatingItem(null);
+                    setCreateHasChanges(false);
+                    fetchListings();
+                    if (newItemId) {
+                      toast({
+                        title: "Listing created!",
+                        description: (
+                          <a
+                            href={`/product/${newItemId}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[#4A90A4] hover:underline underline"
+                          >
+                            Preview your listing →
+                          </a>
+                        ),
+                        duration: 6000,
+                      });
+                    }
+                  }}
                   initialValues={duplicatingItem}
                   onHasChanges={setCreateHasChanges}
                   saveTrigger={createSaveTrigger}

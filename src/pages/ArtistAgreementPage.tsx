@@ -9,8 +9,8 @@ import { useAuthStore } from "@/lib/auth";
 import { formatDate } from "@/lib/dateUtils";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
-import { AlertCircle, CheckCircle, XCircle, Loader2 } from "lucide-react";
-import { CURRENT_TERMS_VERSION } from "@/lib/termsVersion";
+import { AlertCircle, CheckCircle, XCircle, Loader2, Sparkles } from "lucide-react";
+import { CURRENT_TERMS_VERSION, TERMS_CHANGES } from "@/lib/termsVersion";
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <section>
@@ -118,6 +118,44 @@ const ArtistAgreementPage = () => {
                 </span>
               )}
             </div>
+
+            {/* What's changed panel — only shown to artists re-agreeing, not first-timers */}
+            {termsVersion !== null && termsVersion < CURRENT_TERMS_VERSION && (
+              <div className="bg-[#EEF5F8] border border-[#C2E0EA] rounded-xl p-5 mb-6">
+                <p className="text-sm font-semibold text-[#1A4A5C] mb-3 flex items-center gap-2">
+                  <Sparkles size={14} className="text-[#4A90A4]" />
+                  What's changed since you last agreed
+                </p>
+
+                {(TERMS_CHANGES[CURRENT_TERMS_VERSION] || []).length > 0 ? (
+                  <div className="space-y-3">
+                    {TERMS_CHANGES[CURRENT_TERMS_VERSION].map((change, idx) => (
+                      <div key={idx} className="flex items-start gap-2.5">
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded mt-0.5 flex-shrink-0 uppercase ${
+                          change.type === "added"    ? "bg-emerald-100 text-emerald-700" :
+                          change.type === "modified" ? "bg-amber-100 text-amber-700" :
+                                                       "bg-red-100 text-red-700"
+                        }`}>
+                          {change.type}
+                        </span>
+                        <div>
+                          <p className="text-xs font-semibold text-gray-700 mb-0.5">{change.section}</p>
+                          <p className="text-xs text-gray-500 leading-relaxed">{change.description}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-gray-500">
+                    Minor updates and clarifications — no changes to your core obligations.
+                  </p>
+                )}
+
+                <p className="text-xs text-gray-400 mt-4 pt-3 border-t border-[#C2E0EA]">
+                  The full updated agreement is below for your reference.
+                </p>
+              </div>
+            )}
 
             <div className="prose max-w-none text-gray-600 space-y-8">
 

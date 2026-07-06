@@ -304,7 +304,7 @@ const ArtistDashboard = () => {
     };
 
     fetchDashboardData();
-  }, [user?.id]);
+  }, [user?.id, location.key]);
 
   // Scroll to the checklist's target section once its content has actually
   // mounted — React Router's client-side navigation doesn't do the browser's
@@ -743,6 +743,19 @@ const ArtistDashboard = () => {
                     >
                       Publish Shop
                     </Button>
+                  </div>
+
+                  {/* Always show — lets artist preview before publishing */}
+                  <div className="mt-2 text-center">
+                    <a
+                      href={`/artists/${user?.id}/shop`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-[#4A90A4] hover:underline inline-flex items-center gap-1"
+                    >
+                      <Eye size={11} />
+                      Preview your shop →
+                    </a>
                   </div>
                 </div>
               )}

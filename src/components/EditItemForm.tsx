@@ -16,7 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { X, Image, Loader2, GripVertical, Pencil, Truck } from "lucide-react";
+import { X, Image, Loader2, GripVertical, Pencil, Truck, Eye } from "lucide-react";
 import ImageEditor from "@/components/ImageEditor";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
@@ -570,11 +570,21 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
           attachedLabel="attached"
         />
 
-        <div className="flex justify-end gap-3 pt-3 border-t border-gray-100">
-          <Button type="button" variant="outline" onClick={() => onSuccess?.()}>Cancel</Button>
-          <Button ref={submitButtonRef} type="submit" disabled={isSubmitting} className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white">
-            {isSubmitting ? <><Loader2 size={16} className="mr-2 animate-spin" /> Saving...</> : "Save Changes"}
-          </Button>
+        <div className="flex items-center justify-between pt-3 border-t border-gray-100">
+          <a
+            href={`/product/${item.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm text-[#4A90A4] hover:underline flex items-center gap-1.5"
+          >
+            <Eye size={13} /> Preview listing →
+          </a>
+          <div className="flex gap-3">
+            <Button type="button" variant="outline" onClick={() => onSuccess?.()}>Cancel</Button>
+            <Button ref={submitButtonRef} type="submit" disabled={isSubmitting} className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white">
+              {isSubmitting ? <><Loader2 size={16} className="mr-2 animate-spin" /> Saving...</> : "Save Changes"}
+            </Button>
+          </div>
         </div>
       </form>
       <ImageEditor
