@@ -1,4 +1,4 @@
-﻿import { useState, useRef } from "react";
+﻿import { useState, useRef, useEffect } from "react";
 import {
   DndContext,
   closestCenter,
@@ -113,6 +113,7 @@ const ImageBlockEditor = ({
   isUploading?: boolean;
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [orientation, setOrientation] = useState<"landscape" | "portrait" | null>(null);
 
   // Normalise fields missing on blocks saved before layout was added.
   const normalisedBlock: ImageBlock = {
@@ -120,6 +121,17 @@ const ImageBlockEditor = ({
     layout: block.layout || "full",
     sideText: block.sideText || "",
   };
+
+  // Detect orientation when the uploaded image URL changes. Uses window.Image
+  // explicitly since `Image` in this file's scope is the lucide-react icon.
+  useEffect(() => {
+    if (!normalisedBlock.url) { setOrientation(null); return; }
+    const img = new window.Image();
+    img.onload = () => {
+      setOrientation(img.naturalWidth >= img.naturalHeight ? "landscape" : "portrait");
+    };
+    img.src = normalisedBlock.url;
+  }, [normalisedBlock.url]);
 
   return (
     <div className="p-3 flex gap-3 items-start">
@@ -186,24 +198,32 @@ const ImageBlockEditor = ({
                   className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#4A90A4] resize-none"
                   rows={6}
                 />
-                <div className="flex items-center justify-between text-xs">
-                  <span className={
-                    normalisedBlock.sideText.length === 0 ? "text-gray-400" :
-                    normalisedBlock.sideText.length < 300 ? "text-amber-500" :
-                    normalisedBlock.sideText.length < 600 ? "text-amber-500" :
-                    normalisedBlock.sideText.length <= 900 ? "text-emerald-600" :
-                    "text-amber-500"
-                  }>
-                    {normalisedBlock.sideText.length === 0 ? "Tip: ~600–900 characters fills a typical landscape image" :
-                     normalisedBlock.sideText.length < 300 ? "Too short — text won't fill the image height" :
-                     normalisedBlock.sideText.length < 600 ? "Getting there — add a bit more for a balanced look" :
-                     normalisedBlock.sideText.length <= 900 ? "Good length for a landscape image ✓" :
-                     "Getting long — may overflow below the image"}
-                  </span>
-                  <span className={`font-mono ${normalisedBlock.sideText.length > 900 ? "text-amber-500" : "text-gray-400"}`}>
-                    {normalisedBlock.sideText.length}
-                  </span>
-                </div>
+                {(() => {
+                  // Portrait images are roughly half the height of landscape ones at the
+                  // same width, so the comfortable character range is smaller. Default to
+                  // landscape ranges until orientation is detected (or if detection fails).
+                  const ideal    = orientation === "portrait" ? 150 : 600;
+                  const idealMax = orientation === "portrait" ? 350 : 900;
+                  const tooShort = orientation === "portrait" ? 75  : 300;
+
+                  const len = normalisedBlock.sideText.length;
+
+                  const guidance =
+                    len === 0       ? { label: `Tip: ~${ideal}–${idealMax} characters works well for this ${orientation || "image"}`, color: "text-gray-400" } :
+                    len < tooShort  ? { label: "Too short — text won't fill the image height", color: "text-amber-500" } :
+                    len < ideal     ? { label: "Getting there — add a bit more for a balanced look", color: "text-amber-500" } :
+                    len <= idealMax ? { label: `Good length for a ${orientation || "landscape"} image ✓`, color: "text-emerald-600" } :
+                                      { label: "Getting long — may overflow below the image", color: "text-amber-500" };
+
+                  return (
+                    <div className="flex items-center justify-between text-xs">
+                      <span className={guidance.color}>{guidance.label}</span>
+                      <span className={`font-mono ${len > idealMax ? "text-amber-500" : "text-gray-400"}`}>
+                        {len}
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>
