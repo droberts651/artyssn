@@ -317,7 +317,12 @@ const ArtistBioPage = () => {
 
               {/* Right — At a glance stats */}
               <div className="hidden md:flex flex-col items-end gap-2 pb-1 flex-shrink-0">
-                <p className="text-white/50 text-[10px] uppercase tracking-wider font-medium">At a glance</p>
+                <Link
+                  to={`/artists/${id}/shop`}
+                  className="text-white/50 text-[10px] uppercase tracking-wider font-medium hover:text-white/80 transition-colors"
+                >
+                  Shop at a glance
+                </Link>
                 <div className="flex items-center gap-3">
                   <div className="text-center">
                     <p className="text-2xl font-bold text-white leading-none">{allItems.length}</p>
