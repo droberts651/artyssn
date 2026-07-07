@@ -522,27 +522,35 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const remaining = MAX_IMAGES - images.length;
-      const accepted: ImageItem[] = [];
-      Array.from(e.target.files).slice(0, remaining).forEach(file => {
-        if (file.size > 25 * 1024 * 1024) {
-          toast({
-            title: "Photo too large",
-            description: `"${file.name}" exceeds 25 MB. Try a smaller file or export at lower resolution.`,
-            variant: "destructive",
-          });
-          return;
-        }
-        accepted.push({
-          id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-          file,
-          preview: URL.createObjectURL(file),
-          uploadStatus: 'pending',
+    if (!e.target.files) return;
+    const files = Array.from(e.target.files);
+    e.target.value = ""; // reset synchronously before async work
+    const remaining = MAX_IMAGES - images.length;
+
+    files.slice(0, remaining).forEach(file => {
+      if (file.size > 25 * 1024 * 1024) {
+        toast({
+          title: "Photo too large",
+          description: `"${file.name}" exceeds 25 MB. Try a smaller file or export at lower resolution.`,
+          variant: "destructive",
         });
-      });
-      if (accepted.length > 0) setImages(prev => [...prev, ...accepted]);
-    }
+        return;
+      }
+
+      // Convert HEIC before creating the object URL — Edge/Chrome can't display raw HEIC
+      convertHeicToJpeg(file)
+        .then(converted => {
+          setImages(prev => [...prev, {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+            file: converted,
+            preview: URL.createObjectURL(converted),
+            uploadStatus: 'pending',
+          }]);
+        })
+        .catch(err => {
+          toast({ title: "Could not load image", description: getErrorMessage(err), variant: "destructive" });
+        });
+    });
   };
 
   const handleVideoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
