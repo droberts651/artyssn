@@ -343,7 +343,7 @@ const ArtistProfilePage = () => {
       if (logoFile) {
         const compressed = await compressImage(logoFile, { maxWidth: 800 });
         const ext = compressed.name.split(".").pop();
-        const fileName = `logos/${user.id}/${Date.now()}.${ext}`;
+        const fileName = `${user.id}/logo-${Date.now()}.${ext}`;
         const { error: logoUploadError } = await supabase.storage
           .from("artist-logos")
           .upload(fileName, compressed, { upsert: true });
