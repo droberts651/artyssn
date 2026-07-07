@@ -276,13 +276,10 @@ const StoryPage = () => {
             {/* Artist byline avatar — logo > avatar > initials */}
             <div className="flex items-center gap-3 mb-8 pb-8 border-b border-gray-100">
               {story.profiles?.artist_accounts?.shop_logo_url ? (
-                <div className="w-10 h-10 rounded-lg border border-gray-200 bg-white flex items-center justify-center overflow-hidden flex-shrink-0">
-                  <img
-                    src={story.profiles.artist_accounts.shop_logo_url}
-                    alt={storeName || artistName}
-                    className="max-w-full max-h-full object-contain p-0.5"
-                  />
-                </div>
+                <div
+                  className="w-10 h-10 rounded-lg flex-shrink-0"
+                  style={{ backgroundImage: `url(${story.profiles.artist_accounts.shop_logo_url})`, backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" }}
+                />
               ) : (
                 <div
                   className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden"
@@ -463,13 +460,10 @@ const StoryPage = () => {
           {/* Artist byline avatar — logo > avatar > initials */}
           <div className="flex items-center gap-3 mb-8 pb-8 border-b border-gray-100">
             {story.profiles?.artist_accounts?.shop_logo_url ? (
-              <div className="w-10 h-10 rounded-lg border border-gray-200 bg-white flex items-center justify-center overflow-hidden flex-shrink-0">
-                <img
-                  src={story.profiles.artist_accounts.shop_logo_url}
-                  alt={storeName || artistName}
-                  className="max-w-full max-h-full object-contain p-0.5"
-                />
-              </div>
+              <div
+                className="w-10 h-10 rounded-lg flex-shrink-0"
+                style={{ backgroundImage: `url(${story.profiles.artist_accounts.shop_logo_url})`, backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" }}
+              />
             ) : (
               <div
                 className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden"

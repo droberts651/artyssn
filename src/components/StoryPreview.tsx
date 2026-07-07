@@ -239,13 +239,10 @@ const StoryPreview = ({
             {/* Artist byline avatar — logo > avatar > initials */}
             <div className="flex items-center gap-3 mb-6 pb-6 border-b border-gray-100">
               {shopLogoUrl ? (
-                <div className="w-9 h-9 rounded-lg border border-gray-200 bg-white flex items-center justify-center overflow-hidden flex-shrink-0">
-                  <img
-                    src={shopLogoUrl}
-                    alt={storeName || artistName}
-                    className="max-w-full max-h-full object-contain p-0.5"
-                  />
-                </div>
+                <div
+                  className="w-9 h-9 rounded-lg flex-shrink-0"
+                  style={{ backgroundImage: `url(${shopLogoUrl})`, backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" }}
+                />
               ) : avatarUrl ? (
                 <img
                   src={avatarUrl}

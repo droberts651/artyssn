@@ -538,13 +538,10 @@ const ArtistProfilePage = () => {
                       {/* Shop page context — dark background like the banner */}
                       <div className="flex flex-col items-center gap-1.5">
                         <div className="w-28 h-16 rounded-lg bg-[#2C3E4C] flex items-center justify-center px-3">
-                          <div className="w-12 h-12 rounded-xl bg-white/90 flex items-center justify-center overflow-hidden shadow-md flex-shrink-0">
-                            <img
-                              src={logoPreview}
-                              alt="Shop logo"
-                              className="max-w-full max-h-full object-contain p-1"
-                            />
-                          </div>
+                          <div
+                            className="w-12 h-12 rounded-xl flex-shrink-0 shadow-md"
+                            style={{ backgroundImage: `url(${logoPreview})`, backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" }}
+                          />
                         </div>
                         <p className="text-[10px] text-gray-400">Shop header</p>
                       </div>
@@ -552,13 +549,10 @@ const ArtistProfilePage = () => {
                       {/* Story byline context — light background */}
                       <div className="flex flex-col items-center gap-1.5">
                         <div className="w-28 h-16 rounded-lg bg-white border border-gray-100 flex items-center justify-center px-3 gap-2">
-                          <div className="w-9 h-9 rounded-lg border border-gray-200 bg-white flex items-center justify-center overflow-hidden flex-shrink-0">
-                            <img
-                              src={logoPreview}
-                              alt="Shop logo"
-                              className="max-w-full max-h-full object-contain p-0.5"
-                            />
-                          </div>
+                          <div
+                            className="w-9 h-9 rounded-lg flex-shrink-0"
+                            style={{ backgroundImage: `url(${logoPreview})`, backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" }}
+                          />
                           <div className="space-y-1">
                             <div className="w-12 h-2 bg-gray-200 rounded" />
                             <div className="w-8 h-1.5 bg-gray-100 rounded" />
