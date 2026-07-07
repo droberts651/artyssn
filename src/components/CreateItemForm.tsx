@@ -73,7 +73,7 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>;
 
 const MAX_IMAGES = 10;
-type UploadStatus = 'pending' | 'uploading' | 'done' | 'error';
+type UploadStatus = 'pending' | 'uploading' | 'done' | 'error' | 'converting';
 
 type EditorSettings = {
   brightness: number;
@@ -139,7 +139,14 @@ const SortableImage = ({
 
   return (
     <div ref={setNodeRef} style={style} className="relative aspect-square rounded overflow-hidden border border-gray-200 bg-gray-50">
-      <img src={image.preview} alt={`Preview ${index}`} className="w-full h-full object-cover" />
+      {image.uploadStatus === 'converting' ? (
+        <div className="w-full h-full flex flex-col items-center justify-center bg-gray-50 rounded">
+          <Loader2 size={18} className="text-[#4A90A4] animate-spin mb-1" />
+          <span className="text-[10px] text-gray-400">Converting…</span>
+        </div>
+      ) : (
+        <img src={image.preview} alt={`Preview ${index}`} className="w-full h-full object-cover" />
+      )}
       <div {...attributes} {...listeners} className="absolute top-1 left-1 bg-black/40 rounded p-0.5 cursor-grab active:cursor-grabbing text-white">
         <GripVertical size={14} />
       </div>
@@ -389,6 +396,10 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
   const onSubmit = async (data: FormValues) => {
     if (!user) { toast({ title: "Not logged in", variant: "destructive" }); return; }
     if (images.length === 0) { toast({ title: "Please add at least one image", variant: "destructive" }); return; }
+    if (images.some(img => img.uploadStatus === 'converting')) {
+      toast({ title: "Still converting a photo", description: "Please wait a moment for it to finish before creating the listing." });
+      return;
+    }
 
     setIsSubmitting(true);
     pendingFormDataRef.current = data;
@@ -404,7 +415,8 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
     });
 
     // Upload images that aren't already done (never includes existing-URL images).
-    const toUpload = images.filter(img => img.uploadStatus !== 'done');
+    // 'converting' images are excluded — they're blocked earlier above, but guard here too.
+    const toUpload = images.filter(img => img.uploadStatus !== 'done' && img.uploadStatus !== 'converting');
     if (toUpload.length > 0) {
       setImages(prev => prev.map(img =>
         img.uploadStatus !== 'done' ? { ...img, uploadStatus: 'uploading' } : img
@@ -537,17 +549,28 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
         return;
       }
 
+      // Add a placeholder immediately so the artist sees something happening
+      const placeholderId = `converting-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      setImages(prev => [...prev, {
+        id: placeholderId,
+        file,
+        preview: "", // empty — placeholder renders spinner
+        uploadStatus: 'converting' as const,
+      }]);
+
       // Convert HEIC before creating the object URL — Edge/Chrome can't display raw HEIC
       convertHeicToJpeg(file)
         .then(converted => {
-          setImages(prev => [...prev, {
-            id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-            file: converted,
-            preview: URL.createObjectURL(converted),
-            uploadStatus: 'pending',
-          }]);
+          // Replace placeholder with the real converted image
+          setImages(prev => prev.map(img =>
+            img.id === placeholderId
+              ? { ...img, file: converted, preview: URL.createObjectURL(converted), uploadStatus: 'pending' }
+              : img
+          ));
         })
         .catch(err => {
+          // Remove placeholder on error
+          setImages(prev => prev.filter(img => img.id !== placeholderId));
           toast({ title: "Could not load image", description: getErrorMessage(err), variant: "destructive" });
         });
     });
