@@ -363,13 +363,6 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
 
   if (!image) return null;
 
-  const hasEdits =
-    brightness !== DEFAULT_BRIGHTNESS ||
-    contrast   !== DEFAULT_CONTRAST   ||
-    saturation !== DEFAULT_SATURATION ||
-    vignette   !== DEFAULT_VIGNETTE   ||
-    rotation   !== DEFAULT_ROTATION;
-
   const isAdjusted =
     brightness !== DEFAULT_BRIGHTNESS ||
     contrast   !== DEFAULT_CONTRAST   ||
@@ -462,17 +455,17 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                 <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-600">
                   Adjustments
                 </p>
-                {lastSettings && !hasEdits && (
+              </div>
+              <div className="p-3 space-y-3 bg-white">
+                {lastSettings && (
                   <button
                     type="button"
                     onClick={applyLastSettings}
-                    className="text-[10px] text-[#4A90A4] hover:text-[#1A4A5C] flex items-center gap-1 transition-colors"
+                    className="w-full flex items-center justify-center gap-1.5 text-xs font-medium text-[#4A90A4] bg-[#EEF5F8] hover:bg-[#D1E8E2] border border-[#C2E0EA] rounded-md py-2 transition-colors"
                   >
-                    <Copy size={10} /> Copy from last
+                    <Copy size={12} /> Use last photo's settings
                   </button>
                 )}
-              </div>
-              <div className="p-3 space-y-3 bg-white">
                 {SLIDERS.map(({ key, label, min, max, step, unit, gradient }) => (
                   <div key={key}>
                     <div className="flex justify-between items-baseline mb-1.5">
@@ -678,14 +671,6 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                 onClick={handleReset}
               >
                 <RotateCcw size={12} className="mr-1" /> Reset all
-              </Button>
-            )}
-            {lastSettings && hasEdits && (
-              <Button type="button" variant="ghost" size="sm"
-                className="text-[#4A90A4] hover:text-[#1A4A5C] h-8 px-2 text-xs"
-                onClick={applyLastSettings}
-              >
-                Use last photo's settings
               </Button>
             )}
           </div>
