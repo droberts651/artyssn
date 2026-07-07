@@ -531,40 +531,17 @@ const ArtistProfilePage = () => {
                 </div>
 
                 {logoPreview ? (
-                  <div className="space-y-3">
-                    {/* Contextual previews */}
-                    <div className="flex items-center gap-6">
-
-                      {/* Shop page context — dark background like the banner */}
-                      <div className="flex flex-col items-center gap-1.5">
-                        <div className="w-28 h-16 rounded-lg bg-[#2C3E4C] flex items-center justify-center px-3">
-                          <div
-                            className="w-12 h-12 rounded-xl flex-shrink-0 shadow-md"
-                            style={{ backgroundImage: `url(${logoPreview})`, backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" }}
-                          />
-                        </div>
-                        <p className="text-[10px] text-gray-400">Shop header</p>
-                      </div>
-
-                      {/* Story byline context — light background */}
-                      <div className="flex flex-col items-center gap-1.5">
-                        <div className="w-28 h-16 rounded-lg bg-white border border-gray-100 flex items-center justify-center px-3 gap-2">
-                          <div
-                            className="w-9 h-9 rounded-lg flex-shrink-0"
-                            style={{ backgroundImage: `url(${logoPreview})`, backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" }}
-                          />
-                          <div className="space-y-1">
-                            <div className="w-12 h-2 bg-gray-200 rounded" />
-                            <div className="w-8 h-1.5 bg-gray-100 rounded" />
-                          </div>
-                        </div>
-                        <p className="text-[10px] text-gray-400">Story byline</p>
-                      </div>
-
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex gap-3">
+                  <div className="flex items-center gap-4">
+                    <div
+                      className="w-20 h-20 rounded-xl flex-shrink-0 shadow-sm"
+                      style={{
+                        backgroundImage: `url(${logoPreview})`,
+                        backgroundSize: "cover",
+                        backgroundPosition: "center",
+                        backgroundRepeat: "no-repeat",
+                      }}
+                    />
+                    <div className="flex flex-col gap-2">
                       <label className="cursor-pointer text-xs text-[#4A90A4] hover:underline">
                         Change logo
                         <input
@@ -577,9 +554,9 @@ const ArtistProfilePage = () => {
                       <button
                         type="button"
                         onClick={handleLogoRemove}
-                        className="text-xs text-red-400 hover:text-red-600"
+                        className="text-xs text-red-400 hover:text-red-600 text-left"
                       >
-                        Remove
+                        Remove logo
                       </button>
                     </div>
                   </div>
