@@ -614,16 +614,16 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
           // Replace placeholder with the real converted image
           setImages(prev => prev.map(img =>
             img.id === placeholderId
-              ? { ...img, file: converted, preview: URL.createObjectURL(converted), uploadStatus: 'pending' }
+              ? { ...img, file: converted, preview: URL.createObjectURL(converted), uploadStatus: 'uploading' }
               : img
           ));
           // Upload immediately — don't wait for form submission
-          uploadImageImmediately(placeholderId, converted);
+          return uploadImageImmediately(placeholderId, converted);
         })
         .catch(err => {
           // Remove placeholder on error
           setImages(prev => prev.filter(img => img.id !== placeholderId));
-          toast({ title: "Could not load image", description: getErrorMessage(err), variant: "destructive" });
+          toast({ title: "Could not load image or upload failed", description: getErrorMessage(err), variant: "destructive" });
         });
     });
   };
