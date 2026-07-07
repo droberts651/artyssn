@@ -11,7 +11,7 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Plus, Package, Search, Star, ChevronUp, ChevronDown, Copy } from "lucide-react";
+import { Plus, Package, Search, Star, ChevronUp, ChevronDown, Copy, FileEdit } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Input } from "@/components/ui/input";
 import CreateItemForm from "@/components/CreateItemForm";
@@ -71,7 +71,26 @@ const ArtistListings = () => {
   const [pendingSheetType, setPendingSheetType] = useState<"create" | "edit" | null>(null);
   const [createSaveTrigger, setCreateSaveTrigger] = useState(0);
   const [editSaveTrigger, setEditSaveTrigger] = useState(0);
+  const [hasDraft, setHasDraft] = useState(false);
   const { user } = useAuthStore();
+
+  useEffect(() => {
+    if (!user) return;
+    try {
+      const saved = localStorage.getItem(`artyssn_draft_${user.id}`);
+      if (saved) {
+        const draft = JSON.parse(saved);
+        if (draft.title || draft.description || draft.imageUrls?.length) {
+          setHasDraft(true);
+        }
+      }
+    } catch { /* ignore */ }
+  }, [user?.id]);
+
+  const discardDraft = () => {
+    if (user) localStorage.removeItem(`artyssn_draft_${user.id}`);
+    setHasDraft(false);
+  };
 
   const fetchListings = async () => {
     if (!user) return;
@@ -297,6 +316,36 @@ const ArtistListings = () => {
             </div>
           </div>
 
+          {hasDraft && (
+            <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 flex items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-2">
+                <FileEdit size={16} className="text-amber-600 flex-shrink-0" />
+                <p className="text-sm text-amber-800 font-medium">
+                  You have an unsaved listing draft
+                </p>
+              </div>
+              <div className="flex items-center gap-3 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHasDraft(false);
+                    setCreateSheetOpen(true);
+                  }}
+                  className="text-sm text-amber-700 font-medium hover:text-amber-900 underline"
+                >
+                  Continue draft →
+                </button>
+                <button
+                  type="button"
+                  onClick={discardDraft}
+                  className="text-xs text-amber-500 hover:text-amber-700"
+                >
+                  Discard
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Create Sheet */}
           <Sheet open={createSheetOpen} onOpenChange={(open) => {
             if (!open && createHasChanges) {
@@ -319,6 +368,7 @@ const ArtistListings = () => {
                 <CreateItemForm
                   onSuccess={(newItemId) => {
                     setCreateSheetOpen(false);
+                    setHasDraft(false);
                     setDuplicatingItem(null);
                     setCreateHasChanges(false);
                     fetchListings();
