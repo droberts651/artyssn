@@ -248,8 +248,15 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
     submitButtonRef.current?.click();
   }, [saveTrigger]);
 
+  // Images already uploaded (or restored from a draft) — kept in array order so the
+  // draft always reflects the current cover/gallery ordering, not upload-completion order.
+  const doneImageUrls = images
+    .filter(img => img.uploadStatus === 'done')
+    .map(img => img.existingUrl ?? img.uploadedUrl ?? '')
+    .filter(Boolean);
+
   // Disable draft save/restore in duplicate mode so the artist's regular draft is preserved.
-  const { hasDraft, clearDraft } = useItemDraft(initialValues ? undefined : user?.id, form);
+  const { hasDraft, clearDraft, restoredImageUrls, lastSavedAt } = useItemDraft(initialValues ? undefined : user?.id, form, doneImageUrls);
   const { availableStories, attachedStoryIds, isLoadingStories, toggleStory } = useItemStories(user?.id);
 
   // Populate images from an existing listing being duplicated.
@@ -267,6 +274,22 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // intentionally run once on mount
 
+  // Restore images from a resumed draft — already uploaded, so marked 'done' with no
+  // re-upload needed. restoredImageUrls only ever transitions once (empty → populated),
+  // so this can't re-fire and re-add images after the artist edits the working set.
+  useEffect(() => {
+    if (restoredImageUrls.length > 0) {
+      setImages(
+        restoredImageUrls.map((url, i) => ({
+          id: `restored-${i}-${Date.now()}`,
+          preview: url,
+          existingUrl: url,
+          uploadStatus: 'done' as const,
+        }))
+      );
+    }
+  }, [restoredImageUrls]);
+
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -280,6 +303,25 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
     if (error) throw new Error(`Upload failed: ${error.message}`);
     const { data } = supabase.storage.from("item-media").getPublicUrl(fileName);
     return data.publicUrl;
+  };
+
+  // Uploads a single image as soon as it's added/edited, rather than waiting for
+  // form submission — so the draft can capture the uploaded URL right away too.
+  const uploadImageImmediately = async (id: string, file: File) => {
+    setImages(prev => prev.map(img =>
+      img.id === id ? { ...img, uploadStatus: 'uploading' } : img
+    ));
+    try {
+      const url = await uploadFile(file, "images");
+      setImages(prev => prev.map(img =>
+        img.id === id ? { ...img, uploadStatus: 'done', uploadedUrl: url } : img
+      ));
+    } catch (err) {
+      setImages(prev => prev.map(img =>
+        img.id === id ? { ...img, uploadStatus: 'error' } : img
+      ));
+      toast({ title: "Image upload failed", description: getErrorMessage(err), variant: "destructive" });
+    }
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -567,6 +609,8 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
               ? { ...img, file: converted, preview: URL.createObjectURL(converted), uploadStatus: 'pending' }
               : img
           ));
+          // Upload immediately — don't wait for form submission
+          uploadImageImmediately(placeholderId, converted);
         })
         .catch(err => {
           // Remove placeholder on error
@@ -614,6 +658,9 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
       img.id === updated.id ? { ...updated, uploadStatus: 'pending', uploadedUrl: undefined, existingUrl: undefined } : img
     ));
     setEditingImage(null);
+    // Re-upload the edited version immediately — the file has changed since the
+    // last upload (if any), so the previous uploadedUrl no longer matches it.
+    if (updated.file) uploadImageImmediately(updated.id, updated.file);
   };
 
   return (
@@ -623,11 +670,11 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
 
         {hasDraft && (
           <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 flex items-center justify-between gap-3">
-            <p className="text-sm text-amber-800">Draft restored — your previous progress has been saved.</p>
+            <p className="text-sm text-amber-800">Draft restored — your progress including uploaded photos has been saved.</p>
             <button
               type="button"
               className="text-xs text-amber-600 hover:text-amber-800 underline flex-shrink-0"
-              onClick={() => { clearDraft(); form.reset(); }}
+              onClick={() => { clearDraft(); form.reset(); setImages([]); }}
             >
               Discard
             </button>
@@ -880,6 +927,11 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
             {isSubmitting ? <><Loader2 size={16} className="mr-2 animate-spin" /> Creating...</> : "Create Listing"}
           </Button>
         </div>
+        {lastSavedAt && (
+          <p className="text-xs text-gray-400 text-right mt-1">
+            Draft auto-saved at {lastSavedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+          </p>
+        )}
       </form>
       <ImageEditor
         image={editingImage as any}

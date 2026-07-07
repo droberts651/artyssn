@@ -2,8 +2,10 @@ import { useState, useEffect } from "react";
 import { useWatch, UseFormReturn } from "react-hook-form";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const useItemDraft = (userId: string | undefined, form: UseFormReturn<any>) => {
+export const useItemDraft = (userId: string | undefined, form: UseFormReturn<any>, imageUrls: string[] = []) => {
   const [hasDraft, setHasDraft] = useState(false);
+  const [restoredImageUrls, setRestoredImageUrls] = useState<string[]>([]);
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
 
   // Restore draft on mount
   useEffect(() => {
@@ -12,7 +14,7 @@ export const useItemDraft = (userId: string | undefined, form: UseFormReturn<any
       const saved = localStorage.getItem(`artyssn_draft_${userId}`);
       if (saved) {
         const draft = JSON.parse(saved);
-        if (draft.title || draft.description) {
+        if (draft.title || draft.description || draft.imageUrls?.length) {
           form.reset({
             title: draft.title || "",
             description: draft.description || "",
@@ -26,6 +28,10 @@ export const useItemDraft = (userId: string | undefined, form: UseFormReturn<any
             category: draft.category || "",
             tags: draft.tags || "",
           });
+          if (draft.imageUrls?.length) {
+            // Restored as 'done' with existing URLs — no re-upload needed
+            setRestoredImageUrls(draft.imageUrls);
+          }
           setHasDraft(true);
         }
       }
@@ -37,15 +43,16 @@ export const useItemDraft = (userId: string | undefined, form: UseFormReturn<any
   useEffect(() => {
     if (!userId) return;
     const timer = setTimeout(() => {
-      localStorage.setItem(`artyssn_draft_${userId}`, JSON.stringify({ ...watchedValues, savedAt: Date.now() }));
+      localStorage.setItem(`artyssn_draft_${userId}`, JSON.stringify({ ...watchedValues, imageUrls, savedAt: Date.now() }));
+      setLastSavedAt(new Date());
     }, 1500);
     return () => clearTimeout(timer);
-  }, [watchedValues, userId]);
+  }, [watchedValues, userId, imageUrls]);
 
   const clearDraft = () => {
     if (userId) localStorage.removeItem(`artyssn_draft_${userId}`);
     setHasDraft(false);
   };
 
-  return { hasDraft, clearDraft };
+  return { hasDraft, clearDraft, restoredImageUrls, lastSavedAt };
 };

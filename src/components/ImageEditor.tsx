@@ -463,7 +463,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                     onClick={applyLastSettings}
                     className="w-full flex items-center justify-center gap-1.5 text-xs font-medium text-[#4A90A4] bg-[#EEF5F8] hover:bg-[#D1E8E2] border border-[#C2E0EA] rounded-md py-2 transition-colors"
                   >
-                    <Copy size={12} /> Use last photo's settings
+                    <Copy size={12} /> Copy previous settings
                   </button>
                 )}
                 {SLIDERS.map(({ key, label, min, max, step, unit, gradient }) => (
