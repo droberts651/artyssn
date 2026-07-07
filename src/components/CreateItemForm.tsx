@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
   Form,
@@ -250,10 +250,18 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
 
   // Images already uploaded (or restored from a draft) — kept in array order so the
   // draft always reflects the current cover/gallery ordering, not upload-completion order.
-  const doneImageUrls = images
+  // Computed as a joined string key first so useMemo can compare by value instead of by
+  // array reference — otherwise this array literal is recreated every render (even when
+  // no image actually changed), which would reset the draft's debounced save each time.
+  const doneImageUrlsKey = images
     .filter(img => img.uploadStatus === 'done')
     .map(img => img.existingUrl ?? img.uploadedUrl ?? '')
-    .filter(Boolean);
+    .filter(Boolean)
+    .join(',');
+  const doneImageUrls = useMemo(
+    () => doneImageUrlsKey ? doneImageUrlsKey.split(',') : [],
+    [doneImageUrlsKey]
+  );
 
   // Disable draft save/restore in duplicate mode so the artist's regular draft is preserved.
   const { hasDraft, clearDraft, restoredImageUrls, lastSavedAt } = useItemDraft(initialValues ? undefined : user?.id, form, doneImageUrls);
