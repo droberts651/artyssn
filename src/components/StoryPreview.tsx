@@ -327,15 +327,6 @@ const StoryPreview = ({
               </div>
             )}
           </div>
-
-          {/* Footer */}
-          <div className="py-8 text-center border-t border-gray-100">
-            <p className="text-sm text-gray-600 mb-1">A story by</p>
-            <p className="font-semibold text-gray-800">{artistName}</p>
-            {storeName && (
-              <p className="text-sm text-gray-500">{storeName}</p>
-            )}
-          </div>
         </article>
       </div>
     </>
