@@ -316,15 +316,19 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
   // Uploads a single image as soon as it's added/edited, rather than waiting for
   // form submission — so the draft can capture the uploaded URL right away too.
   const uploadImageImmediately = async (id: string, file: File) => {
+    console.log("[DEBUG] uploadImageImmediately called", id, file.name, file.type, file.size);
     setImages(prev => prev.map(img =>
       img.id === id ? { ...img, uploadStatus: 'uploading' } : img
     ));
     try {
+      console.log("[DEBUG] calling uploadFile...");
       const url = await uploadFile(file, "images");
+      console.log("[DEBUG] uploadFile succeeded:", url);
       setImages(prev => prev.map(img =>
         img.id === id ? { ...img, uploadStatus: 'done', uploadedUrl: url } : img
       ));
     } catch (err) {
+      console.log("[DEBUG] uploadFile failed:", err);
       setImages(prev => prev.map(img =>
         img.id === id ? { ...img, uploadStatus: 'error' } : img
       ));
@@ -611,6 +615,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
       // Convert HEIC before creating the object URL — Edge/Chrome can't display raw HEIC
       convertHeicToJpeg(file)
         .then(converted => {
+          console.log("[DEBUG] conversion done, setting images and calling upload", placeholderId);
           // Replace placeholder with the real converted image
           setImages(prev => prev.map(img =>
             img.id === placeholderId
