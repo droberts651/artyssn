@@ -36,13 +36,14 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
   const ffmpegRef = useRef<FFmpeg | null>(null);
-  const objectUrlRef = useRef<string>("");
   const dragging = useRef<"start" | "end" | null>(null);
+  const [objectUrl, setObjectUrl] = useState<string>("");
 
-  // Create object URL for preview
+  // Create object URL for preview — must be state, not a ref: the <video> element
+  // needs to re-render once the URL is available, and ref writes don't do that.
   useEffect(() => {
     const url = URL.createObjectURL(file);
-    objectUrlRef.current = url;
+    setObjectUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
@@ -181,7 +182,7 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: Props) {
           <div className="relative bg-black rounded-lg overflow-hidden aspect-video">
             <video
               ref={videoRef}
-              src={objectUrlRef.current}
+              src={objectUrl}
               className="w-full h-full object-contain"
               onLoadedMetadata={handleLoadedMetadata}
               onTimeUpdate={handleTimeUpdate}
