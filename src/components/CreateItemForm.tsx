@@ -398,7 +398,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
   };
 
   // Creates the item record once all uploads are confirmed done.
-  const createItemRecord = async (data: FormValues, imageUrls: string[]) => {
+  const createItemRecord = async (data: FormValues, imageUrls: string[], videoUrl?: string | null) => {
     try {
       setIsSubmitting(true);
 
@@ -414,6 +414,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
           quantity: data.quantity, category: data.category,
           tax_category: data.taxCategory,
           tags: data.tags || null, image_url: imageUrls[0], status: "active",
+          video_url: videoUrl || null,
         })
         .select().single();
 
@@ -508,10 +509,12 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
     }
 
     // Video upload
+    let videoUrl: string | null = video?.uploadedUrl ?? null;
     if (video && video.uploadStatus !== 'done') {
       setVideo(prev => prev ? { ...prev, uploadStatus: 'uploading' } : prev);
       try {
         const url = await uploadFile(video.file, "videos");
+        videoUrl = url;
         setVideo(prev => prev ? { ...prev, uploadStatus: 'done', uploadedUrl: url } : prev);
       } catch (err) {
         setVideo(prev => prev ? { ...prev, uploadStatus: 'error' } : prev);
@@ -527,7 +530,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
 
     // All uploads succeeded — build ordered URL list and create the item record
     const imageUrls = images.map(img => urlMap[img.id] ?? '').filter(Boolean);
-    await createItemRecord(data, imageUrls);
+    await createItemRecord(data, imageUrls, videoUrl);
   };
 
   // Retries a single failed image upload. If this completes the last failure,
@@ -556,7 +559,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
 
       if (shouldProceed && (!video || video.uploadStatus === 'done')) {
         const imageUrls = finalImages.map(i => i.existingUrl ?? i.uploadedUrl ?? '').filter(Boolean);
-        await createItemRecord(pendingFormDataRef.current!, imageUrls);
+        await createItemRecord(pendingFormDataRef.current!, imageUrls, video?.uploadedUrl ?? null);
       }
     } catch (err) {
       setImages(prev => prev.map(i => i.id === id ? { ...i, uploadStatus: 'error' } : i));
@@ -575,7 +578,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
 
       if (images.every(i => i.uploadStatus === 'done')) {
         const imageUrls = images.map(i => i.existingUrl ?? i.uploadedUrl ?? '').filter(Boolean);
-        await createItemRecord(pendingFormDataRef.current!, imageUrls);
+        await createItemRecord(pendingFormDataRef.current!, imageUrls, url);
       }
     } catch (err) {
       setVideo(prev => prev ? { ...prev, uploadStatus: 'error' } : prev);

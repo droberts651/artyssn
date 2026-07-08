@@ -16,8 +16,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { X, Image, Loader2, GripVertical, Pencil, Truck, Eye } from "lucide-react";
+import { X, Image, Film, Loader2, GripVertical, Pencil, Truck, Eye, Check } from "lucide-react";
 import ImageEditor from "@/components/ImageEditor";
+import VideoTrimmer from "@/components/VideoTrimmer";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
@@ -89,6 +90,7 @@ type Item = {
   height_in?: number;
   tags?: string;
   tax_category?: string | null;
+  video_url?: string | null;
 };
 
 type EditorSettings = {
@@ -159,18 +161,22 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingImage, setEditingImage] = useState<{ id: string; file: File; preview: string } | null>(null);
   const [lastEditorSettings, setLastEditorSettings] = useState<EditorSettings | null>(null);
+  const [existingVideoUrl, setExistingVideoUrl] = useState<string | null>(item.video_url ?? null);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoPreview, setVideoPreview] = useState<string | null>(null);
+  const [pendingVideoFile, setPendingVideoFile] = useState<File | null>(null);
   const submitButtonRef = useRef<HTMLButtonElement>(null);
   const { user } = useAuthStore();
   const { addLock, removeLock } = useUpdateGuardStore();
 
   // Block SW updates while images are uploading (covered by isSubmitting) or editor is open.
   useEffect(() => {
-    const busy = isSubmitting || !!editingImage;
+    const busy = isSubmitting || !!editingImage || !!pendingVideoFile;
     if (busy) {
       addLock();
       return () => removeLock();
     }
-  }, [isSubmitting, editingImage]);
+  }, [isSubmitting, editingImage, pendingVideoFile]);
 
   const { availableStories, attachedStoryIds, isLoadingStories, toggleStory } = useItemStories(user?.id, item.id);
 
@@ -206,6 +212,8 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
     }
   }, [isLoadingImages, allImages]);
 
+  const videoChanged = videoFile !== null || existingVideoUrl !== (item.video_url ?? null);
+
   // Notify parent when image list changes (add/remove bypasses form.watch)
   useEffect(() => {
     if (isLoadingImages || !initialImageIdsRef.current) return;
@@ -213,8 +221,8 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
     const hasRemoved = [...initialImageIdsRef.current].some(
       id => !allImages.some(img => img.id === id)
     );
-    onHasChanges?.(form.formState.isDirty || hasNew || hasRemoved);
-  }, [allImages, isLoadingImages, onHasChanges, form.formState.isDirty]);
+    onHasChanges?.(form.formState.isDirty || hasNew || hasRemoved || videoChanged);
+  }, [allImages, isLoadingImages, onHasChanges, form.formState.isDirty, videoChanged]);
 
   // Notify parent when form fields change
   useEffect(() => {
@@ -223,10 +231,10 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
       const hasRemoved = initialImageIdsRef.current
         ? [...initialImageIdsRef.current].some(id => !allImages.some(img => img.id === id))
         : false;
-      onHasChanges?.(form.formState.isDirty || hasNew || hasRemoved);
+      onHasChanges?.(form.formState.isDirty || hasNew || hasRemoved || videoChanged);
     });
     return () => subscription.unsubscribe();
-  }, [form, allImages, onHasChanges]);
+  }, [form, allImages, onHasChanges, videoChanged]);
 
   // Fire form submission when parent increments the trigger
   useEffect(() => {
@@ -301,14 +309,43 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
     setEditingImage(null);
   };
 
-  const uploadFile = async (file: File): Promise<string> => {
-    file = await compressImage(file, { maxWidth: 1600 });
+  const uploadFile = async (file: File, folder: "images" | "videos" = "images"): Promise<string> => {
+    if (folder === "images") file = await compressImage(file, { maxWidth: 1600 });
     const ext = file.name.split(".").pop();
-    const fileName = `images/${user!.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+    const fileName = `${folder}/${user!.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
     const { error } = await supabase.storage.from("item-media").upload(fileName, file, { upsert: false });
     if (error) throw new Error(`Upload failed: ${error.message}`);
     const { data } = supabase.storage.from("item-media").getPublicUrl(fileName);
     return data.publicUrl;
+  };
+
+  const handleVideoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 50 * 1024 * 1024) {
+      toast({
+        title: "Video too large",
+        description: "Source video must be under 50 MB. Trim it in your camera app first, or export at a lower resolution.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setPendingVideoFile(file);
+  };
+
+  const handleTrimConfirm = (processed: File) => {
+    setPendingVideoFile(null);
+    if (videoPreview) URL.revokeObjectURL(videoPreview);
+    setVideoFile(processed);
+    setVideoPreview(URL.createObjectURL(processed));
+  };
+
+  const removeVideo = () => {
+    if (videoPreview) URL.revokeObjectURL(videoPreview);
+    setVideoFile(null);
+    setVideoPreview(null);
+    setExistingVideoUrl(null);
   };
 
   const onSubmit = async (data: FormValues) => {
@@ -336,6 +373,10 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
         resolvedImages.map((img, index) => ({ item_id: item.id, url: img.url, display_order: index, is_cover: index === 0 }))
       );
 
+      // Upload the new video if one was added/replaced; otherwise keep the existing
+      // URL unchanged, or clear it if the artist explicitly removed it.
+      const finalVideoUrl = videoFile ? await uploadFile(videoFile, "videos") : existingVideoUrl;
+
       const { error: itemError } = await supabase
         .from("items")
         .update({
@@ -350,6 +391,7 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
           tags: data.tags || null,
           status: data.status === "sold_out" && data.quantity > 0 ? "active" : data.status,
           image_url: resolvedImages[0].url,
+          video_url: finalVideoUrl,
           updated_at: new Date().toISOString(),
         })
         .eq("id", item.id);
@@ -373,6 +415,7 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
   };
 
   return (
+    <>
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-6">
 
@@ -406,6 +449,31 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
             </DndContext>
           )}
           <FormDescription>Drag to reorder — first image is the cover. Up to {MAX_IMAGES} images.</FormDescription>
+        </div>
+
+        {/* Video */}
+        <div className="space-y-2">
+          <FormLabel>Product Video (Optional)</FormLabel>
+          {(videoPreview || existingVideoUrl) ? (
+            <div className="relative rounded overflow-hidden border border-gray-200">
+              <video src={videoPreview || existingVideoUrl || undefined} controls className="w-full h-auto max-h-40 object-contain bg-gray-50" />
+              {videoFile && (
+                <div className="absolute top-2 left-2 flex items-center gap-1 bg-blue-500 text-white text-xs px-2 py-1 rounded-full pointer-events-none">
+                  <Check size={12} /> New — saved when you submit
+                </div>
+              )}
+              <button type="button" onClick={removeVideo} className="absolute top-2 right-2 bg-white rounded-full p-1 shadow text-red-500">
+                <X size={16} />
+              </button>
+            </div>
+          ) : (
+            <label className="border-2 border-dashed border-gray-200 rounded flex flex-col items-center justify-center h-28 cursor-pointer hover:border-gray-300 transition-colors">
+              <Film size={22} className="text-gray-400 mb-1" />
+              <span className="text-sm text-gray-500">Add a short video</span>
+              <span className="text-xs text-gray-600">(Max 20 seconds, 50MB)</span>
+              <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
+            </label>
+          )}
         </div>
 
         {/* Title */}
@@ -572,7 +640,7 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
 
         <div className="flex items-center justify-between pt-3 border-t border-gray-100">
           <a
-            href={`/product/${item.id}`}
+            href={`/product/${item.id}?preview=1`}
             target="_blank"
             rel="noopener noreferrer"
             className="text-sm text-[#4A90A4] hover:underline flex items-center gap-1.5"
@@ -595,6 +663,14 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
         lastSettings={lastEditorSettings}
       />
     </Form>
+    {pendingVideoFile && (
+      <VideoTrimmer
+        file={pendingVideoFile}
+        onConfirm={handleTrimConfirm}
+        onCancel={() => setPendingVideoFile(null)}
+      />
+    )}
+    </>
   );
 };
 

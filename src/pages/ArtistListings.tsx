@@ -54,6 +54,7 @@ type Item = {
   width_in?: number;
   height_in?: number;
   tags?: string;
+  video_url?: string | null;
 };
 
 const ArtistListings = () => {
@@ -98,7 +99,7 @@ const ArtistListings = () => {
     try {
       const { data, error } = await supabase
         .from("items")
-        .select("id, title, price, image_url, category, quantity, status, is_featured, featured_order, description, free_shipping, weight_oz, length_in, width_in, height_in, tags")
+        .select("id, title, price, image_url, category, quantity, status, is_featured, featured_order, description, free_shipping, weight_oz, length_in, width_in, height_in, tags, video_url")
         .eq("artist_id", user.id)
         .order("created_at", { ascending: false });
 
@@ -377,7 +378,7 @@ const ArtistListings = () => {
                         title: "Listing created!",
                         description: (
                           <a
-                            href={`/product/${newItemId}`}
+                            href={`/product/${newItemId}?preview=1`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-[#4A90A4] hover:underline underline"

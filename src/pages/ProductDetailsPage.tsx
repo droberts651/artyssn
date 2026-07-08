@@ -1,8 +1,8 @@
 ﻿import { useState, useEffect, useCallback, useRef } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom";
 import {
   Heart, ShoppingCart, Share2, ArrowLeft,
-  ChevronDown, ChevronUp, ArrowRight, Star, Loader2, Package, Coffee
+  ChevronDown, ChevronUp, ArrowRight, Star, Loader2, Package, Coffee, Play
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
@@ -28,6 +28,7 @@ type Product = {
   quantity: number;
   status: string;
   artist_id: string;
+  video_url: string | null;
   profiles: {
     full_name: string | null;
     avatar_url: string | null;
@@ -110,6 +111,11 @@ const RelatedItemCard = ({ item }: { item: RelatedItem }) => {
 const ProductDetailsPage = () => {
   const { productId } = useParams<{ productId: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // Preview links from the listing editor open in a new tab (so in-progress edits
+  // aren't lost) — that tab has no browser history to go "back" to, so navigate(-1)
+  // silently does nothing there. Route back to the editor explicitly instead.
+  const isEditorPreview = searchParams.get("preview") === "1";
   const { addItem } = useCartStore();
   const { user } = useAuthStore();
 
@@ -119,6 +125,7 @@ const ProductDetailsPage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const [showingVideo, setShowingVideo] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [expandedStoryId, setExpandedStoryId] = useState<string | null>(null);
 
@@ -158,6 +165,7 @@ const ProductDetailsPage = () => {
             quantity,
             status,
             artist_id,
+            video_url,
             profiles:artist_id (
               full_name,
               avatar_url,
@@ -455,9 +463,9 @@ const ProductDetailsPage = () => {
           <Button
             variant="outline"
             className="mb-8 flex items-center gap-2"
-            onClick={() => navigate(-1)}
+            onClick={() => isEditorPreview ? navigate("/artist/listings") : navigate(-1)}
           >
-            <ArrowLeft size={16} /> Back
+            <ArrowLeft size={16} /> {isEditorPreview ? "Back to My Listings" : "Back"}
           </Button>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
@@ -465,7 +473,14 @@ const ProductDetailsPage = () => {
             {/* Images */}
             <div>
               <div className="aspect-square bg-gray-100 rounded-lg overflow-hidden mb-4">
-                {images[selectedImageIndex] && (
+                {showingVideo && product.video_url ? (
+                  <video
+                    src={product.video_url}
+                    controls
+                    autoPlay
+                    className="w-full h-full object-contain bg-black"
+                  />
+                ) : images[selectedImageIndex] && (
                   <img
                     src={images[selectedImageIndex].url}
                     alt={product.title}
@@ -473,17 +488,17 @@ const ProductDetailsPage = () => {
                   />
                 )}
               </div>
-              {images.length > 1 && (
+              {(images.length > 1 || product.video_url) && (
                 <div className="flex gap-3 flex-wrap">
                   {images.map((image, index) => (
                     <button
                       key={image.id}
                       className={`w-20 h-20 rounded-md overflow-hidden flex-shrink-0 transition-all ${
-                        selectedImageIndex === index
+                        !showingVideo && selectedImageIndex === index
                           ? "ring-2 ring-[#4A90A4]"
                           : "opacity-60 hover:opacity-100"
                       }`}
-                      onClick={() => setSelectedImageIndex(index)}
+                      onClick={() => { setShowingVideo(false); setSelectedImageIndex(index); }}
                     >
                       <img
                         src={image.url}
@@ -493,6 +508,21 @@ const ProductDetailsPage = () => {
                       />
                     </button>
                   ))}
+                  {product.video_url && (
+                    <button
+                      className={`relative w-20 h-20 rounded-md overflow-hidden flex-shrink-0 bg-black transition-all ${
+                        showingVideo
+                          ? "ring-2 ring-[#4A90A4]"
+                          : "opacity-60 hover:opacity-100"
+                      }`}
+                      onClick={() => setShowingVideo(true)}
+                    >
+                      <video src={product.video_url} className="w-full h-full object-cover" muted />
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/30">
+                        <Play size={20} className="text-white fill-white" />
+                      </div>
+                    </button>
+                  )}
                 </div>
               )}
             </div>
