@@ -2,7 +2,8 @@
 import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom";
 import {
   Heart, ShoppingCart, Share2, ArrowLeft,
-  ChevronDown, ChevronUp, ArrowRight, Star, Loader2, Package, Coffee, Play
+  ChevronDown, ChevronUp, ChevronLeft, ChevronRight, ArrowRight, Star, Loader2, Package, Coffee, Play,
+  Maximize2, X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
@@ -126,6 +127,7 @@ const ProductDetailsPage = () => {
   const [notFound, setNotFound] = useState(false);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [showingVideo, setShowingVideo] = useState(false);
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [expandedStoryId, setExpandedStoryId] = useState<string | null>(null);
 
@@ -418,6 +420,37 @@ const ProductDetailsPage = () => {
     return name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
   };
 
+  // Images and (if present) the video are treated as one ordered set of "media" for
+  // chevron navigation and the lightbox — the video always sits at the last position,
+  // matching where its thumbnail appears in the row below the main preview.
+  const mediaCount = images.length + (product?.video_url ? 1 : 0);
+  const currentMediaIndex = showingVideo ? images.length : selectedImageIndex;
+
+  const goToMedia = (index: number) => {
+    if (index >= images.length) {
+      setShowingVideo(true);
+    } else {
+      setShowingVideo(false);
+      setSelectedImageIndex(index);
+    }
+  };
+
+  const goToNextMedia = () => goToMedia((currentMediaIndex + 1) % mediaCount);
+  const goToPrevMedia = () => goToMedia((currentMediaIndex - 1 + mediaCount) % mediaCount);
+
+  // Keyboard support while the lightbox is open — arrows to browse, Escape to close.
+  useEffect(() => {
+    if (!isLightboxOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsLightboxOpen(false);
+      else if (e.key === "ArrowRight") goToNextMedia();
+      else if (e.key === "ArrowLeft") goToPrevMedia();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLightboxOpen, currentMediaIndex, mediaCount]);
+
   if (isLoading) {
     return (
       <>
@@ -472,20 +505,59 @@ const ProductDetailsPage = () => {
 
             {/* Images */}
             <div>
-              <div className="aspect-square bg-gray-100 rounded-lg overflow-hidden mb-4">
+              <div className="relative aspect-square bg-gray-100 rounded-lg overflow-hidden mb-4">
                 {showingVideo && product.video_url ? (
-                  <video
-                    src={product.video_url}
-                    controls
-                    autoPlay
-                    className="w-full h-full object-contain bg-black"
-                  />
+                  <>
+                    <video
+                      src={product.video_url}
+                      controls
+                      autoPlay
+                      className="w-full h-full object-contain bg-black"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setIsLightboxOpen(true)}
+                      title="View larger"
+                      className="absolute top-2 right-2 bg-black/50 hover:bg-black/70 text-white rounded-full p-1.5 transition-colors z-10"
+                    >
+                      <Maximize2 size={16} />
+                    </button>
+                  </>
                 ) : images[selectedImageIndex] && (
-                  <img
-                    src={images[selectedImageIndex].url}
-                    alt={product.title}
-                    className="w-full h-full object-cover"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => setIsLightboxOpen(true)}
+                    title="View larger"
+                    className="w-full h-full cursor-zoom-in"
+                  >
+                    <img
+                      src={images[selectedImageIndex].url}
+                      alt={product.title}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                )}
+
+                {/* Chevron navigation — moves through photos and video as one set */}
+                {mediaCount > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={goToPrevMedia}
+                      title="Previous"
+                      className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white rounded-full p-1.5 transition-colors z-10"
+                    >
+                      <ChevronLeft size={20} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={goToNextMedia}
+                      title="Next"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white rounded-full p-1.5 transition-colors z-10"
+                    >
+                      <ChevronRight size={20} />
+                    </button>
+                  </>
                 )}
               </div>
               {(images.length > 1 || product.video_url) && (
@@ -498,7 +570,7 @@ const ProductDetailsPage = () => {
                           ? "ring-2 ring-[#4A90A4]"
                           : "opacity-60 hover:opacity-100"
                       }`}
-                      onClick={() => { setShowingVideo(false); setSelectedImageIndex(index); }}
+                      onClick={() => goToMedia(index)}
                     >
                       <img
                         src={image.url}
@@ -515,7 +587,7 @@ const ProductDetailsPage = () => {
                           ? "ring-2 ring-[#4A90A4]"
                           : "opacity-60 hover:opacity-100"
                       }`}
-                      onClick={() => setShowingVideo(true)}
+                      onClick={() => goToMedia(images.length)}
                     >
                       <video src={product.video_url} className="w-full h-full object-cover" muted />
                       <div className="absolute inset-0 flex items-center justify-center bg-black/30">
@@ -888,6 +960,60 @@ const ProductDetailsPage = () => {
           onOpenChange={setReviewDialogOpen}
           onFeedbackSubmitted={fetchReviews}
         />
+      )}
+
+      {isLightboxOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center"
+          onClick={() => setIsLightboxOpen(false)}
+        >
+          <button
+            type="button"
+            onClick={() => setIsLightboxOpen(false)}
+            title="Close"
+            className="absolute top-4 right-4 text-white hover:text-gray-300 transition-colors z-10"
+          >
+            <X size={28} />
+          </button>
+
+          {mediaCount > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); goToPrevMedia(); }}
+                title="Previous"
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-white hover:text-gray-300 transition-colors z-10"
+              >
+                <ChevronLeft size={36} />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); goToNextMedia(); }}
+                title="Next"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-white hover:text-gray-300 transition-colors z-10"
+              >
+                <ChevronRight size={36} />
+              </button>
+            </>
+          )}
+
+          <div onClick={(e) => e.stopPropagation()}>
+            {showingVideo && product.video_url ? (
+              <video
+                src={product.video_url}
+                controls
+                autoPlay
+                className="max-w-[90vw] max-h-[90vh] object-contain"
+              />
+            ) : images[selectedImageIndex] && (
+              <img
+                src={images[selectedImageIndex].url}
+                alt={product.title}
+                className="max-w-[90vw] max-h-[90vh] object-contain"
+              />
+            )}
+          </div>
+        </div>
       )}
 
       <Footer />
