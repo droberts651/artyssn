@@ -44,18 +44,17 @@ export const useItemStories = (userId: string | undefined, itemId?: string) => {
       const shouldPublish = window.confirm(
         `"${story.title}" is still a draft and won't be visible to customers.\n\nWould you like to publish it now?`
       );
-      if (shouldPublish) {
-        const { error } = await supabase
-          .from("artist_stories")
-          .update({ is_published: true })
-          .eq("id", story.id);
-        if (error) {
-          toast({ title: "Failed to publish story", description: getErrorMessage(error), variant: "destructive" });
-          return;
-        }
-        setAvailableStories(prev => prev.map(s => s.id === story.id ? { ...s, is_published: true } : s));
-        toast({ title: "Story published!" });
+      if (!shouldPublish) return; // Cancel — leave the story unattached
+      const { error } = await supabase
+        .from("artist_stories")
+        .update({ is_published: true })
+        .eq("id", story.id);
+      if (error) {
+        toast({ title: "Failed to publish story", description: getErrorMessage(error), variant: "destructive" });
+        return;
       }
+      setAvailableStories(prev => prev.map(s => s.id === story.id ? { ...s, is_published: true } : s));
+      toast({ title: "Story published!" });
     }
     setAttachedStoryIds(prev => {
       const next = new Set(prev);
