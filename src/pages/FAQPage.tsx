@@ -34,11 +34,7 @@ const faqs = [
   },
   {
     question: "How do I become a seller on Artyssn?",
-    answer: "Apply at artyssn.com/artist/apply — it takes about 5 minutes. Tell us what you make and how you make it, and share a few photos of your work. We review applications personally."
-  },
-  {
-    question: "How does the artist application work?",
-    answer: "Fill out our 5-minute application at artyssn.com/artist/apply — tell us about your craft, describe your process, and share a few photos of your work. We review every application personally and respond within a few days. If your work is genuinely handmade by you, we'd love to have you."
+    answer: "Apply at artyssn.com/artist/apply — it takes about 5 minutes. Tell us about your craft, describe your process, and share a few photos of your work. We review every application personally and respond within a few days. If your work is genuinely handmade by you, we'd love to have you."
   },
   {
     question: "Do you ship internationally?",
