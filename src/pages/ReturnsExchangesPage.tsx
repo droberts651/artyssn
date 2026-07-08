@@ -161,7 +161,7 @@ const ReturnsExchangesPage = () => {
                   </AccordionItem>
 
                   <AccordionItem value="window">
-                    <AccordionTrigger className="text-left font-medium text-gray-800">What if I miss the 30-day window?</AccordionTrigger>
+                    <AccordionTrigger className="text-left font-medium text-gray-800">What if I miss the 14-day window?</AccordionTrigger>
                     <AccordionContent className="text-gray-600">
                       Returns must be initiated within 14 days of delivery. If you've missed the window due to an extenuating circumstance, reach out to <a href="mailto:support@artyssn.com" className="text-[#4A90A4] underline">support@artyssn.com</a> and we'll do our best to help.
                     </AccordionContent>
