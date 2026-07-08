@@ -16,7 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { X, Image, Film, Loader2, GripVertical, Pencil, Truck, Eye, Check, Play } from "lucide-react";
+import { X, Image, Film, Loader2, GripVertical, Pencil, Truck, Eye, Check, Play, Square } from "lucide-react";
 import ImageEditor from "@/components/ImageEditor";
 import VideoTrimmer from "@/components/VideoTrimmer";
 import { toast } from "@/hooks/use-toast";
@@ -165,6 +165,8 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoPreview, setVideoPreview] = useState<string | null>(null);
   const [pendingVideoFile, setPendingVideoFile] = useState<File | null>(null);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const videoElRef = useRef<HTMLVideoElement>(null);
   const submitButtonRef = useRef<HTMLButtonElement>(null);
   const { user } = useAuthStore();
   const { addLock, removeLock } = useUpdateGuardStore();
@@ -348,6 +350,21 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
     setExistingVideoUrl(null);
   };
 
+  // Minimal custom play/stop — native <video controls> has no way to hide just the
+  // scrub bar, so a real play/pause button is built by hand instead.
+  const toggleVideoPlayback = () => {
+    const el = videoElRef.current;
+    if (!el) return;
+    if (isVideoPlaying) {
+      el.pause();
+      el.currentTime = 0;
+      setIsVideoPlaying(false);
+    } else {
+      el.play();
+      setIsVideoPlaying(true);
+    }
+  };
+
   const onSubmit = async (data: FormValues) => {
     if (!user) return;
     if (isLoadingImages) return;
@@ -446,15 +463,31 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
                   )}
 
                   {/* Video — lives in the same grid as photos, not part of the sortable
-                      image set. The Play icon overlay is what distinguishes the tile. */}
+                      image set. Custom play/stop button (no native scrub bar) makes it
+                      actually playable in place, so there's no icon implying an action
+                      that doesn't work. */}
                   {(videoPreview || existingVideoUrl) ? (
                     <div className="relative aspect-square rounded overflow-hidden border border-gray-200 bg-black">
-                      <video src={videoPreview || existingVideoUrl || undefined} className="w-full h-full object-cover" muted />
-                      <div className="absolute inset-0 flex items-center justify-center bg-black/20 pointer-events-none">
-                        <Play size={22} className="text-white fill-white drop-shadow" />
-                      </div>
+                      <video
+                        ref={videoElRef}
+                        src={videoPreview || existingVideoUrl || undefined}
+                        className="w-full h-full object-contain"
+                        preload="metadata"
+                        onEnded={() => setIsVideoPlaying(false)}
+                      />
+                      <button
+                        type="button"
+                        onClick={toggleVideoPlayback}
+                        className="absolute inset-0 flex items-center justify-center bg-black/10 hover:bg-black/20 transition-colors"
+                      >
+                        {isVideoPlaying ? (
+                          <Square size={20} className="text-white fill-white drop-shadow" />
+                        ) : (
+                          <Play size={22} className="text-white fill-white drop-shadow" />
+                        )}
+                      </button>
                       {videoFile && (
-                        <div className="absolute bottom-1 left-1 flex items-center gap-1 bg-blue-500 text-white text-xs px-1.5 py-0.5 rounded-full pointer-events-none">
+                        <div className="absolute top-1 left-1 flex items-center gap-1 bg-blue-500 text-white text-xs px-1.5 py-0.5 rounded-full pointer-events-none">
                           <Check size={11} /> New
                         </div>
                       )}

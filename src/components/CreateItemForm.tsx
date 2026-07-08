@@ -16,7 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { X, Image, Film, Loader2, GripVertical, Sparkles, Pencil, Check, RotateCcw, Camera, Truck, Play } from "lucide-react";
+import { X, Image, Film, Loader2, GripVertical, Sparkles, Pencil, Check, RotateCcw, Camera, Truck, Play, Square } from "lucide-react";
 import ImageEditor from "@/components/ImageEditor";
 import VideoTrimmer from "@/components/VideoTrimmer";
 import { toast } from "@/hooks/use-toast";
@@ -195,6 +195,8 @@ const SortableImage = ({
 const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }: { onSuccess?: (newItemId?: string) => void; initialValues?: InitialValues | null; onHasChanges?: (hasChanges: boolean) => void; saveTrigger?: number }) => {
   const [images, setImages] = useState<ImageItem[]>([]);
   const [video, setVideo] = useState<VideoItem | null>(null);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const videoElRef = useRef<HTMLVideoElement>(null);
   const [pendingVideoFile, setPendingVideoFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -678,6 +680,21 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
     if (video) { URL.revokeObjectURL(video.preview); setVideo(null); }
   };
 
+  // Minimal custom play/stop — native <video controls> has no way to hide just the
+  // scrub bar, so a real play/pause button is built by hand instead.
+  const toggleVideoPlayback = () => {
+    const el = videoElRef.current;
+    if (!el) return;
+    if (isVideoPlaying) {
+      el.pause();
+      el.currentTime = 0;
+      setIsVideoPlaying(false);
+    } else {
+      el.play();
+      setIsVideoPlaying(true);
+    }
+  };
+
   const handleEditApply = (updated: ImageItem) => {
     if (updated.editorSettings) setLastEditorSettings(updated.editorSettings);
     setImages(prev => prev.map(img =>
@@ -739,13 +756,29 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
                 )}
 
                 {/* Video — lives in the same grid as photos, not part of the sortable
-                    image set. The Play icon overlay is what distinguishes the tile. */}
+                    image set. Custom play/stop button (no native scrub bar) makes it
+                    actually playable in place, so there's no icon implying an action
+                    that doesn't work. */}
                 {video ? (
                   <div className="relative aspect-square rounded overflow-hidden border border-gray-200 bg-black">
-                    <video src={video.preview} className="w-full h-full object-cover" muted />
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/20 pointer-events-none">
-                      <Play size={22} className="text-white fill-white drop-shadow" />
-                    </div>
+                    <video
+                      ref={videoElRef}
+                      src={video.preview}
+                      className="w-full h-full object-contain"
+                      preload="metadata"
+                      onEnded={() => setIsVideoPlaying(false)}
+                    />
+                    <button
+                      type="button"
+                      onClick={toggleVideoPlayback}
+                      className="absolute inset-0 flex items-center justify-center bg-black/10 hover:bg-black/20 transition-colors"
+                    >
+                      {isVideoPlaying ? (
+                        <Square size={20} className="text-white fill-white drop-shadow" />
+                      ) : (
+                        <Play size={22} className="text-white fill-white drop-shadow" />
+                      )}
+                    </button>
                     {video.uploadStatus === 'uploading' && (
                       <div className="absolute inset-0 flex items-center justify-center bg-black/50 pointer-events-none">
                         <Loader2 size={20} className="text-white animate-spin" />
@@ -756,13 +789,13 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
                         type="button"
                         onClick={handleRetryVideo}
                         title="Retry video upload"
-                        className="absolute bottom-1 left-1 flex items-center gap-1 bg-red-500 hover:bg-red-600 text-white text-xs px-1.5 py-0.5 rounded-full transition-colors"
+                        className="absolute top-1 left-1 flex items-center gap-1 bg-red-500 hover:bg-red-600 text-white text-xs px-1.5 py-0.5 rounded-full transition-colors"
                       >
                         <RotateCcw size={11} /> Retry
                       </button>
                     )}
                     {video.uploadStatus === 'done' && (
-                      <div className="absolute bottom-1 left-1 flex items-center gap-1 bg-green-500 text-white text-xs px-1.5 py-0.5 rounded-full pointer-events-none">
+                      <div className="absolute top-1 left-1 flex items-center gap-1 bg-green-500 text-white text-xs px-1.5 py-0.5 rounded-full pointer-events-none">
                         <Check size={11} />
                       </div>
                     )}
