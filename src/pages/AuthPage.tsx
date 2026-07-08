@@ -37,6 +37,10 @@ const AuthPage = () => {
   const [quote] = useState(() => authQuotes[Math.floor(Math.random() * authQuotes.length)]);
 
   useEffect(() => {
+    // Guards against StrictMode's dev-only double-invoke (mount → unmount → remount),
+    // which would otherwise fire this fetch twice and flash two different random
+    // images in quick succession as each pick resolves.
+    let cancelled = false;
     const fetchImage = async () => {
       try {
         const { data } = await supabase
@@ -51,6 +55,7 @@ const AuthPage = () => {
           .eq("status", "active")
           .not("image_url", "is", null)
           .limit(50);
+        if (cancelled) return;
         if (data && data.length > 0) {
           const random = data[Math.floor(Math.random() * data.length)] as any;
           setPanelItem({
@@ -69,6 +74,7 @@ const AuthPage = () => {
       }
     };
     fetchImage();
+    return () => { cancelled = true; };
   }, []);
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");

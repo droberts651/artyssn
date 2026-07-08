@@ -72,10 +72,8 @@ const Footer = () => {
             <ul className="space-y-2">
               <li><Link to="/artist/sell" className="text-gray-600 hover:text-craft-slateblue transition-colors">Sell on Artyssn</Link></li>
               {/* <li><Link to="/artist/success-stories" className="text-gray-600 hover:text-craft-slateblue transition-colors">Success Stories</Link></li> */}
-              {isArtist ? (
+              {isArtist && (
                 <li><Link to="/artist/agreement" className="text-gray-600 hover:text-craft-slateblue transition-colors">Artist Agreement</Link></li>
-              ) : (
-                <li><Link to="/artist/login" className="text-gray-600 hover:text-craft-slateblue transition-colors">Artist Login</Link></li>
               )}
             </ul>
           </div>
