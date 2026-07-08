@@ -107,13 +107,15 @@ type InitialValues = {
   taxCategory?: string;
   tags?: string;
   existingImageUrls?: string[];
+  existingVideoUrl?: string | null;
 };
 
 type VideoItem = {
-  file: File;
+  file?: File;
   preview: string;
   uploadStatus: UploadStatus;
   uploadedUrl?: string;
+  existingUrl?: string;
 };
 
 const SortableImage = ({
@@ -278,6 +280,19 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
           uploadStatus: 'done' as const,
         }))
       );
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // intentionally run once on mount
+
+  // Populate the video from an existing listing being duplicated — same 'done'/
+  // existingUrl treatment as images, so it's not re-uploaded unless replaced.
+  useEffect(() => {
+    if (initialValues?.existingVideoUrl) {
+      setVideo({
+        preview: initialValues.existingVideoUrl,
+        existingUrl: initialValues.existingVideoUrl,
+        uploadStatus: 'done' as const,
+      });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // intentionally run once on mount
@@ -509,8 +524,8 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
     }
 
     // Video upload
-    let videoUrl: string | null = video?.uploadedUrl ?? null;
-    if (video && video.uploadStatus !== 'done') {
+    let videoUrl: string | null = video?.existingUrl ?? video?.uploadedUrl ?? null;
+    if (video && video.file && video.uploadStatus !== 'done') {
       setVideo(prev => prev ? { ...prev, uploadStatus: 'uploading' } : prev);
       try {
         const url = await uploadFile(video.file, "videos");
@@ -559,7 +574,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
 
       if (shouldProceed && (!video || video.uploadStatus === 'done')) {
         const imageUrls = finalImages.map(i => i.existingUrl ?? i.uploadedUrl ?? '').filter(Boolean);
-        await createItemRecord(pendingFormDataRef.current!, imageUrls, video?.uploadedUrl ?? null);
+        await createItemRecord(pendingFormDataRef.current!, imageUrls, video?.existingUrl ?? video?.uploadedUrl ?? null);
       }
     } catch (err) {
       setImages(prev => prev.map(i => i.id === id ? { ...i, uploadStatus: 'error' } : i));
@@ -569,7 +584,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
 
   // Retries the video upload. If images are already all done, auto-proceeds to item creation.
   const handleRetryVideo = async () => {
-    if (!video || !pendingFormDataRef.current) return;
+    if (!video?.file || !pendingFormDataRef.current) return;
 
     setVideo(prev => prev ? { ...prev, uploadStatus: 'uploading' } : prev);
     try {

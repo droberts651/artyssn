@@ -35,6 +35,7 @@ type DuplicateData = {
   taxCategory: string;
   tags: string;
   existingImageUrls: string[];
+  existingVideoUrl: string | null;
 };
 
 type Item = {
@@ -162,6 +163,7 @@ const ArtistListings = () => {
         existingImageUrls: ((fullItem.item_images || []) as { url: string; display_order: number }[])
           .sort((a, b) => a.display_order - b.display_order)
           .map((img) => img.url),
+        existingVideoUrl: fullItem.video_url || null,
       });
       setCreateSheetOpen(true);
       toast({ title: "Listing duplicated — edit and save as a new listing" });
