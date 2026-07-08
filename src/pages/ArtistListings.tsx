@@ -11,7 +11,7 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Plus, Package, Search, Star, ChevronUp, ChevronDown, Copy, FileEdit } from "lucide-react";
+import { Plus, Package, Search, Star, ChevronUp, ChevronDown, Copy, FileEdit, Eye, EyeOff } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Input } from "@/components/ui/input";
 import CreateItemForm from "@/components/CreateItemForm";
@@ -135,6 +135,23 @@ const ArtistListings = () => {
       setListings((prev) => prev.filter((item) => item.id !== id));
     }
     setPendingDeleteId(null);
+  };
+
+  const handleToggleStatus = async (item: Item) => {
+    // Un-publishing always goes to 'inactive'. Re-publishing restores 'active' unless
+    // stock is at 0, in which case it should show as 'sold_out' — same rule EditItemForm
+    // applies when the status dropdown is saved.
+    const newStatus = item.status === "inactive"
+      ? (item.quantity > 0 ? "active" : "sold_out")
+      : "inactive";
+
+    const { error } = await supabase.from("items").update({ status: newStatus }).eq("id", item.id);
+    if (error) {
+      toast({ title: "Failed to update listing", description: getErrorMessage(error), variant: "destructive" });
+      return;
+    }
+    setListings((prev) => prev.map((l) => (l.id === item.id ? { ...l, status: newStatus } : l)));
+    toast({ title: newStatus === "inactive" ? "Listing unpublished" : "Listing published" });
   };
 
   const handleDuplicate = async (item: Item) => {
@@ -589,7 +606,7 @@ const ArtistListings = () => {
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {filteredListings.map((item) => (
-                    <div key={item.id} className="bg-white rounded-lg shadow-sm overflow-hidden transition-all hover:shadow-md">
+                    <div key={item.id} className={`bg-white rounded-lg shadow-sm overflow-hidden transition-all hover:shadow-md ${item.status === "inactive" ? "opacity-60" : ""}`}>
                       <div className="relative h-48 overflow-hidden">
                         <img
                           src={item.image_url}
@@ -599,6 +616,11 @@ const ArtistListings = () => {
                         <div className="absolute top-2 right-2 bg-[#2C3E4C] text-white text-xs font-semibold px-2 py-1 rounded shadow-sm">
                           {item.category}
                         </div>
+                        {item.status === "inactive" && (
+                          <div className="absolute bottom-2 left-2 flex items-center gap-1 bg-gray-800/80 text-white text-xs font-medium px-2 py-1 rounded shadow-sm">
+                            <EyeOff size={11} /> Unpublished
+                          </div>
+                        )}
                         {/* Featured star + position badge */}
                         <button
                           onClick={() => handleToggleFeatured(item)}
@@ -627,6 +649,13 @@ const ArtistListings = () => {
                             Edit
                           </Button>
                           <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => handleToggleStatus(item)}
+                              className="p-1 rounded text-gray-600 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors"
+                              title={item.status === "inactive" ? "Publish listing" : "Unpublish listing"}
+                            >
+                              {item.status === "inactive" ? <Eye size={13} /> : <EyeOff size={13} />}
+                            </button>
                             <button
                               onClick={() => handleDuplicate(item)}
                               className="p-1 rounded text-gray-600 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors"
