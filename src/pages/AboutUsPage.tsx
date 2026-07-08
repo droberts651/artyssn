@@ -37,7 +37,7 @@ const AboutUsPage = () => {
             </div>
             <div className="rounded-xl overflow-hidden h-72 md:h-auto shadow-md">
               <img
-                src="C:\Users\Drob\Desktop\Artyssn\public\images\IMG_1216.jpg"
+                src="/images/IMG_1216.jpg"
                 alt="Artist workshop"
                 className="w-full h-full object-cover"
               />
@@ -78,7 +78,7 @@ const AboutUsPage = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
             <div className="rounded-xl overflow-hidden h-72 md:h-auto shadow-md order-2 md:order-1">
               <img
-                src="/images/IMG_1216.jpg"
+                src="/images/IMG_1483.jpg"
                 alt="Handmade ceramics"
                 className="w-full h-full object-cover"
               />
