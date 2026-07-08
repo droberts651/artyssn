@@ -16,7 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { X, Image, Film, Loader2, GripVertical, Sparkles, Pencil, Check, RotateCcw, Camera, Truck } from "lucide-react";
+import { X, Image, Film, Loader2, GripVertical, Sparkles, Pencil, Check, RotateCcw, Camera, Truck, Play } from "lucide-react";
 import ImageEditor from "@/components/ImageEditor";
 import VideoTrimmer from "@/components/VideoTrimmer";
 import { toast } from "@/hooks/use-toast";
@@ -737,10 +737,52 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
                     </label>
                   </>
                 )}
+
+                {/* Video — lives in the same grid as photos, not part of the sortable
+                    image set. The Play icon overlay is what distinguishes the tile. */}
+                {video ? (
+                  <div className="relative aspect-square rounded overflow-hidden border border-gray-200 bg-black">
+                    <video src={video.preview} className="w-full h-full object-cover" muted />
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/20 pointer-events-none">
+                      <Play size={22} className="text-white fill-white drop-shadow" />
+                    </div>
+                    {video.uploadStatus === 'uploading' && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/50 pointer-events-none">
+                        <Loader2 size={20} className="text-white animate-spin" />
+                      </div>
+                    )}
+                    {video.uploadStatus === 'error' && (
+                      <button
+                        type="button"
+                        onClick={handleRetryVideo}
+                        title="Retry video upload"
+                        className="absolute bottom-1 left-1 flex items-center gap-1 bg-red-500 hover:bg-red-600 text-white text-xs px-1.5 py-0.5 rounded-full transition-colors"
+                      >
+                        <RotateCcw size={11} /> Retry
+                      </button>
+                    )}
+                    {video.uploadStatus === 'done' && (
+                      <div className="absolute bottom-1 left-1 flex items-center gap-1 bg-green-500 text-white text-xs px-1.5 py-0.5 rounded-full pointer-events-none">
+                        <Check size={11} />
+                      </div>
+                    )}
+                    <button type="button" onClick={removeVideo} className="absolute top-1 right-1 bg-white rounded-full p-0.5 shadow text-red-500">
+                      <X size={14} />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="relative border-2 border-dashed border-gray-200 rounded flex flex-col items-center justify-center aspect-square cursor-pointer hover:border-gray-300 transition-colors">
+                    <Film size={20} className="text-gray-400 mb-1" />
+                    <span className="text-xs text-gray-600">Add Video</span>
+                    <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
+                  </label>
+                )}
               </div>
             </SortableContext>
           </DndContext>
-          <FormDescription>Upload up to {MAX_IMAGES} images. Drag to reorder — first image is the cover.</FormDescription>
+          <FormDescription>
+            Upload up to {MAX_IMAGES} images and one video (max 20 seconds, 50MB). Drag photos to reorder — first image is the cover.
+          </FormDescription>
         </div>
 
         {/* AI Assist */}
@@ -757,46 +799,6 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
             </Button>
           </div>
         )}
-
-        {/* Video */}
-        <div className="space-y-2">
-          <FormLabel>Product Video (Optional)</FormLabel>
-          {video ? (
-            <div className="relative rounded overflow-hidden border border-gray-200">
-              <video src={video.preview} controls className="w-full h-auto max-h-40 object-contain bg-gray-50" />
-              {video.uploadStatus === 'uploading' && (
-                <div className="absolute inset-0 flex items-center justify-center bg-black/30 pointer-events-none">
-                  <Loader2 size={24} className="text-white animate-spin" />
-                </div>
-              )}
-              {video.uploadStatus === 'error' && (
-                <button
-                  type="button"
-                  onClick={handleRetryVideo}
-                  title="Retry video upload"
-                  className="absolute top-2 left-2 flex items-center gap-1 bg-red-500 hover:bg-red-600 text-white text-xs px-2 py-1 rounded-full transition-colors"
-                >
-                  <RotateCcw size={12} /> Retry
-                </button>
-              )}
-              {video.uploadStatus === 'done' && (
-                <div className="absolute top-2 left-2 flex items-center gap-1 bg-green-500 text-white text-xs px-2 py-1 rounded-full pointer-events-none">
-                  <Check size={12} /> Uploaded
-                </div>
-              )}
-              <button type="button" onClick={removeVideo} className="absolute top-2 right-2 bg-white rounded-full p-1 shadow text-red-500">
-                <X size={16} />
-              </button>
-            </div>
-          ) : (
-            <label className="border-2 border-dashed border-gray-200 rounded flex flex-col items-center justify-center h-28 cursor-pointer hover:border-gray-300 transition-colors">
-              <Film size={22} className="text-gray-400 mb-1" />
-              <span className="text-sm text-gray-500">Add a short video</span>
-              <span className="text-xs text-gray-600">(Max 20 seconds, 20MB)</span>
-              <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
-            </label>
-          )}
-        </div>
 
         {/* Title */}
         <FormField control={form.control} name="title" render={({ field }) => (
