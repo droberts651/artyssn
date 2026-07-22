@@ -16,6 +16,7 @@ export const useConnectStripe = () => {
   const [storeName, setStoreName] = useState<string | null>(null);
   const [isLoadingStatus, setIsLoadingStatus] = useState(true);
   const [isConnectingStripe, setIsConnectingStripe] = useState(false);
+  const [isDisconnectingStripe, setIsDisconnectingStripe] = useState(false);
 
   const fetchStatus = useCallback(async () => {
     if (!user) return;
@@ -74,5 +75,21 @@ export const useConnectStripe = () => {
     }
   };
 
-  return { payoutEnabled, isLoadingStatus, isConnectingStripe, handleConnectStripe, refetchStripeStatus: fetchStatus, syncStripeStatus };
+  const handleDisconnectStripe = async () => {
+    if (!user) return;
+    setIsDisconnectingStripe(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("disconnect-stripe", {});
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setPayoutEnabled(false);
+      toast({ title: "Stripe account disconnected" });
+    } catch (err) {
+      toast({ title: "Failed to disconnect Stripe", description: getErrorMessage(err, "Please try again."), variant: "destructive" });
+    } finally {
+      setIsDisconnectingStripe(false);
+    }
+  };
+
+  return { payoutEnabled, isLoadingStatus, isConnectingStripe, isDisconnectingStripe, handleConnectStripe, handleDisconnectStripe, refetchStripeStatus: fetchStatus, syncStripeStatus };
 };

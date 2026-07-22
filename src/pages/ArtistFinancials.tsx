@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -54,7 +54,13 @@ const ArtistFinancials = () => {
   const { user } = useAuthStore();
   const [isLoading, setIsLoading] = useState(true);
   const [saleItems, setSaleItems] = useState<SaleItem[]>([]);
-  const { payoutEnabled, isConnectingStripe, handleConnectStripe } = useConnectStripe();
+  const { payoutEnabled, isConnectingStripe, isDisconnectingStripe, handleConnectStripe, handleDisconnectStripe } = useConnectStripe();
+  const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
+
+  const onDisconnect = useCallback(async () => {
+    await handleDisconnectStripe();
+    setConfirmingDisconnect(false);
+  }, [handleDisconnectStripe]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -335,9 +341,45 @@ const ArtistFinancials = () => {
                   <div className="bg-[#1A4A5C] rounded-lg shadow-sm p-6 text-white">
                     <h2 className="text-lg font-semibold mb-2">Payouts</h2>
                     {payoutEnabled ? (
-                      <div className="flex items-center gap-2 text-sm text-white/90 mb-4">
-                        <CheckCircle2 size={16} className="text-emerald-400 flex-shrink-0" />
-                        Your Stripe account is connected
+                      <div className="mb-4">
+                        <div className="flex items-center gap-2 text-sm text-white/90 mb-3">
+                          <CheckCircle2 size={16} className="text-emerald-400 flex-shrink-0" />
+                          Your Stripe account is connected
+                        </div>
+                        {confirmingDisconnect ? (
+                          <div className="bg-white/10 rounded-lg p-3">
+                            <p className="text-xs text-white/80 mb-2">
+                              This removes the Stripe link from your account. You'll need to reconnect before receiving payouts.
+                            </p>
+                            <div className="flex gap-2">
+                              <Button
+                                size="sm"
+                                className="flex-1 bg-red-500 hover:bg-red-600 text-white text-xs"
+                                onClick={onDisconnect}
+                                disabled={isDisconnectingStripe}
+                              >
+                                {isDisconnectingStripe ? <Loader2 size={12} className="animate-spin" /> : "Yes, disconnect"}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="flex-1 text-white/70 hover:text-white hover:bg-white/10 text-xs"
+                                onClick={() => setConfirmingDisconnect(false)}
+                                disabled={isDisconnectingStripe}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmingDisconnect(true)}
+                            className="text-xs text-white/40 hover:text-white/70 transition-colors underline underline-offset-2"
+                          >
+                            Disconnect Stripe
+                          </button>
+                        )}
                       </div>
                     ) : (
                       <>
