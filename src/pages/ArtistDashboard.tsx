@@ -184,6 +184,7 @@ const ArtistDashboard = () => {
           .from("items")
           .select("id, title, price, image_url, category, status, view_count, created_at")
           .eq("artist_id", user.id)
+          .eq("is_addon", false)
           .order("created_at", { ascending: false });
 
         const allListings = listings || [];

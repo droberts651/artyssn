@@ -117,6 +117,7 @@ const ArtistShopPage = () => {
             .select("id, title, price, image_url, category, quantity, status")
             .eq("artist_id", id)
             .eq("status", "active")
+            .eq("is_addon", false)
             .order("created_at", { ascending: false }),
           supabase
             .from("product_reviews")
@@ -156,6 +157,7 @@ const ArtistShopPage = () => {
           .select("id, featured_order")
           .eq("artist_id", id)
           .eq("status", "active")
+          .eq("is_addon", false)
           .eq("is_featured", true);
 
         if (featuredData && featuredData.length > 0) {

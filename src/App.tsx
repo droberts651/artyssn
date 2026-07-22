@@ -13,6 +13,7 @@ import NotFound from "./pages/NotFound";
 // Route-level code splitting — each page becomes its own chunk
 const ArtistLogin              = lazy(() => import("./pages/ArtistLogin"));
 const ArtistListings           = lazy(() => import("./pages/ArtistListings"));
+const ArtistAddonsPage         = lazy(() => import("./pages/ArtistAddonsPage"));
 const ArtistAnalytics          = lazy(() => import("./pages/ArtistAnalytics"));
 const ArtistForum              = lazy(() => import("./pages/ArtistForum"));
 const ArtistOrders             = lazy(() => import("./pages/ArtistOrders"));
@@ -212,6 +213,11 @@ const App = () => {
               <Route path="/artist/listings" element={
                 <ProtectedRoute allowedRoles={["artist", "admin"]}>
                   <ArtistListings />
+                </ProtectedRoute>
+              } />
+              <Route path="/artist/listings/addons" element={
+                <ProtectedRoute allowedRoles={["artist", "admin"]}>
+                  <ArtistAddonsPage />
                 </ProtectedRoute>
               } />
               <Route path="/artist/analytics" element={

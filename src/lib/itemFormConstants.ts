@@ -27,3 +27,11 @@ export type ArtistStory = {
   story_type: string;
   is_published: boolean;
 };
+
+export type AddonItemSummary = {
+  id: string;
+  title: string;
+  price: number;
+  image_url: string;
+  quantity: number;
+};

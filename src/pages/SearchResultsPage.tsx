@@ -101,6 +101,7 @@ const SearchResultsPage = () => {
         .from("items")
         .select(ITEM_SELECT)
         .eq("status", "active")
+        .eq("is_addon", false)
         .gt("quantity", 0)
         .or(`title.ilike.${pattern},description.ilike.${pattern},category.ilike.${pattern},tags.ilike.${pattern}`)
         .limit(50);
@@ -123,6 +124,7 @@ const SearchResultsPage = () => {
           .from("items")
           .select(ITEM_SELECT)
           .eq("status", "active")
+          .eq("is_addon", false)
           .gt("quantity", 0)
           .in("artist_id", artistIds)
           .limit(50);

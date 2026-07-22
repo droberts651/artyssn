@@ -96,7 +96,8 @@ const ArtistAnalytics = () => {
         const { data: itemsData, error: itemsError } = await supabase
           .from("items")
           .select("*")
-          .eq("artist_id", user.id);
+          .eq("artist_id", user.id)
+          .eq("is_addon", false);
 
         if (itemsError) throw itemsError;
         

@@ -54,7 +54,8 @@ const FeaturedArtists = () => {
               .from("items")
               .select("category")
               .eq("artist_id", artist.id)
-              .eq("status", "active");
+              .eq("status", "active")
+              .eq("is_addon", false);
 
             const categories = [
               ...new Set((items || []).map((i) => i.category).filter(Boolean))

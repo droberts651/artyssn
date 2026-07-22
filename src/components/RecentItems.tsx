@@ -42,6 +42,7 @@ const RecentItems = () => {
             )
           `)
           .eq("status", "active")
+          .eq("is_addon", false)
           .order("created_at", { ascending: false })
           .limit(24); // fetch extra since some may be filtered out below, then slice to 6
 

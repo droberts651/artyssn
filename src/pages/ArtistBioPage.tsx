@@ -134,7 +134,8 @@ const ArtistBioPage = () => {
             .from("items")
             .select("id, category")
             .eq("artist_id", id)
-            .eq("status", "active"),
+            .eq("status", "active")
+            .eq("is_addon", false),
           supabase
             .from("artist_stories")
             .select("id", { count: "exact", head: true })

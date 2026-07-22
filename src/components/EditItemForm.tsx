@@ -51,6 +51,8 @@ import {
 } from "@/components/ui/select";
 import { useItemStories } from "@/hooks/useItemStories";
 import ItemStoriesSection from "@/components/items/ItemStoriesSection";
+import { useItemAddons } from "@/hooks/useItemAddons";
+import ItemAddonsSection from "@/components/items/ItemAddonsSection";
 import CategoryCombobox from "@/components/ui/CategoryCombobox";
 import { TAX_CATEGORIES } from "@/lib/taxCategories";
 
@@ -181,6 +183,7 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
   }, [isSubmitting, editingImage, pendingVideoFile]);
 
   const { availableStories, attachedStoryIds, isLoadingStories, toggleStory } = useItemStories(user?.id, item.id);
+  const { availableAddons, linkedAddonIds, isLoadingAddons, toggleAddon } = useItemAddons(user?.id, item.id);
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -419,6 +422,13 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
       if (attachedStoryIds.size > 0) {
         await supabase.from("item_stories").insert(
           Array.from(attachedStoryIds).map((storyId, index) => ({ item_id: item.id, story_id: storyId, display_order: index }))
+        );
+      }
+
+      await supabase.from("item_addons").delete().eq("item_id", item.id);
+      if (linkedAddonIds.size > 0) {
+        await supabase.from("item_addons").insert(
+          Array.from(linkedAddonIds).map((addonItemId) => ({ item_id: item.id, addon_item_id: addonItemId }))
         );
       }
 
@@ -671,6 +681,15 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
           isLoadingStories={isLoadingStories}
           onToggle={toggleStory}
           attachedLabel="attached"
+        />
+
+        {/* Add-ons */}
+        <ItemAddonsSection
+          availableAddons={availableAddons}
+          linkedAddonIds={linkedAddonIds}
+          isLoadingAddons={isLoadingAddons}
+          onToggle={toggleAddon}
+          linkedLabel="suggested"
         />
 
         <div className="flex items-center justify-between pt-3 border-t border-gray-100">

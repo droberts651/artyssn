@@ -226,6 +226,7 @@ const CategoryPage = () => {
         .from("items")
         .select("category, image_url, artist_id")
         .eq("status", "active")
+        .eq("is_addon", false)
         .gt("quantity", 0);
 
       if (error) throw error;
@@ -278,6 +279,7 @@ const CategoryPage = () => {
         .select("id, title, price, image_url, category, quantity, artist_id, profiles:artist_id(full_name)")
         .in("category", cat.subcategories as unknown as string[])
         .eq("status", "active")
+        .eq("is_addon", false)
         .gt("quantity", 0)
         .order("created_at", { ascending: false });
 

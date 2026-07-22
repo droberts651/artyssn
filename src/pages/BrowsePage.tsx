@@ -99,6 +99,7 @@ const BrowsePage = () => {
             )
           `)
           .eq("status", "active")
+          .eq("is_addon", false)
           .order("created_at", { ascending: false });
 
         if (error) throw error;

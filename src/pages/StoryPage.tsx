@@ -138,6 +138,7 @@ const StoryPage = () => {
             .select("id, title, price, image_url, category")
             .in("id", itemIds)
             .eq("status", "active")
+            .eq("is_addon", false)
             .limit(6);
           setRelatedItems(items || []);
         } else {
@@ -146,6 +147,7 @@ const StoryPage = () => {
             .select("id, title, price, image_url, category")
             .eq("artist_id", data.artist_id)
             .eq("status", "active")
+            .eq("is_addon", false)
             .limit(6);
           setRelatedItems(items || []);
         }

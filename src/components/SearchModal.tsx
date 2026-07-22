@@ -80,6 +80,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => {
         profiles:artist_id ( full_name )
       `)
       .eq("status", "active")
+      .eq("is_addon", false)
       .gt("quantity", 0)
       .or(`title.ilike.${pattern},category.ilike.${pattern},tags.ilike.${pattern}`)
       .limit(15); // fetch extra since unpublished shops are filtered out below, then sliced to 6

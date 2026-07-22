@@ -52,6 +52,8 @@ import {
 import { useItemDraft } from "@/hooks/useItemDraft";
 import { useItemStories } from "@/hooks/useItemStories";
 import ItemStoriesSection from "@/components/items/ItemStoriesSection";
+import { useItemAddons } from "@/hooks/useItemAddons";
+import ItemAddonsSection from "@/components/items/ItemAddonsSection";
 import CategoryCombobox from "@/components/ui/CategoryCombobox";
 import { TAX_CATEGORIES } from "@/lib/taxCategories";
 
@@ -270,6 +272,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
   // Disable draft save/restore in duplicate mode so the artist's regular draft is preserved.
   const { hasDraft, clearDraft, restoredImageUrls, lastSavedAt } = useItemDraft(initialValues ? undefined : user?.id, form, doneImageUrls);
   const { availableStories, attachedStoryIds, isLoadingStories, toggleStory } = useItemStories(user?.id);
+  const { availableAddons, linkedAddonIds, isLoadingAddons, toggleAddon } = useItemAddons(user?.id);
 
   // Populate images from an existing listing being duplicated.
   useEffect(() => {
@@ -458,6 +461,12 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
       if (attachedStoryIds.size > 0) {
         await supabase.from("item_stories").insert(
           Array.from(attachedStoryIds).map((storyId, index) => ({ item_id: newItem.id, story_id: storyId, display_order: index }))
+        );
+      }
+
+      if (linkedAddonIds.size > 0) {
+        await supabase.from("item_addons").insert(
+          Array.from(linkedAddonIds).map((addonItemId) => ({ item_id: newItem.id, addon_item_id: addonItemId }))
         );
       }
 
@@ -995,6 +1004,15 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
           isLoadingStories={isLoadingStories}
           onToggle={toggleStory}
           attachedLabel="will be attached"
+        />
+
+        {/* Add-ons */}
+        <ItemAddonsSection
+          availableAddons={availableAddons}
+          linkedAddonIds={linkedAddonIds}
+          isLoadingAddons={isLoadingAddons}
+          onToggle={toggleAddon}
+          linkedLabel="will be suggested"
         />
 
         <div className="flex justify-end gap-3 pt-3 border-t border-gray-100">

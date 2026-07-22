@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,7 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Plus, Package, Search, Star, ChevronUp, ChevronDown, Copy, FileEdit, Eye, EyeOff } from "lucide-react";
+import { Plus, Package, PackagePlus, Search, Star, ChevronUp, ChevronDown, Copy, FileEdit, Eye, EyeOff } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Input } from "@/components/ui/input";
 import CreateItemForm from "@/components/CreateItemForm";
@@ -102,6 +103,7 @@ const ArtistListings = () => {
         .from("items")
         .select("id, title, price, image_url, category, quantity, status, is_featured, featured_order, description, free_shipping, weight_oz, length_in, width_in, height_in, tags, video_url")
         .eq("artist_id", user.id)
+        .eq("is_addon", false)
         .order("created_at", { ascending: false });
 
       if (error) throw new Error(error.message);
@@ -326,6 +328,12 @@ const ArtistListings = () => {
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
+              <Button variant="outline" asChild>
+                <Link to="/artist/listings/addons">
+                  <PackagePlus size={18} className="mr-2" />
+                  Manage Add-ons
+                </Link>
+              </Button>
               <Button
                 className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
                 onClick={() => setCreateSheetOpen(true)}

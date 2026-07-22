@@ -53,6 +53,7 @@ const AuthPage = () => {
             profiles:artist_id ( full_name, artist_accounts ( store_name ) )
           `)
           .eq("status", "active")
+          .eq("is_addon", false)
           .not("image_url", "is", null)
           .limit(50);
         if (cancelled) return;
