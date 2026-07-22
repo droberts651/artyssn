@@ -7,8 +7,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { ArrowLeft, ShoppingCart } from "lucide-react";
 import { getStoryType } from "@/lib/storyTypes";
 import LoadingSpinner from "@/components/LoadingSpinner";
-import { useCartStore } from "@/store/cartStore";
-import { toast } from "@/hooks/use-toast";
+import { useAddonPrompt } from "@/hooks/useAddonPrompt";
 import StoryBlockRenderer from "@/components/StoryBlockRenderer";
 
 type StoryBlock = {
@@ -77,7 +76,7 @@ const StoryPage = () => {
   const [relatedItems, setRelatedItems] = useState<RelatedItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-  const { addItem } = useCartStore();
+  const { promptAddToCart, AddonPromptDialog } = useAddonPrompt();
 
   useEffect(() => {
     const fetchStory = async () => {
@@ -163,16 +162,12 @@ const StoryPage = () => {
   }, [slug]);
 
   const handleAddToCart = (item: RelatedItem) => {
-    addItem({
+    promptAddToCart({
       id: item.id,
       name: item.title,
       price: item.price,
       quantity: 1,
       image: item.image_url,
-    });
-    toast({
-      title: "Added to cart",
-      description: `${item.title} added to your cart`,
     });
   };
 
@@ -431,6 +426,7 @@ const StoryPage = () => {
           </div>
         </article>
         <Footer />
+        <AddonPromptDialog />
       </>
     );
   }
@@ -579,6 +575,7 @@ const StoryPage = () => {
         </div>
       </article>
       <Footer />
+      <AddonPromptDialog />
     </>
   );
 };

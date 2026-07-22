@@ -10,7 +10,7 @@ import Navbar from "@/components/Navbar";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
-import { useCartStore } from "@/store/cartStore";
+import { useAddonPrompt } from "@/hooks/useAddonPrompt";
 import { supabase } from "@/lib/supabaseClient";
 import { filterToPublishedShops } from "@/lib/shopVisibility";
 import { toast } from "@/hooks/use-toast";
@@ -201,7 +201,7 @@ type Product = {
 const CategoryPage = () => {
   const { categoryName } = useParams<{ categoryName: string }>();
   const navigate = useNavigate();
-  const { addItem } = useCartStore();
+  const { promptAddToCart, AddonPromptDialog } = useAddonPrompt();
 
   const [isLoading, setIsLoading] = useState(true);
   // Index view state
@@ -297,8 +297,7 @@ const CategoryPage = () => {
   };
 
   const handleAddToCart = (item: Product) => {
-    addItem({ id: item.id, name: item.title, price: item.price, quantity: 1, image: item.image_url || "" });
-    toast({ title: "Added to cart", description: item.title });
+    promptAddToCart({ id: item.id, name: item.title, price: item.price, quantity: 1, image: item.image_url || "" });
   };
 
   // ── Loading ───────────────────────────────────────────────────────────────
@@ -419,6 +418,7 @@ const CategoryPage = () => {
           </div>
         </main>
         <Footer />
+        <AddonPromptDialog />
       </div>
     );
   }

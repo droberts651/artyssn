@@ -7,8 +7,8 @@ import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ShoppingCart, BookmarkPlus, BookmarkCheck } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useCartStore, CartItem } from "@/store/cartStore";
-import { toast } from "@/hooks/use-toast";
+import { CartItem } from "@/store/cartStore";
+import { useAddonPrompt } from "@/hooks/useAddonPrompt";
 import { useSavedSearches } from "@/hooks/useSavedSearches";
 import { supabase } from "@/lib/supabaseClient";
 import { filterToPublishedShops } from "@/lib/shopVisibility";
@@ -66,7 +66,7 @@ const SearchResultsPage = () => {
   const query = searchParams.get("q") || "";
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const { addItem } = useCartStore();
+  const { promptAddToCart, AddonPromptDialog } = useAddonPrompt();
   const { saveSearch, isAlreadySaved } = useSavedSearches();
 
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
@@ -203,11 +203,7 @@ const SearchResultsPage = () => {
       quantity: 1,
       image: item.image_url ?? "",
     };
-    addItem(cartItem);
-    toast({
-      title: "Added to cart",
-      description: `${item.title} has been added to your cart.`,
-    });
+    promptAddToCart(cartItem);
   };
 
   return (
@@ -451,6 +447,7 @@ const SearchResultsPage = () => {
         </div>
       </main>
       <Footer />
+      <AddonPromptDialog />
     </div>
   );
 };

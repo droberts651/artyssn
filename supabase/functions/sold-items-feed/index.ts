@@ -41,13 +41,28 @@ serve(async (req) => {
     );
 
     // Fetch order items for those orders
-    const { data: items, error: itemsError } = await supabaseAdmin
+    const { data: rawItems, error: itemsError } = await supabaseAdmin
       .from("order_items")
       .select("id, product_id, item_title, item_image_url, item_price, quantity, artist_id, order_id")
       .in("order_id", orderIds)
       .not("item_title", "is", null);
 
     if (itemsError) throw itemsError;
+
+    // Add-ons are suggestion-only and must never appear as their own purchasable
+    // card in this public "recently sold" feed — filter out any order line whose
+    // product is flagged is_addon.
+    const productIds = [...new Set((rawItems || []).map((i: any) => i.product_id).filter(Boolean))];
+    let addonIds = new Set<string>();
+    if (productIds.length > 0) {
+      const { data: addonFlags } = await supabaseAdmin
+        .from("items")
+        .select("id")
+        .in("id", productIds)
+        .eq("is_addon", true);
+      addonIds = new Set((addonFlags || []).map((i: any) => i.id));
+    }
+    const items = (rawItems || []).filter((i: any) => !addonIds.has(i.product_id));
 
     // Fetch artist names in one query
     const artistIds = [...new Set((items || []).map((i: any) => i.artist_id).filter(Boolean))];

@@ -6,11 +6,10 @@ import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
-import { useCartStore } from "@/store/cartStore";
+import { useAddonPrompt } from "@/hooks/useAddonPrompt";
 import { useWishlist } from "@/hooks/useWishlist";
 import { useFollowArtist } from "@/hooks/useFollowArtist";
 import { useSavedSearches } from "@/hooks/useSavedSearches";
-import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
 type WishlistItem = {
@@ -36,7 +35,7 @@ type Tab = "wishlist" | "following" | "searches";
 const AccountWishlistPage = () => {
   const { user } = useAuthStore();
   const navigate = useNavigate();
-  const { addItem } = useCartStore();
+  const { promptAddToCart, AddonPromptDialog } = useAddonPrompt();
   const { isWishlisted, toggleWishlist } = useWishlist();
   const { isFollowing, toggleFollow } = useFollowArtist();
   const { savedSearches, deleteSearch } = useSavedSearches();
@@ -119,14 +118,13 @@ const AccountWishlistPage = () => {
   };
 
   const handleAddToCart = (item: WishlistItem) => {
-    addItem({
+    promptAddToCart({
       id: item.id,
       name: item.title,
       price: item.price,
       quantity: 1,
       image: item.image_url ?? "",
     });
-    toast({ title: "Added to cart", description: item.title });
   };
 
   const getInitials = (name: string | null) => {
@@ -362,6 +360,7 @@ const AccountWishlistPage = () => {
         </div>
       </main>
       <Footer />
+      <AddonPromptDialog />
     </div>
   );
 };

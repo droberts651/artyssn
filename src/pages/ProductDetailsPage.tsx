@@ -3,7 +3,7 @@ import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom"
 import {
   Heart, ShoppingCart, Share2, ArrowLeft,
   ChevronDown, ChevronUp, ChevronLeft, ChevronRight, ArrowRight, Star, Loader2, Package, Coffee, Play,
-  Maximize2, X
+  Maximize2, X, Check
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
@@ -17,6 +17,7 @@ import ProductFeedback, { FeedbackItem } from "@/components/ProductFeedback";
 import FeedbackForm from "@/components/FeedbackForm";
 import { WishlistButton } from "@/components/WishlistButton";
 import { getStoryType } from "@/lib/storyTypes";
+import { AddonItemSummary } from "@/lib/itemFormConstants";
 
 type Product = {
   id: string;
@@ -130,6 +131,8 @@ const ProductDetailsPage = () => {
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [expandedStoryId, setExpandedStoryId] = useState<string | null>(null);
+  const [linkedAddons, setLinkedAddons] = useState<AddonItemSummary[]>([]);
+  const [selectedAddonIds, setSelectedAddonIds] = useState<Set<string>>(new Set());
 
   const [reviews, setReviews] = useState<FeedbackItem[]>([]);
   const [canReview, setCanReview] = useState(false);
@@ -236,6 +239,18 @@ const ProductDetailsPage = () => {
           (s) => s.artist_stories?.is_published
         );
         setStories(published);
+
+        // Fetch suggested add-ons linked to this listing
+        const { data: addonData } = await supabase
+          .from("item_addons")
+          .select("items!addon_item_id ( id, title, price, image_url, quantity )")
+          .eq("item_id", productId);
+
+        const addons = ((addonData || []) as unknown as { items: AddonItemSummary | null }[])
+          .map((row) => row.items)
+          .filter((addon): addon is AddonItemSummary => !!addon);
+        setLinkedAddons(addons);
+        setSelectedAddonIds(new Set());
 
       } catch (err) {
         console.error("Failed to load product:", err instanceof Error ? err.message : err);
@@ -383,6 +398,24 @@ const ProductDetailsPage = () => {
     };
   }, [zipInput, productId]);
 
+  const toggleAddon = (id: string) => {
+    setSelectedAddonIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  // Adds the selected add-ons (1 each) alongside the main item — shared by
+  // both Add to Cart and Buy Now so the suggestion applies either way.
+  const addSelectedAddonsToCart = () => {
+    for (const addon of linkedAddons) {
+      if (selectedAddonIds.has(addon.id)) {
+        addItem({ id: addon.id, name: addon.title, price: addon.price, quantity: 1, image: addon.image_url });
+      }
+    }
+  };
+
   const handleAddToCart = () => {
     if (!product) return;
     addItem({
@@ -392,9 +425,12 @@ const ProductDetailsPage = () => {
       quantity,
       image: images[0]?.url || "",
     });
+    addSelectedAddonsToCart();
     toast({
       title: "Added to cart",
-      description: `${quantity} × ${product.title} added to your cart`,
+      description: selectedAddonIds.size > 0
+        ? `${quantity} × ${product.title} + ${selectedAddonIds.size} add-on${selectedAddonIds.size === 1 ? "" : "s"} added`
+        : `${quantity} × ${product.title} added to your cart`,
     });
   };
 
@@ -407,6 +443,7 @@ const ProductDetailsPage = () => {
       quantity,
       image: images[0]?.url || "",
     });
+    addSelectedAddonsToCart();
     navigate("/checkout");
   };
 
@@ -755,6 +792,45 @@ const ProductDetailsPage = () => {
                   </button>
                 </div>
               </div>
+
+              {/* Suggested add-ons */}
+              {linkedAddons.length > 0 && (
+                <div className="mb-6">
+                  <p className="font-medium text-sm mb-2">
+                    Suggested add-on{linkedAddons.length === 1 ? "" : "s"}
+                  </p>
+                  <div className="space-y-1.5">
+                    {linkedAddons.map((addon) => {
+                      const outOfStock = addon.quantity <= 0;
+                      const isSelected = selectedAddonIds.has(addon.id);
+                      return (
+                        <button
+                          key={addon.id}
+                          type="button"
+                          disabled={outOfStock}
+                          onClick={() => toggleAddon(addon.id)}
+                          className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg border text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+                            isSelected ? "border-craft-slateblue bg-craft-slateblue/5" : "border-gray-200 hover:border-gray-300 bg-white"
+                          }`}
+                        >
+                          <div className={`w-5 h-5 rounded flex items-center justify-center flex-shrink-0 transition-colors ${
+                            isSelected ? "bg-craft-slateblue" : "border-2 border-gray-300"
+                          }`}>
+                            {isSelected && <Check size={12} className="text-white" />}
+                          </div>
+                          <img src={addon.image_url} alt={addon.title} className="w-10 h-10 rounded object-cover flex-shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-gray-800 truncate">{addon.title}</p>
+                            <p className="text-xs text-gray-500">
+                              ${addon.price.toFixed(2)}{outOfStock ? " — Out of stock" : ""}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* CTA buttons */}
               {artistOnBreak ? (

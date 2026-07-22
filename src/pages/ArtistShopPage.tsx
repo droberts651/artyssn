@@ -6,9 +6,8 @@ import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { supabase } from "@/lib/supabaseClient";
-import { useCartStore } from "@/store/cartStore";
+import { useAddonPrompt } from "@/hooks/useAddonPrompt";
 import { useAuthStore } from "@/lib/auth";
-import { toast } from "@/hooks/use-toast";
 import { WishlistButton } from "@/components/WishlistButton";
 
 type ArtistProfile = {
@@ -84,7 +83,7 @@ const ItemCard = ({ item, onAddToCart, onBreak }: { item: Item; onAddToCart: (it
 
 const ArtistShopPage = () => {
   const { id } = useParams<{ id: string }>();
-  const { addItem } = useCartStore();
+  const { promptAddToCart, AddonPromptDialog } = useAddonPrompt();
   const { user } = useAuthStore();
 
   const [artist, setArtist] = useState<ArtistProfile | null>(null);
@@ -178,8 +177,7 @@ const ArtistShopPage = () => {
   }, [id]);
 
   const handleAddToCart = (item: Item) => {
-    addItem({ id: item.id, name: item.title, price: item.price, quantity: 1, image: item.image_url || "" });
-    toast({ title: "Added to cart", description: `${item.title} added to your cart` });
+    promptAddToCart({ id: item.id, name: item.title, price: item.price, quantity: 1, image: item.image_url || "" });
   };
 
   if (isLoading) {
@@ -387,6 +385,7 @@ const ArtistShopPage = () => {
 
       </main>
       <Footer />
+      <AddonPromptDialog />
     </div>
   );
 };

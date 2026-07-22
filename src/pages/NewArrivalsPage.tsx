@@ -7,8 +7,7 @@ import Footer from "@/components/Footer";
 import { Input } from "@/components/ui/input";
 import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
-import { useCartStore } from "@/store/cartStore";
-import { toast } from "@/hooks/use-toast";
+import { useAddonPrompt } from "@/hooks/useAddonPrompt";
 import {
   Select,
   SelectContent,
@@ -37,7 +36,7 @@ const NewArrivalsPage = () => {
   const [items, setItems] = useState<Item[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [categories, setCategories] = useState<string[]>([]);
-  const { addItem } = useCartStore();
+  const { promptAddToCart, AddonPromptDialog } = useAddonPrompt();
 
   useEffect(() => {
     const fetchItems = async () => {
@@ -85,16 +84,12 @@ const NewArrivalsPage = () => {
   }, []);
 
   const handleAddToCart = (item: Item) => {
-    addItem({
+    promptAddToCart({
       id: item.id,
       name: item.title,
       price: item.price,
       quantity: 1,
       image: item.image_url,
-    });
-    toast({
-      title: "Added to cart",
-      description: `${item.title} added to your cart`,
     });
   };
 
@@ -264,6 +259,7 @@ const NewArrivalsPage = () => {
         </section>
       </main>
       <Footer />
+      <AddonPromptDialog />
     </div>
   );
 };

@@ -7,8 +7,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { supabase } from "@/lib/supabaseClient";
 import { formatShortMonthYear } from "@/lib/dateUtils";
-import { useCartStore } from "@/store/cartStore";
-import { toast } from "@/hooks/use-toast";
+import { useAddonPrompt } from "@/hooks/useAddonPrompt";
 
 type SoldItem = {
   id: string;
@@ -38,7 +37,7 @@ const relativeTime = (iso: string) => {
 const SoldItemsPage = () => {
   const [soldItems, setSoldItems] = useState<SoldItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const { addItem } = useCartStore();
+  const { promptAddToCart, AddonPromptDialog } = useAddonPrompt();
 
   useEffect(() => {
     const fetchSold = async () => {
@@ -59,16 +58,12 @@ const SoldItemsPage = () => {
 
   const handleAddToCart = (item: SoldItem) => {
     if (!item.product_id || !item.item_title) return;
-    addItem({
+    promptAddToCart({
       id: item.product_id,
       name: item.item_title,
       price: item.item_price / 100,
       quantity: 1,
       image: item.item_image_url || "",
-    });
-    toast({
-      title: "Added to cart",
-      description: `${item.item_title} added to your cart`,
     });
   };
 
@@ -214,6 +209,7 @@ const SoldItemsPage = () => {
 
       </main>
       <Footer />
+      <AddonPromptDialog />
     </div>
   );
 };
