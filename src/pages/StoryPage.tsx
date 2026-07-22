@@ -420,9 +420,7 @@ const StoryPage = () => {
 
           {/* Artist footer */}
           <div className="py-10 text-center border-t border-gray-100">
-            <p className="text-sm text-gray-600 mb-3">A story by</p>
-            <p className="font-semibold text-gray-800 mb-1">{artistName}</p>
-            {storeName && <p className="text-sm text-gray-700 mb-4">{storeName}</p>}
+            {storeName && <p className="font-semibold text-gray-800 mb-4">{storeName}</p>}
             <Button
               asChild
               variant="outline"
@@ -570,9 +568,7 @@ const StoryPage = () => {
 
         {/* Artist footer */}
         <div className="py-10 text-center border-t border-gray-100">
-          <p className="text-sm text-gray-600 mb-3">A story by</p>
-          <p className="font-semibold text-gray-800 mb-1">{artistName}</p>
-          {storeName && <p className="text-sm text-gray-700 mb-4">{storeName}</p>}
+          {storeName && <p className="font-semibold text-gray-800 mb-4">{storeName}</p>}
           <Button
             asChild
             variant="outline"
