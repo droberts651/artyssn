@@ -89,6 +89,7 @@ const ArtistShopPage = () => {
   const [artist, setArtist] = useState<ArtistProfile | null>(null);
   const [allItems, setAllItems] = useState<Item[]>([]);
   const [featuredItems, setFeaturedItems] = useState<Item[]>([]);
+  const [addons, setAddons] = useState<Item[]>([]);
   const [reviewStats, setReviewStats] = useState<{ avg: number; count: number } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -99,7 +100,7 @@ const ArtistShopPage = () => {
     const fetchShop = async () => {
       setIsLoading(true);
       try {
-        const [profileRes, accountRes, itemsRes, reviewsRes] = await Promise.all([
+        const [profileRes, accountRes, itemsRes, addonsRes, reviewsRes] = await Promise.all([
           supabase
             .from("profiles")
             .select("id, full_name, avatar_url")
@@ -117,6 +118,13 @@ const ArtistShopPage = () => {
             .eq("artist_id", id)
             .eq("status", "active")
             .eq("is_addon", false)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("items")
+            .select("id, title, price, image_url, category, quantity, status")
+            .eq("artist_id", id)
+            .eq("status", "active")
+            .eq("is_addon", true)
             .order("created_at", { ascending: false }),
           supabase
             .from("product_reviews")
@@ -144,6 +152,7 @@ const ArtistShopPage = () => {
 
         const items = itemsRes.data || [];
         setAllItems(items);
+        setAddons(addonsRes.data || []);
 
         const ratings = reviewsRes.data || [];
         if (ratings.length > 0) {
@@ -382,6 +391,25 @@ const ArtistShopPage = () => {
             )}
           </div>
         </section>
+
+        {/* ── Add-ons ── */}
+        {addons.length > 0 && (
+          <section className={`py-12 ${allItems.length > 0 ? "bg-neutral-200" : "bg-white"}`}>
+            <div className="container-custom">
+              <div className="mb-6">
+                <h2 className="text-xl font-bold font-fraunces text-[#5B8A88]">Add-ons</h2>
+                <p className="text-sm text-gray-600 mt-1">
+                  Small extras from {storeName || artist.full_name} — pair them with any of their listings.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+                {addons.map((addon) => (
+                  <ItemCard key={addon.id} item={addon} onAddToCart={handleAddToCart} onBreak={onBreak} />
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
 
       </main>
       <Footer />
