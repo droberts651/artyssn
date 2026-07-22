@@ -1,1 +1,18 @@
 project_id = "xxlqgljqtwmygexgwmny"
+
+# Cron-triggered functions: called by pg_cron via net.http_post, authenticated
+# by their own CRON_SECRET check (Authorization or x-cron-secret header), not
+# a Supabase JWT. verify_jwt must stay false or the platform gateway rejects
+# the call before it ever reaches that check — recorded here so a future
+# plain `supabase functions deploy` doesn't silently revert it.
+[functions.flag-overdue-shipments]
+verify_jwt = false
+
+[functions.process-payouts]
+verify_jwt = false
+
+[functions.evaluate-artist-performance]
+verify_jwt = false
+
+[functions.archive-sold-out-media]
+verify_jwt = false

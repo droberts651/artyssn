@@ -70,6 +70,7 @@ const formSchema = z.object({
   taxCategory: z.string().default('general'),
   tags: z.string().optional(),
   status: z.string(),
+  keepFullQuality: z.boolean(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -93,6 +94,7 @@ type Item = {
   tags?: string;
   tax_category?: string | null;
   video_url?: string | null;
+  keep_full_quality?: boolean;
 };
 
 type EditorSettings = {
@@ -206,6 +208,7 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
       taxCategory: item.tax_category || "general",
       tags: item.tags || "",
       status: item.status,
+      keepFullQuality: item.keep_full_quality ?? false,
     },
   });
 
@@ -412,6 +415,7 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
           status: data.status === "sold_out" && data.quantity > 0 ? "active" : data.status,
           image_url: resolvedImages[0].url,
           video_url: finalVideoUrl,
+          keep_full_quality: data.keepFullQuality,
           updated_at: new Date().toISOString(),
         })
         .eq("id", item.id);
@@ -673,6 +677,25 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
             <FormMessage />
           </FormItem>
         )} />
+
+        {/* Keep full quality — only relevant once a listing has actually sold out */}
+        {form.watch("status") === "sold_out" && form.watch("quantity") === 0 && (
+          <FormField control={form.control} name="keepFullQuality" render={({ field }) => (
+            <FormItem className="flex items-start gap-3 rounded-lg border border-gray-200 p-4">
+              <FormControl>
+                <Checkbox checked={field.value} onCheckedChange={field.onChange} className="mt-0.5" />
+              </FormControl>
+              <div>
+                <FormLabel className="text-sm font-medium cursor-pointer">
+                  Keep this listing at full quality while I restock
+                </FormLabel>
+                <FormDescription className="text-xs mt-0.5">
+                  Otherwise, once the return window closes, photos will be resized down and any video removed to save storage space. The listing itself stays live and browsable either way.
+                </FormDescription>
+              </div>
+            </FormItem>
+          )} />
+        )}
 
         {/* Stories */}
         <ItemStoriesSection
