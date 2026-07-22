@@ -3,9 +3,16 @@ import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom"
 import {
   Heart, ShoppingCart, Share2, ArrowLeft,
   ChevronDown, ChevronUp, ChevronLeft, ChevronRight, ArrowRight, Star, Loader2, Package, Coffee, Play,
-  Maximize2, X, Check
+  Maximize2, X, Check, PackagePlus
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import Navbar from "@/components/Navbar";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
@@ -133,6 +140,7 @@ const ProductDetailsPage = () => {
   const [expandedStoryId, setExpandedStoryId] = useState<string | null>(null);
   const [linkedAddons, setLinkedAddons] = useState<AddonItemSummary[]>([]);
   const [selectedAddonIds, setSelectedAddonIds] = useState<Set<string>>(new Set());
+  const [pendingAction, setPendingAction] = useState<"cart" | "buy" | null>(null);
 
   const [reviews, setReviews] = useState<FeedbackItem[]>([]);
   const [canReview, setCanReview] = useState(false);
@@ -416,7 +424,7 @@ const ProductDetailsPage = () => {
     }
   };
 
-  const handleAddToCart = () => {
+  const proceedAddToCart = () => {
     if (!product) return;
     addItem({
       id: product.id,
@@ -434,7 +442,7 @@ const ProductDetailsPage = () => {
     });
   };
 
-  const handleBuyNow = () => {
+  const proceedBuyNow = () => {
     if (!product) return;
     addItem({
       id: product.id,
@@ -445,6 +453,40 @@ const ProductDetailsPage = () => {
     });
     addSelectedAddonsToCart();
     navigate("/checkout");
+  };
+
+  // If add-ons are available but none are checked yet, pause and remind the
+  // customer before proceeding — same nudge the grid quick-add flow gives,
+  // rather than silently skipping the suggestion just because it's inline here.
+  const handleAddToCart = () => {
+    if (!product) return;
+    if (linkedAddons.length > 0 && selectedAddonIds.size === 0) {
+      setPendingAction("cart");
+      return;
+    }
+    proceedAddToCart();
+  };
+
+  const handleBuyNow = () => {
+    if (!product) return;
+    if (linkedAddons.length > 0 && selectedAddonIds.size === 0) {
+      setPendingAction("buy");
+      return;
+    }
+    proceedBuyNow();
+  };
+
+  const confirmPendingAction = () => {
+    if (pendingAction === "cart") proceedAddToCart();
+    else if (pendingAction === "buy") proceedBuyNow();
+    setPendingAction(null);
+  };
+
+  const skipPendingAction = () => {
+    setSelectedAddonIds(new Set());
+    if (pendingAction === "cart") proceedAddToCart();
+    else if (pendingAction === "buy") proceedBuyNow();
+    setPendingAction(null);
   };
 
   const handleShare = () => {
@@ -1091,6 +1133,58 @@ const ProductDetailsPage = () => {
           </div>
         </div>
       )}
+
+      <Dialog open={!!pendingAction} onOpenChange={(open) => { if (!open) setPendingAction(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <PackagePlus size={18} className="text-craft-slateblue" />
+              Add a suggested add-on?
+            </DialogTitle>
+            <DialogDescription>
+              Goes great with {product.title}.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-1.5">
+            {linkedAddons.map((addon) => {
+              const outOfStock = addon.quantity <= 0;
+              const isSelected = selectedAddonIds.has(addon.id);
+              return (
+                <button
+                  key={addon.id}
+                  type="button"
+                  disabled={outOfStock}
+                  onClick={() => toggleAddon(addon.id)}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg border text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+                    isSelected ? "border-craft-slateblue bg-craft-slateblue/5" : "border-gray-200 hover:border-gray-300 bg-white"
+                  }`}
+                >
+                  <div className={`w-5 h-5 rounded flex items-center justify-center flex-shrink-0 transition-colors ${
+                    isSelected ? "bg-craft-slateblue" : "border-2 border-gray-300"
+                  }`}>
+                    {isSelected && <Check size={12} className="text-white" />}
+                  </div>
+                  <img src={addon.image_url} alt={addon.title} className="w-10 h-10 rounded object-cover flex-shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-gray-800 truncate">{addon.title}</p>
+                    <p className="text-xs text-gray-500">
+                      ${addon.price.toFixed(2)}{outOfStock ? " — Out of stock" : ""}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex justify-end gap-3 pt-2">
+            <Button variant="outline" onClick={skipPendingAction}>Skip</Button>
+            <Button className="bg-craft-slateblue hover:bg-craft-slateblue/90 text-white" onClick={confirmPendingAction}>
+              {pendingAction === "buy" ? "Buy Now" : "Add to Cart"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Footer />
     </div>
