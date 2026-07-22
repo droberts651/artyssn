@@ -202,6 +202,20 @@ export async function handler(req: Request): Promise<Response> {
 
     if (orderError) throw new Error(`Failed to create order: ${orderError.message}`);
 
+    // One order_fulfillments row per artist in this order — status/shipping/
+    // delivery/payout now track at (order, artist) granularity instead of on
+    // the shared orders row, so one artist shipping/delivering doesn't flip
+    // another artist's still-unshipped item. See 20260724000000_order_fulfillments.sql.
+    const fulfillmentRows = Object.keys(itemsByArtist).map((artistId) => ({
+      order_id: order.id,
+      artist_id: artistId,
+      status: "pending",
+      payout_status: "holding",
+    }));
+    if (fulfillmentRows.length > 0) {
+      await supabaseAdmin.from("order_fulfillments").insert(fulfillmentRows);
+    }
+
     // Resolve each artist's effective platform fee rate (custom rate if set and not expired).
     const orderArtistIds = Object.keys(itemsByArtist);
     const { data: artistAccounts } = await supabaseAdmin
