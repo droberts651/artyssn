@@ -249,8 +249,6 @@ const ArtistOrders = () => {
                                 <p className="text-sm text-gray-600 flex-1 truncate">{title}</p>
                                 <Link
                                   to={`/product/${item.product_id}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
                                   onClick={(e) => e.stopPropagation()}
                                   className="text-xs text-[#4A90A4] hover:underline flex-shrink-0"
                                 >
