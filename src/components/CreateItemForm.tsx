@@ -349,6 +349,20 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
     }
   };
 
+  // Uploads the video as soon as trimming is confirmed, mirroring images, so the
+  // artist sees the uploading spinner and green checkmark right away instead of
+  // the video sitting with no status indicator until the whole form is submitted.
+  const uploadVideoImmediately = async (file: File) => {
+    setVideo(prev => prev ? { ...prev, uploadStatus: 'uploading' } : prev);
+    try {
+      const url = await uploadFile(file, "videos");
+      setVideo(prev => prev ? { ...prev, uploadStatus: 'done', uploadedUrl: url } : prev);
+    } catch (err) {
+      setVideo(prev => prev ? { ...prev, uploadStatus: 'error' } : prev);
+      toast({ title: "Video upload failed", description: "Tap the retry icon on the video to try again", variant: "destructive" });
+    }
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (over && active.id !== over.id) {
@@ -666,6 +680,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
   const handleTrimConfirm = (processed: File) => {
     setPendingVideoFile(null);
     setVideo({ file: processed, preview: URL.createObjectURL(processed), uploadStatus: 'pending' });
+    uploadVideoImmediately(processed);
   };
 
   const removeImage = (id: string) => {

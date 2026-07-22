@@ -761,10 +761,7 @@ const AIGuide = () => {
           title="Why it produces better tags than most sellers write"
           body="Gift and occasion searches — 'housewarming gift', 'pottery lover gift', 'unique birthday gift' — drive a significant share of handmade marketplace traffic. Most sellers don't think to include them. The AI does. Keep these tags even if they feel obvious."
         />
-        <TipItem
-          title="Background removal"
-          body="The image editor includes AI-powered background removal so you can present your work on a clean background without needing photo editing software. It changes how the photo looks, not what the product is."
-        />
+        
         <TipItem
           title="What AI doesn't do"
           body="AI doesn't decide what gets listed, how items are priced, or who sees what. It has no role in the making of any product sold here. Every item on Artyssn was made by a real person."
@@ -854,6 +851,10 @@ const EditingToolsGuide = () => (
     <TipItem
       title="How to add a video"
       body="In the listing form, scroll to the Video section and click the video upload area. A trim tool opens automatically once the video loads."
+    />
+    <TipItem
+      title="Shoot in 1080p, not 4K"
+      body="Source videos over 50MB are rejected before the trim tool opens. Most phones default to 4K recording, which produces far larger files for the same clip length without looking any better at the sizes buyers view video on the site. Switch your camera to 1080p (sometimes labeled 'Full HD') before recording — it keeps files well under the limit and looks just as sharp in the listing."
     />
     <TipItem
       title="Selecting your clip"
