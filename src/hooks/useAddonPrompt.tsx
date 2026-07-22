@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Check, PackagePlus } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useCartStore, CartItem } from "@/store/cartStore";
@@ -89,28 +90,40 @@ export const useAddonPrompt = () => {
             const outOfStock = addon.quantity <= 0;
             const isSelected = selected.has(addon.id);
             return (
-              <button
+              <div
                 key={addon.id}
-                type="button"
-                disabled={outOfStock}
-                onClick={() => toggleAddon(addon.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg border text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg border transition-all ${
                   isSelected ? "border-[#4A90A4] bg-[#f0f9f9]" : "border-gray-200 hover:border-gray-300 bg-white"
                 }`}
               >
-                <div className={`w-5 h-5 rounded flex items-center justify-center flex-shrink-0 transition-colors ${
-                  isSelected ? "bg-[#4A90A4]" : "border-2 border-gray-300"
-                }`}>
-                  {isSelected && <Check size={12} className="text-white" />}
-                </div>
-                <img src={addon.image_url} alt={addon.title} className="w-10 h-10 rounded object-cover flex-shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-gray-800 truncate">{addon.title}</p>
-                  <p className="text-xs text-gray-500">
-                    ${addon.price.toFixed(2)}{outOfStock ? " — Out of stock" : ""}
-                  </p>
-                </div>
-              </button>
+                <button
+                  type="button"
+                  disabled={outOfStock}
+                  onClick={() => toggleAddon(addon.id)}
+                  className="flex items-center gap-3 flex-1 min-w-0 text-left disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <div className={`w-5 h-5 rounded flex items-center justify-center flex-shrink-0 transition-colors ${
+                    isSelected ? "bg-[#4A90A4]" : "border-2 border-gray-300"
+                  }`}>
+                    {isSelected && <Check size={12} className="text-white" />}
+                  </div>
+                  <img src={addon.image_url} alt={addon.title} className="w-10 h-10 rounded object-cover flex-shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-gray-800 truncate">{addon.title}</p>
+                    <p className="text-xs text-gray-500">
+                      ${addon.price.toFixed(2)}{outOfStock ? " — Out of stock" : ""}
+                    </p>
+                  </div>
+                </button>
+                <Link
+                  to={`/product/${addon.id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-[#4A90A4] hover:underline flex-shrink-0"
+                >
+                  More info
+                </Link>
+              </div>
             );
           })}
         </div>
