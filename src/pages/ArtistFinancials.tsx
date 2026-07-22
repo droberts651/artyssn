@@ -5,9 +5,10 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
+import { useConnectStripe } from "@/hooks/useConnectStripe";
 import {
   DollarSign, TrendingUp, ShoppingBag, Package,
-  ArrowLeft, BarChart2,
+  ArrowLeft, BarChart2, CheckCircle2, CreditCard, Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -53,6 +54,7 @@ const ArtistFinancials = () => {
   const { user } = useAuthStore();
   const [isLoading, setIsLoading] = useState(true);
   const [saleItems, setSaleItems] = useState<SaleItem[]>([]);
+  const { payoutEnabled, isConnectingStripe, handleConnectStripe } = useConnectStripe();
 
   useEffect(() => {
     const fetchData = async () => {
@@ -329,12 +331,31 @@ const ArtistFinancials = () => {
                     )}
                   </div>
 
-                  {/* Payouts Placeholder */}
+                  {/* Payouts */}
                   <div className="bg-[#1A4A5C] rounded-lg shadow-sm p-6 text-white">
                     <h2 className="text-lg font-semibold mb-2">Payouts</h2>
-                    <p className="text-sm text-white/70 leading-relaxed mb-4">
-                      Direct payouts via Stripe Connect are coming soon. You'll be able to set up your bank account and track disbursements here.
-                    </p>
+                    {payoutEnabled ? (
+                      <div className="flex items-center gap-2 text-sm text-white/90 mb-4">
+                        <CheckCircle2 size={16} className="text-emerald-400 flex-shrink-0" />
+                        Your Stripe account is connected
+                      </div>
+                    ) : (
+                      <>
+                        <p className="text-sm text-white/70 leading-relaxed mb-4">
+                          Connect a Stripe account to receive direct payouts from your sales.
+                        </p>
+                        <Button
+                          size="sm"
+                          className="bg-amber-500 hover:bg-amber-600 text-white w-full mb-4"
+                          onClick={handleConnectStripe}
+                          disabled={isConnectingStripe}
+                        >
+                          {isConnectingStripe
+                            ? <><Loader2 size={14} className="animate-spin mr-1.5" /> Connecting…</>
+                            : <><CreditCard size={14} className="mr-1.5" /> Connect Stripe</>}
+                        </Button>
+                      </>
+                    )}
                     <div className="bg-white/10 rounded-lg px-4 py-3 text-center">
                       <p className="text-xs text-white/70 uppercase tracking-wider mb-1">Lifetime Earnings</p>
                       <p className="text-2xl font-bold">{fmtMoney(totalRevenue)}</p>

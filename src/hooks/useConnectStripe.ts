@@ -1,0 +1,59 @@
+import { useState, useEffect, useCallback } from "react";
+import { supabase } from "@/lib/supabaseClient";
+import { useAuthStore } from "@/lib/auth";
+import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
+
+// Single source of truth for Stripe Connect status + the connect action
+// itself, shared by ArtistDashboard and ArtistFinancials so both read the
+// same payout_enabled/stripe_connect_id fields and invoke artist-onboarding
+// the same way.
+export const useConnectStripe = () => {
+  const { user, profile } = useAuthStore();
+  // Optimistic default true — avoids flashing the "connect Stripe" prompt
+  // for an already-connected artist while the fetch is still in flight.
+  const [payoutEnabled, setPayoutEnabled] = useState(true);
+  const [storeName, setStoreName] = useState<string | null>(null);
+  const [isLoadingStatus, setIsLoadingStatus] = useState(true);
+  const [isConnectingStripe, setIsConnectingStripe] = useState(false);
+
+  const fetchStatus = useCallback(async () => {
+    if (!user) return;
+    setIsLoadingStatus(true);
+    const { data } = await supabase
+      .from("artist_accounts")
+      .select("store_name, payout_enabled, stripe_connect_id")
+      .eq("user_id", user.id)
+      .single();
+    setStoreName(data?.store_name || null);
+    setPayoutEnabled(data?.payout_enabled === true && !!data?.stripe_connect_id);
+    setIsLoadingStatus(false);
+  }, [user?.id]);
+
+  useEffect(() => {
+    fetchStatus();
+  }, [fetchStatus]);
+
+  const handleConnectStripe = async () => {
+    if (!user) return;
+    setIsConnectingStripe(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("artist-onboarding", {
+        body: {
+          storeName: storeName || profile?.full_name || "My Shop",
+          email: user.email,
+          url: window.location.origin,
+        },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      if (data?.url) window.location.href = data.url;
+    } catch (err) {
+      toast({ title: "Failed to connect Stripe", description: getErrorMessage(err, "Could not start the Stripe connection. Please try again."), variant: "destructive" });
+    } finally {
+      setIsConnectingStripe(false);
+    }
+  };
+
+  return { payoutEnabled, isLoadingStatus, isConnectingStripe, handleConnectStripe, refetchStripeStatus: fetchStatus };
+};

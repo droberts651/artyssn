@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
+import { useConnectStripe } from "@/hooks/useConnectStripe";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { formatRelativeTime } from "@/lib/dateUtils";
 import {
@@ -91,6 +92,7 @@ type ForumPreviewPost = {
 const ArtistDashboard = () => {
   const { user, profile } = useAuthStore();
   const location = useLocation();
+  const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(true);
   const [stats, setStats] = useState<Stats>({
     totalListings: 0,
@@ -116,9 +118,8 @@ const ArtistDashboard = () => {
   const deletingWasLive = useRef<Map<string, boolean>>(new Map());
   const [bannerSort, setBannerSort] = useState<"date" | "category">("date");
   const [bannerCategory, setBannerCategory] = useState<string | null>(null);
-  const [payoutEnabled, setPayoutEnabled] = useState<boolean>(true);
+  const { payoutEnabled, isConnectingStripe, handleConnectStripe, refetchStripeStatus } = useConnectStripe();
   const [isShopPublished, setIsShopPublished] = useState(false);
-  const [isConnectingStripe, setIsConnectingStripe] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState<boolean>(true);
   const [termsVersion, setTermsVersion] = useState<number | null>(null);
   const [reagreementDismissed, setReagreementDismissed] = useState(
@@ -142,12 +143,11 @@ const ArtistDashboard = () => {
         // Fetch artist account / store name / banner
         const { data: accountData } = await supabase
           .from("artist_accounts")
-          .select("store_name, banner_image_url, payout_enabled, stripe_connect_id, is_shop_published, on_break, break_returns_at, break_message, hero_opt_out")
+          .select("store_name, banner_image_url, is_shop_published, on_break, break_returns_at, break_message, hero_opt_out")
           .eq("user_id", user.id)
           .single();
         setStoreName(accountData?.store_name || null);
         setBannerImageUrl(accountData?.banner_image_url || null);
-        setPayoutEnabled(accountData?.payout_enabled === true && !!accountData?.stripe_connect_id);
         setIsShopPublished(accountData?.is_shop_published ?? false);
         setOnBreak(accountData?.on_break ?? false);
         setBreakReturnsAt(accountData?.break_returns_at
@@ -319,26 +319,25 @@ const ArtistDashboard = () => {
     if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [isLoading, location.hash]);
 
-  const handleConnectStripe = async () => {
-    if (!user) return;
-    setIsConnectingStripe(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("artist-onboarding", {
-        body: {
-          storeName: storeName || profile?.full_name || "My Shop",
-          email: user.email,
-          url: window.location.origin,
-        },
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-      if (data?.url) window.location.href = data.url;
-    } catch (err) {
-      toast({ title: "Failed to connect Stripe", description: getErrorMessage(err, "Could not start the Stripe connection. Please try again."), variant: "destructive" });
-    } finally {
-      setIsConnectingStripe(false);
+  // Acknowledge returning from Stripe Connect onboarding — without this the
+  // artist just lands back on the same dashboard they started from with no
+  // feedback, which reads as "the button just reloaded the page."
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const stripeConnect = params.get("stripe_connect");
+    if (!stripeConnect) return;
+
+    if (stripeConnect === "return") {
+      toast({ title: "Stripe onboarding submitted", description: "We're verifying your account — this can take a few minutes." });
+      refetchStripeStatus();
+    } else if (stripeConnect === "refresh") {
+      toast({ title: "Your Stripe connection link expired", description: "Click Connect Stripe to get a new one." });
     }
-  };
+
+    // Drop the query param so it doesn't re-fire on refresh or re-render.
+    navigate(location.pathname + location.hash, { replace: true });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.search]);
 
   const handleSetBanner = async (imageUrl: string | null) => {
     if (!user) return;

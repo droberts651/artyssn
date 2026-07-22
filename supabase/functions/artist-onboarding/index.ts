@@ -85,12 +85,22 @@ serve(async (req) => {
       }, { onConflict: "user_id" });
     }
     
-    // Create an account link for the user to onboard with Stripe
-    const origin = req.headers.get("origin") || "http://localhost:3000";
+    // Create an account link for the user to onboard with Stripe. Prefer the
+    // origin the frontend explicitly sent (window.location.origin) over the
+    // request's Origin header -- functions.invoke() calls go through
+    // Supabase's gateway, so the header isn't guaranteed to reflect the
+    // app's actual origin the way a direct browser fetch would.
+    const origin = url || req.headers.get("origin") || "http://localhost:3000";
+    // Both refresh_url and return_url point at the dashboard, where the
+    // Connect button already lives -- there is no separate /artist/onboarding
+    // route in the app (that used to 404 on refresh_url). stripe_connect=1
+    // lets the dashboard distinguish "just returned from Stripe" from a
+    // normal page load, so it can acknowledge the attempt instead of the
+    // artist landing back with no feedback at all.
     const accountLink = await stripe.accountLinks.create({
       account: stripeAccountId,
-      refresh_url: `${origin}/artist/onboarding?refresh=true`,
-      return_url: `${origin}/artist/dashboard`,
+      refresh_url: `${origin}/artist/dashboard?stripe_connect=refresh`,
+      return_url: `${origin}/artist/dashboard?stripe_connect=return`,
       type: "account_onboarding",
     });
     
