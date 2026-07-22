@@ -3,19 +3,23 @@ import { FFmpeg } from "@ffmpeg/ffmpeg";
 import { fetchFile, toBlobURL } from "@ffmpeg/util";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Loader2, Play, Pause, VolumeX } from "lucide-react";
+import { Loader2, Play, Pause, VolumeX, Volume2 } from "lucide-react";
 
 // Duration enforcement is UI-only — there is no server-side counterpart.
-// Listing creation uploads directly to Supabase Storage from the browser with no
-// edge function in the path, so there is nowhere server-side to re-validate duration.
+// Listing/story creation uploads directly to Supabase Storage from the browser with
+// no edge function in the path, so there is nowhere server-side to re-validate duration.
 // See supabase/migrations/20260619000000_document_storage_buckets.sql for the full
 // rationale and a concrete path to harden this if it becomes a requirement.
-const MAX_SECONDS = 20;
+const DEFAULT_MAX_SECONDS = 20;
 const CORE_VERSION = "0.12.6";
 const CORE_BASE = `https://unpkg.com/@ffmpeg/core@${CORE_VERSION}/dist/umd`;
 
 interface Props {
   file: File;
+  maxSeconds?: number;
+  // Product videos are always silent (stripAudio=true, the default). Story videos
+  // keep audio but let the creator adjust the level or mute it before upload.
+  stripAudio?: boolean;
   onConfirm: (processed: File) => void;
   onCancel: () => void;
 }
@@ -25,13 +29,15 @@ const fmt = (s: number) => {
   return `${m}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 };
 
-export default function VideoTrimmer({ file, onConfirm, onCancel }: Props) {
+export default function VideoTrimmer({ file, maxSeconds = DEFAULT_MAX_SECONDS, stripAudio = true, onConfirm, onCancel }: Props) {
   const [duration, setDuration] = useState(0);
   const [startTime, setStartTime] = useState(0);
   const [endTime, setEndTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [phase, setPhase] = useState<"idle" | "loading-ffmpeg" | "processing">("idle");
   const [progress, setProgress] = useState(0);
+  const [muted, setMuted] = useState(false);
+  const [volume, setVolume] = useState(1);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
@@ -51,8 +57,15 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: Props) {
     const dur = videoRef.current?.duration ?? 0;
     setDuration(dur);
     setStartTime(0);
-    setEndTime(Math.min(MAX_SECONDS, dur));
+    setEndTime(Math.min(maxSeconds, dur));
   };
+
+  // Keep the preview's live playback volume/mute in sync with the controls below.
+  useEffect(() => {
+    if (!videoRef.current) return;
+    videoRef.current.muted = stripAudio ? true : muted;
+    videoRef.current.volume = volume;
+  }, [stripAudio, muted, volume]);
 
   // Keep playback inside selected range
   const handleTimeUpdate = () => {
@@ -93,15 +106,15 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: Props) {
     if (dragging.current === "start") {
       const next = Math.max(0, Math.min(t, endTime - 0.5));
       setStartTime(next);
-      if (endTime - next > MAX_SECONDS) setEndTime(next + MAX_SECONDS);
+      if (endTime - next > maxSeconds) setEndTime(next + maxSeconds);
       if (v) v.currentTime = next;
     } else {
       const next = Math.min(duration, Math.max(t, startTime + 0.5));
       setEndTime(next);
-      if (next - startTime > MAX_SECONDS) setStartTime(next - MAX_SECONDS);
+      if (next - startTime > maxSeconds) setStartTime(next - maxSeconds);
       if (v) v.currentTime = next;
     }
-  }, [duration, startTime, endTime, percentFromEvent]);
+  }, [duration, startTime, endTime, maxSeconds, percentFromEvent]);
 
   const onPointerUp = useCallback(() => { dragging.current = null; }, []);
 
@@ -133,12 +146,21 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: Props) {
       const ff = ffmpegRef.current;
       const clipDuration = endTime - startTime;
 
+      // Product videos always drop audio. Story videos keep it unless the creator
+      // muted it, and get a volume filter applied when adjusted off 100%.
+      const audioArgs =
+        stripAudio || muted
+          ? ["-an"]
+          : volume !== 1
+            ? ["-af", `volume=${volume.toFixed(2)}`, "-c:a", "aac", "-b:a", "128k"]
+            : ["-c:a", "aac", "-b:a", "128k"];
+
       await ff.writeFile("input.mp4", await fetchFile(file));
       await ff.exec([
         "-i", "input.mp4",
         "-ss", startTime.toFixed(3),
         "-t",  clipDuration.toFixed(3),
-        "-an",                              // strip audio
+        ...audioArgs,
         "-vf", "scale=min(1920\\,iw):-2",  // cap at 1080p width, maintain ratio, never upscale
         "-c:v", "libx264",
         "-preset", "ultrafast",
@@ -157,7 +179,7 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: Props) {
     }
   };
 
-  const needsTrim = duration > MAX_SECONDS;
+  const needsTrim = duration > maxSeconds;
   const selectionDuration = endTime - startTime;
   const leftPct = timeToPercent(startTime);
   const widthPct = timeToPercent(endTime) - leftPct;
@@ -172,8 +194,10 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: Props) {
           </DialogTitle>
           <DialogDescription>
             {needsTrim
-              ? "Drag the handles to select a clip up to 20 seconds. Audio is always removed."
-              : "Audio will be removed before upload. You can also trim the clip if you'd like."}
+              ? `Drag the handles to select a clip up to ${maxSeconds} seconds.${stripAudio ? " Audio is always removed." : ""}`
+              : stripAudio
+                ? "Audio will be removed before upload. You can also trim the clip if you'd like."
+                : "You can trim the clip and adjust the audio below if you'd like."}
           </DialogDescription>
         </DialogHeader>
 
@@ -255,11 +279,40 @@ export default function VideoTrimmer({ file, onConfirm, onCancel }: Props) {
             </div>
           )}
 
-          {/* Audio strip note */}
-          <div className="flex items-center gap-2 text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2">
-            <VolumeX size={14} className="flex-shrink-0 text-gray-400" />
-            Audio is automatically removed — product videos are stored without sound.
-          </div>
+          {/* Audio: fixed note for product videos, live controls for story videos */}
+          {stripAudio ? (
+            <div className="flex items-center gap-2 text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2">
+              <VolumeX size={14} className="flex-shrink-0 text-gray-400" />
+              Audio is automatically removed — product videos are stored without sound.
+            </div>
+          ) : (
+            <div className="flex items-center gap-3 bg-gray-50 rounded-lg px-3 py-2">
+              <button
+                type="button"
+                onClick={() => setMuted(m => !m)}
+                disabled={isWorking}
+                className="flex-shrink-0 text-gray-500 hover:text-gray-700 disabled:opacity-50"
+              >
+                {muted || volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={muted ? 0 : Math.round(volume * 100)}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setVolume(v / 100);
+                  setMuted(v === 0);
+                }}
+                disabled={isWorking}
+                className="flex-1 accent-[#4A90A4] disabled:opacity-50"
+              />
+              <span className="text-xs text-gray-500 w-10 text-right">
+                {muted ? "Muted" : `${Math.round(volume * 100)}%`}
+              </span>
+            </div>
+          )}
 
           {/* Progress bar */}
           {isWorking && (

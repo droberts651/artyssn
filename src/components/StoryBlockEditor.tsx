@@ -23,6 +23,13 @@ import { compressImage, convertHeicToJpeg } from "@/lib/imageUtils";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { toast } from "@/hooks/use-toast";
 import ImageEditor from "@/components/ImageEditor";
+import VideoTrimmer from "@/components/VideoTrimmer";
+
+export const MAX_STORY_VIDEOS = 3;
+const STORY_VIDEO_MAX_SECONDS = 30;
+// ffmpeg.wasm loads the whole file into browser memory to trim it — this gate exists
+// so a huge source file can't hang the tab, mirroring the listing video upload gate.
+const STORY_VIDEO_SOURCE_MAX_BYTES = 50 * 1024 * 1024;
 
 // Block types
 export type TextBlock = {
@@ -269,11 +276,13 @@ const ImageBlockEditor = ({
 const VideoBlockEditor = ({
   block,
   onChange,
-  onUpload,
+  onSelect,
+  isUploading,
 }: {
   block: VideoBlock;
   onChange: (b: VideoBlock) => void;
-  onUpload: (file: File, blockId: string, type: "video") => Promise<void>;
+  onSelect: (file: File, blockId: string) => void;
+  isUploading?: boolean;
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -288,7 +297,7 @@ const VideoBlockEditor = ({
         ) : (
           <div className="text-center">
             <Film size={20} className="text-gray-300 mx-auto mb-1" />
-            <p className="text-xs text-gray-600">Upload video</p>
+            <p className="text-xs text-gray-600">{isUploading ? "Uploading..." : "Upload video"}</p>
           </div>
         )}
         <input
@@ -298,7 +307,8 @@ const VideoBlockEditor = ({
           className="hidden"
           onChange={(e) => {
             if (e.target.files?.[0]) {
-              onUpload(e.target.files[0], block.id, "video");
+              onSelect(e.target.files[0], block.id);
+              e.target.value = "";
             }
           }}
         />
@@ -311,7 +321,7 @@ const VideoBlockEditor = ({
           className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#4A90A4]"
         />
         <p className="text-xs text-gray-600">
-          Max 30 seconds, 20MB. Renders inline on the story page.
+          Max {STORY_VIDEO_MAX_SECONDS} seconds. A trim tool opens once the video loads — you can adjust or mute the audio there too. Renders inline on the story page.
         </p>
       </div>
     </div>
@@ -401,6 +411,7 @@ const SortableBlock = ({
   onChange,
   onRemove,
   onSelect,
+  onSelectVideo,
   onUpload,
   isUploading,
 }: {
@@ -409,6 +420,7 @@ const SortableBlock = ({
   onChange: (b: StoryBlock) => void;
   onRemove: (id: string) => void;
   onSelect: (file: File, blockId: string) => void;
+  onSelectVideo: (file: File, blockId: string) => void;
   onUpload: (file: File, blockId: string, type: "image" | "video") => Promise<void>;
   isUploading?: boolean;
 }) => {
@@ -474,7 +486,8 @@ const SortableBlock = ({
         <VideoBlockEditor
           block={block}
           onChange={onChange as (b: VideoBlock) => void}
-          onUpload={onUpload}
+          onSelect={onSelectVideo}
+          isUploading={isUploading}
         />
       )}
       {block.type === "step" && (
@@ -511,6 +524,12 @@ const StoryBlockEditor = ({
     preview: string;
     blockId: string;
   } | null>(null);
+  const [pendingVideoItem, setPendingVideoItem] = useState<{
+    file: File;
+    blockId: string;
+  } | null>(null);
+
+  const videoBlockCount = blocks.filter((b) => b.type === "video").length;
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -628,6 +647,29 @@ const StoryBlockEditor = ({
       });
   };
 
+  const handleVideoSelect = (file: File, blockId: string) => {
+    if (file.size > STORY_VIDEO_SOURCE_MAX_BYTES) {
+      toast({
+        title: "Video too large",
+        description: "Source video must be under 50 MB. Trim it in your camera app first, or export at a lower resolution.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setPendingVideoItem({ file, blockId });
+  };
+
+  const handleVideoTrimConfirm = async (processed: File) => {
+    if (!pendingVideoItem) return;
+    const { blockId } = pendingVideoItem;
+    setPendingVideoItem(null);
+    await handleUpload(processed, blockId, "video");
+  };
+
+  const handleVideoTrimCancel = () => {
+    setPendingVideoItem(null);
+  };
+
   const handleEditorApply = async (updated: { id: string; file: File; preview: string }) => {
     if (!pendingEditItem) return;
     const blockId = pendingEditItem.blockId;
@@ -672,6 +714,7 @@ const StoryBlockEditor = ({
                   onChange={updateBlock}
                   onRemove={removeBlock}
                   onSelect={handleImageSelect}
+                  onSelectVideo={handleVideoSelect}
                   onUpload={handleUpload}
                   isUploading={uploadingIds.has(block.id)}
                 />
@@ -687,17 +730,22 @@ const StoryBlockEditor = ({
           Add a block
         </p>
         <div className="flex flex-wrap gap-2 justify-center">
-          {BLOCK_TYPES.map(({ type, label, icon: Icon }) => (
-            <button
-              key={type}
-              type="button"
-              onClick={() => addBlock(type)}
-              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md bg-white border border-gray-200 text-gray-600 hover:border-[#4A90A4] hover:text-[#4A90A4] transition-colors"
-            >
-              {Icon && <Icon size={13} />}
-              + {label}
-            </button>
-          ))}
+          {BLOCK_TYPES.map(({ type, label, icon: Icon }) => {
+            const videoLimitReached = type === "video" && videoBlockCount >= MAX_STORY_VIDEOS;
+            return (
+              <button
+                key={type}
+                type="button"
+                onClick={() => !videoLimitReached && addBlock(type)}
+                disabled={videoLimitReached}
+                title={videoLimitReached ? `Max ${MAX_STORY_VIDEOS} videos per story` : undefined}
+                className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md bg-white border border-gray-200 text-gray-600 hover:border-[#4A90A4] hover:text-[#4A90A4] transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-gray-600"
+              >
+                {Icon && <Icon size={13} />}
+                + {label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -717,6 +765,16 @@ const StoryBlockEditor = ({
         onClose={handleEditorClose}
         onApply={handleEditorApply}
       />
+
+      {pendingVideoItem && (
+        <VideoTrimmer
+          file={pendingVideoItem.file}
+          maxSeconds={STORY_VIDEO_MAX_SECONDS}
+          stripAudio={false}
+          onConfirm={handleVideoTrimConfirm}
+          onCancel={handleVideoTrimCancel}
+        />
+      )}
     </div>
   );
 };

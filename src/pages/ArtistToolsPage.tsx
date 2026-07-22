@@ -872,6 +872,46 @@ const EditingToolsGuide = () => (
   </div>
 );
 
+const StoryCreatorGuide = () => (
+  <div className="space-y-1">
+    <p className="text-base text-gray-500 mb-4">
+      Stories give buyers context photos alone can't — your process, materials, or the piece's backstory. Build one in the Story Library, then attach it to any listing.
+    </p>
+
+    <SectionHeader icon={ScrollText} label="Building a story" />
+    <TipItem
+      title="How to create one"
+      body="Go to Story Library and click 'New Story'. Give it a title, pick a story type, then build the body out of blocks — add, reorder by dragging, and remove them as you go."
+    />
+    <TipItem
+      title="Block types"
+      body="Text for narrative paragraphs, Image for photos (with full-width, contained, or side-by-side-with-text layouts), Step for numbered how-it's-made sequences, Pull quote for a highlighted line, Divider for a visual section break, and Video for short clips. Mix and match — most stories use two or three block types."
+    />
+    <TipItem
+      title="Drafts vs. published"
+      body="New stories start as drafts, visible only to you. Toggle Published when it's ready — only published stories appear on your bio page and on any listing they're attached to. You can attach a draft story to a listing ahead of time; it just won't show to buyers until you publish it."
+    />
+
+    <SectionHeader icon={Film} label="Adding video to a story" />
+    <TipItem
+      title="How it works"
+      body="Add a Video block and click it to choose a file. A trim tool opens automatically — drag the handles to select up to 30 seconds of footage before it uploads."
+    />
+    <TipItem
+      title="Audio stays — you control it"
+      body="Unlike product listing videos, story videos keep their audio. Use the volume slider in the trim tool to lower the level or mute it completely before confirming, and preview the result by playing the clip right there in the dialog."
+    />
+    <TipItem
+      title="Up to 3 videos per story"
+      body="Once a story has three video blocks, the '+ Video' option disables until you remove one. Photos and other block types aren't affected by this limit."
+    />
+    <TipItem
+      title="Source file limit"
+      body="The video you select must be under 50MB before trimming. If your phone shoots in 4K, switch to 1080p first — it produces a much smaller file for the same clip length and looks identical at the sizes buyers view it."
+    />
+  </div>
+);
+
 const ListingGuide = () => (
   <div className="space-y-2">
     <p className="text-base text-gray-500 mb-4">
@@ -965,6 +1005,13 @@ const ArtistToolsPage = () => {
       title: "Image & Video Editing",
       description: "Built-in tools for editing photos and video in your listing workflow",
       content: <EditingToolsGuide />,
+    },
+    {
+      id: "story-creator",
+      icon: ScrollText,
+      title: "Story Creator",
+      description: "Build stories from blocks, including trimmed video with adjustable audio",
+      content: <StoryCreatorGuide />,
     },
     {
       id: "photography",
