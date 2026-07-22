@@ -268,6 +268,19 @@ const ArtistOrders = () => {
                         </div>
                       </div>
                       <div className="flex items-center gap-2 ml-4 flex-shrink-0">
+                        {READY_STATUSES.includes(order.status) && !isExpanded && (
+                          <Button
+                            size="sm"
+                            className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setExpandedId(order.id);
+                              shipping.openShipping(order.id);
+                            }}
+                          >
+                            <Truck size={14} className="mr-1.5" /> Ship
+                          </Button>
+                        )}
                         {isExpanded
                           ? <svg className="w-6 h-6 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" /></svg>
                           : <svg className="w-6 h-6 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
