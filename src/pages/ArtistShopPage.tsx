@@ -81,6 +81,43 @@ const ItemCard = ({ item, onAddToCart, onBreak }: { item: Item; onAddToCart: (it
   </div>
 );
 
+// Add-ons are small extras, not the main event — image and footprint are
+// ~75% smaller than ItemCard (56px thumbnail vs. a 224px hero image), laid
+// out as a compact row instead of a tall card.
+const AddonCard = ({ item, onAddToCart, onBreak }: { item: Item; onAddToCart: (item: Item) => void; onBreak: boolean }) => (
+  <div className="bg-white rounded-lg shadow-sm border border-gray-100 flex items-center gap-3 p-2">
+    <Link to={`/product/${item.id}`} className="flex-shrink-0">
+      {item.image_url ? (
+        <img
+          src={item.image_url}
+          alt={item.title}
+          loading="lazy"
+          className="w-14 h-14 rounded object-cover"
+        />
+      ) : (
+        <div className="w-14 h-14 rounded bg-gray-100 flex items-center justify-center text-gray-600 text-[10px]">No image</div>
+      )}
+    </Link>
+    <div className="flex-1 min-w-0">
+      <Link to={`/product/${item.id}`} className="text-xs font-medium text-craft-navy hover:text-[#4A90A4] transition-colors line-clamp-2">
+        {item.title}
+      </Link>
+      <p className="text-xs font-semibold text-craft-navy mt-0.5">${item.price.toFixed(2)}</p>
+    </div>
+    {!onBreak && (
+      <Button
+        type="button"
+        size="icon"
+        variant="secondary"
+        className="rounded-full bg-craft-slateblue text-white hover:bg-craft-slateblue/90 flex-shrink-0 w-8 h-8"
+        onClick={() => onAddToCart(item)}
+      >
+        <ShoppingCart size={14} />
+      </Button>
+    )}
+  </div>
+);
+
 const ArtistShopPage = () => {
   const { id } = useParams<{ id: string }>();
   const { promptAddToCart, AddonPromptDialog } = useAddonPrompt();
@@ -402,9 +439,9 @@ const ArtistShopPage = () => {
                   Small extras from {storeName || artist.full_name} — pair them with any of their listings.
                 </p>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                 {addons.map((addon) => (
-                  <ItemCard key={addon.id} item={addon} onAddToCart={handleAddToCart} onBreak={onBreak} />
+                  <AddonCard key={addon.id} item={addon} onAddToCart={handleAddToCart} onBreak={onBreak} />
                 ))}
               </div>
             </div>
