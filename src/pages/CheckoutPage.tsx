@@ -126,6 +126,7 @@ const CheckoutPage = () => {
     zipCode: "",
     notes: "",
   });
+  const [fieldErrors, setFieldErrors] = useState<Set<string>>(new Set());
 
   // Countdown timer — ticks every second once a reservation is active
   useEffect(() => {
@@ -159,6 +160,7 @@ const CheckoutPage = () => {
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData({ ...formData, [name]: value });
+    if (value) setFieldErrors((prev) => { const next = new Set(prev); next.delete(name); return next; });
   };
 
   const createPaymentIntent = async () => {
@@ -166,8 +168,13 @@ const CheckoutPage = () => {
       toast({ title: "Cart is empty", description: "Please add items to your cart before proceeding to checkout", variant: "destructive" });
       return;
     }
-    if (!formData.fullName || !formData.email || !formData.address || !formData.city || !formData.state || !formData.zipCode) {
-      toast({ title: "Missing information", description: "Please fill out all required fields", variant: "destructive" });
+    const missing = new Set(
+      (["fullName", "email", "address", "city", "state", "zipCode"] as const)
+        .filter((f) => !formData[f])
+    );
+    if (missing.size > 0) {
+      setFieldErrors(missing);
+      toast({ title: "Missing information", description: "Please fill in the highlighted fields", variant: "destructive" });
       return;
     }
     if (!user) {
@@ -277,12 +284,12 @@ const CheckoutPage = () => {
                       <h2 className="text-lg font-semibold mb-4 text-craft-navy">Contact Information</h2>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-2">
-                          <Label htmlFor="fullName">Full Name</Label>
-                          <Input id="fullName" name="fullName" value={formData.fullName} onChange={handleInputChange} required />
+                          <Label htmlFor="fullName" className={fieldErrors.has("fullName") ? "text-red-600" : ""}>Full Name</Label>
+                          <Input id="fullName" name="fullName" value={formData.fullName} onChange={handleInputChange} required className={fieldErrors.has("fullName") ? "border-red-500 focus-visible:ring-red-500" : ""} />
                         </div>
                         <div className="space-y-2">
-                          <Label htmlFor="email">Email</Label>
-                          <Input id="email" name="email" type="email" value={formData.email} onChange={handleInputChange} required />
+                          <Label htmlFor="email" className={fieldErrors.has("email") ? "text-red-600" : ""}>Email</Label>
+                          <Input id="email" name="email" type="email" value={formData.email} onChange={handleInputChange} required className={fieldErrors.has("email") ? "border-red-500 focus-visible:ring-red-500" : ""} />
                         </div>
                       </div>
                     </div>
@@ -291,18 +298,21 @@ const CheckoutPage = () => {
                       <h2 className="text-lg font-semibold mb-4 text-craft-navy">Shipping Address</h2>
                       <div className="space-y-4">
                         <div className="space-y-2">
-                          <Label htmlFor="address">Address</Label>
-                          <Input id="address" name="address" value={formData.address} onChange={handleInputChange} required />
+                          <Label htmlFor="address" className={fieldErrors.has("address") ? "text-red-600" : ""}>Address</Label>
+                          <Input id="address" name="address" value={formData.address} onChange={handleInputChange} required className={fieldErrors.has("address") ? "border-red-500 focus-visible:ring-red-500" : ""} />
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                           <div className="space-y-2">
-                            <Label htmlFor="city">City</Label>
-                            <Input id="city" name="city" value={formData.city} onChange={handleInputChange} required />
+                            <Label htmlFor="city" className={fieldErrors.has("city") ? "text-red-600" : ""}>City</Label>
+                            <Input id="city" name="city" value={formData.city} onChange={handleInputChange} required className={fieldErrors.has("city") ? "border-red-500 focus-visible:ring-red-500" : ""} />
                           </div>
                           <div className="space-y-2">
-                            <Label htmlFor="state">State</Label>
-                            <Select value={formData.state} onValueChange={(val) => setFormData(prev => ({ ...prev, state: val }))}>
-                              <SelectTrigger id="state">
+                            <Label htmlFor="state" className={fieldErrors.has("state") ? "text-red-600" : ""}>State</Label>
+                            <Select value={formData.state} onValueChange={(val) => {
+                              setFormData(prev => ({ ...prev, state: val }));
+                              setFieldErrors((prev) => { const next = new Set(prev); next.delete("state"); return next; });
+                            }}>
+                              <SelectTrigger id="state" className={fieldErrors.has("state") ? "border-red-500 ring-red-500" : ""}>
                                 <SelectValue placeholder="Select state" />
                               </SelectTrigger>
                               <SelectContent>
@@ -313,8 +323,8 @@ const CheckoutPage = () => {
                             </Select>
                           </div>
                           <div className="space-y-2">
-                            <Label htmlFor="zipCode">ZIP Code</Label>
-                            <Input id="zipCode" name="zipCode" value={formData.zipCode} onChange={handleInputChange} required />
+                            <Label htmlFor="zipCode" className={fieldErrors.has("zipCode") ? "text-red-600" : ""}>ZIP Code</Label>
+                            <Input id="zipCode" name="zipCode" value={formData.zipCode} onChange={handleInputChange} required className={fieldErrors.has("zipCode") ? "border-red-500 focus-visible:ring-red-500" : ""} />
                           </div>
                         </div>
                       </div>
