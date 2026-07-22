@@ -118,7 +118,7 @@ const ArtistDashboard = () => {
   const deletingWasLive = useRef<Map<string, boolean>>(new Map());
   const [bannerSort, setBannerSort] = useState<"date" | "category">("date");
   const [bannerCategory, setBannerCategory] = useState<string | null>(null);
-  const { payoutEnabled, isConnectingStripe, handleConnectStripe, refetchStripeStatus } = useConnectStripe();
+  const { payoutEnabled, isConnectingStripe, handleConnectStripe, refetchStripeStatus, syncStripeStatus } = useConnectStripe();
   const [isShopPublished, setIsShopPublished] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState<boolean>(true);
   const [termsVersion, setTermsVersion] = useState<number | null>(null);
@@ -332,7 +332,7 @@ const ArtistDashboard = () => {
 
     if (stripeConnect === "return") {
       toast({ title: "Stripe onboarding submitted", description: "We're verifying your account — this can take a few minutes." });
-      refetchStripeStatus();
+      syncStripeStatus();
     } else if (stripeConnect === "refresh") {
       // Stripe's refresh_url fires when the hosted-onboarding session expires.
       // Auto-fetch a fresh link and redirect immediately — don't make the user

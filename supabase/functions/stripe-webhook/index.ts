@@ -37,12 +37,16 @@ serve(async (req) => {
   // Handle Stripe Connect account onboarding completion
   if (event.type === "account.updated") {
     const account = event.data.object as Stripe.Account;
+    // Only mark enabled when Stripe confirms both charges AND payouts are live.
+    // We get multiple account.updated events during onboarding; setting
+    // payout_enabled: true prematurely would show a false "connected" state.
+    const fullyEnabled = account.charges_enabled === true && account.payouts_enabled === true;
     const { error } = await supabase
       .from("artist_accounts")
-      .update({ payout_enabled: true })
+      .update({ payout_enabled: fullyEnabled })
       .eq("stripe_connect_id", account.id);
-    if (error) console.error("Failed to enable payout for account:", account.id, error.message);
-    else console.log("Payout enabled for Stripe Connect account:", account.id);
+    if (error) console.error("Failed to sync payout_enabled for account:", account.id, error.message);
+    else console.log(`payout_enabled=${fullyEnabled} synced for Stripe Connect account:`, account.id);
     return new Response(JSON.stringify({ received: true }), {
       headers: { "Content-Type": "application/json" },
       status: 200,

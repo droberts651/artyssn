@@ -34,6 +34,25 @@ export const useConnectStripe = () => {
     fetchStatus();
   }, [fetchStatus]);
 
+  // Directly checks Stripe's API and syncs payout_enabled to the DB.
+  // Call this when the user returns from Stripe onboarding instead of
+  // relying on the async webhook, which may not have arrived yet.
+  const syncStripeStatus = useCallback(async () => {
+    if (!user) return;
+    setIsLoadingStatus(true);
+    try {
+      const { data } = await supabase.functions.invoke("check-stripe-status", {});
+      if (data?.payout_enabled !== undefined) {
+        setPayoutEnabled(data.payout_enabled === true);
+        setIsLoadingStatus(false);
+        return;
+      }
+    } catch {
+      // fall through to DB read
+    }
+    await fetchStatus();
+  }, [user?.id, fetchStatus]);
+
   const handleConnectStripe = async () => {
     if (!user) return;
     setIsConnectingStripe(true);
@@ -55,5 +74,5 @@ export const useConnectStripe = () => {
     }
   };
 
-  return { payoutEnabled, isLoadingStatus, isConnectingStripe, handleConnectStripe, refetchStripeStatus: fetchStatus };
+  return { payoutEnabled, isLoadingStatus, isConnectingStripe, handleConnectStripe, refetchStripeStatus: fetchStatus, syncStripeStatus };
 };
