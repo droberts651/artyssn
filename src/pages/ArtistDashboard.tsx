@@ -327,15 +327,18 @@ const ArtistDashboard = () => {
     const stripeConnect = params.get("stripe_connect");
     if (!stripeConnect) return;
 
+    // Drop the query param first so it doesn't re-fire if the component re-renders.
+    navigate(location.pathname + location.hash, { replace: true });
+
     if (stripeConnect === "return") {
       toast({ title: "Stripe onboarding submitted", description: "We're verifying your account — this can take a few minutes." });
       refetchStripeStatus();
     } else if (stripeConnect === "refresh") {
-      toast({ title: "Your Stripe connection link expired", description: "Click Connect Stripe to get a new one." });
+      // Stripe's refresh_url fires when the hosted-onboarding session expires.
+      // Auto-fetch a fresh link and redirect immediately — don't make the user
+      // click again, as that loop is exactly what they'd see otherwise.
+      handleConnectStripe();
     }
-
-    // Drop the query param so it doesn't re-fire on refresh or re-render.
-    navigate(location.pathname + location.hash, { replace: true });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search]);
 
