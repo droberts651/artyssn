@@ -709,16 +709,27 @@ const ArtistDashboard = () => {
                       )}
                     </div>
 
-                    <Link
-                      to={step.actionPath}
-                      className={`text-xs font-medium whitespace-nowrap flex-shrink-0 transition-colors ${
-                        step.complete
-                          ? "text-emerald-600 hover:text-emerald-800"
-                          : "text-[#4A90A4] hover:text-[#1A4A5C]"
-                      }`}
-                    >
-                      {step.complete ? "Edit →" : `${step.actionLabel} →`}
-                    </Link>
+                    {step.id === "stripe" && !step.complete ? (
+                      <button
+                        type="button"
+                        onClick={handleConnectStripe}
+                        disabled={isConnectingStripe}
+                        className="text-xs font-medium whitespace-nowrap flex-shrink-0 transition-colors text-[#4A90A4] hover:text-[#1A4A5C] disabled:opacity-60"
+                      >
+                        {isConnectingStripe ? "Connecting…" : `${step.actionLabel} →`}
+                      </button>
+                    ) : (
+                      <Link
+                        to={step.actionPath}
+                        className={`text-xs font-medium whitespace-nowrap flex-shrink-0 transition-colors ${
+                          step.complete
+                            ? "text-emerald-600 hover:text-emerald-800"
+                            : "text-[#4A90A4] hover:text-[#1A4A5C]"
+                        }`}
+                      >
+                        {step.complete ? "Edit →" : `${step.actionLabel} →`}
+                      </Link>
+                    )}
                   </div>
                 ))}
               </div>
