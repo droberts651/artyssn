@@ -1,9 +1,29 @@
--- Run this once in the Supabase SQL editor (Dashboard → SQL Editor).
--- Replace YOUR_PROJECT_REF and YOUR_CRON_SECRET before running.
+-- ═════════════════════════════════════════════════════════════════════════
+-- Cron job setup / rotation — the single source of truth for every
+-- pg_cron job that triggers a CRON_SECRET-gated edge function.
 --
--- YOUR_PROJECT_REF: the string before .supabase.co in your project URL
--- YOUR_CRON_SECRET: any random string you generate — also add it as a
---   Supabase secret:  supabase secrets set CRON_SECRET=<same value>
+-- cron.schedule() upserts by job name, so this file is safe to run in full
+-- any time — for first-time setup, or to rotate CRON_SECRET later. Each
+-- job's stored command is a static string (it does NOT read the Supabase
+-- secret dynamically), so if you rotate CRON_SECRET without re-running this
+-- file, the jobs silently start failing auth against the function they call
+-- — that's the exact bug this consolidation exists to prevent.
+--
+-- HOW TO USE
+-- 1. Replace YOUR_PROJECT_REF below (the string before .supabase.co in your
+--    project URL) — safe to leave as-is once set, it won't change.
+-- 2. To rotate CRON_SECRET: generate a new value (e.g. `openssl rand -hex
+--    32`), run `supabase secrets set CRON_SECRET=<new-value>`, then replace
+--    every YOUR_CRON_SECRET below with that same value and run this whole
+--    file — via the Supabase SQL editor, or:
+--      supabase db query --linked -f supabase/cron_setup.sql
+-- 3. Verify: select jobname, schedule from cron.job order by jobname;
+--
+-- Two header conventions are in use across these functions — match
+-- whichever a given function actually checks (see its index.ts):
+--   Authorization: Bearer <secret>   — flag-overdue-shipments, archive-sold-out-media
+--   x-cron-secret: <secret>          — process-payouts, evaluate-artist-performance
+-- ═════════════════════════════════════════════════════════════════════════
 
 select cron.schedule(
   'flag-overdue-shipments-daily',
@@ -21,20 +41,43 @@ select cron.schedule(
   $$
 );
 
--- To verify it was created:
--- select * from cron.job;
+select cron.schedule(
+  'release-payouts-daily',
+  '0 8 * * *',  -- 8 AM UTC every day
+  $$
+  select
+    net.http_post(
+      url     := 'https://YOUR_PROJECT_REF.supabase.co/functions/v1/process-payouts',
+      headers := jsonb_build_object(
+        'Content-Type',  'application/json',
+        'x-cron-secret', 'YOUR_CRON_SECRET'
+      ),
+      body    := '{}'::jsonb
+    );
+  $$
+);
 
--- To remove it later:
--- select cron.unschedule('flag-overdue-shipments-daily');
+select cron.schedule(
+  'evaluate-artist-performance-daily',
+  '30 10 * * *',  -- 10:30 AM UTC every day
+  $$
+  select
+    net.http_post(
+      url     := 'https://YOUR_PROJECT_REF.supabase.co/functions/v1/evaluate-artist-performance',
+      headers := jsonb_build_object(
+        'Content-Type',  'application/json',
+        'x-cron-secret', 'YOUR_CRON_SECRET'
+      ),
+      body    := '{}'::jsonb
+    );
+  $$
+);
 
-
--- ─────────────────────────────────────────────────────────────────────────
 -- Sold-out media cleanup — recompresses images and drops video for items
 -- that are genuinely done selling (see archive-sold-out-media for the full
--- eligibility rules). Runs daily; each run is capped at 20 items so it stays
--- well within the function's execution budget — anything left over is
--- picked up on the next run.
-
+-- eligibility rules). Each run is capped at 20 items so it stays well within
+-- the function's execution budget — anything left over is picked up on the
+-- next run.
 select cron.schedule(
   'archive-sold-out-media-daily',
   '0 10 * * *',  -- 10 AM UTC every day
@@ -51,8 +94,8 @@ select cron.schedule(
   $$
 );
 
--- To verify it was created:
--- select * from cron.job where jobname = 'archive-sold-out-media-daily';
+-- To verify all four were created/updated:
+-- select jobname, schedule from cron.job order by jobname;
 
--- To remove it later:
+-- To remove one later:
 -- select cron.unschedule('archive-sold-out-media-daily');
