@@ -89,7 +89,10 @@
   "overrides": {
     "lodash": ">=4.17.21",
     "minimist": ">=1.2.6",
-    "jpeg-js": ">=0.4.4"
+    "jpeg-js": ">=0.4.4",
+    "minimatch@9.0.9": {
+      "brace-expansion": "^2.1.2"
+    }
   },
   "devDependencies": {
     "@eslint/js": "^9.9.0",
