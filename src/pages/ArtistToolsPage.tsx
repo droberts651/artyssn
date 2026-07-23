@@ -26,6 +26,7 @@ import {
   Wallet,
   Percent,
   Eye,
+  AlertTriangle,
 } from "lucide-react";
 import { resolveArtistFeePercent } from "@/lib/currency";
 
@@ -589,6 +590,20 @@ const ShippingEstimator = () => {
 
 const ShippingGuide = () => (
   <div className="space-y-4">
+    <div className="flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-lg">
+      <AlertTriangle size={15} className="text-amber-600 flex-shrink-0 mt-0.5" />
+      <div>
+        <p className="text-sm font-semibold text-amber-800 mb-1">
+          Your listing dimensions are what customers pay for shipping
+        </p>
+        <p className="text-xs text-amber-700 leading-relaxed">
+          The weight and box dimensions you enter on each listing are used to calculate real carrier rates at checkout — that's the shipping cost shown to your customer. If the numbers are too low, you'll be undercharged and absorb the difference. If they're too high, customers see inflated rates and may not complete the purchase. Always enter your <strong>packed</strong> dimensions — the box with padding and packaging included — not the bare item. Use the estimator below to check real rates before you publish.
+        </p>
+        <Link to="/artist/listings" className="inline-flex items-center gap-1 mt-2 text-xs font-medium text-amber-800 underline hover:text-amber-900">
+          Review your listings →
+        </Link>
+      </div>
+    </div>
     <ShippingEstimator />
     <TipItem
       title="All orders must ship through Artyssn — this is required, not optional"
@@ -950,8 +965,8 @@ const ListingGuide = () => (
       body="Quantity reflects how many of this exact item you have available. When an order is placed, the quantity decrements automatically. If you make items to order rather than keeping stock, set quantity to 1 and relist after each sale, or use a higher number only if you can genuinely fulfill that many identical orders."
     />
     <TipItem
-      title="Weight and dimensions — required for shipping rates"
-      body="These fields are used to calculate real-time shipping rates at checkout. Enter the packed dimensions — the box the item ships in, not the item itself — and the packed weight including packaging. Inaccurate dimensions lead to rate mismatches that can cost you on shipping. Weigh a representative packed order once and use those numbers as your default."
+      title="Weight and dimensions — this is what customers pay for shipping"
+      body="These fields drive the real carrier rates Artyssn calculates at checkout. Always enter packed dimensions — the box the item ships in, not the bare item — and packed weight including all packaging. Numbers that are too low mean you get undercharged and absorb the gap; too high and customers see inflated rates that hurt conversions. Weigh a representative packed order once and use those numbers as your default. See the Shipping Guide for an estimator to verify rates before you publish."
     />
     <TipItem
       title="Images — first photo is the most important"
