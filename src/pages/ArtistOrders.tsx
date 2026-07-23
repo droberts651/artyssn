@@ -268,7 +268,7 @@ const ArtistOrders = () => {
                         </div>
                       </div>
                       <div className="flex items-center gap-2 ml-4 flex-shrink-0">
-                        {READY_STATUSES.includes(order.status) && !isExpanded && (
+                        {PENDING_STATUSES.includes(order.status) && !isExpanded && (
                           <Button
                             size="sm"
                             className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
