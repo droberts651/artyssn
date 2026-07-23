@@ -263,7 +263,7 @@ const ArtistOrders = () => {
                         {order.notes && (
                           <div className="flex items-start gap-1.5 mb-2">
                             <MessageSquare size={13} className="text-amber-500 flex-shrink-0 mt-0.5" />
-                            <p className="text-sm text-amber-700 line-clamp-2">{order.notes}</p>
+                            <p className="text-sm text-amber-700 line-clamp-2"><span className="font-medium">Note from buyer:</span> {order.notes}</p>
                           </div>
                         )}
                         <div className="flex items-center gap-4">
@@ -314,13 +314,6 @@ const ArtistOrders = () => {
                             } catch { return <p className="text-sm text-gray-500">Address unavailable</p>; }
                           })()}
                         </div>
-
-                        {order.notes && (
-                          <div className="bg-amber-50 rounded-lg p-4 mb-5 border border-amber-100">
-                            <p className="text-xs font-medium text-amber-600 uppercase tracking-wider mb-1">Note from buyer</p>
-                            <p className="text-sm text-gray-700">{order.notes}</p>
-                          </div>
-                        )}
 
                         {order.tracking_number && (
                           <div className="flex items-start gap-2 mb-5 p-3 bg-blue-50 rounded-lg border border-blue-100">
