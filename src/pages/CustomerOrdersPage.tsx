@@ -63,6 +63,8 @@ type Order = {
   artist_id: string | null;
   artist_name: string | null;
   store_name: string | null;
+  // artist_id → fulfillment status for this order
+  fulfillments: Record<string, string>;
 };
 
 type ReviewOrder = {
@@ -156,7 +158,7 @@ const CustomerOrdersPage = () => {
 
       const orderIds = ordersData.map((o) => o.id);
 
-      const [itemsResult, returnsResult, reviewsResult] = await Promise.all([
+      const [itemsResult, returnsResult, reviewsResult, fulfillmentsResult] = await Promise.all([
         supabase
           .from("order_items")
           .select("id, order_id, product_id, quantity, item_price, item_title, item_image_url, artist_id, cancelled_at")
@@ -169,7 +171,18 @@ const CustomerOrdersPage = () => {
           .from("product_reviews")
           .select("artist_id")
           .eq("user_id", user.id),
+        supabase
+          .from("order_fulfillments")
+          .select("order_id, artist_id, status")
+          .in("order_id", orderIds),
       ]);
+
+      // Build a nested map: order_id → artist_id → fulfillment status
+      const fulfillmentMap = new Map<string, Record<string, string>>();
+      for (const f of (fulfillmentsResult.data || []) as { order_id: string; artist_id: string; status: string }[]) {
+        if (!fulfillmentMap.has(f.order_id)) fulfillmentMap.set(f.order_id, {});
+        fulfillmentMap.get(f.order_id)![f.artist_id] = f.status;
+      }
 
       setReviewedArtistIds(
         new Set((reviewsResult.data || []).map((r) => r.artist_id).filter(Boolean))
@@ -212,6 +225,7 @@ const CustomerOrdersPage = () => {
           artist_id: artistId,
           artist_name: artistId ? (profileMap.get(artistId) ?? null) : null,
           store_name: artistId ? (accountMap.get(artistId) ?? null) : null,
+          fulfillments: fulfillmentMap.get(order.id) ?? {},
         };
       });
 
@@ -423,7 +437,12 @@ const CustomerOrdersPage = () => {
                           {order.order_items.map((item) => {
                             const isCancelled = !!item.cancelled_at;
                             const showItemConfirm = confirmCancelItemId === item.id;
-                            const canCancelItem = PENDING_STATUSES.includes(order.status) && !isCancelled && order.order_items.filter((i) => !i.cancelled_at).length > 1;
+                            // Use the artist's own fulfillment status if available,
+                            // fall back to order status for pre-fulfillments-table orders.
+                            const artistFulfillmentStatus = item.artist_id
+                              ? (order.fulfillments[item.artist_id] ?? order.status)
+                              : order.status;
+                            const canCancelItem = PENDING_STATUSES.includes(artistFulfillmentStatus) && !isCancelled && order.order_items.filter((i) => !i.cancelled_at).length > 1;
                             return (
                               <div key={item.id} className={`flex items-start gap-3 ${isCancelled ? "opacity-50" : ""}`}>
                                 <Link to={`/product/${item.product_id}`} className="shrink-0">
@@ -585,7 +604,29 @@ const CustomerOrdersPage = () => {
                         )}
 
                         {/* ── Cancel section ── */}
-                        {PENDING_STATUSES.includes(order.status) && (
+                        {(() => {
+                          const fulfillmentStatuses = Object.values(order.fulfillments);
+                          // If any artist has shipped, whole-order cancel is blocked
+                          const someShipped = fulfillmentStatuses.some((s) => !PENDING_STATUSES.includes(s));
+                          const allCancellable = PENDING_STATUSES.includes(order.status) &&
+                            (fulfillmentStatuses.length === 0 || fulfillmentStatuses.every((s) => PENDING_STATUSES.includes(s)));
+                          if (!PENDING_STATUSES.includes(order.status)) return null;
+                          return (
+                          <div className="border-t border-gray-100 pt-4 space-y-2">
+                            {someShipped && (
+                              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                                Some items in this order have already shipped and cannot be cancelled. You can cancel individual items that haven't shipped yet.
+                              </p>
+                            )}
+                          </div>
+                          );
+                        })()}
+                        {(() => {
+                          const fulfillmentStatuses = Object.values(order.fulfillments);
+                          const allCancellable = PENDING_STATUSES.includes(order.status) &&
+                            (fulfillmentStatuses.length === 0 || fulfillmentStatuses.every((s) => PENDING_STATUSES.includes(s)));
+                          if (!allCancellable) return null;
+                          return (
                           <div className="border-t border-gray-100 pt-4">
                             {confirmCancelId === order.id ? (
                               <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 space-y-3">
@@ -620,7 +661,8 @@ const CustomerOrdersPage = () => {
                               </div>
                             )}
                           </div>
-                        )}
+                          );
+                        })()}
 
                         {/* ── Returns section ── */}
                         {(isReturnEligible(order) || showReturnForm || order.return_request) && (
