@@ -36,6 +36,7 @@ export type Order = {
   shipping_address: Record<string, unknown>;
   tracking_number: string | null;
   carrier: string | null;
+  label_url: string | null;
   label_cost_cents: number | null;
   insurance_amount_cents: number | null;
   shipped_at: string | null;
@@ -108,6 +109,7 @@ export const useArtistOrders = (userId: string | undefined) => {
           status:                f?.status                ?? order.status,
           tracking_number:       f?.tracking_number       ?? order.tracking_number,
           carrier:               f?.carrier               ?? order.carrier,
+          label_url:             f?.label_url             ?? order.label_url,
           label_cost_cents:      f?.label_cost_cents      ?? order.label_cost_cents,
           insurance_amount_cents: f?.insurance_amount_cents ?? order.insurance_amount_cents,
           shipped_at:            f?.shipped_at            ?? order.shipped_at,

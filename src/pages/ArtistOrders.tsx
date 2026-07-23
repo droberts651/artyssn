@@ -10,7 +10,7 @@ import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { compressImage } from "@/lib/imageUtils";
 import {
-  Package, Truck, CheckCircle, Clock, AlertCircle, RotateCcw, ShieldCheck, LayoutList, type LucideIcon,
+  Package, Truck, CheckCircle, Clock, AlertCircle, RotateCcw, ShieldCheck, LayoutList, Download, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useArtistOrders, Order, PENDING_STATUSES, READY_STATUSES } from "@/hooks/useArtistOrders";
@@ -322,6 +322,16 @@ const ArtistOrders = () => {
                             <div className="flex-1">
                               <p className="text-xs font-medium text-blue-700">{order.carrier || "Tracking number"}</p>
                               <p className="text-sm font-mono text-blue-800">{order.tracking_number}</p>
+                              {order.label_url && (
+                                <a
+                                  href={order.label_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 mt-2 text-xs font-medium text-blue-700 hover:text-blue-900 underline underline-offset-2"
+                                >
+                                  <Download size={12} /> Download Label
+                                </a>
+                              )}
                             </div>
                             {order.insurance_amount_cents ? (
                               <div className="flex items-center gap-1 text-xs text-emerald-700 font-medium bg-transparent border border-emerald-500 rounded px-2 py-1 shrink-0">
