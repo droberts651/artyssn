@@ -10,7 +10,7 @@ import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { compressImage } from "@/lib/imageUtils";
 import {
-  Package, Truck, CheckCircle, Clock, AlertCircle, RotateCcw, ShieldCheck, LayoutList, Download, type LucideIcon,
+  Package, Truck, CheckCircle, Clock, AlertCircle, RotateCcw, ShieldCheck, LayoutList, Download, MessageSquare, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useArtistOrders, Order, PENDING_STATUSES, READY_STATUSES } from "@/hooks/useArtistOrders";
@@ -260,6 +260,12 @@ const ArtistOrders = () => {
                         </div>
 
                         <p className="text-base text-gray-600 mb-2">{formatAddress(order.shipping_address)}</p>
+                        {order.notes && (
+                          <div className="flex items-start gap-1.5 mb-2">
+                            <MessageSquare size={13} className="text-amber-500 flex-shrink-0 mt-0.5" />
+                            <p className="text-sm text-amber-700 line-clamp-2">{order.notes}</p>
+                          </div>
+                        )}
                         <div className="flex items-center gap-4">
                           <p className="text-base font-medium text-gray-800">
                             {order.order_items.length} item{order.order_items.length !== 1 ? "s" : ""}
