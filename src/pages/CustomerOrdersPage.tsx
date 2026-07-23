@@ -45,6 +45,7 @@ type OrderItem = {
   item_title: string | null;
   item_image_url: string | null;
   artist_id: string | null;
+  cancelled_at: string | null;
 };
 
 type Order = {
@@ -129,6 +130,7 @@ const CustomerOrdersPage = () => {
   const [reviewOrder, setReviewOrder] = useState<ReviewOrder | null>(null);
   const [reviewedArtistIds, setReviewedArtistIds] = useState<Set<string>>(new Set());
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
+  const [confirmCancelItemId, setConfirmCancelItemId] = useState<string | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
 
   useEffect(() => {
@@ -157,7 +159,7 @@ const CustomerOrdersPage = () => {
       const [itemsResult, returnsResult, reviewsResult] = await Promise.all([
         supabase
           .from("order_items")
-          .select("id, order_id, product_id, quantity, item_price, item_title, item_image_url, artist_id")
+          .select("id, order_id, product_id, quantity, item_price, item_title, item_image_url, artist_id, cancelled_at")
           .in("order_id", orderIds),
         supabase
           .from("return_requests")
@@ -275,19 +277,31 @@ const CustomerOrdersPage = () => {
     }
   };
 
-  const handleCancelOrder = async (orderId: string) => {
+  const handleCancelOrder = async (orderId: string, itemId?: string) => {
     setIsCancelling(true);
     try {
       const { data, error } = await supabase.functions.invoke("cancel-order", {
-        body: { order_id: orderId },
+        body: { order_id: orderId, ...(itemId ? { item_id: itemId } : {}) },
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, status: "cancelled" } : o));
+
+      if (data?.order_cancelled) {
+        setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, status: "cancelled" } : o));
+        toast({ title: itemId ? "Item cancelled — order complete" : "Order cancelled", description: "Your refund will be returned to your original payment method." });
+      } else {
+        // Partial cancellation — mark just the item
+        setOrders((prev) => prev.map((o) =>
+          o.id === orderId
+            ? { ...o, order_items: o.order_items.map((i) => i.id === itemId ? { ...i, cancelled_at: new Date().toISOString() } : i) }
+            : o
+        ));
+        toast({ title: "Item cancelled", description: "A partial refund will be returned to your original payment method." });
+      }
       setConfirmCancelId(null);
-      toast({ title: "Order cancelled", description: "Your refund will be returned to your original payment method." });
+      setConfirmCancelItemId(null);
     } catch (err) {
-      toast({ title: "Could not cancel order", description: getErrorMessage(err, "Please contact support."), variant: "destructive" });
+      toast({ title: "Could not cancel", description: getErrorMessage(err, "Please contact support."), variant: "destructive" });
     } finally {
       setIsCancelling(false);
     }
@@ -406,37 +420,80 @@ const CustomerOrdersPage = () => {
                       <div className="border-t border-gray-100 px-6 py-5 space-y-5">
                         {/* Items */}
                         <div className="space-y-3">
-                          {order.order_items.map((item) => (
-                            <div key={item.id} className="flex items-center gap-3">
-                              <Link to={`/product/${item.product_id}`} className="shrink-0">
-                                {item.item_image_url ? (
-                                  <img
-                                    src={item.item_image_url}
-                                    alt={item.item_title ?? ""}
-                                    className="w-16 h-16 rounded-lg object-cover border border-gray-100 hover:opacity-90 transition-opacity"
-                                  />
-                                ) : (
-                                  <div className="w-16 h-16 rounded-lg bg-gray-100 flex items-center justify-center">
-                                    <Package className="h-5 w-5 text-gray-300" />
-                                  </div>
-                                )}
-                              </Link>
-                              <div className="flex-1 min-w-0">
-                                <Link
-                                  to={`/product/${item.product_id}`}
-                                  className="text-sm font-medium text-gray-800 hover:text-[#4A90A4] truncate block"
-                                >
-                                  {item.item_title ?? "Item"}
+                          {order.order_items.map((item) => {
+                            const isCancelled = !!item.cancelled_at;
+                            const showItemConfirm = confirmCancelItemId === item.id;
+                            const canCancelItem = PENDING_STATUSES.includes(order.status) && !isCancelled && order.order_items.filter((i) => !i.cancelled_at).length > 1;
+                            return (
+                              <div key={item.id} className={`flex items-start gap-3 ${isCancelled ? "opacity-50" : ""}`}>
+                                <Link to={`/product/${item.product_id}`} className="shrink-0">
+                                  {item.item_image_url ? (
+                                    <img
+                                      src={item.item_image_url}
+                                      alt={item.item_title ?? ""}
+                                      className={`w-16 h-16 rounded-lg object-cover border border-gray-100 ${isCancelled ? "" : "hover:opacity-90 transition-opacity"}`}
+                                    />
+                                  ) : (
+                                    <div className="w-16 h-16 rounded-lg bg-gray-100 flex items-center justify-center">
+                                      <Package className="h-5 w-5 text-gray-300" />
+                                    </div>
+                                  )}
                                 </Link>
-                                <p className="text-xs text-gray-500">
-                                  {formatCents(item.item_price)} each · Qty: {item.quantity}
-                                </p>
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <Link
+                                        to={`/product/${item.product_id}`}
+                                        className="text-sm font-medium text-gray-800 hover:text-[#4A90A4] truncate block"
+                                      >
+                                        {item.item_title ?? "Item"}
+                                      </Link>
+                                      <p className="text-xs text-gray-500">
+                                        {formatCents(item.item_price)} each · Qty: {item.quantity}
+                                      </p>
+                                      {isCancelled && (
+                                        <span className="text-xs text-red-500 font-medium">Cancelled</span>
+                                      )}
+                                    </div>
+                                    <p className="text-sm font-semibold text-gray-800 shrink-0">
+                                      {formatCents(item.item_price * item.quantity)}
+                                    </p>
+                                  </div>
+                                  {canCancelItem && (
+                                    showItemConfirm ? (
+                                      <div className="mt-2 bg-red-50 border border-red-200 rounded-lg px-3 py-2 space-y-2">
+                                        <p className="text-xs text-red-700">Cancel this item? A partial refund will be issued.</p>
+                                        <div className="flex gap-2">
+                                          <button
+                                            onClick={() => handleCancelOrder(order.id, item.id)}
+                                            disabled={isCancelling}
+                                            className="text-xs bg-red-600 hover:bg-red-700 text-white rounded px-3 py-1 font-medium disabled:opacity-50 flex items-center gap-1"
+                                          >
+                                            {isCancelling ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+                                            Yes, cancel item
+                                          </button>
+                                          <button
+                                            onClick={() => setConfirmCancelItemId(null)}
+                                            disabled={isCancelling}
+                                            className="text-xs border border-gray-200 rounded px-3 py-1 text-gray-600 hover:bg-gray-100"
+                                          >
+                                            Keep
+                                          </button>
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        onClick={() => setConfirmCancelItemId(item.id)}
+                                        className="mt-1 text-xs text-red-500 hover:text-red-700 transition-colors underline underline-offset-2"
+                                      >
+                                        Cancel item
+                                      </button>
+                                    )
+                                  )}
+                                </div>
                               </div>
-                              <p className="text-sm font-semibold text-gray-800 shrink-0">
-                                {formatCents(item.item_price * item.quantity)}
-                              </p>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
 
                         {/* Review CTA — one per order, at the order level */}
