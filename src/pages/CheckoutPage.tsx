@@ -113,6 +113,8 @@ const CheckoutPage = () => {
   const [clientSecret, setClientSecret] = useState("");
   const [orderId, setOrderId] = useState("");
   const [shippingCents, setShippingCents] = useState<number | null>(null);
+  const [previewShipping, setPreviewShipping] = useState<number | null>(null);
+  const [isCalculatingPreview, setIsCalculatingPreview] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const reservationExpiresAt = useRef<Date | null>(null);
   const paymentCompleted = useRef(false);
@@ -173,6 +175,43 @@ const CheckoutPage = () => {
       }
     })();
   }, [items.map((i) => i.id).join(",")]);
+
+  // Show shipping cost as soon as the customer's address is complete —
+  // debounced so we don't hammer the edge function on every keystroke.
+  useEffect(() => {
+    if (clientSecret) return; // Already at payment step; authoritative value is set there
+    const { address, city, state, zipCode } = formData;
+    if (!address || !city || !state || !zipCode || items.length === 0) {
+      setPreviewShipping(null);
+      return;
+    }
+    setIsCalculatingPreview(true);
+    const timer = setTimeout(async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke("calculate-shipping", {
+          body: {
+            items,
+            shippingInfo: {
+              name: formData.fullName || "Customer",
+              email: formData.email || "preview@artyssn.com",
+              address,
+              city,
+              state,
+              zipCode,
+            },
+          },
+        });
+        if (!error && data && typeof data.shippingCents === "number") {
+          setPreviewShipping(data.shippingCents);
+        }
+      } catch {
+        // Silent fail — customer sees real shipping after clicking Proceed
+      } finally {
+        setIsCalculatingPreview(false);
+      }
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [formData.address, formData.city, formData.state, formData.zipCode, clientSecret]);
 
   // Countdown timer — ticks every second once a reservation is active
   useEffect(() => {
@@ -472,23 +511,46 @@ const CheckoutPage = () => {
                         <span>Subtotal:</span>
                         <span>${calculateTotal().toFixed(2)}</span>
                       </div>
-                      <div className="flex justify-between text-sm">
-                        <span>Shipping:</span>
-                        <span className={shippingCents === null ? "text-gray-600 italic" : shippingCents === 0 ? "text-green-600 font-medium" : ""}>
-                          {shippingCents === null
-                            ? isProcessing ? "Calculating..." : "Calculated at checkout"
-                            : shippingCents === 0 ? "Free"
-                            : `$${(shippingCents / 100).toFixed(2)}`}
-                        </span>
-                      </div>
-                      <div className="flex justify-between font-semibold text-craft-navy pt-2 text-lg">
-                        <span>Total:</span>
-                        <span>
-                          {shippingCents !== null
-                            ? `$${(calculateTotal() + shippingCents / 100).toFixed(2)}`
-                            : `$${calculateTotal().toFixed(2)}+`}
-                        </span>
-                      </div>
+                      {(() => {
+                        // At the payment step, shippingCents is authoritative.
+                        // Before that, show the live preview as soon as the address is complete.
+                        const displayShipping = clientSecret ? shippingCents : previewShipping;
+                        const addressComplete = !!(formData.address && formData.city && formData.state && formData.zipCode);
+                        const isSpinning = !clientSecret && isCalculatingPreview;
+
+                        let shippingLabel: React.ReactNode;
+                        let shippingClass = "";
+                        if (isSpinning) {
+                          shippingLabel = "Calculating...";
+                          shippingClass = "text-gray-500 italic";
+                        } else if (displayShipping !== null) {
+                          shippingLabel = displayShipping === 0 ? "Free" : `$${(displayShipping / 100).toFixed(2)}`;
+                          shippingClass = displayShipping === 0 ? "text-green-600 font-medium" : "";
+                        } else if (!clientSecret && !addressComplete) {
+                          shippingLabel = "Enter your address";
+                          shippingClass = "text-gray-400 italic text-xs";
+                        } else {
+                          shippingLabel = "Calculated at checkout";
+                          shippingClass = "text-gray-500 italic";
+                        }
+
+                        return (
+                          <>
+                            <div className="flex justify-between text-sm">
+                              <span>Shipping:</span>
+                              <span className={shippingClass}>{shippingLabel}</span>
+                            </div>
+                            <div className="flex justify-between font-semibold text-craft-navy pt-2 text-lg">
+                              <span>Total:</span>
+                              <span>
+                                {displayShipping !== null
+                                  ? `$${(calculateTotal() + displayShipping / 100).toFixed(2)}`
+                                  : `$${calculateTotal().toFixed(2)}+`}
+                              </span>
+                            </div>
+                          </>
+                        );
+                      })()}
                     </div>
                   </>
                 )}
