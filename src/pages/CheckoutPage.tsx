@@ -124,8 +124,10 @@ const CheckoutPage = () => {
     city: "",
     state: "",
     zipCode: "",
-    notes: "",
   });
+  const [artistGroups, setArtistGroups] = useState<{ artistId: string; storeName: string }[]>([]);
+  const [isLoadingGroups, setIsLoadingGroups] = useState(false);
+  const [artistNotes, setArtistNotes] = useState<Record<string, string>>({});
   const [fieldErrors, setFieldErrors] = useState<Set<string>>(new Set());
 
   // If auth state resolves after initial render, back-fill the email.
@@ -134,6 +136,43 @@ const CheckoutPage = () => {
       setFormData((prev) => ({ ...prev, email: prev.email || user.email! }));
     }
   }, [user?.email]);
+
+  // Fetch artist info for cart items so we can show per-artist note fields.
+  // artist_accounts has no public SELECT policy, so we use the get_store_names
+  // RPC (SECURITY DEFINER) which returns only store_name for given user_ids.
+  useEffect(() => {
+    if (items.length === 0) return;
+    setIsLoadingGroups(true);
+    const itemIds = items.map((i) => i.id);
+    (async () => {
+      try {
+        const { data: itemData } = await supabase
+          .from("items")
+          .select("id, artist_id")
+          .in("id", itemIds);
+        if (!itemData) return;
+
+        const artistIds = [...new Set(itemData.map((i) => i.artist_id).filter(Boolean))] as string[];
+        if (artistIds.length === 0) return;
+
+        const { data: storeData } = await supabase.rpc("get_store_names", { p_user_ids: artistIds });
+        const storeMap = new Map<string, string>(
+          ((storeData as { user_id: string; store_name: string }[]) ?? []).map((s) => [s.user_id, s.store_name])
+        );
+
+        setArtistGroups(
+          artistIds.map((artistId) => ({
+            artistId,
+            storeName: storeMap.get(artistId) ?? "the artist",
+          }))
+        );
+      } catch {
+        // Notes are optional — silently fail so checkout isn't blocked
+      } finally {
+        setIsLoadingGroups(false);
+      }
+    })();
+  }, [items.map((i) => i.id).join(",")]);
 
   // Countdown timer — ticks every second once a reservation is active
   useEffect(() => {
@@ -239,8 +278,16 @@ const CheckoutPage = () => {
       }
 
       // Step 3 — create payment intent (process-payment also verifies reservation + decrements stock)
+      const filteredNotes = Object.fromEntries(
+        Object.entries(artistNotes).filter(([, v]) => v.trim().length > 0)
+      );
       const { data, error } = await supabase.functions.invoke("process-payment", {
-        body: { items, shippingInfo, notes: formData.notes || null, ...(calculatedShipping !== null ? { shippingCents: calculatedShipping } : {}) },
+        body: {
+          items,
+          shippingInfo,
+          ...(Object.keys(filteredNotes).length > 0 ? { artistNotes: filteredNotes } : {}),
+          ...(calculatedShipping !== null ? { shippingCents: calculatedShipping } : {}),
+        },
       });
       if (error) {
         const body = await (error as any).context?.json?.().catch(() => null);
@@ -340,17 +387,29 @@ const CheckoutPage = () => {
 
                     <div className="mb-6">
                       <h2 className="text-lg font-semibold mb-4 text-craft-navy">Order Notes</h2>
-                      <div className="space-y-2">
-                        <Label htmlFor="notes">Note to artist <span className="text-gray-600 font-normal">(optional)</span></Label>
-                        <Textarea
-                          id="notes"
-                          name="notes"
-                          value={formData.notes}
-                          onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                          placeholder="Any special requests, personalization details, or questions for the artist..."
-                          className="min-h-20"
-                        />
-                      </div>
+                      {isLoadingGroups ? (
+                        <div className="h-20 bg-gray-100 rounded-lg animate-pulse" />
+                      ) : (
+                        <div className="space-y-4">
+                          {artistGroups.map(({ artistId, storeName }) => (
+                            <div key={artistId} className="space-y-2">
+                              <Label htmlFor={`note-${artistId}`}>
+                                Note to {storeName}{" "}
+                                <span className="text-gray-400 font-normal">(optional)</span>
+                              </Label>
+                              <Textarea
+                                id={`note-${artistId}`}
+                                value={artistNotes[artistId] ?? ""}
+                                onChange={(e) =>
+                                  setArtistNotes((prev) => ({ ...prev, [artistId]: e.target.value }))
+                                }
+                                placeholder="Special requests, personalization details, or questions..."
+                                className="min-h-20"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     <Button

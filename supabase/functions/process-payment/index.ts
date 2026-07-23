@@ -22,7 +22,7 @@ const PaymentRequestSchema = z.object({
     state: z.string().length(2),
     zipCode: z.string().regex(/^\d{5}(-\d{4})?$/),
   }),
-  notes: z.string().max(500).optional().nullable(),
+  artistNotes: z.record(z.string().max(500)).optional().nullable(),
   shippingCents: z.number().int().min(0).max(10000).optional(),
 });
 
@@ -72,7 +72,7 @@ export async function handler(req: Request): Promise<Response> {
         { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
       );
     }
-    const { items, shippingInfo, notes, shippingCents } = parseResult.data;
+    const { items, shippingInfo, artistNotes, shippingCents } = parseResult.data;
 
     // ✅ FIXED: query "items" table instead of "products"
     const itemIds = items.map((item) => item.id);
@@ -194,7 +194,6 @@ export async function handler(req: Request): Promise<Response> {
         destination_state: shippingInfo.state ?? null,
         status: "pending",
         stripe_payment_intent_id: paymentIntent.id,
-        notes: notes || null,
         payout_status: "holding",
       })
       .select()
@@ -211,6 +210,7 @@ export async function handler(req: Request): Promise<Response> {
       artist_id: artistId,
       status: "pending",
       payout_status: "holding",
+      notes: artistNotes?.[artistId] ?? null,
     }));
     if (fulfillmentRows.length > 0) {
       await supabaseAdmin.from("order_fulfillments").insert(fulfillmentRows);
@@ -344,7 +344,7 @@ export async function handler(req: Request): Promise<Response> {
           subtotalCents: artistSubtotal,
           shippingCents: shippingAmount,
           totalCents: grandTotal,
-          notes: notes ?? undefined,
+          notes: artistNotes?.[artistId] ?? undefined,
         });
       });
 

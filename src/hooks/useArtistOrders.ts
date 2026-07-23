@@ -84,7 +84,7 @@ export const useArtistOrders = (userId: string | undefined) => {
           .select("id, order_id, reason, status, customer_photo_url, is_full_refund, carrier_claim_needed, label_cost_cents, refund_amount_cents, artist_condition, artist_condition_photo_url, dispute_flagged")
           .in("order_id", orderIds),
         supabase.from("order_fulfillments")
-          .select("order_id, status, tracking_number, carrier, label_url, label_cost_cents, insurance_amount_cents, shipped_at, delivered_at, self_attested_at, self_attested_tracking, payout_status, payout_eligible_at")
+          .select("order_id, status, tracking_number, carrier, label_url, label_cost_cents, insurance_amount_cents, shipped_at, delivered_at, self_attested_at, self_attested_tracking, payout_status, payout_eligible_at, notes")
           .eq("artist_id", userId)
           .in("order_id", orderIds),
       ]);
@@ -118,6 +118,7 @@ export const useArtistOrders = (userId: string | undefined) => {
           self_attested_tracking: f?.self_attested_tracking ?? order.self_attested_tracking,
           payout_status:         f?.payout_status         ?? order.payout_status,
           payout_eligible_at:    f?.payout_eligible_at    ?? order.payout_eligible_at,
+          notes:                 f?.notes                 ?? order.notes,
           order_items: orderItems.filter((i) => i.order_id === order.id),
           return_request: returnsMap.get(order.id) ?? null,
         };
