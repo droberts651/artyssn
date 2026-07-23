@@ -118,6 +118,7 @@ const CheckoutPage = () => {
   const [secondsLeft, setSecondsLeft] = useState(0);
   const reservationExpiresAt = useRef<Date | null>(null);
   const paymentCompleted = useRef(false);
+  const previewAddressRef = useRef<{ address: string; city: string; state: string; zipCode: string } | null>(null);
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -203,6 +204,7 @@ const CheckoutPage = () => {
         });
         if (!error && data && typeof data.shippingCents === "number") {
           setPreviewShipping(data.shippingCents);
+          previewAddressRef.current = { address, city, state, zipCode };
         }
       } catch {
         // Silent fail — customer sees real shipping after clicking Proceed
@@ -296,7 +298,9 @@ const CheckoutPage = () => {
       reservationExpiresAt.current = new Date(reserveData.expires_at);
       setSecondsLeft(RESERVATION_SECONDS);
 
-      // Step 2 — calculate shipping
+      // Step 2 — calculate shipping.
+      // If the preview already ran for this exact address, reuse it — no
+      // second EasyPost round-trip needed.
       const shippingInfo = {
         name: formData.fullName,
         email: formData.email,
@@ -306,14 +310,27 @@ const CheckoutPage = () => {
         zipCode: formData.zipCode,
       };
 
-      const { data: shippingData, error: shippingError } = await supabase.functions.invoke("calculate-shipping", {
-        body: { items, shippingInfo },
-      });
-
       let calculatedShipping: number | null = null;
-      if (!shippingError && shippingData && typeof shippingData.shippingCents === "number") {
-        calculatedShipping = shippingData.shippingCents;
-        setShippingCents(calculatedShipping);
+      const p = previewAddressRef.current;
+      const previewStillValid =
+        previewShipping !== null &&
+        p !== null &&
+        p.address === formData.address &&
+        p.city === formData.city &&
+        p.state === formData.state &&
+        p.zipCode === formData.zipCode;
+
+      if (previewStillValid) {
+        calculatedShipping = previewShipping;
+        setShippingCents(previewShipping);
+      } else {
+        const { data: shippingData, error: shippingError } = await supabase.functions.invoke("calculate-shipping", {
+          body: { items, shippingInfo },
+        });
+        if (!shippingError && shippingData && typeof shippingData.shippingCents === "number") {
+          calculatedShipping = shippingData.shippingCents;
+          setShippingCents(calculatedShipping);
+        }
       }
 
       // Step 3 — create payment intent (process-payment also verifies reservation + decrements stock)
