@@ -552,12 +552,15 @@ const CustomerOrdersPage = () => {
                                 </div>
                               </div>
                             ) : (
-                              <button
-                                onClick={() => setConfirmCancelId(order.id)}
-                                className="text-xs text-red-600 hover:text-red-800 transition-colors underline underline-offset-2"
-                              >
-                                Cancel order
-                              </button>
+                              <div className="flex items-center justify-between">
+                                <p className="text-xs text-gray-500">Orders can only be cancelled before they ship.</p>
+                                <button
+                                  onClick={() => setConfirmCancelId(order.id)}
+                                  className="text-xs text-red-600 hover:text-red-800 transition-colors underline underline-offset-2 shrink-0 ml-4"
+                                >
+                                  Cancel order
+                                </button>
+                              </div>
                             )}
                           </div>
                         )}
