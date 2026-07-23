@@ -128,6 +128,8 @@ const CustomerOrdersPage = () => {
   const [isSubmittingReturn, setIsSubmittingReturn] = useState(false);
   const [reviewOrder, setReviewOrder] = useState<ReviewOrder | null>(null);
   const [reviewedArtistIds, setReviewedArtistIds] = useState<Set<string>>(new Set());
+  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
+  const [isCancelling, setIsCancelling] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -270,6 +272,24 @@ const CustomerOrdersPage = () => {
       toast({ title: "Could not create return label", description: getErrorMessage(err, "Please try again or contact support."), variant: "destructive" });
     } finally {
       setIsSubmittingReturn(false);
+    }
+  };
+
+  const handleCancelOrder = async (orderId: string) => {
+    setIsCancelling(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("cancel-order", {
+        body: { order_id: orderId },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, status: "cancelled" } : o));
+      setConfirmCancelId(null);
+      toast({ title: "Order cancelled", description: "Your refund will be returned to your original payment method." });
+    } catch (err) {
+      toast({ title: "Could not cancel order", description: getErrorMessage(err, "Please contact support."), variant: "destructive" });
+    } finally {
+      setIsCancelling(false);
     }
   };
 
@@ -503,6 +523,41 @@ const CustomerOrdersPage = () => {
                               <span className="text-blue-500 text-xs shrink-0">
                                 Shipped {formatDate(order.shipped_at)}
                               </span>
+                            )}
+                          </div>
+                        )}
+
+                        {/* ── Cancel section ── */}
+                        {PENDING_STATUSES.includes(order.status) && (
+                          <div className="border-t border-gray-100 pt-4">
+                            {confirmCancelId === order.id ? (
+                              <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 space-y-3">
+                                <p className="text-sm font-medium text-red-800">Cancel this order?</p>
+                                <p className="text-xs text-red-700">You'll receive a full refund to your original payment method.</p>
+                                <div className="flex gap-2">
+                                  <button
+                                    onClick={() => handleCancelOrder(order.id)}
+                                    disabled={isCancelling}
+                                    className="flex-1 text-sm bg-red-600 hover:bg-red-700 text-white rounded-lg py-2 font-medium transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                                  >
+                                    {isCancelling ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Cancelling…</> : "Yes, cancel order"}
+                                  </button>
+                                  <button
+                                    onClick={() => setConfirmCancelId(null)}
+                                    disabled={isCancelling}
+                                    className="flex-1 text-sm border border-gray-200 rounded-lg py-2 text-gray-600 hover:bg-gray-100 transition-colors"
+                                  >
+                                    Keep order
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => setConfirmCancelId(order.id)}
+                                className="text-xs text-red-600 hover:text-red-800 transition-colors underline underline-offset-2"
+                              >
+                                Cancel order
+                              </button>
                             )}
                           </div>
                         )}
