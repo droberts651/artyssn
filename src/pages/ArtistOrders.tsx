@@ -362,7 +362,12 @@ const ArtistOrders = () => {
                         {(() => {
                           const itemsTotal = order.order_items.reduce((sum, item) => sum + item.item_price * item.quantity, 0);
                           const platformFee = Math.round((itemsTotal * 15) / 100);
-                          const labelCost = order.label_cost_cents || 0;
+                          const selectedRate = isShipping
+                            ? shipping.rates.find((r) => r.rate_id === shipping.selectedRateId)
+                            : null;
+                          const labelCost = selectedRate
+                            ? Math.round(Number(selectedRate.amount) * 100)
+                            : (order.label_cost_cents || 0);
                           const netEarnings = itemsTotal - platformFee - labelCost;
                           return (
                             <div className="bg-gray-50 rounded-lg p-4 mb-5 text-sm space-y-1.5">
@@ -370,7 +375,10 @@ const ArtistOrders = () => {
                               <div className="flex justify-between text-gray-600"><span>Items total</span><span>{formatCents(itemsTotal)}</span></div>
                               <div className="flex justify-between text-gray-500"><span>Platform fee (15%)</span><span>−{formatCents(platformFee)}</span></div>
                               {labelCost > 0 && (
-                                <div className="flex justify-between text-gray-500"><span>Shipping label</span><span>−{formatCents(labelCost)}</span></div>
+                                <div className="flex justify-between text-gray-500">
+                                  <span>Shipping label{selectedRate ? " (selected)" : ""}</span>
+                                  <span>−{formatCents(labelCost)}</span>
+                                </div>
                               )}
                               {labelCost === 0 && !PENDING_STATUSES.includes(order.status) && (
                                 <div className="flex justify-between text-gray-600 italic"><span>Shipping label</span><span>deducted when purchased</span></div>
