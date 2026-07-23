@@ -22,7 +22,7 @@ serve(async (req) => {
   }
 
   try {
-    const { order_id } = await req.json();
+    const { order_id, artist_id } = await req.json();
     if (!order_id) throw new Error("Missing order_id");
 
     const supabase = createClient(
@@ -31,21 +31,61 @@ serve(async (req) => {
       { auth: { persistSession: false } }
     );
 
-    // Fetch order details
+    // Fetch order for customer info and shipping address
     const { data: order, error: orderError } = await supabase
       .from("orders")
-      .select("id, user_id, tracking_number, carrier, shipped_at, shipping_address")
+      .select("id, user_id, shipping_address")
       .eq("id", order_id)
       .single();
 
     if (orderError || !order) throw new Error("Order not found");
-    if (!order.tracking_number) throw new Error("No tracking number on order");
 
-    // Fetch order items
-    const { data: orderItems } = await supabase
+    // Fetch this artist's fulfillment row for tracking/carrier info.
+    // Fall back to the orders row if artist_id not provided (pre-Stage-4 data).
+    let trackingNumber: string | null = null;
+    let carrierName: string | null = null;
+    let storeName: string | null = null;
+
+    if (artist_id) {
+      const { data: fulfillment } = await supabase
+        .from("order_fulfillments")
+        .select("tracking_number, carrier")
+        .eq("order_id", order_id)
+        .eq("artist_id", artist_id)
+        .maybeSingle();
+
+      trackingNumber = fulfillment?.tracking_number ?? null;
+      carrierName = fulfillment?.carrier ?? null;
+
+      const { data: account } = await supabase
+        .from("artist_accounts")
+        .select("store_name")
+        .eq("user_id", artist_id)
+        .maybeSingle();
+
+      storeName = account?.store_name ?? null;
+    } else {
+      // Legacy path — no artist_id means single-artist order on old schema
+      const { data: legacyOrder } = await supabase
+        .from("orders")
+        .select("tracking_number, carrier")
+        .eq("id", order_id)
+        .single();
+      trackingNumber = legacyOrder?.tracking_number ?? null;
+      carrierName = legacyOrder?.carrier ?? null;
+    }
+
+    if (!trackingNumber) throw new Error("No tracking number on fulfillment");
+
+    // Fetch only this artist's items, or all items if no artist scoping
+    const itemsQuery = supabase
       .from("order_items")
       .select("item_title, item_image_url, quantity, item_price")
       .eq("order_id", order_id);
+
+    if (artist_id) itemsQuery.eq("artist_id", artist_id);
+
+    const { data: orderItems } = await itemsQuery;
 
     // Get customer email
     const { data: { user: customer } } = await supabase.auth.admin.getUserById(order.user_id);
@@ -56,9 +96,9 @@ serve(async (req) => {
       : order.shipping_address;
 
     const siteUrl = Deno.env.get("SITE_URL") || "https://artyssn.com";
-    const trackUrl = trackingUrl(order.carrier || "", order.tracking_number);
+    const trackUrl = trackingUrl(carrierName || "", trackingNumber);
+    const fromLabel = storeName || "Artyssn";
 
-    // Build items rows HTML
     const itemRows = (orderItems || []).map((item: any) => `
       <tr>
         <td style="padding:10px 0;border-bottom:1px solid #f3f4f6;">
@@ -81,7 +121,7 @@ serve(async (req) => {
         from: "Artyssn <orders@artyssn.com>",
         reply_to: "support@artyssn.com",
         to: [customer.email],
-        subject: "Your order has shipped!",
+        subject: `Your order from ${fromLabel} has shipped!`,
         html: `
           <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#333;">
             <div style="background:#4A90A4;padding:24px 32px;border-radius:8px 8px 0 0;">
@@ -89,14 +129,14 @@ serve(async (req) => {
             </div>
             <div style="background:#fff;padding:24px 32px;border:1px solid #e5e7eb;border-top:none;">
               <p style="margin:0 0 20px;font-size:15px;color:#374151;">
-                Great news — your Artyssn order has shipped. Here's your tracking information:
+                Great news — your items from <strong>${fromLabel}</strong> have shipped. Here's your tracking information:
               </p>
 
               <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:16px 20px;margin-bottom:24px;">
                 <div style="font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">Carrier</div>
-                <div style="font-size:15px;font-weight:600;color:#111;margin-bottom:14px;">${order.carrier || "Carrier"}</div>
+                <div style="font-size:15px;font-weight:600;color:#111;margin-bottom:14px;">${carrierName || "Carrier"}</div>
                 <div style="font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">Tracking Number</div>
-                <div style="font-size:15px;font-weight:600;color:#111;font-family:monospace;">${order.tracking_number}</div>
+                <div style="font-size:15px;font-weight:600;color:#111;font-family:monospace;">${trackingNumber}</div>
               </div>
 
               <a href="${trackUrl}" style="display:inline-block;background:#4A90A4;color:white;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:600;font-size:15px;margin-bottom:28px;">
@@ -137,7 +177,7 @@ serve(async (req) => {
     if (!emailRes.ok) {
       console.log("Resend error:", await emailRes.text());
     } else {
-      console.log("Shipment notification sent to:", customer.email);
+      console.log("Shipment notification sent to:", customer.email, "for artist:", artist_id);
     }
 
     return new Response(JSON.stringify({ ok: true }), {

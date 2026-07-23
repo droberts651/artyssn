@@ -19,21 +19,15 @@ function addBusinessDays(start: Date, days: number): Date {
 interface ArtistProfile {
   id: string;
   full_name: string | null;
-  username: string | null; // holds auth email for existing artists
+  username: string | null;
 }
 
 interface OrderItem {
+  order_id: string;
   artist_id: string;
   item_title: string | null;
   quantity: number;
   item_price: number;
-}
-
-interface Order {
-  id: string;
-  created_at: string;
-  shipping_address: string | Record<string, string>;
-  order_items: OrderItem[];
 }
 
 serve(async (req) => {
@@ -52,63 +46,78 @@ serve(async (req) => {
     { auth: { persistSession: false } }
   );
 
-  // Fetch paid orders with no tracking, no prior overdue notice, at least 3
-  // calendar days old (the business-day filter happens below in TypeScript)
+  // Find per-artist fulfillment rows that are unshipped and not yet alerted.
+  // A 3-day calendar cutoff pre-filters candidates; the business-day check
+  // below is the real gate.
   const cutoff = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
 
-  const { data: orders, error } = await supabase
-    .from("orders")
-    .select(`
-      id,
-      created_at,
-      shipping_address,
-      order_items (
-        artist_id,
-        item_title,
-        quantity,
-        item_price
-      )
-    `)
-    .eq("status", "paid")
+  const { data: fulfillments, error: fulfillmentsError } = await supabase
+    .from("order_fulfillments")
+    .select("id, order_id, artist_id")
+    .in("status", ["pending", "paid", "processing"])
     .is("tracking_number", null)
-    .is("overdue_notified_at", null)
-    .lt("created_at", cutoff);
+    .is("overdue_notified_at", null);
 
-  if (error) {
-    await captureException(error, { function: "flag-overdue-shipments" });
-    console.error("Failed to fetch candidate orders:", error.message);
-    return new Response(JSON.stringify({ error: error.message }), {
+  if (fulfillmentsError) {
+    await captureException(fulfillmentsError, { function: "flag-overdue-shipments" });
+    console.error("Failed to fetch candidate fulfillments:", fulfillmentsError.message);
+    return new Response(JSON.stringify({ error: fulfillmentsError.message }), {
       headers: { "Content-Type": "application/json" },
       status: 500,
     });
   }
 
-  if (!orders || orders.length === 0) {
-    console.log("No overdue orders found");
+  if (!fulfillments || fulfillments.length === 0) {
+    console.log("No overdue fulfillments found");
     return new Response(JSON.stringify({ flagged: 0 }), {
       headers: { "Content-Type": "application/json" },
     });
   }
 
-  // Apply the real business-day check — an order is overdue only when today
-  // is strictly past its 3-business-day ship-by deadline
-  const overdueOrders = (orders as Order[]).filter(
-    (o) => new Date() > addBusinessDays(new Date(o.created_at), 3)
+  // Batch-fetch the orders and items we need
+  const orderIds = [...new Set(fulfillments.map((f: any) => f.order_id))];
+
+  const [ordersRes, itemsRes] = await Promise.all([
+    supabase
+      .from("orders")
+      .select("id, created_at, shipping_address")
+      .in("id", orderIds)
+      .lt("created_at", cutoff),
+    supabase
+      .from("order_items")
+      .select("order_id, artist_id, item_title, quantity, item_price")
+      .in("order_id", orderIds),
+  ]);
+
+  if (ordersRes.error) {
+    await captureException(ordersRes.error, { function: "flag-overdue-shipments" });
+    return new Response(JSON.stringify({ error: ordersRes.error.message }), {
+      headers: { "Content-Type": "application/json" },
+      status: 500,
+    });
+  }
+
+  const ordersMap = new Map<string, { created_at: string; shipping_address: string | Record<string, string> }>(
+    (ordersRes.data || []).map((o: any) => [o.id, o])
   );
+  const allItems: OrderItem[] = (itemsRes.data || []) as OrderItem[];
 
-  if (overdueOrders.length === 0) {
-    console.log("No orders past their business-day deadline yet");
+  // Apply the real business-day check — only alert when strictly past deadline
+  const overdueFulfillments = fulfillments.filter((f: any) => {
+    const order = ordersMap.get(f.order_id);
+    if (!order) return false; // order not in cutoff window yet
+    return new Date() > addBusinessDays(new Date(order.created_at), 3);
+  });
+
+  if (overdueFulfillments.length === 0) {
+    console.log("No fulfillments past their business-day deadline yet");
     return new Response(JSON.stringify({ flagged: 0 }), {
       headers: { "Content-Type": "application/json" },
     });
   }
 
-  // Collect all unique artist IDs so we can batch-fetch their profiles
-  const artistIds = [
-    ...new Set(
-      overdueOrders.flatMap((o) => o.order_items.map((i) => i.artist_id))
-    ),
-  ];
+  // Batch-fetch artist profiles
+  const artistIds = [...new Set(overdueFulfillments.map((f: any) => f.artist_id))];
 
   const { data: profiles } = await supabase
     .from("profiles")
@@ -121,58 +130,50 @@ serve(async (req) => {
 
   let flaggedCount = 0;
 
-  for (const order of overdueOrders) {
+  for (const fulfillment of overdueFulfillments) {
+    const order = ordersMap.get(fulfillment.order_id);
+    if (!order) continue;
+
+    const artist = profileMap.get(fulfillment.artist_id);
+    if (!artist?.username) continue;
+
     const shippingAddress =
       typeof order.shipping_address === "string"
         ? JSON.parse(order.shipping_address)
         : order.shipping_address;
 
-    // Group items by artist so each artist gets one email per order
-    const itemsByArtist = new Map<string, OrderItem[]>();
-    for (const item of order.order_items) {
-      if (!itemsByArtist.has(item.artist_id)) {
-        itemsByArtist.set(item.artist_id, []);
-      }
-      itemsByArtist.get(item.artist_id)!.push(item);
-    }
+    const artistItems = allItems.filter(
+      (i) => i.order_id === fulfillment.order_id && i.artist_id === fulfillment.artist_id
+    );
 
-    const emailPromises: Promise<void>[] = [];
+    if (artistItems.length === 0) continue;
 
-    for (const [artistId, items] of itemsByArtist) {
-      const artist = profileMap.get(artistId);
-      if (!artist?.username) continue;
+    await sendEmail({
+      to: artist.username,
+      subject: `Action Required — Order #${fulfillment.order_id.replace(/-/g, "").slice(0, 8).toUpperCase()} needs to ship`,
+      html: overdueShipmentEmail({
+        orderId: fulfillment.order_id,
+        artistName: artist.full_name ?? "Artist",
+        items: artistItems.map((i) => ({
+          name: i.item_title ?? "Item",
+          quantity: i.quantity,
+          price: i.item_price,
+        })),
+        shippingAddress,
+      }),
+    });
 
-      emailPromises.push(
-        sendEmail({
-          to: artist.username,
-          subject: `Action Required — Order #${order.id.replace(/-/g, "").slice(0, 8).toUpperCase()} needs to ship`,
-          html: overdueShipmentEmail({
-            orderId: order.id,
-            artistName: artist.full_name ?? "Artist",
-            items: items.map((i) => ({
-              name: i.item_title ?? "Item",
-              quantity: i.quantity,
-              price: i.item_price,
-            })),
-            shippingAddress,
-          }),
-        })
-      );
-    }
-
-    await Promise.allSettled(emailPromises);
-
-    // Stamp the order so it is never re-alerted
+    // Stamp this artist's fulfillment row so they aren't re-alerted
     await supabase
-      .from("orders")
+      .from("order_fulfillments")
       .update({ overdue_notified_at: new Date().toISOString() })
-      .eq("id", order.id);
+      .eq("id", fulfillment.id);
 
     flaggedCount++;
-    console.log(`Flagged overdue order ${order.id}`);
+    console.log(`Flagged overdue fulfillment ${fulfillment.id} (order ${fulfillment.order_id}, artist ${fulfillment.artist_id})`);
   }
 
-  console.log(`Done — flagged ${flaggedCount} overdue order(s)`);
+  console.log(`Done — flagged ${flaggedCount} overdue fulfillment(s)`);
   return new Response(JSON.stringify({ flagged: flaggedCount }), {
     headers: { "Content-Type": "application/json" },
     status: 200,

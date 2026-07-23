@@ -170,34 +170,6 @@ export async function handler(req: Request): Promise<Response> {
       throw new Error(fulfillmentError.message);
     }
 
-    // Aggregate: only flip orders.status to "shipped" once every artist
-    // in this order has shipped. Mixed orders stay at their current status.
-    const { data: allFulfillments } = await supabase
-      .from("order_fulfillments")
-      .select("status")
-      .eq("order_id", order_id);
-
-    const ADVANCED = ["shipped", "delivered", "completed"];
-    const allShipped = allFulfillments?.every((f: { status: string }) => ADVANCED.includes(f.status)) ?? false;
-
-    const ordersPayload: any = {
-      tracking_number: trackingNumber,
-      shipped_at: shippedAt,
-    };
-    if (labelUrl) ordersPayload.label_url = labelUrl;
-    if (carrierName) ordersPayload.carrier = carrierName;
-    if (allShipped) ordersPayload.status = "shipped";
-
-    const { error: updateError } = await supabase
-      .from("orders")
-      .update(ordersPayload)
-      .eq("id", order_id);
-
-    if (updateError) {
-      console.log("DB update error:", updateError.message);
-      throw new Error(updateError.message);
-    }
-
     // Record this artist's label cost on their first order_item row for this order.
     // Writing to only the first row (ownerCheck[0].id) ensures the cost isn't
     // duplicated across multiple items from the same artist — process-payouts sums
@@ -222,7 +194,7 @@ export async function handler(req: Request): Promise<Response> {
         "Authorization": `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ order_id }),
+      body: JSON.stringify({ order_id, artist_id: user.id }),
     }).catch((e) => console.log("notify-shipment fire-and-forget error:", e.message));
 
     return new Response(

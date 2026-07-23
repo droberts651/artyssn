@@ -124,30 +124,6 @@ serve(async (req) => {
 
     console.log("Fulfillment marked as delivered for tracking:", trackingNumber, "artist:", fulfillment.artist_id);
 
-    // Aggregate: only flip orders.status to "delivered" once ALL artists have delivered.
-    const { data: allFulfillments } = await supabase
-      .from("order_fulfillments")
-      .select("status")
-      .eq("order_id", fulfillment.order_id);
-
-    const allDelivered = allFulfillments?.every((f: { status: string }) => ["delivered", "completed"].includes(f.status)) ?? false;
-
-    const ordersUpdate: Record<string, unknown> = { delivered_at: deliveredAt };
-    if (allDelivered) {
-      ordersUpdate.status = "delivered";
-      ordersUpdate.payout_eligible_at = payoutEligibleAt;
-    }
-
-    const { error } = await supabase
-      .from("orders")
-      .update(ordersUpdate)
-      .eq("id", fulfillment.order_id);
-
-    if (error) {
-      console.log("DB update error:", error.message);
-      throw new Error(error.message);
-    }
-
     // Send delivery confirmation email — best-effort, never fails the webhook.
     (async () => {
       try {
@@ -167,7 +143,7 @@ serve(async (req) => {
           { data: artistAccount },
         ] = await Promise.all([
           supabase.auth.admin.getUserById(order.user_id),
-          supabase.from("artist_accounts").select("store_name, user_id").eq("id", artistId).single(),
+          supabase.from("artist_accounts").select("store_name, user_id").eq("user_id", artistId).single(),
         ]);
 
         const customerEmail = customerUser?.email;

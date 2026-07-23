@@ -181,20 +181,6 @@ export const useArtistOrders = (userId: string | undefined) => {
 
       if (fulfillmentError) throw fulfillmentError;
 
-      // Also update orders for aggregate/backward compat (process-payouts still
-      // reads from orders). In a multi-artist order the first artist to self-attest
-      // will flip orders.status — acceptable until process-payouts is migrated
-      // to read from order_fulfillments per artist.
-      const { error } = await supabase.from("orders").update({
-        status: "completed",
-        delivered_at: now,
-        payout_eligible_at: eligibleAt,
-        self_attested_at: now,
-        self_attested_tracking: trackingNumber,
-        updated_at: now,
-      }).eq("id", orderId);
-
-      if (error) throw error;
       toast({ title: "Delivery confirmed — payout window started" });
       fetchOrders();
     } catch (err) {
