@@ -1,4 +1,5 @@
 
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ShoppingCart, Trash2, Plus, Minus, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -7,11 +8,29 @@ import Footer from "@/components/Footer";
 import { useCartStore } from "@/store/cartStore";
 import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
+import { supabase } from "@/lib/supabaseClient";
 
 const CartPage = () => {
   const navigate = useNavigate();
   const { items, removeItem, updateQuantity, clearCart, calculateTotal } = useCartStore();
   const { user } = useAuthStore();
+  const [stockMap, setStockMap] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    if (items.length === 0) return;
+    supabase
+      .from("items")
+      .select("id, quantity, status")
+      .in("id", items.map((i) => i.id))
+      .then(({ data }) => {
+        if (!data) return;
+        const map: Record<string, number> = {};
+        for (const row of data) {
+          map[row.id] = row.status === "active" ? row.quantity : 0;
+        }
+        setStockMap(map);
+      });
+  }, [items.map((i) => i.id).join(",")]);
 
   const handleRemoveItem = (id: string) => {
     removeItem(id);
@@ -23,6 +42,8 @@ const CartPage = () => {
 
   const handleUpdateQuantity = (id: string, newQuantity: number) => {
     if (newQuantity < 1) return;
+    const max = stockMap[id] ?? Infinity;
+    if (newQuantity > max) return;
     updateQuantity(id, newQuantity);
   };
 
@@ -104,21 +125,29 @@ const CartPage = () => {
                           </div>
 
                           <div className="flex flex-wrap items-center gap-4 mt-3">
-                            <div className="flex items-center border rounded">
-                              <button
-                                className="px-3 py-1 hover:bg-gray-100"
-                                onClick={() => handleUpdateQuantity(item.id, item.quantity - 1)}
-                                disabled={item.quantity <= 1}
-                              >
-                                <Minus size={14} />
-                              </button>
-                              <span className="px-4 py-1 border-x">{item.quantity}</span>
-                              <button
-                                className="px-3 py-1 hover:bg-gray-100"
-                                onClick={() => handleUpdateQuantity(item.id, item.quantity + 1)}
-                              >
-                                <Plus size={14} />
-                              </button>
+                            <div className="flex flex-col items-start gap-1">
+                              <div className="flex items-center border rounded">
+                                <button
+                                  className="px-3 py-1 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                                  onClick={() => handleUpdateQuantity(item.id, item.quantity - 1)}
+                                  disabled={item.quantity <= 1}
+                                >
+                                  <Minus size={14} />
+                                </button>
+                                <span className="px-4 py-1 border-x">{item.quantity}</span>
+                                <button
+                                  className="px-3 py-1 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                                  onClick={() => handleUpdateQuantity(item.id, item.quantity + 1)}
+                                  disabled={item.quantity >= (stockMap[item.id] ?? Infinity)}
+                                >
+                                  <Plus size={14} />
+                                </button>
+                              </div>
+                              {stockMap[item.id] !== undefined && item.quantity >= stockMap[item.id] && (
+                                <p className="text-xs text-amber-600">
+                                  {stockMap[item.id] === 0 ? "Out of stock" : `Max available: ${stockMap[item.id]}`}
+                                </p>
+                              )}
                             </div>
 
                             <Button

@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUpdateGuardStore } from "@/store/updateGuardStore";
-import { ChevronLeft, CreditCard, Clock } from "lucide-react";
+import { ChevronLeft, CreditCard, Clock, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -99,7 +99,7 @@ const PaymentForm = ({
 const CheckoutPage = () => {
   const navigate = useNavigate();
   const { user } = useAuthStore();
-  const { items, clearCart, calculateTotal } = useCartStore();
+  const { items, removeItem, updateQuantity, clearCart, calculateTotal } = useCartStore();
   const [isProcessing, setIsProcessing] = useState(false);
   const { addLock, removeLock } = useUpdateGuardStore();
 
@@ -132,6 +132,41 @@ const CheckoutPage = () => {
   const [isLoadingGroups, setIsLoadingGroups] = useState(false);
   const [artistNotes, setArtistNotes] = useState<Record<string, string>>({});
   const [fieldErrors, setFieldErrors] = useState<Set<string>>(new Set());
+
+  type StockIssue = { itemId: string; title: string; available: number };
+  const [stockIssues, setStockIssues] = useState<StockIssue[]>([]);
+
+  // Check item availability as soon as the page loads so customers know
+  // before they fill in any form fields — not after clicking Proceed.
+  useEffect(() => {
+    if (items.length === 0) return;
+    supabase
+      .from("items")
+      .select("id, title, quantity, status")
+      .in("id", items.map((i) => i.id))
+      .then(({ data }) => {
+        if (!data) return;
+        const issues: StockIssue[] = [];
+        for (const dbItem of data) {
+          const cartItem = items.find((ci) => ci.id === dbItem.id);
+          if (!cartItem) continue;
+          const effectiveQty = dbItem.status === "active" ? dbItem.quantity : 0;
+          if (effectiveQty < cartItem.quantity) {
+            issues.push({ itemId: dbItem.id, title: dbItem.title ?? cartItem.name, available: effectiveQty });
+          }
+        }
+        setStockIssues(issues);
+      });
+  }, []); // mount only — re-checked server-side at reservation time
+
+  const handleResolveIssue = (itemId: string, newQty?: number) => {
+    if (newQty && newQty > 0) {
+      updateQuantity(itemId, newQty);
+    } else {
+      removeItem(itemId);
+    }
+    setStockIssues((prev) => prev.filter((i) => i.itemId !== itemId));
+  };
 
   // If auth state resolves after initial render, back-fill the email.
   useEffect(() => {
@@ -283,15 +318,12 @@ const CheckoutPage = () => {
       if (reserveError) throw new Error(reserveError.message);
 
       if (!reserveData?.success) {
-        const first = reserveData?.errors?.[0];
-        toast({
-          title: "Some items are no longer available",
-          description: first
-            ? `"${first.title}" — only ${first.available} left in stock. Please update your cart.`
-            : "Please review your cart and try again.",
-          variant: "destructive",
-        });
-        navigate("/cart");
+        const issues: StockIssue[] = (reserveData?.errors ?? []).map((e: any) => ({
+          itemId: e.item_id,
+          title: e.title ?? "Unknown item",
+          available: e.available ?? 0,
+        }));
+        setStockIssues(issues);
         return;
       }
 
@@ -390,6 +422,45 @@ const CheckoutPage = () => {
 
                 {!clientSecret ? (
                   <div>
+                    {stockIssues.length > 0 && (
+                      <div className="mb-6 bg-amber-50 border border-amber-200 rounded-lg p-4">
+                        <div className="flex items-center gap-2 mb-3">
+                          <AlertTriangle size={15} className="text-amber-600 flex-shrink-0" />
+                          <p className="text-sm font-semibold text-amber-800">
+                            {stockIssues.length === 1 ? "An item in your cart is" : "Some items in your cart are"} no longer available
+                          </p>
+                        </div>
+                        <div className="space-y-2">
+                          {stockIssues.map((issue) => (
+                            <div key={issue.itemId} className="flex items-center justify-between gap-4 bg-white rounded-lg px-3 py-2.5 border border-amber-100">
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium text-gray-800 truncate">{issue.title}</p>
+                                <p className="text-xs text-amber-700 mt-0.5">
+                                  {issue.available === 0 ? "No longer available" : `Only ${issue.available} left in stock`}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-3 flex-shrink-0 text-xs">
+                                {issue.available > 0 && (
+                                  <button
+                                    onClick={() => handleResolveIssue(issue.itemId, issue.available)}
+                                    className="text-amber-700 underline hover:text-amber-900"
+                                  >
+                                    Update to {issue.available}
+                                  </button>
+                                )}
+                                <button
+                                  onClick={() => handleResolveIssue(issue.itemId)}
+                                  className="text-red-600 underline hover:text-red-800"
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     <div className="mb-6">
                       <h2 className="text-lg font-semibold mb-4 text-craft-navy">Contact Information</h2>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -471,7 +542,7 @@ const CheckoutPage = () => {
                     <Button
                       onClick={createPaymentIntent}
                       className="w-full bg-craft-slateblue hover:bg-craft-slateblue/90 mt-4 text-white"
-                      disabled={isProcessing || items.length === 0}
+                      disabled={isProcessing || items.length === 0 || stockIssues.length > 0}
                     >
                       {isProcessing ? "Reserving items..." : "Proceed to Payment"}
                     </Button>
