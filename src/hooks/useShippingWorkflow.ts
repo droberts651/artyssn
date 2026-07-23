@@ -68,7 +68,16 @@ export const useShippingWorkflow = (userId: string | undefined, onSuccess: () =>
           height: parseFloat(parcel.height),
         },
       });
-      if (error) throw error;
+      if (error) {
+        // FunctionsHttpError wraps the raw Response in `context`; extract the
+        // actual message the edge function sent before falling back to generic.
+        let extracted: string | null = null;
+        try {
+          const body = await (error as unknown as { context?: { json?: () => Promise<{ error?: string }> } }).context?.json?.();
+          if (typeof body?.error === "string") extracted = body.error;
+        } catch { /* ignore parse errors */ }
+        throw new Error(extracted ?? error.message);
+      }
       if (data.error) throw new Error(data.error);
       setRates(data.rates);
       setShippingStep("rates");
