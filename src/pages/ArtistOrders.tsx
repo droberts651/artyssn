@@ -400,7 +400,7 @@ const ArtistOrders = () => {
                           </div>
                         )}
                         <div className="flex gap-2 flex-wrap">
-                          {PENDING_STATUSES.includes(order.status) && !order.tracking_number && (
+                          {PENDING_STATUSES.includes(order.status) && !order.tracking_number && !isShipping && (
                             <Button
                               className="bg-[#4A90A4] hover:bg-[#62A8BC]"
                               size="sm"
