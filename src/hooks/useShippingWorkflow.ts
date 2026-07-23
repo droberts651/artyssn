@@ -73,7 +73,15 @@ export const useShippingWorkflow = (userId: string | undefined, onSuccess: () =>
       setRates(data.rates);
       setShippingStep("rates");
     } catch (err) {
-      toast({ title: "Failed to fetch rates", description: getErrorMessage(err, "Could not retrieve shipping rates. Please try again."), variant: "destructive" });
+      const msg = getErrorMessage(err, "Could not retrieve shipping rates. Please try again.");
+      const isAddressMissing = msg.toLowerCase().includes("ship-from address");
+      toast({
+        title: isAddressMissing ? "Ship-from address not set" : "Failed to fetch rates",
+        description: isAddressMissing
+          ? "Add your ship-from address before getting rates: go to Profile → Shipping tab."
+          : msg,
+        variant: "destructive",
+      });
     } finally {
       setIsLoadingRates(false);
     }
