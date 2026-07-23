@@ -63,6 +63,7 @@ type Order = {
   artist_id: string | null;
   artist_name: string | null;
   store_name: string | null;
+  store_names: string[];
   // artist_id → per-artist fulfillment data
   fulfillments: Record<string, { status: string; tracking_number: string | null; carrier: string | null }>;
 };
@@ -234,6 +235,10 @@ const CustomerOrdersPage = () => {
       const enriched: Order[] = ordersData.map((order) => {
         const items = (itemsResult.data || []).filter((i) => i.order_id === order.id);
         const artistId = items[0]?.artist_id || null;
+        const uniqueArtistIds = [...new Set(items.map((i) => i.artist_id).filter((id): id is string => Boolean(id)))];
+        const storeNames = uniqueArtistIds
+          .map((id) => accountMap.get(id) || profileMap.get(id))
+          .filter((n): n is string => Boolean(n));
         return {
           ...order,
           order_items: items,
@@ -241,6 +246,7 @@ const CustomerOrdersPage = () => {
           artist_id: artistId,
           artist_name: artistId ? (profileMap.get(artistId) ?? null) : null,
           store_name: artistId ? (accountMap.get(artistId) ?? null) : null,
+          store_names: storeNames,
           fulfillments: fulfillmentMap.get(order.id) ?? {},
         };
       });
@@ -420,6 +426,7 @@ const CustomerOrdersPage = () => {
                 const showReturnForm = returningOrderId === order.id;
                 const isDelivered = order.status === "delivered" || order.status === "completed";
                 const shopName = order.store_name || order.artist_name;
+                const shopLabel = order.store_names.length > 0 ? order.store_names.join(" & ") : shopName;
 
                 return (
                   <div key={order.id} className="bg-white rounded-xl border border-gray-100 overflow-hidden">
@@ -434,7 +441,7 @@ const CustomerOrdersPage = () => {
                           <p className="font-medium text-gray-800 text-sm">{formatDate(order.created_at)}</p>
                           <p className="text-xs text-gray-600">
                             {itemCount} {itemCount === 1 ? "item" : "items"} · {formatCents(order.total_amount)}
-                            {shopName && <span className="ml-1">· {shopName}</span>}
+                            {shopLabel && <span className="ml-1">· {shopLabel}</span>}
                           </p>
                         </div>
                         <span className={`inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full border ${cfg.badge}`}>
