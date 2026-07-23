@@ -63,8 +63,8 @@ type Order = {
   artist_id: string | null;
   artist_name: string | null;
   store_name: string | null;
-  // artist_id → fulfillment status for this order
-  fulfillments: Record<string, string>;
+  // artist_id → per-artist fulfillment data
+  fulfillments: Record<string, { status: string; tracking_number: string | null; carrier: string | null }>;
 };
 
 type ReviewOrder = {
@@ -118,6 +118,22 @@ const RETURN_REASONS: { label: string; isDamage: boolean; isTransit: boolean }[]
   { label: "Damaged in transit",        isDamage: true,  isTransit: true  },
   { label: "Other",                     isDamage: false, isTransit: false },
 ];
+
+// Returns the "lowest" active fulfillment status so a multi-artist order that
+// is partially shipped still reads as "Preparing" rather than "Shipped".
+const STATUS_PRIORITY = ["pending", "paid", "processing", "shipped", "delivered", "completed", "cancelled"];
+
+function computeDisplayStatus(order: Order): string {
+  const active = Object.values(order.fulfillments)
+    .map((f) => f.status)
+    .filter((s) => s !== "cancelled");
+  if (active.length === 0) return order.status;
+  return active.reduce((min, s) => {
+    const minIdx = STATUS_PRIORITY.indexOf(min);
+    const sIdx = STATUS_PRIORITY.indexOf(s);
+    return sIdx !== -1 && (minIdx === -1 || sIdx < minIdx) ? s : min;
+  });
+}
 
 const CustomerOrdersPage = () => {
   const { user } = useAuthStore();
@@ -173,15 +189,15 @@ const CustomerOrdersPage = () => {
           .eq("user_id", user.id),
         supabase
           .from("order_fulfillments")
-          .select("order_id, artist_id, status")
+          .select("order_id, artist_id, status, tracking_number, carrier")
           .in("order_id", orderIds),
       ]);
 
-      // Build a nested map: order_id → artist_id → fulfillment status
-      const fulfillmentMap = new Map<string, Record<string, string>>();
-      for (const f of (fulfillmentsResult.data || []) as { order_id: string; artist_id: string; status: string }[]) {
+      // Build a nested map: order_id → artist_id → { status, tracking_number, carrier }
+      const fulfillmentMap = new Map<string, Record<string, { status: string; tracking_number: string | null; carrier: string | null }>>();
+      for (const f of (fulfillmentsResult.data || []) as { order_id: string; artist_id: string; status: string; tracking_number: string | null; carrier: string | null }[]) {
         if (!fulfillmentMap.has(f.order_id)) fulfillmentMap.set(f.order_id, {});
-        fulfillmentMap.get(f.order_id)![f.artist_id] = f.status;
+        fulfillmentMap.get(f.order_id)![f.artist_id] = { status: f.status, tracking_number: f.tracking_number, carrier: f.carrier };
       }
 
       setReviewedArtistIds(
@@ -397,7 +413,7 @@ const CustomerOrdersPage = () => {
           ) : (
             <div className="space-y-4">
               {filtered.map((order) => {
-                const cfg = STATUS_CONFIG[order.status] ?? STATUS_CONFIG.pending;
+                const cfg = STATUS_CONFIG[computeDisplayStatus(order)] ?? STATUS_CONFIG.pending;
                 const StatusIcon = cfg.icon;
                 const isExpanded = expandedId === order.id;
                 const itemCount = order.order_items.reduce((sum, i) => sum + i.quantity, 0);
@@ -437,12 +453,16 @@ const CustomerOrdersPage = () => {
                           {order.order_items.map((item) => {
                             const isCancelled = !!item.cancelled_at;
                             const showItemConfirm = confirmCancelItemId === item.id;
-                            // Use the artist's own fulfillment status if available,
-                            // fall back to order status for pre-fulfillments-table orders.
-                            const artistFulfillmentStatus = item.artist_id
-                              ? (order.fulfillments[item.artist_id] ?? order.status)
-                              : order.status;
-                            const canCancelItem = PENDING_STATUSES.includes(artistFulfillmentStatus) && !isCancelled && order.order_items.filter((i) => !i.cancelled_at).length > 1;
+                            // Use the artist's own fulfillment status + tracking number.
+                            // A tracking number means a platform label was purchased —
+                            // block cancellation even if the status hasn't propagated yet.
+                            const fulfillment = item.artist_id ? order.fulfillments[item.artist_id] : null;
+                            const artistFulfillmentStatus = fulfillment?.status ?? order.status;
+                            const canCancelItem =
+                              PENDING_STATUSES.includes(artistFulfillmentStatus) &&
+                              !fulfillment?.tracking_number &&
+                              !isCancelled &&
+                              order.order_items.filter((i) => !i.cancelled_at).length > 1;
                             return (
                               <div key={item.id} className={`flex items-start gap-3 ${isCancelled ? "opacity-50" : ""}`}>
                                 <Link to={`/product/${item.product_id}`} className="shrink-0">
@@ -508,6 +528,24 @@ const CustomerOrdersPage = () => {
                                         Cancel item
                                       </button>
                                     )
+                                  )}
+                                  {!isCancelled && fulfillment?.tracking_number && (
+                                    <div className="mt-2 flex items-start gap-1.5 text-xs text-blue-700">
+                                      <Truck className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                                      <div>
+                                        {fulfillment.carrier && (
+                                          <span className="text-blue-500 mr-1">{fulfillment.carrier} ·</span>
+                                        )}
+                                        <a
+                                          href={trackingUrl(fulfillment.carrier || "", fulfillment.tracking_number)}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="font-mono hover:underline"
+                                        >
+                                          {fulfillment.tracking_number}
+                                        </a>
+                                      </div>
+                                    </div>
                                   )}
                                 </div>
                               </div>
@@ -578,8 +616,10 @@ const CustomerOrdersPage = () => {
                           {formatAddress(order.shipping_address)}
                         </div>
 
-                        {/* Outbound tracking */}
-                        {order.tracking_number && (
+                        {/* Outbound tracking — shown only when per-item fulfillment data
+                            isn't available (pre-fulfillments-table orders or single-artist
+                            orders where the item-level tracking already shows inline). */}
+                        {order.tracking_number && Object.keys(order.fulfillments).length === 0 && (
                           <div className="flex items-start gap-2 text-sm text-blue-700 bg-blue-50 rounded-lg px-4 py-3">
                             <Truck className="h-4 w-4 shrink-0 mt-0.5" />
                             <div className="flex-1 min-w-0">
@@ -605,12 +645,11 @@ const CustomerOrdersPage = () => {
 
                         {/* ── Cancel section ── */}
                         {(() => {
-                          const fulfillmentStatuses = Object.values(order.fulfillments);
-                          // If any artist has shipped, whole-order cancel is blocked
-                          const someShipped = fulfillmentStatuses.some((s) => !PENDING_STATUSES.includes(s));
-                          const allCancellable = PENDING_STATUSES.includes(order.status) &&
-                            (fulfillmentStatuses.length === 0 || fulfillmentStatuses.every((s) => PENDING_STATUSES.includes(s)));
-                          if (!PENDING_STATUSES.includes(order.status)) return null;
+                          const fulfillmentStatuses = Object.values(order.fulfillments).map((f) => f.status);
+                          const someShipped = fulfillmentStatuses.some((s) => !PENDING_STATUSES.includes(s)) ||
+                            Object.values(order.fulfillments).some((f) => !!f.tracking_number);
+                          const displayStatus = computeDisplayStatus(order);
+                          if (!PENDING_STATUSES.includes(displayStatus)) return null;
                           return (
                           <div className="border-t border-gray-100 pt-4 space-y-2">
                             {someShipped && (
@@ -622,8 +661,11 @@ const CustomerOrdersPage = () => {
                           );
                         })()}
                         {(() => {
-                          const fulfillmentStatuses = Object.values(order.fulfillments);
-                          const allCancellable = PENDING_STATUSES.includes(order.status) &&
+                          const fulfillmentStatuses = Object.values(order.fulfillments).map((f) => f.status);
+                          const hasAnyTracking = Object.values(order.fulfillments).some((f) => !!f.tracking_number);
+                          const displayStatus = computeDisplayStatus(order);
+                          const allCancellable = PENDING_STATUSES.includes(displayStatus) &&
+                            !hasAnyTracking &&
                             (fulfillmentStatuses.length === 0 || fulfillmentStatuses.every((s) => PENDING_STATUSES.includes(s)));
                           if (!allCancellable) return null;
                           return (
