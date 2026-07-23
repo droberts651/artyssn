@@ -1,5 +1,5 @@
 
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ShoppingCart, Trash2, Plus, Minus, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
@@ -87,16 +87,18 @@ const CartPage = () => {
                   <div className="divide-y">
                     {items.map((item) => (
                       <div key={item.id} className="p-4 flex flex-col sm:flex-row gap-4">
-                        <div className="w-full sm:w-24 h-24 bg-gray-100 rounded overflow-hidden flex-shrink-0">
+                        <Link to={`/product/${item.id}`} className="w-full sm:w-24 h-24 bg-gray-100 rounded overflow-hidden flex-shrink-0 hover:opacity-90 transition-opacity">
                           <img
                             src={item.image}
                             alt={item.name}
                             className="w-full h-full object-cover"
                           />
-                        </div>
+                        </Link>
 
                         <div className="flex-1">
-                          <h3 className="font-medium">{item.name}</h3>
+                          <Link to={`/product/${item.id}`} className="font-medium hover:text-craft-slateblue transition-colors">
+                            {item.name}
+                          </Link>
                           <div className="text-craft-slateblue font-medium mt-1">
                             ${item.price.toFixed(2)}
                           </div>
