@@ -119,7 +119,7 @@ const CheckoutPage = () => {
 
   const [formData, setFormData] = useState({
     fullName: "",
-    email: "",
+    email: user?.email ?? "",
     address: "",
     city: "",
     state: "",
@@ -127,6 +127,13 @@ const CheckoutPage = () => {
     notes: "",
   });
   const [fieldErrors, setFieldErrors] = useState<Set<string>>(new Set());
+
+  // If auth state resolves after initial render, back-fill the email.
+  useEffect(() => {
+    if (user?.email) {
+      setFormData((prev) => ({ ...prev, email: prev.email || user.email! }));
+    }
+  }, [user?.email]);
 
   // Countdown timer — ticks every second once a reservation is active
   useEffect(() => {
@@ -290,6 +297,7 @@ const CheckoutPage = () => {
                         <div className="space-y-2">
                           <Label htmlFor="email" className={fieldErrors.has("email") ? "text-red-600" : ""}>Email</Label>
                           <Input id="email" name="email" type="email" value={formData.email} onChange={handleInputChange} required className={fieldErrors.has("email") ? "border-red-500 focus-visible:ring-red-500" : ""} />
+                          <p className="text-xs text-gray-500">Order confirmations and shipping updates will be sent here.</p>
                         </div>
                       </div>
                     </div>
