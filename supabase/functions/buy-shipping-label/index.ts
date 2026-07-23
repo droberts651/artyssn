@@ -142,21 +142,55 @@ export async function handler(req: Request): Promise<Response> {
       }
     }
 
-    const updatePayload: any = {
-      tracking_number: trackingNumber,
-      shipped_at: new Date().toISOString(),
+    const shippedAt = new Date().toISOString();
+
+    // Write to this artist's fulfillment row — per-artist source of truth.
+    const fulfillmentPayload: any = {
       status: "shipped",
+      tracking_number: trackingNumber,
+      shipped_at: shippedAt,
+      label_cost_cents: labelCostCents,
+      updated_at: shippedAt,
     };
-    if (labelUrl) updatePayload.label_url = labelUrl;
-    if (carrierName) updatePayload.carrier = carrierName;
+    if (labelUrl) fulfillmentPayload.label_url = labelUrl;
+    if (carrierName) fulfillmentPayload.carrier = carrierName;
     if (insuranceId) {
-      updatePayload.insurance_id = insuranceId;
-      updatePayload.insurance_amount_cents = insuranceAmountCents;
+      fulfillmentPayload.insurance_id = insuranceId;
+      fulfillmentPayload.insurance_amount_cents = insuranceAmountCents;
     }
+
+    const { error: fulfillmentError } = await supabase
+      .from("order_fulfillments")
+      .update(fulfillmentPayload)
+      .eq("order_id", order_id)
+      .eq("artist_id", user.id);
+
+    if (fulfillmentError) {
+      console.log("Fulfillment update error:", fulfillmentError.message);
+      throw new Error(fulfillmentError.message);
+    }
+
+    // Aggregate: only flip orders.status to "shipped" once every artist
+    // in this order has shipped. Mixed orders stay at their current status.
+    const { data: allFulfillments } = await supabase
+      .from("order_fulfillments")
+      .select("status")
+      .eq("order_id", order_id);
+
+    const ADVANCED = ["shipped", "delivered", "completed"];
+    const allShipped = allFulfillments?.every((f: { status: string }) => ADVANCED.includes(f.status)) ?? false;
+
+    const ordersPayload: any = {
+      tracking_number: trackingNumber,
+      shipped_at: shippedAt,
+    };
+    if (labelUrl) ordersPayload.label_url = labelUrl;
+    if (carrierName) ordersPayload.carrier = carrierName;
+    if (allShipped) ordersPayload.status = "shipped";
 
     const { error: updateError } = await supabase
       .from("orders")
-      .update(updatePayload)
+      .update(ordersPayload)
       .eq("id", order_id);
 
     if (updateError) {

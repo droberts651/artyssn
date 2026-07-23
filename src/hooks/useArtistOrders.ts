@@ -77,10 +77,14 @@ export const useArtistOrders = (userId: string | undefined) => {
       }
 
       const orderIds = [...new Set(orderItems.map((i) => i.order_id))];
-      const [ordersResult, returnsResult] = await Promise.all([
+      const [ordersResult, returnsResult, fulfillmentsResult] = await Promise.all([
         supabase.from("orders").select("*").in("id", orderIds).order("created_at", { ascending: false }),
         supabase.from("return_requests")
           .select("id, order_id, reason, status, customer_photo_url, is_full_refund, carrier_claim_needed, label_cost_cents, refund_amount_cents, artist_condition, artist_condition_photo_url, dispute_flagged")
+          .in("order_id", orderIds),
+        supabase.from("order_fulfillments")
+          .select("order_id, status, tracking_number, carrier, label_url, label_cost_cents, insurance_amount_cents, shipped_at, delivered_at, self_attested_at, self_attested_tracking, payout_status, payout_eligible_at")
+          .eq("artist_id", userId)
           .in("order_id", orderIds),
       ]);
 
@@ -90,11 +94,32 @@ export const useArtistOrders = (userId: string | undefined) => {
         (returnsResult.data || []).map((r) => [r.order_id, r as ReturnRequest])
       );
 
-      const enriched: Order[] = (ordersResult.data || []).map((order) => ({
-        ...order,
-        order_items: orderItems.filter((i) => i.order_id === order.id),
-        return_request: returnsMap.get(order.id) ?? null,
-      }));
+      // Per-artist fulfillment data keyed by order_id — overrides the shared
+      // orders row so each artist sees only their own status and tracking.
+      const fulfillmentsMap = new Map(
+        (fulfillmentsResult.data || []).map((f) => [f.order_id, f])
+      );
+
+      const enriched: Order[] = (ordersResult.data || []).map((order) => {
+        const f = fulfillmentsMap.get(order.id);
+        return {
+          ...order,
+          // Overlay per-artist fulfillment fields when available
+          status:                f?.status                ?? order.status,
+          tracking_number:       f?.tracking_number       ?? order.tracking_number,
+          carrier:               f?.carrier               ?? order.carrier,
+          label_cost_cents:      f?.label_cost_cents      ?? order.label_cost_cents,
+          insurance_amount_cents: f?.insurance_amount_cents ?? order.insurance_amount_cents,
+          shipped_at:            f?.shipped_at            ?? order.shipped_at,
+          delivered_at:          f?.delivered_at          ?? order.delivered_at,
+          self_attested_at:      f?.self_attested_at      ?? order.self_attested_at,
+          self_attested_tracking: f?.self_attested_tracking ?? order.self_attested_tracking,
+          payout_status:         f?.payout_status         ?? order.payout_status,
+          payout_eligible_at:    f?.payout_eligible_at    ?? order.payout_eligible_at,
+          order_items: orderItems.filter((i) => i.order_id === order.id),
+          return_request: returnsMap.get(order.id) ?? null,
+        };
+      });
 
       setOrders(enriched);
     } catch (err) {
@@ -137,6 +162,26 @@ export const useArtistOrders = (userId: string | undefined) => {
       const now = new Date().toISOString();
       const eligibleAt = payoutEligibleAt().toISOString();
 
+      // Update this artist's fulfillment row — per-artist source of truth.
+      const { error: fulfillmentError } = await supabase
+        .from("order_fulfillments")
+        .update({
+          status: "completed",
+          delivered_at: now,
+          payout_eligible_at: eligibleAt,
+          self_attested_at: now,
+          self_attested_tracking: trackingNumber,
+          updated_at: now,
+        })
+        .eq("order_id", orderId)
+        .eq("artist_id", userId);
+
+      if (fulfillmentError) throw fulfillmentError;
+
+      // Also update orders for aggregate/backward compat (process-payouts still
+      // reads from orders). In a multi-artist order the first artist to self-attest
+      // will flip orders.status — acceptable until process-payouts is migrated
+      // to read from order_fulfillments per artist.
       const { error } = await supabase.from("orders").update({
         status: "completed",
         delivered_at: now,

@@ -392,7 +392,7 @@ const ArtistOrders = () => {
                               <Truck size={14} className="mr-2" /> Ship This Order
                             </Button>
                           )}
-                          {order.status === "shipped" && (
+                          {order.status === "shipped" && !order.tracking_number && (
                             <div className="flex flex-col gap-1">
                               <Button
                                 variant="outline" size="sm"

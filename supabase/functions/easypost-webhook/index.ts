@@ -92,21 +92,61 @@ serve(async (req) => {
     const deliveredAt = new Date().toISOString();
     const payoutEligibleAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
+    // Find the specific artist's fulfillment row by tracking number.
+    const { data: fulfillment, error: lookupError } = await supabase
+      .from("order_fulfillments")
+      .select("id, order_id, artist_id")
+      .eq("tracking_number", trackingNumber)
+      .maybeSingle();
+
+    if (lookupError) {
+      console.log("Fulfillment lookup error:", lookupError.message);
+      throw new Error(lookupError.message);
+    }
+
+    if (!fulfillment) {
+      console.log("No fulfillment row found for tracking:", trackingNumber, "— skipping");
+      return new Response(JSON.stringify({ received: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Update the specific artist's fulfillment row.
+    const { error: fulfillmentError } = await supabase
+      .from("order_fulfillments")
+      .update({ status: "delivered", delivered_at: deliveredAt, payout_eligible_at: payoutEligibleAt, updated_at: deliveredAt })
+      .eq("id", fulfillment.id);
+
+    if (fulfillmentError) {
+      console.log("Fulfillment update error:", fulfillmentError.message);
+      throw new Error(fulfillmentError.message);
+    }
+
+    console.log("Fulfillment marked as delivered for tracking:", trackingNumber, "artist:", fulfillment.artist_id);
+
+    // Aggregate: only flip orders.status to "delivered" once ALL artists have delivered.
+    const { data: allFulfillments } = await supabase
+      .from("order_fulfillments")
+      .select("status")
+      .eq("order_id", fulfillment.order_id);
+
+    const allDelivered = allFulfillments?.every((f: { status: string }) => ["delivered", "completed"].includes(f.status)) ?? false;
+
+    const ordersUpdate: Record<string, unknown> = { delivered_at: deliveredAt };
+    if (allDelivered) {
+      ordersUpdate.status = "delivered";
+      ordersUpdate.payout_eligible_at = payoutEligibleAt;
+    }
+
     const { error } = await supabase
       .from("orders")
-      .update({
-        status: "delivered",
-        delivered_at: deliveredAt,
-        payout_eligible_at: payoutEligibleAt,
-      })
-      .eq("tracking_number", trackingNumber);
+      .update(ordersUpdate)
+      .eq("id", fulfillment.order_id);
 
     if (error) {
       console.log("DB update error:", error.message);
       throw new Error(error.message);
     }
-
-    console.log("Order marked as delivered for tracking:", trackingNumber);
 
     // Send delivery confirmation email — best-effort, never fails the webhook.
     (async () => {
@@ -114,12 +154,12 @@ serve(async (req) => {
         const { data: order } = await supabase
           .from("orders")
           .select("id, user_id, shipping_address, order_items(quantity, item_title, artist_id)")
-          .eq("tracking_number", trackingNumber)
+          .eq("id", fulfillment.order_id)
           .single();
 
         if (!order) return;
 
-        const artistId = (order.order_items as any[])[0]?.artist_id;
+        const artistId = fulfillment.artist_id;
         if (!artistId) return;
 
         const [
@@ -143,6 +183,8 @@ serve(async (req) => {
         const artistName = (artistProfile as any)?.full_name || "the artist";
         const storeName = artistAccount.store_name || null;
 
+        const artistItems = (order.order_items as any[]).filter((i) => i.artist_id === artistId);
+
         await sendEmail({
           to: customerEmail,
           subject: `Your order from ${storeName || artistName} has been delivered!`,
@@ -151,7 +193,7 @@ serve(async (req) => {
             customerName,
             artistName,
             storeName,
-            items: (order.order_items as any[]).map((i) => ({
+            items: artistItems.map((i) => ({
               name: i.item_title || "Item",
               quantity: i.quantity,
             })),
