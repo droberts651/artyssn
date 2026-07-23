@@ -268,7 +268,7 @@ const ArtistOrders = () => {
                         </div>
                       </div>
                       <div className="flex items-center gap-2 ml-4 flex-shrink-0">
-                        {PENDING_STATUSES.includes(order.status) && !isExpanded && (
+                        {PENDING_STATUSES.includes(order.status) && !order.tracking_number && !isExpanded && (
                           <Button
                             size="sm"
                             className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
@@ -341,7 +341,7 @@ const ArtistOrders = () => {
                           </div>
                         )}
 
-                        {isShipping && (
+                        {isShipping && !order.tracking_number && (
                           <ShippingWorkflow
                             orderId={order.id}
                             shippingStep={shipping.shippingStep}
@@ -393,7 +393,7 @@ const ArtistOrders = () => {
                           </div>
                         )}
                         <div className="flex gap-2 flex-wrap">
-                          {PENDING_STATUSES.includes(order.status) && (
+                          {PENDING_STATUSES.includes(order.status) && !order.tracking_number && (
                             <Button
                               className="bg-[#4A90A4] hover:bg-[#62A8BC]"
                               size="sm"
