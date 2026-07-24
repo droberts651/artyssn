@@ -43,7 +43,7 @@ serve(async (req) => {
 
     const { data: returnRecord, error: returnError } = await supabaseAdmin
       .from("return_requests")
-      .select("id, order_id, status")
+      .select("id, order_id, artist_id, status")
       .eq("id", returnId)
       .single();
     if (returnError || !returnRecord) throw new Error("Return request not found");
@@ -90,6 +90,24 @@ serve(async (req) => {
         refunded_at: new Date().toISOString(),
       })
       .eq("id", returnId);
+
+    // Cancel payout for the specific artist whose item was returned — prevents
+    // process-payouts from transferring funds that have already been refunded.
+    // Only affects this artist's fulfillment row; other artists in the same order
+    // are unaffected.
+    if (returnRecord.artist_id) {
+      const { error: cancelError } = await supabaseAdmin
+        .from("order_fulfillments")
+        .update({ payout_status: "cancelled", payout_eligible_at: null })
+        .eq("order_id", returnRecord.order_id)
+        .eq("artist_id", returnRecord.artist_id)
+        .in("payout_status", ["holding", "processing"]);
+
+      if (cancelError) {
+        console.error("Failed to cancel fulfillment payout:", cancelError.message);
+        // Non-fatal — log and continue; the refund itself succeeded
+      }
+    }
 
     return new Response(JSON.stringify({ success: true, refundId: refund.id }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

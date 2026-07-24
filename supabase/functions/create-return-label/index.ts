@@ -43,22 +43,12 @@ serve(async (req) => {
     // Fetch the order
     const { data: order, error: orderError } = await supabase
       .from("orders")
-      .select("id, user_id, total_amount, shipping_address, status, created_at, delivered_at, shipped_at")
+      .select("id, user_id, total_amount, shipping_address, status, created_at, shipped_at")
       .eq("id", order_id)
       .single();
 
     if (orderError || !order) throw new Error("Order not found");
     if (order.user_id !== user.id) throw new Error("Unauthorized");
-    if (!["delivered", "completed"].includes(order.status)) {
-      throw new Error("Only delivered or completed orders are eligible for return");
-    }
-
-    // Enforce return window — measure from delivery date, fall back to shipped_at then order date
-    const referenceDate = order.delivered_at ?? order.shipped_at ?? order.created_at;
-    const daysSince = (Date.now() - new Date(referenceDate).getTime()) / (1000 * 60 * 60 * 24);
-    if (daysSince > RETURN_WINDOW_DAYS) {
-      throw new Error(`Return window has expired (${RETURN_WINDOW_DAYS} days from delivery)`);
-    }
 
     // Prevent duplicate return requests
     const { data: existing } = await supabase
@@ -80,6 +70,28 @@ serve(async (req) => {
     const firstItemData = (orderItems[0].items as any);
     const artistId = firstItemData?.artist_id;
     if (!artistId) throw new Error("Could not determine artist for this order");
+
+    // Use the artist's own fulfillment row for delivery status and dates —
+    // in a multi-artist order each artist's delivery confirmation is independent.
+    const { data: fulfillment, error: fulfillmentError } = await supabase
+      .from("order_fulfillments")
+      .select("id, status, delivered_at, shipped_at")
+      .eq("order_id", order_id)
+      .eq("artist_id", artistId)
+      .maybeSingle();
+
+    // Fall back to the order row for legacy orders that pre-date Stage 4.
+    const fulfillmentStatus = fulfillment?.status ?? order.status;
+    if (!["delivered", "completed"].includes(fulfillmentStatus)) {
+      throw new Error("Only delivered or completed orders are eligible for return");
+    }
+
+    const referenceDate =
+      fulfillment?.delivered_at ?? fulfillment?.shipped_at ?? order.shipped_at ?? order.created_at;
+    const daysSince = (Date.now() - new Date(referenceDate).getTime()) / (1000 * 60 * 60 * 24);
+    if (daysSince > RETURN_WINDOW_DAYS) {
+      throw new Error(`Return window has expired (${RETURN_WINDOW_DAYS} days from delivery)`);
+    }
 
     const totalWeightOz = orderItems.reduce((sum: number, oi: any) => {
       return sum + ((oi.items?.weight_oz ?? 8) * (oi.quantity ?? 1));
@@ -177,11 +189,13 @@ serve(async (req) => {
       : Math.max(0, order.total_amount - rawLabelCostCents);
     const returnStatus             = isDamageClaim ? "pending_review" : "label_issued";
 
-    // Save return request record
+    // Save return request record — include artist_id so process-refund can
+    // cancel the correct fulfillment row without re-scanning order_items.
     const { error: insertError } = await supabase
       .from("return_requests")
       .insert({
         order_id,
+        artist_id: artistId,
         user_id: user.id,
         reason,
         status: returnStatus,
@@ -197,8 +211,17 @@ serve(async (req) => {
 
     if (insertError) throw new Error(insertError.message);
 
-    // Mark the order
-    await supabase.from("orders").update({ status: "return_requested" }).eq("id", order_id);
+    // Mark only this artist's fulfillment row as return_requested.
+    // Other artists in the same order are unaffected.
+    if (fulfillment?.id) {
+      await supabase
+        .from("order_fulfillments")
+        .update({ status: "return_requested" })
+        .eq("id", fulfillment.id);
+    } else {
+      // Legacy fallback for orders that pre-date order_fulfillments
+      await supabase.from("orders").update({ status: "return_requested" }).eq("id", order_id);
+    }
 
     return new Response(
       JSON.stringify({
