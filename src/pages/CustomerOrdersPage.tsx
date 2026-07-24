@@ -64,8 +64,10 @@ type Order = {
   artist_name: string | null;
   store_name: string | null;
   store_names: string[];
+  // artist_id → store/artist name (for shipment card labels)
+  fulfillment_names: Record<string, string | null>;
   // artist_id → per-artist fulfillment data
-  fulfillments: Record<string, { status: string; tracking_number: string | null; carrier: string | null }>;
+  fulfillments: Record<string, { status: string; tracking_number: string | null; carrier: string | null; shipped_at: string | null; delivered_at: string | null }>;
 };
 
 type ReviewOrder = {
@@ -190,15 +192,15 @@ const CustomerOrdersPage = () => {
           .eq("user_id", user.id),
         supabase
           .from("order_fulfillments")
-          .select("order_id, artist_id, status, tracking_number, carrier")
+          .select("order_id, artist_id, status, tracking_number, carrier, shipped_at, delivered_at")
           .in("order_id", orderIds),
       ]);
 
-      // Build a nested map: order_id → artist_id → { status, tracking_number, carrier }
-      const fulfillmentMap = new Map<string, Record<string, { status: string; tracking_number: string | null; carrier: string | null }>>();
-      for (const f of (fulfillmentsResult.data || []) as { order_id: string; artist_id: string; status: string; tracking_number: string | null; carrier: string | null }[]) {
+      // Build a nested map: order_id → artist_id → fulfillment data
+      const fulfillmentMap = new Map<string, Record<string, { status: string; tracking_number: string | null; carrier: string | null; shipped_at: string | null; delivered_at: string | null }>>();
+      for (const f of (fulfillmentsResult.data || []) as { order_id: string; artist_id: string; status: string; tracking_number: string | null; carrier: string | null; shipped_at: string | null; delivered_at: string | null }[]) {
         if (!fulfillmentMap.has(f.order_id)) fulfillmentMap.set(f.order_id, {});
-        fulfillmentMap.get(f.order_id)![f.artist_id] = { status: f.status, tracking_number: f.tracking_number, carrier: f.carrier };
+        fulfillmentMap.get(f.order_id)![f.artist_id] = { status: f.status, tracking_number: f.tracking_number, carrier: f.carrier, shipped_at: f.shipped_at, delivered_at: f.delivered_at };
       }
 
       setReviewedArtistIds(
@@ -239,6 +241,10 @@ const CustomerOrdersPage = () => {
         const storeNames = uniqueArtistIds
           .map((id) => accountMap.get(id) || profileMap.get(id))
           .filter((n): n is string => Boolean(n));
+        const fulfillmentNames: Record<string, string | null> = {};
+        for (const id of uniqueArtistIds) {
+          fulfillmentNames[id] = accountMap.get(id) || profileMap.get(id) || null;
+        }
         return {
           ...order,
           order_items: items,
@@ -247,6 +253,7 @@ const CustomerOrdersPage = () => {
           artist_name: artistId ? (profileMap.get(artistId) ?? null) : null,
           store_name: artistId ? (accountMap.get(artistId) ?? null) : null,
           store_names: storeNames,
+          fulfillment_names: fulfillmentNames,
           fulfillments: fulfillmentMap.get(order.id) ?? {},
         };
       });
@@ -536,29 +543,60 @@ const CustomerOrdersPage = () => {
                                       </button>
                                     )
                                   )}
-                                  {!isCancelled && fulfillment?.tracking_number && (
-                                    <div className="mt-2 flex items-start gap-1.5 text-xs text-blue-700">
-                                      <Truck className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                                      <div>
-                                        {fulfillment.carrier && (
-                                          <span className="text-blue-500 mr-1">{fulfillment.carrier} ·</span>
-                                        )}
-                                        <a
-                                          href={trackingUrl(fulfillment.carrier || "", fulfillment.tracking_number)}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="font-mono hover:underline"
-                                        >
-                                          {fulfillment.tracking_number}
-                                        </a>
-                                      </div>
-                                    </div>
-                                  )}
                                 </div>
                               </div>
                             );
                           })}
                         </div>
+
+                        {/* Per-artist shipment cards — one per artist with own status/tracking from order_fulfillments */}
+                        {Object.keys(order.fulfillments).length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                              {Object.keys(order.fulfillments).length > 1 ? "Shipments" : "Shipment"}
+                            </p>
+                            {Object.entries(order.fulfillments).map(([artistId, f]) => {
+                              const name = order.fulfillment_names[artistId];
+                              const fCfg = STATUS_CONFIG[f.status] ?? STATUS_CONFIG.pending;
+                              const FIcon = fCfg.icon;
+                              return (
+                                <div key={artistId} className="bg-gray-50 rounded-lg px-4 py-3 space-y-1.5">
+                                  {name && (
+                                    <p className="text-xs font-medium text-gray-700">{name}</p>
+                                  )}
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full border ${fCfg.badge}`}>
+                                      <FIcon className="h-3 w-3" />
+                                      {fCfg.label}
+                                    </span>
+                                    {f.shipped_at && (
+                                      <span className="text-xs text-gray-500">Shipped {formatDate(f.shipped_at)}</span>
+                                    )}
+                                    {f.delivered_at && (
+                                      <span className="text-xs text-gray-500">· Delivered {formatDate(f.delivered_at)}</span>
+                                    )}
+                                  </div>
+                                  {f.tracking_number && (
+                                    <div className="flex items-start gap-1.5 text-xs text-blue-700">
+                                      <Truck className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                                      <div>
+                                        {f.carrier && <span className="text-blue-500 mr-1">{f.carrier} ·</span>}
+                                        <a
+                                          href={trackingUrl(f.carrier || "", f.tracking_number)}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="font-mono hover:underline"
+                                        >
+                                          {f.tracking_number}
+                                        </a>
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
 
                         {/* Review CTA — one per order, at the order level */}
                         {isDelivered && order.artist_id && (
