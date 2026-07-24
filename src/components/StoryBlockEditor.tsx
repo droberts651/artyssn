@@ -27,6 +27,7 @@ import VideoTrimmer from "@/components/VideoTrimmer";
 
 export const MAX_STORY_VIDEOS = 3;
 const STORY_VIDEO_MAX_SECONDS = 30;
+const STEP_VIDEO_MAX_SECONDS = 10;
 // ffmpeg.wasm loads the whole file into browser memory to trim it — this gate exists
 // so a huge source file can't hang the tab, mirroring the listing video upload gate.
 const STORY_VIDEO_SOURCE_MAX_BYTES = 50 * 1024 * 1024;
@@ -59,6 +60,7 @@ export type StepBlock = {
   type: "step";
   title: string;
   description: string;
+  videoUrl?: string | null;
 };
 
 export type QuoteBlock = {
@@ -332,32 +334,75 @@ const StepBlockEditor = ({
   block,
   index,
   onChange,
+  onSelectVideo,
+  isUploading,
 }: {
   block: StepBlock;
   index: number;
   onChange: (b: StepBlock) => void;
-}) => (
-  <div className="p-3 flex gap-3 items-start">
-    <div className="w-7 h-7 rounded-full bg-[#4A90A4] flex items-center justify-center flex-shrink-0 mt-1">
-      <span className="text-white text-xs font-medium">{index + 1}</span>
+  onSelectVideo: (file: File, blockId: string) => void;
+  isUploading?: boolean;
+}) => {
+  const videoInputRef = useRef<HTMLInputElement>(null);
+  return (
+    <div className="p-3 flex gap-3 items-start">
+      <div className="w-7 h-7 rounded-full bg-[#4A90A4] flex items-center justify-center flex-shrink-0 mt-1">
+        <span className="text-white text-xs font-medium">{index + 1}</span>
+      </div>
+      <div className="flex-1 space-y-2">
+        <input
+          value={block.title}
+          onChange={(e) => onChange({ ...block, title: e.target.value })}
+          placeholder="Step title"
+          className="w-full text-sm font-medium px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#4A90A4]"
+        />
+        <textarea
+          value={block.description}
+          onChange={(e) => onChange({ ...block, description: e.target.value })}
+          placeholder="Step description..."
+          className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 resize-none min-h-16 focus:outline-none focus:border-[#4A90A4]"
+          style={{ fontFamily: "inherit" }}
+        />
+        {block.videoUrl ? (
+          <div className="relative w-32 h-20 rounded-lg overflow-hidden border border-gray-200 group">
+            <video src={block.videoUrl} className="w-full h-full object-cover" />
+            <button
+              type="button"
+              onClick={() => onChange({ ...block, videoUrl: null })}
+              className="absolute top-1 right-1 bg-black/60 rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+            >
+              <X size={10} className="text-white" />
+            </button>
+          </div>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => videoInputRef.current?.click()}
+              disabled={isUploading}
+              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-dashed border-gray-300 text-gray-500 hover:border-[#4A90A4] hover:text-[#4A90A4] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Film size={12} />
+              {isUploading ? "Uploading…" : "+ Attach video (max 10 s)"}
+            </button>
+            <input
+              ref={videoInputRef}
+              type="file"
+              accept="video/*"
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files?.[0]) {
+                  onSelectVideo(e.target.files[0], block.id);
+                  e.target.value = "";
+                }
+              }}
+            />
+          </>
+        )}
+      </div>
     </div>
-    <div className="flex-1 space-y-2">
-      <input
-        value={block.title}
-        onChange={(e) => onChange({ ...block, title: e.target.value })}
-        placeholder="Step title"
-        className="w-full text-sm font-medium px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#4A90A4]"
-      />
-      <textarea
-        value={block.description}
-        onChange={(e) => onChange({ ...block, description: e.target.value })}
-        placeholder="Step description..."
-        className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 resize-none min-h-16 focus:outline-none focus:border-[#4A90A4]"
-        style={{ fontFamily: "inherit" }}
-      />
-    </div>
-  </div>
-);
+  );
+};
 
 const QuoteBlockEditor = ({
   block,
@@ -495,6 +540,8 @@ const SortableBlock = ({
           block={block}
           index={stepIndex}
           onChange={onChange as (b: StepBlock) => void}
+          onSelectVideo={onSelectVideo}
+          isUploading={isUploading}
         />
       )}
       {block.type === "quote" && (
@@ -527,6 +574,7 @@ const StoryBlockEditor = ({
   const [pendingVideoItem, setPendingVideoItem] = useState<{
     file: File;
     blockId: string;
+    maxSeconds: number;
   } | null>(null);
 
   const videoBlockCount = blocks.filter((b) => b.type === "video").length;
@@ -562,7 +610,7 @@ const StoryBlockEditor = ({
         newBlock = { id, type: "video", url: "", caption: "" };
         break;
       case "step":
-        newBlock = { id, type: "step", title: "", description: "" };
+        newBlock = { id, type: "step", title: "", description: "", videoUrl: null };
         break;
       case "quote":
         newBlock = { id, type: "quote", content: "" };
@@ -610,9 +658,11 @@ const StoryBlockEditor = ({
         .getPublicUrl(fileName);
 
       onChange(
-        blocks.map((b) =>
-          b.id === blockId ? { ...b, url: data.publicUrl } : b
-        )
+        blocks.map((b) => {
+          if (b.id !== blockId) return b;
+          if (b.type === "step") return { ...b, videoUrl: data.publicUrl };
+          return { ...b, url: data.publicUrl };
+        })
       );
 
       toast({ title: `${type === "image" ? "Image" : "Video"} uploaded!` });
@@ -656,7 +706,9 @@ const StoryBlockEditor = ({
       });
       return;
     }
-    setPendingVideoItem({ file, blockId });
+    const isStep = blocks.find((b) => b.id === blockId)?.type === "step";
+    const maxSeconds = isStep ? STEP_VIDEO_MAX_SECONDS : STORY_VIDEO_MAX_SECONDS;
+    setPendingVideoItem({ file, blockId, maxSeconds });
   };
 
   const handleVideoTrimConfirm = async (processed: File) => {
@@ -769,7 +821,7 @@ const StoryBlockEditor = ({
       {pendingVideoItem && (
         <VideoTrimmer
           file={pendingVideoItem.file}
-          maxSeconds={STORY_VIDEO_MAX_SECONDS}
+          maxSeconds={pendingVideoItem.maxSeconds}
           stripAudio={false}
           onConfirm={handleVideoTrimConfirm}
           onCancel={handleVideoTrimCancel}

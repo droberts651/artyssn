@@ -3,7 +3,7 @@ import { FFmpeg } from "@ffmpeg/ffmpeg";
 import { fetchFile, toBlobURL } from "@ffmpeg/util";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Loader2, Play, Pause, VolumeX, Volume2 } from "lucide-react";
+import { Loader2, Play, Square, VolumeX, Volume2 } from "lucide-react";
 
 // Duration enforcement is UI-only — there is no server-side counterpart.
 // Listing/story creation uploads directly to Supabase Storage from the browser with
@@ -219,7 +219,7 @@ export default function VideoTrimmer({ file, maxSeconds = DEFAULT_MAX_SECONDS, s
               className="absolute inset-0 flex items-center justify-center bg-black/20 hover:bg-black/30 transition-colors disabled:pointer-events-none"
             >
               {isPlaying
-                ? <Pause size={48} className="text-white drop-shadow" />
+                ? <Square size={48} className="text-white drop-shadow fill-white" />
                 : <Play  size={48} className="text-white drop-shadow" />}
             </button>
           </div>

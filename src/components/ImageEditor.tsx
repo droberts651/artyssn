@@ -13,6 +13,7 @@ type EditorSettings = {
   brightness: number;
   contrast: number;
   saturation: number;
+  temperature: number;
   vignette: number;
   rotation: number;
 };
@@ -32,11 +33,12 @@ interface ImageEditorProps {
   lastSettings?: EditorSettings | null;
 }
 
-const DEFAULT_BRIGHTNESS = 100;
-const DEFAULT_CONTRAST   = 100;
-const DEFAULT_SATURATION = 100;
-const DEFAULT_VIGNETTE   = 0;
-const DEFAULT_ROTATION   = 0;
+const DEFAULT_BRIGHTNESS   = 100;
+const DEFAULT_CONTRAST     = 100;
+const DEFAULT_SATURATION   = 100;
+const DEFAULT_TEMPERATURE  = 0;
+const DEFAULT_VIGNETTE     = 0;
+const DEFAULT_ROTATION     = 0;
 
 const FILL_PRESETS = [
   { color: "#ffffff", label: "White" },
@@ -89,11 +91,12 @@ const GradientSlider = ({
 );
 
 const SLIDERS = [
-  { key: "brightness" as const, label: "Brightness", min: 50,  max: 150, step: 1,  unit: "%", gradient: "linear-gradient(to right, #000000, #ffffff)" },
-  { key: "contrast"   as const, label: "Contrast",   min: 50,  max: 150, step: 1,  unit: "%", gradient: "linear-gradient(to right, #7a7a7a, #111111)" },
-  { key: "saturation" as const, label: "Saturation", min: 0,   max: 200, step: 1,  unit: "%", gradient: "linear-gradient(to right, #9a9a9a, #c0522a)" },
-  { key: "vignette"   as const, label: "Vignette",   min: 0,   max: 100, step: 1,  unit: "%", gradient: "linear-gradient(to right, #e8e8e8, #111111)" },
-  { key: "rotation"   as const, label: "Rotate",     min: -180, max: 180, step: 1, unit: "°", gradient: "linear-gradient(to right, #b8c8f0, #e8e8e8, #f0c8b8)" },
+  { key: "brightness"   as const, label: "Brightness",   min: 50,   max: 150, step: 1, unit: "%", gradient: "linear-gradient(to right, #000000, #ffffff)" },
+  { key: "contrast"     as const, label: "Contrast",     min: 50,   max: 150, step: 1, unit: "%", gradient: "linear-gradient(to right, #7a7a7a, #111111)" },
+  { key: "saturation"   as const, label: "Saturation",   min: 0,    max: 200, step: 1, unit: "%", gradient: "linear-gradient(to right, #9a9a9a, #c0522a)" },
+  { key: "temperature"  as const, label: "Temperature",  min: -100, max: 100, step: 1, unit: "",  gradient: "linear-gradient(to right, #4490e8, #e8e8e8, #e89040)" },
+  { key: "vignette"     as const, label: "Vignette",     min: 0,    max: 100, step: 1, unit: "%", gradient: "linear-gradient(to right, #e8e8e8, #111111)" },
+  { key: "rotation"     as const, label: "Rotate",       min: -180, max: 180, step: 1, unit: "°", gradient: "linear-gradient(to right, #b8c8f0, #e8e8e8, #f0c8b8)" },
 ];
 
 const SectionLabel = ({ children }: { children: React.ReactNode }) => (
@@ -106,17 +109,19 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
   const imgRef = useRef<HTMLImageElement>(null);
   const [crop, setCrop]                   = useState<Crop>();
   const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
-  const [brightness, setBrightness]       = useState(DEFAULT_BRIGHTNESS);
-  const [contrast,   setContrast]         = useState(DEFAULT_CONTRAST);
-  const [saturation, setSaturation]       = useState(DEFAULT_SATURATION);
-  const [vignette,   setVignette]         = useState(DEFAULT_VIGNETTE);
-  const [rotation,   setRotation]         = useState(DEFAULT_ROTATION);
+  const [brightness,   setBrightness]     = useState(DEFAULT_BRIGHTNESS);
+  const [contrast,     setContrast]       = useState(DEFAULT_CONTRAST);
+  const [saturation,   setSaturation]     = useState(DEFAULT_SATURATION);
+  const [temperature,  setTemperature]    = useState(DEFAULT_TEMPERATURE);
+  const [vignette,     setVignette]       = useState(DEFAULT_VIGNETTE);
+  const [rotation,     setRotation]       = useState(DEFAULT_ROTATION);
   const [isApplying, setIsApplying]       = useState(false);
   const [bgRemoving, setBgRemoving]       = useState(false);
   const [bgProgress, setBgProgress]       = useState("");
   const [bgError,    setBgError]          = useState("");
   const [workingPreview,  setWorkingPreview]  = useState("");
   const [hasTransparency, setHasTransparency] = useState(false);
+  const [imgNaturalR,  setImgNaturalR]    = useState(1); // naturalHeight / naturalWidth
   const [bgFill,       setBgFill]         = useState<string | null>(null);
   const [bgImageUrl,   setBgImageUrl]     = useState<string | null>(null);
   const bgImgEl = useRef<HTMLImageElement | null>(null);
@@ -127,8 +132,8 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
   const isDragging = useRef(false);
   const dragStart  = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
 
-  const setters = { brightness: setBrightness, contrast: setContrast, saturation: setSaturation, vignette: setVignette, rotation: setRotation };
-  const values  = { brightness, contrast, saturation, vignette, rotation };
+  const setters = { brightness: setBrightness, contrast: setContrast, saturation: setSaturation, temperature: setTemperature, vignette: setVignette, rotation: setRotation };
+  const values  = { brightness, contrast, saturation, temperature, vignette, rotation };
 
   useEffect(() => {
     if (image) {
@@ -147,12 +152,16 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
   const onImageLoad = useCallback(() => {
     setCrop(undefined);
     setCompletedCrop(undefined);
+    if (imgRef.current && imgRef.current.naturalWidth > 0) {
+      setImgNaturalR(imgRef.current.naturalHeight / imgRef.current.naturalWidth);
+    }
   }, []);
 
   const handleReset = () => {
     setBrightness(DEFAULT_BRIGHTNESS);
     setContrast(DEFAULT_CONTRAST);
     setSaturation(DEFAULT_SATURATION);
+    setTemperature(DEFAULT_TEMPERATURE);
     setVignette(DEFAULT_VIGNETTE);
     setRotation(DEFAULT_ROTATION);
     setCrop(undefined);
@@ -243,8 +252,15 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     const srcW = hasCrop ? completedCrop!.width * scaleX : img.naturalWidth;
     const srcH = hasCrop ? completedCrop!.height * scaleY : img.naturalHeight;
 
-    canvas.width  = srcW;
-    canvas.height = srcH;
+    // Expand canvas to the rotated bounding box so nothing gets clipped
+    const rad  = (rotation * Math.PI) / 180;
+    const cosA = Math.abs(Math.cos(rad));
+    const sinA = Math.abs(Math.sin(rad));
+    const bboxW = Math.round(srcW * cosA + srcH * sinA);
+    const bboxH = Math.round(srcW * sinA + srcH * cosA);
+
+    canvas.width  = bboxW;
+    canvas.height = bboxH;
 
     const naturalOffsetX = offsetX * scaleX;
     const naturalOffsetY = offsetY * scaleY;
@@ -266,10 +282,22 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     // Draw image with colour adjustments, offset, and rotation
     ctx.save();
     ctx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;
-    ctx.translate(canvas.width / 2 + naturalOffsetX, canvas.height / 2 + naturalOffsetY);
-    ctx.rotate((rotation * Math.PI) / 180);
+    ctx.translate(bboxW / 2 + naturalOffsetX, bboxH / 2 + naturalOffsetY);
+    ctx.rotate(rad);
     ctx.drawImage(img, srcX, srcY, srcW, srcH, -srcW / 2, -srcH / 2, srcW, srcH);
     ctx.restore();
+
+    // Temperature overlay (color compositing — same W3C spec as CSS mix-blend-mode: color)
+    if (temperature !== 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = "color";
+      const overlayOpacity = (Math.abs(temperature) / 100) * 0.20;
+      ctx.fillStyle = temperature > 0
+        ? `rgba(255, 140, 0, ${overlayOpacity})`
+        : `rgba(40, 120, 255, ${overlayOpacity})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+    }
 
     // Vignette on top
     if (vignette > 0) {
@@ -299,7 +327,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
         if (workingPreview.startsWith("blob:") && workingPreview !== image.preview) {
           URL.revokeObjectURL(workingPreview);
         }
-        onApply({ ...image, file: newFile, preview: newPreview, editorSettings: { brightness, contrast, saturation, vignette, rotation } });
+        onApply({ ...image, file: newFile, preview: newPreview, editorSettings: { brightness, contrast, saturation, temperature, vignette, rotation } });
         setIsApplying(false);
         handleClose();
       }, format, quality);
@@ -319,6 +347,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     setBrightness(DEFAULT_BRIGHTNESS);
     setContrast(DEFAULT_CONTRAST);
     setSaturation(DEFAULT_SATURATION);
+    setTemperature(DEFAULT_TEMPERATURE);
     setVignette(DEFAULT_VIGNETTE);
     setRotation(DEFAULT_ROTATION);
     setHasTransparency(false);
@@ -357,6 +386,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     setBrightness(lastSettings.brightness);
     setContrast(lastSettings.contrast);
     setSaturation(lastSettings.saturation);
+    setTemperature(lastSettings.temperature ?? DEFAULT_TEMPERATURE);
     setVignette(lastSettings.vignette);
     setRotation(lastSettings.rotation);
   };
@@ -364,14 +394,25 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
   if (!image) return null;
 
   const isAdjusted =
-    brightness !== DEFAULT_BRIGHTNESS ||
-    contrast   !== DEFAULT_CONTRAST   ||
-    saturation !== DEFAULT_SATURATION ||
-    vignette   !== DEFAULT_VIGNETTE   ||
-    rotation   !== DEFAULT_ROTATION   ||
+    brightness  !== DEFAULT_BRIGHTNESS  ||
+    contrast    !== DEFAULT_CONTRAST    ||
+    saturation  !== DEFAULT_SATURATION  ||
+    temperature !== DEFAULT_TEMPERATURE ||
+    vignette    !== DEFAULT_VIGNETTE    ||
+    rotation    !== DEFAULT_ROTATION    ||
     hasTransparency                   ||
     offsetX !== 0 || offsetY !== 0    ||
     (completedCrop && completedCrop.width > 0);
+
+  // Scale the preview image down when rotated so it never overflows its container.
+  // Formula: scale = min(1/(cosA + r·sinA), r/(sinA + r·cosA)) where r = H/W (aspect ratio).
+  // At 0° this evaluates to 1. Works for any aspect ratio because only the ratio matters.
+  const _pRad  = (rotation * Math.PI) / 180;
+  const _pCosA = Math.abs(Math.cos(_pRad));
+  const _pSinA = Math.abs(Math.sin(_pRad));
+  const previewScale = rotation !== 0
+    ? Math.min(1 / (_pCosA + imgNaturalR * _pSinA), imgNaturalR / (_pSinA + imgNaturalR * _pCosA))
+    : 1;
 
   const previewBg = hasTransparency
     ? bgImageUrl
@@ -471,7 +512,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                     <div className="flex justify-between items-baseline mb-1.5">
                       <span className="text-xs font-medium text-gray-700">{label}</span>
                       <span className="text-[11px] font-mono text-[#4A90A4] tabular-nums">
-                        {key === "rotation" && values[key] > 0 ? "+" : ""}{values[key]}{unit}
+                        {(key === "rotation" || key === "temperature") && values[key] > 0 ? "+" : ""}{values[key]}{unit}
                       </span>
                     </div>
                     <GradientSlider
@@ -622,7 +663,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                     objectFit: "contain",
                     filter: `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`,
                     display: "block",
-                    transform: `translate(${offsetX}px, ${offsetY}px) rotate(${rotation}deg)`,
+                    transform: `translate(${offsetX}px, ${offsetY}px) rotate(${rotation}deg) scale(${previewScale})`,
                     cursor: "grab",
                     userSelect: "none",
                   }}
@@ -646,12 +687,21 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                       objectFit: "contain",
                       filter: `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`,
                       display: "block",
-                      transform: rotation !== 0 ? `rotate(${rotation}deg)` : undefined,
+                      transform: rotation !== 0 ? `rotate(${rotation}deg) scale(${previewScale})` : undefined,
                     }}
                   />
                 </ReactCrop>
               )}
 
+              {temperature !== 0 && (
+                <div style={{
+                  position: "absolute", inset: 0, pointerEvents: "none",
+                  backgroundColor: temperature > 0
+                    ? `rgba(255, 140, 0, ${(temperature / 100) * 0.20})`
+                    : `rgba(40, 120, 255, ${(Math.abs(temperature) / 100) * 0.20})`,
+                  mixBlendMode: "color",
+                }} />
+              )}
               {vignette > 0 && (
                 <div style={{
                   position: "absolute", inset: 0, pointerEvents: "none",
