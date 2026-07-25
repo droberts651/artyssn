@@ -13,6 +13,8 @@ import { useAuthStore } from "@/lib/auth";
 import { compressImage, convertHeicToJpeg, isHeicFile } from "@/lib/imageUtils";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { Loader2, Camera, User, BookOpen, Package, Eye, ImageIcon } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TAX_CATEGORIES } from "@/lib/taxCategories";
 import AvatarEditor from "@/components/AvatarEditor";
 import { FaInstagram, FaPinterest, FaFacebook, FaTiktok, FaYoutube } from "react-icons/fa";
 import StoryBlockEditor, { StoryBlock } from "@/components/StoryBlockEditor";
@@ -101,6 +103,7 @@ const ArtistProfilePage = () => {
     ship_from_zip: "",
     ship_from_phone: "",
     ship_from_email: "",
+    default_tax_category: "general",
   });
 
   useEffect(() => {
@@ -120,7 +123,7 @@ const ArtistProfilePage = () => {
         // Fetch artist account
         const { data: accountData } = await supabase
           .from("artist_accounts")
-          .select("store_name, banner_image_url, bio_banner_image_url, ship_from_address, social_links, shop_logo_url")
+          .select("store_name, banner_image_url, bio_banner_image_url, ship_from_address, social_links, shop_logo_url, default_tax_category")
           .eq("user_id", user.id)
           .single();
 
@@ -146,6 +149,7 @@ const ArtistProfilePage = () => {
           ship_from_zip: sfa.zip || "",
           ship_from_phone: sfa.phone || "",
           ship_from_email: sfa.email || "",
+          default_tax_category: accountData?.default_tax_category || "general",
         });
 
         if (profileData?.bio_blocks) {
@@ -394,6 +398,7 @@ const ArtistProfilePage = () => {
         .upsert({
           user_id: user.id,
           store_name: formData.store_name,
+          default_tax_category: formData.default_tax_category,
           ...(bioBannerUrl ? { bio_banner_image_url: bioBannerUrl } : {}),
           ...(logoUrl ? { shop_logo_url: logoUrl } : {}),
           ship_from_address: shipFromAddress,
@@ -432,7 +437,7 @@ const ArtistProfilePage = () => {
   const tabSubtitles = {
     profile:  "Your name, store name, avatar, location and social links.",
     bio:      "Your artist bio and the hero image shown on your bio page.",
-    shipping: "Your default ship-from address used when buying shipping labels.",
+    shipping: "Manage your ship-from address and listing defaults.",
   };
 
   if (isLoading) {
@@ -823,6 +828,33 @@ const ArtistProfilePage = () => {
 
           {activeTab === "shipping" && (
             <div className="bg-white rounded-lg shadow-sm p-8 space-y-8">
+
+              {/* Listing Defaults */}
+              <div className="space-y-4">
+                <div>
+                  <h2 className="text-base font-semibold text-gray-800">Listing Defaults</h2>
+                  <p className="text-xs text-gray-500 mt-0.5">Pre-filled when you create a new listing — change anytime per listing.</p>
+                </div>
+                <div className="space-y-2">
+                  <Label>Default Tax Category</Label>
+                  <Select
+                    value={formData.default_tax_category}
+                    onValueChange={(v) => setFormData(prev => ({ ...prev, default_tax_category: v }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TAX_CATEGORIES.map(cat => (
+                        <SelectItem key={cat.key} value={cat.key}>{cat.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-gray-500">Most artists working in the same medium use the same category every time.</p>
+                </div>
+              </div>
+
+              <div className="border-t border-gray-100" />
 
               {/* Ship-From Address */}
               <div className="space-y-4">

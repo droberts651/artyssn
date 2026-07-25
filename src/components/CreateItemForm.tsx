@@ -194,7 +194,7 @@ const SortableImage = ({
   );
 };
 
-const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }: { onSuccess?: (newItemId?: string) => void; initialValues?: InitialValues | null; onHasChanges?: (hasChanges: boolean) => void; saveTrigger?: number }) => {
+const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, defaultTaxCategory }: { onSuccess?: (newItemId?: string) => void; initialValues?: InitialValues | null; onHasChanges?: (hasChanges: boolean) => void; saveTrigger?: number; defaultTaxCategory?: string }) => {
   const [images, setImages] = useState<ImageItem[]>([]);
   const [video, setVideo] = useState<VideoItem | null>(null);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
@@ -235,7 +235,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger }:
       heightIn: initialValues?.heightIn ?? 4,
       quantity: initialValues?.quantity ?? 1,
       category: initialValues?.category ?? "",
-      taxCategory: initialValues?.taxCategory ?? "general",
+      taxCategory: initialValues?.taxCategory ?? defaultTaxCategory ?? "general",
       tags: initialValues?.tags ?? "",
     },
   });

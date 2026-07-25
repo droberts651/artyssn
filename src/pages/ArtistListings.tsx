@@ -75,6 +75,7 @@ const ArtistListings = () => {
   const [createSaveTrigger, setCreateSaveTrigger] = useState(0);
   const [editSaveTrigger, setEditSaveTrigger] = useState(0);
   const [hasDraft, setHasDraft] = useState(false);
+  const [defaultTaxCategory, setDefaultTaxCategory] = useState("general");
   const { user } = useAuthStore();
 
   useEffect(() => {
@@ -88,6 +89,18 @@ const ArtistListings = () => {
         }
       }
     } catch { /* ignore */ }
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user) return;
+    supabase
+      .from("artist_accounts")
+      .select("default_tax_category")
+      .eq("user_id", user.id)
+      .single()
+      .then(({ data }) => {
+        if (data?.default_tax_category) setDefaultTaxCategory(data.default_tax_category);
+      });
   }, [user?.id]);
 
   const discardDraft = () => {
@@ -394,6 +407,7 @@ const ArtistListings = () => {
               </SheetHeader>
               <div className="mt-6">
                 <CreateItemForm
+                  defaultTaxCategory={defaultTaxCategory}
                   onSuccess={(newItemId) => {
                     setCreateSheetOpen(false);
                     setHasDraft(false);
