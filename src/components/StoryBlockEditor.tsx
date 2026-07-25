@@ -674,6 +674,7 @@ const StoryBlockEditor = ({
     file: File;
     blockId: string;
     maxSeconds: number;
+    isStep: boolean;
   } | null>(null);
 
   const videoBlockCount = blocks.filter((b) => b.type === "video").length;
@@ -811,7 +812,7 @@ const StoryBlockEditor = ({
     }
     const isStep = blocks.find((b) => b.id === blockId)?.type === "step";
     const maxSeconds = isStep ? STEP_VIDEO_MAX_SECONDS : STORY_VIDEO_MAX_SECONDS;
-    setPendingVideoItem({ file, blockId, maxSeconds });
+    setPendingVideoItem({ file, blockId, maxSeconds, isStep });
   };
 
   const handleVideoTrimConfirm = async (processed: File) => {
@@ -926,7 +927,7 @@ const StoryBlockEditor = ({
         <VideoTrimmer
           file={pendingVideoItem.file}
           maxSeconds={pendingVideoItem.maxSeconds}
-          stripAudio={false}
+          stripAudio={pendingVideoItem.isStep}
           onConfirm={handleVideoTrimConfirm}
           onCancel={handleVideoTrimCancel}
         />

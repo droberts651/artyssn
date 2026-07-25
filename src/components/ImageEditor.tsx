@@ -4,7 +4,7 @@ import ReactCrop, { Crop, PixelCrop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Loader2, RotateCcw, Scissors, Palette, Move, ImagePlus, Copy, Check } from "lucide-react";
+import { Loader2, RotateCcw, RotateCw, Scissors, Palette, Move, ImagePlus, Copy, Check } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { convertHeicToJpeg } from "@/lib/imageUtils";
@@ -131,6 +131,9 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
   const [repositionMode, setRepositionMode] = useState(false);
   const isDragging = useRef(false);
   const dragStart  = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
+  const previewAreaRef = useRef<HTMLDivElement>(null);
+  const [imgRenderedSize, setImgRenderedSize] = useState({ w: 0, h: 0 });
+  const [containerSize,   setContainerSize]   = useState({ w: 0, h: 0 });
 
   const setters = { brightness: setBrightness, contrast: setContrast, saturation: setSaturation, temperature: setTemperature, vignette: setVignette, rotation: setRotation };
   const values  = { brightness, contrast, saturation, temperature, vignette, rotation };
@@ -149,11 +152,26 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     }
   }, [image?.id]);
 
+  useEffect(() => {
+    const el = previewAreaRef.current;
+    if (!el) return;
+    const obs = new ResizeObserver((entries) => {
+      const { width, height } = entries[0].contentRect;
+      setContainerSize({ w: width, h: height });
+      if (imgRef.current) {
+        setImgRenderedSize({ w: imgRef.current.width, h: imgRef.current.height });
+      }
+    });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
   const onImageLoad = useCallback(() => {
     setCrop(undefined);
     setCompletedCrop(undefined);
     if (imgRef.current && imgRef.current.naturalWidth > 0) {
       setImgNaturalR(imgRef.current.naturalHeight / imgRef.current.naturalWidth);
+      setImgRenderedSize({ w: imgRef.current.width, h: imgRef.current.height });
     }
   }, []);
 
@@ -404,15 +422,17 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     offsetX !== 0 || offsetY !== 0    ||
     (completedCrop && completedCrop.width > 0);
 
-  // Scale the preview image down when rotated so it never overflows its container.
-  // Formula: scale = min(1/(cosA + r·sinA), r/(sinA + r·cosA)) where r = H/W (aspect ratio).
-  // At 0° this evaluates to 1. Works for any aspect ratio because only the ratio matters.
+  // Scale the rotated preview to fill the actual container rather than just
+  // the image's own layout box. At 0° no scaling is needed (previewScale=1).
   const _pRad  = (rotation * Math.PI) / 180;
   const _pCosA = Math.abs(Math.cos(_pRad));
   const _pSinA = Math.abs(Math.sin(_pRad));
-  const previewScale = rotation !== 0
-    ? Math.min(1 / (_pCosA + imgNaturalR * _pSinA), imgNaturalR / (_pSinA + imgNaturalR * _pCosA))
-    : 1;
+  let previewScale = 1;
+  if (rotation !== 0 && imgRenderedSize.w > 0 && containerSize.w > 0) {
+    const bboxW = imgRenderedSize.w * _pCosA + imgRenderedSize.h * _pSinA;
+    const bboxH = imgRenderedSize.w * _pSinA + imgRenderedSize.h * _pCosA;
+    previewScale = Math.min(containerSize.w / bboxW, containerSize.h / bboxH);
+  }
 
   const previewBg = hasTransparency
     ? bgImageUrl
@@ -511,9 +531,33 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                   <div key={key}>
                     <div className="flex justify-between items-baseline mb-1.5">
                       <span className="text-xs font-medium text-gray-700">{label}</span>
-                      <span className="text-[11px] font-mono text-[#4A90A4] tabular-nums">
-                        {(key === "rotation" || key === "temperature") && values[key] > 0 ? "+" : ""}{values[key]}{unit}
-                      </span>
+                      {key === "rotation" ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            title="Rotate 90° counter-clockwise"
+                            onClick={() => setRotation(r => { const n = r - 90; return n < -180 ? n + 360 : n; })}
+                            className="p-0.5 rounded text-gray-500 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors"
+                          >
+                            <RotateCcw size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            title="Rotate 90° clockwise"
+                            onClick={() => setRotation(r => { const n = r + 90; return n > 180 ? n - 360 : n; })}
+                            className="p-0.5 rounded text-gray-500 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors"
+                          >
+                            <RotateCw size={13} />
+                          </button>
+                          <span className="text-[11px] font-mono text-[#4A90A4] tabular-nums ml-1">
+                            {values[key] > 0 ? "+" : ""}{values[key]}°
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-[11px] font-mono text-[#4A90A4] tabular-nums">
+                          {key === "temperature" && values[key] > 0 ? "+" : ""}{values[key]}{unit}
+                        </span>
+                      )}
                     </div>
                     <GradientSlider
                       value={values[key]} min={min} max={max} step={step}
@@ -633,6 +677,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
 
           {/* RIGHT: Image preview */}
           <div
+            ref={previewAreaRef}
             className="flex-1 flex items-center justify-center rounded-lg p-3 overflow-hidden min-h-0"
             style={{
               ...(hasTransparency
