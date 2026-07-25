@@ -339,7 +339,7 @@ const CustomerOrdersPage = () => {
             ? { ...o, order_items: o.order_items.map((i) => i.id === itemId ? { ...i, cancelled_at: new Date().toISOString() } : i) }
             : o
         ));
-        toast({ title: "Item cancelled", description: "A partial refund will be returned to your original payment method." });
+        toast({ title: "Item cancelled", description: "A full refund for this item will be returned to your original payment method." });
       }
       setConfirmCancelId(null);
       setConfirmCancelItemId(null);
@@ -515,7 +515,7 @@ const CustomerOrdersPage = () => {
                                   {canCancelItem && (
                                     showItemConfirm ? (
                                       <div className="mt-2 bg-red-50 border border-red-200 rounded-lg px-3 py-2 space-y-2">
-                                        <p className="text-xs text-red-700">Cancel this item? A partial refund will be issued.</p>
+                                        <p className="text-xs text-red-700">Cancel this item? A full refund will be issued for this item.</p>
                                         <div className="flex gap-2">
                                           <button
                                             onClick={() => handleCancelOrder(order.id, item.id)}
