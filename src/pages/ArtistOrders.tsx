@@ -266,7 +266,7 @@ const ArtistOrders = () => {
                         </div>
 
                         <p className="text-base text-gray-600 mb-2">{formatAddress(order.shipping_address)}</p>
-                        {order.notes && (
+                        {order.notes && !allItemsCancelled && (
                           <div className="flex items-start gap-1.5 mb-2">
                             <MessageSquare size={13} className="text-amber-500 flex-shrink-0 mt-0.5" />
                             <p className="text-sm text-amber-700 line-clamp-2"><span className="font-medium">Note from buyer:</span> {order.notes}</p>
