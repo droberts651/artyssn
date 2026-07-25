@@ -191,10 +191,17 @@ export const useArtistOrders = (userId: string | undefined) => {
     }
   };
 
+  // An order is "effectively cancelled" for this artist if the whole order is
+  // cancelled, OR if every one of the artist's own items has been individually
+  // cancelled (partial cancel in a multi-artist order leaves order.status pending).
+  const isEffectivelyCancelled = (o: Order) =>
+    o.status === "cancelled" || o.order_items.every((i) => !!i.cancelled_at);
+
   const filteredOrders = orders.filter((o) => {
     if (statusFilter === "all") return true;
-    if (statusFilter === "pending") return o.status === "pending";
-    if (statusFilter === "ready") return READY_STATUSES.includes(o.status);
+    if (statusFilter === "cancelled") return isEffectivelyCancelled(o);
+    if (statusFilter === "pending") return o.status === "pending" && !isEffectivelyCancelled(o);
+    if (statusFilter === "ready") return READY_STATUSES.includes(o.status) && !isEffectivelyCancelled(o);
     if (statusFilter === "completed") return ["completed", "delivered"].includes(o.status);
     if (statusFilter === "returns") return o.status === "return_requested";
     return o.status === statusFilter;
@@ -202,11 +209,12 @@ export const useArtistOrders = (userId: string | undefined) => {
 
   const counts = {
     all: orders.length,
-    pending: orders.filter((o) => o.status === "pending").length,
-    ready: orders.filter((o) => READY_STATUSES.includes(o.status)).length,
+    pending: orders.filter((o) => o.status === "pending" && !isEffectivelyCancelled(o)).length,
+    ready: orders.filter((o) => READY_STATUSES.includes(o.status) && !isEffectivelyCancelled(o)).length,
     shipped: orders.filter((o) => o.status === "shipped").length,
     completed: orders.filter((o) => ["completed", "delivered"].includes(o.status)).length,
     returns: orders.filter((o) => o.status === "return_requested").length,
+    cancelled: orders.filter(isEffectivelyCancelled).length,
   };
 
   return { orders, isLoading, filteredOrders, counts, statusFilter, setStatusFilter, fetchOrders, handleSelfAttest, isUpdating };

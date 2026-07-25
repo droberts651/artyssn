@@ -49,6 +49,7 @@ const FILTER_COLORS: Record<string, { base: string; active: string }> = {
   shipped:   { base: "bg-white text-green-700 border-green-500 hover:bg-green-50",            active: "ring-2 ring-offset-1 ring-green-500 bg-green-50" },
   completed: { base: "bg-white text-purple-700 border-purple-500 hover:bg-purple-50",         active: "ring-2 ring-offset-1 ring-purple-500 bg-purple-50" },
   returns:   { base: "bg-[#EEF5F8] text-[#1A4A5C] border-[#4A90A4] hover:bg-[#D8ECF2]",    active: "ring-2 ring-offset-1 ring-[#4A90A4]" },
+  cancelled: { base: "bg-white text-red-700 border-red-400 hover:bg-red-50",                active: "ring-2 ring-offset-1 ring-red-400 bg-red-50" },
 };
 
 const FILTER_ICONS: Record<string, LucideIcon> = {
@@ -58,6 +59,7 @@ const FILTER_ICONS: Record<string, LucideIcon> = {
   shipped:   Truck,
   completed: CheckCircle,
   returns:   RotateCcw,
+  cancelled: AlertCircle,
 };
 
 const ArtistOrders = () => {
@@ -133,7 +135,7 @@ const ArtistOrders = () => {
           </div>
 
           <div className="flex gap-2 flex-wrap mb-6">
-            {(["all", "pending", "ready", "shipped", "completed", "returns"] as const).map((status) => {
+            {(["all", "pending", "ready", "shipped", "completed", "returns", "cancelled"] as const).map((status) => {
               const FilterIcon = FILTER_ICONS[status];
               return (
                 <button
