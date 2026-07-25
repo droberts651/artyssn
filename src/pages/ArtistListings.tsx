@@ -12,7 +12,7 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Plus, Package, PackagePlus, Search, Star, ChevronUp, ChevronDown, Copy, FileEdit, Eye, EyeOff } from "lucide-react";
+import { Plus, Package, PackagePlus, Search, Star, ChevronUp, ChevronDown, Copy, FileEdit, Eye, EyeOff, ExternalLink } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Input } from "@/components/ui/input";
 import CreateItemForm from "@/components/CreateItemForm";
@@ -671,6 +671,15 @@ const ArtistListings = () => {
                             Edit
                           </Button>
                           <div className="flex items-center gap-2">
+                            <a
+                              href={`/product/${item.id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-1 rounded text-gray-600 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors"
+                              title="Preview listing"
+                            >
+                              <ExternalLink size={13} />
+                            </a>
                             <button
                               onClick={() => handleToggleStatus(item)}
                               className="p-1 rounded text-gray-600 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors"
