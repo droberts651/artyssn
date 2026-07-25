@@ -16,12 +16,27 @@ const StoryBlockRenderer = ({ block, accentColor = "#4A90A4" }: Props) => {
   if (block.type === "image" && block.url) {
     const b = block;
     const layout = b.layout || "full";
+    // Build the CSS aspect-ratio string from "W:H" → "W / H" (browser-native format).
+    const cropStyle = b.cropRatio
+      ? { aspectRatio: b.cropRatio.replace(":", " / ") }
+      : undefined;
+    // When a crop is active the image must fill the constrained box; otherwise natural height.
+    const imgClass = `w-full${b.cropRatio ? " h-full object-cover" : ""}`;
+
+    const CroppedImage = () => (
+      <div className="overflow-hidden rounded-lg" style={cropStyle}>
+        <img src={b.url} alt={b.caption || ""} className={imgClass} />
+      </div>
+    );
 
     // Contained — narrower centered image, good for portrait/detail shots
     if (layout === "contained") {
       return (
-        <figure className="my-6 max-w-lg mx-auto">
-          <img src={b.url} alt={b.caption || ""} className="w-full rounded-lg object-cover" />
+        <figure
+          className={`my-6 mx-auto ${!b.widthPct ? "max-w-lg" : ""}`}
+          style={b.widthPct ? { maxWidth: `${b.widthPct}%` } : undefined}
+        >
+          <CroppedImage />
           {b.caption && (
             <figcaption className="text-sm text-gray-600 text-center mt-2 italic">{b.caption}</figcaption>
           )}
@@ -33,8 +48,11 @@ const StoryBlockRenderer = ({ block, accentColor = "#4A90A4" }: Props) => {
     if (layout === "left") {
       return (
         <div className="my-6 flex flex-col sm:flex-row gap-5 items-start">
-          <figure className="sm:w-2/5 flex-shrink-0">
-            <img src={b.url} alt={b.caption || ""} className="w-full rounded-lg object-cover" />
+          <figure
+            className={`flex-shrink-0 ${!b.widthPct ? "sm:w-2/5" : ""}`}
+            style={b.widthPct ? { flexBasis: `${b.widthPct}%` } : undefined}
+          >
+            <CroppedImage />
             {b.caption && (
               <figcaption className="text-xs text-gray-500 text-center mt-1.5 italic">{b.caption}</figcaption>
             )}
@@ -52,8 +70,11 @@ const StoryBlockRenderer = ({ block, accentColor = "#4A90A4" }: Props) => {
     if (layout === "right") {
       return (
         <div className="my-6 flex flex-col sm:flex-row-reverse gap-5 items-start">
-          <figure className="sm:w-2/5 flex-shrink-0">
-            <img src={b.url} alt={b.caption || ""} className="w-full rounded-lg object-cover" />
+          <figure
+            className={`flex-shrink-0 ${!b.widthPct ? "sm:w-2/5" : ""}`}
+            style={b.widthPct ? { flexBasis: `${b.widthPct}%` } : undefined}
+          >
+            <CroppedImage />
             {b.caption && (
               <figcaption className="text-xs text-gray-500 text-center mt-1.5 italic">{b.caption}</figcaption>
             )}
@@ -70,7 +91,7 @@ const StoryBlockRenderer = ({ block, accentColor = "#4A90A4" }: Props) => {
     // Full width — default/fallback for existing blocks with no layout field
     return (
       <figure className="my-6">
-        <img src={b.url} alt={b.caption || ""} className="w-full rounded-lg object-cover" />
+        <CroppedImage />
         {b.caption && (
           <figcaption className="text-sm text-gray-600 text-center mt-2 italic">{b.caption}</figcaption>
         )}

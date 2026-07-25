@@ -46,6 +46,8 @@ export type ImageBlock = {
   caption: string;
   layout: "full" | "contained" | "left" | "right";
   sideText: string; // used when layout is "left" or "right"
+  widthPct?: number;       // left/right: flex-basis %; contained: max-width %; full: ignored
+  cropRatio?: string | null; // "1:1" | "4:3" | "3:4" | "16:9" | "9:16" | null = natural
 };
 
 export type VideoBlock = {
@@ -109,6 +111,15 @@ const IMAGE_LAYOUT_OPTIONS = [
   { value: "right",     label: "Image right", icon: "▧" },
 ] as const;
 
+const CROP_RATIOS = [
+  { value: null,   label: "Natural" },
+  { value: "1:1",  label: "1 : 1"  },
+  { value: "4:3",  label: "4 : 3"  },
+  { value: "3:4",  label: "3 : 4"  },
+  { value: "16:9", label: "16 : 9" },
+  { value: "9:16", label: "9 : 16" },
+] as const;
+
 const ImageBlockEditor = ({
   block,
   onChange,
@@ -159,7 +170,8 @@ const ImageBlockEditor = ({
   return (
     <div className="p-3 flex gap-3 items-start">
       <div
-        className="w-32 h-24 rounded-lg border border-gray-200 bg-gray-50 flex-shrink-0 flex items-center justify-center cursor-pointer overflow-hidden hover:border-[#4A90A4] transition-colors"
+        className="w-32 rounded-lg border border-gray-200 bg-gray-50 flex-shrink-0 flex items-center justify-center cursor-pointer overflow-hidden hover:border-[#4A90A4] transition-colors"
+        style={{ aspectRatio: normalisedBlock.cropRatio ? normalisedBlock.cropRatio.replace(":", " / ") : "4 / 3" }}
         onClick={() => inputRef.current?.click()}
       >
         {normalisedBlock.url ? (
@@ -259,6 +271,54 @@ const ImageBlockEditor = ({
                     </div>
                   );
                 })()}
+              </div>
+            )}
+
+            {/* Crop ratio */}
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-gray-600">Crop</p>
+              <div className="flex gap-1.5 flex-wrap">
+                {CROP_RATIOS.map((r) => (
+                  <button
+                    key={r.value ?? "natural"}
+                    type="button"
+                    onClick={() => onChange({ ...normalisedBlock, cropRatio: r.value })}
+                    className={`text-xs px-2.5 py-1 rounded border transition-colors ${
+                      (normalisedBlock.cropRatio ?? null) === r.value
+                        ? "border-[#4A90A4] bg-[#EEF5F8] text-[#1A4A5C]"
+                        : "border-gray-200 text-gray-500 hover:border-gray-300"
+                    }`}
+                  >
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Width control: left/right = flex-basis; contained = max-width; full = n/a */}
+            {normalisedBlock.layout !== "full" && (
+              <div className="space-y-1">
+                <div className="flex justify-between items-baseline">
+                  <p className="text-xs font-medium text-gray-600">
+                    {normalisedBlock.layout === "contained" ? "Max width" : "Image width"}
+                  </p>
+                  <span className="text-xs font-mono text-[#4A90A4]">
+                    {normalisedBlock.widthPct ?? (normalisedBlock.layout === "contained" ? 60 : 40)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={25}
+                  max={normalisedBlock.layout === "contained" ? 90 : 65}
+                  step={5}
+                  value={normalisedBlock.widthPct ?? (normalisedBlock.layout === "contained" ? 60 : 40)}
+                  onChange={(e) => onChange({ ...normalisedBlock, widthPct: Number(e.target.value) })}
+                  className="w-full accent-[#4A90A4]"
+                />
+                <div className="flex justify-between text-[10px] text-gray-400">
+                  <span>Narrow</span>
+                  <span>Wide</span>
+                </div>
               </div>
             )}
           </div>
