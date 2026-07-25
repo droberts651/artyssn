@@ -1,14 +1,32 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { ShoppingCart, X, Plus, Minus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { toast } from "@/hooks/use-toast";
 import { useCartStore } from "@/store/cartStore";
+import { supabase } from "@/lib/supabaseClient";
 
 const CartDropdown = () => {
   const { items, removeItem, updateQuantity, calculateTotal } = useCartStore();
   const navigate = useNavigate();
   const location = useLocation();
+  const [stockMap, setStockMap] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    if (items.length === 0) return;
+    supabase
+      .from("items")
+      .select("id, quantity, status")
+      .in("id", items.map((i) => i.id))
+      .then(({ data }) => {
+        if (!data) return;
+        const map: Record<string, number> = {};
+        for (const row of data) {
+          map[row.id] = row.status === "active" ? row.quantity : 0;
+        }
+        setStockMap(map);
+      });
+  }, [items.map((i) => i.id).join(",")]);
 
   const handleRemoveItem = (id: string) => {
     removeItem(id);
@@ -20,6 +38,8 @@ const CartDropdown = () => {
 
   const handleUpdateQuantity = (id: string, newQuantity: number) => {
     if (newQuantity < 1) return;
+    const max = stockMap[id] ?? Infinity;
+    if (newQuantity > max) return;
     updateQuantity(id, newQuantity);
   };
 
@@ -85,6 +105,7 @@ const CartDropdown = () => {
                       size="icon"
                       className="h-7 w-7 rounded-full"
                       onClick={() => handleUpdateQuantity(item.id, item.quantity + 1)}
+                      disabled={item.quantity >= (stockMap[item.id] ?? Infinity)}
                     >
                       <Plus size={14} />
                     </Button>
