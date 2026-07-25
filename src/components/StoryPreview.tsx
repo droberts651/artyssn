@@ -128,9 +128,17 @@ const StepCard = ({
     >
       <span className="text-white text-xs font-medium">{number}</span>
     </div>
-    <div>
+    <div className="flex-1 min-w-0">
       <p className="text-sm font-medium text-gray-800 mb-1">{block.title}</p>
-      <p className="text-xs text-gray-500 leading-relaxed">{block.description}</p>
+      {block.description && (
+        <p className="text-xs text-gray-500 leading-relaxed">{block.description}</p>
+      )}
+      {block.imageUrl && (
+        <img src={block.imageUrl} alt="" className="mt-2 w-full rounded-lg object-cover max-h-48" />
+      )}
+      {block.videoUrl && (
+        <video src={block.videoUrl} controls className="mt-2 w-full rounded-lg max-h-48" />
+      )}
     </div>
   </div>
 );
