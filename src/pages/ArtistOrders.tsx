@@ -366,8 +366,8 @@ const ArtistOrders = () => {
                           />
                         )}
 
-                        {(() => {
-                          const itemsTotal = order.order_items.reduce((sum, item) => sum + item.item_price * item.quantity, 0);
+                        {!allItemsCancelled && (() => {
+                          const itemsTotal = activeItems.reduce((sum, item) => sum + item.item_price * item.quantity, 0);
                           const platformFee = Math.round((itemsTotal * 15) / 100);
                           const selectedRate = isShipping
                             ? shipping.rates.find((r) => r.rate_id === shipping.selectedRateId)
@@ -398,7 +398,7 @@ const ArtistOrders = () => {
                           );
                         })()}
 
-                        {PENDING_STATUSES.includes(order.status) && (
+                        {PENDING_STATUSES.includes(order.status) && !allItemsCancelled && (
                           <div className="flex items-start gap-2 mb-3 text-xs text-[#1A4A5C]">
                             <Truck size={12} className="text-[#4A90A4] flex-shrink-0 mt-0.5" />
                             <span>
