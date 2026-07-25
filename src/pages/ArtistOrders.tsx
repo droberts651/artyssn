@@ -179,7 +179,9 @@ const ArtistOrders = () => {
                 const StatusIcon = statusConfig.icon;
                 const isExpanded = expandedId === order.id;
                 const isShipping = shipping.shippingOrderId === order.id;
-                const artistTotal = order.order_items.reduce((sum, item) => sum + item.item_price * item.quantity, 0);
+                const activeItems = order.order_items.filter((i) => !i.cancelled_at);
+                const allItemsCancelled = activeItems.length === 0;
+                const artistTotal = activeItems.reduce((sum, item) => sum + item.item_price * item.quantity, 0);
                 const showConditionForm = conditionReportOrderId === order.id;
 
                 return (
@@ -235,8 +237,9 @@ const ArtistOrders = () => {
                           {order.order_items.map((item) => {
                             const title = item.item_title || item.items?.title || "Item";
                             const image = item.item_image_url || item.items?.image_url;
+                            const isCancelled = !!item.cancelled_at;
                             return (
-                              <div key={item.id} className="flex items-center gap-3">
+                              <div key={item.id} className={`flex items-center gap-3 ${isCancelled ? "opacity-50" : ""}`}>
                                 <div className="w-16 h-16 rounded-lg bg-gray-100 overflow-hidden flex-shrink-0">
                                   {image ? (
                                     <img src={image} alt={title} loading="lazy" className="w-full h-full object-cover" />
@@ -246,14 +249,17 @@ const ArtistOrders = () => {
                                     </div>
                                   )}
                                 </div>
-                                <p className="text-sm text-gray-600 flex-1 truncate">{title}</p>
-                                <Link
-                                  to={`/product/${item.product_id}`}
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="text-xs text-[#4A90A4] hover:underline flex-shrink-0"
-                                >
-                                  View listing →
-                                </Link>
+                                <p className={`text-sm flex-1 truncate ${isCancelled ? "line-through text-gray-400" : "text-gray-600"}`}>{title}</p>
+                                {isCancelled
+                                  ? <span className="text-xs text-red-500 flex-shrink-0">Cancelled by customer</span>
+                                  : <Link
+                                      to={`/product/${item.product_id}`}
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="text-xs text-[#4A90A4] hover:underline flex-shrink-0"
+                                    >
+                                      View listing →
+                                    </Link>
+                                }
                               </div>
                             );
                           })}
@@ -268,13 +274,14 @@ const ArtistOrders = () => {
                         )}
                         <div className="flex items-center gap-4">
                           <p className="text-base font-medium text-gray-800">
-                            {order.order_items.length} item{order.order_items.length !== 1 ? "s" : ""}
+                            {activeItems.length} item{activeItems.length !== 1 ? "s" : ""}
+                            {allItemsCancelled && <span className="ml-2 text-sm font-normal text-red-500">— all cancelled by customer</span>}
                           </p>
                           <p className="text-base font-semibold text-[#4A90A4]">{formatCents(artistTotal)}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 ml-4 flex-shrink-0">
-                        {PENDING_STATUSES.includes(order.status) && !order.tracking_number && !isExpanded && (
+                        {PENDING_STATUSES.includes(order.status) && !order.tracking_number && !isExpanded && !allItemsCancelled && (
                           <Button
                             size="sm"
                             className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
@@ -400,7 +407,7 @@ const ArtistOrders = () => {
                           </div>
                         )}
                         <div className="flex gap-2 flex-wrap">
-                          {PENDING_STATUSES.includes(order.status) && !order.tracking_number && !isShipping && (
+                          {PENDING_STATUSES.includes(order.status) && !order.tracking_number && !isShipping && !allItemsCancelled && (
                             <Button
                               className="bg-[#4A90A4] hover:bg-[#62A8BC]"
                               size="sm"
@@ -409,6 +416,9 @@ const ArtistOrders = () => {
                               <Truck size={14} className="mr-2" /> Ship This Order
                             </Button>
                           )}
+                        {allItemsCancelled && PENDING_STATUSES.includes(order.status) && (
+                          <p className="text-sm text-red-500">All items were cancelled by the customer — nothing to ship.</p>
+                        )}
                           {order.status === "shipped" && !order.tracking_number && (
                             <div className="flex flex-col gap-1">
                               <Button

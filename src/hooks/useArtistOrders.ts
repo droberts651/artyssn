@@ -13,6 +13,7 @@ export type OrderItem = {
   item_title: string | null;
   item_image_url: string | null;
   items: { title: string; image_url: string } | null;
+  cancelled_at: string | null;
 };
 
 export type ReturnRequest = {
@@ -67,7 +68,7 @@ export const useArtistOrders = (userId: string | undefined) => {
     try {
       const { data: orderItems, error: itemsError } = await supabase
         .from("order_items")
-        .select(`id, order_id, product_id, quantity, item_price, item_title, item_image_url,
+        .select(`id, order_id, product_id, quantity, item_price, item_title, item_image_url, cancelled_at,
           items:product_id (title, image_url)`)
         .eq("artist_id", userId);
 
