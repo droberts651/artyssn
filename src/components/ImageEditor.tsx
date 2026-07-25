@@ -718,7 +718,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                   crop={crop}
                   onChange={(_, pct) => setCrop(pct)}
                   onComplete={(c) => setCompletedCrop(c)}
-                  style={{ maxHeight: "100%", maxWidth: "100%" }}
+                  style={{ maxHeight: "100%", maxWidth: "100%", ...(rotation !== 0 && { overflow: "visible" }) }}
                 >
                   <img
                     ref={imgRef}
