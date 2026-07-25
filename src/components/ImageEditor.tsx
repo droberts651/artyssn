@@ -714,28 +714,35 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                   }}
                 />
               ) : (
-                <ReactCrop
-                  crop={crop}
-                  onChange={(_, pct) => setCrop(pct)}
-                  onComplete={(c) => setCompletedCrop(c)}
-                  style={{ maxHeight: "100%", maxWidth: "100%", ...(rotation !== 0 && { overflow: "visible" }) }}
+                <div
+                  style={{
+                    alignSelf: "center",
+                    transform: rotation !== 0 ? `rotate(${rotation}deg) scale(${previewScale})` : undefined,
+                    transformOrigin: "center center",
+                  }}
                 >
-                  <img
-                    ref={imgRef}
-                    src={workingPreview}
-                    alt="Edit"
-                    crossOrigin="anonymous"
-                    onLoad={onImageLoad}
-                    style={{
-                      maxHeight: "min(676px, 75vh)",
-                      maxWidth: "100%",
-                      objectFit: "contain",
-                      filter: `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`,
-                      display: "block",
-                      transform: rotation !== 0 ? `rotate(${rotation}deg) scale(${previewScale})` : undefined,
-                    }}
-                  />
-                </ReactCrop>
+                  <ReactCrop
+                    crop={crop}
+                    onChange={(_, pct) => setCrop(pct)}
+                    onComplete={(c) => setCompletedCrop(c)}
+                    style={{ maxHeight: "100%", maxWidth: "100%" }}
+                  >
+                    <img
+                      ref={imgRef}
+                      src={workingPreview}
+                      alt="Edit"
+                      crossOrigin="anonymous"
+                      onLoad={onImageLoad}
+                      style={{
+                        maxHeight: "min(676px, 75vh)",
+                        maxWidth: "100%",
+                        objectFit: "contain",
+                        filter: `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`,
+                        display: "block",
+                      }}
+                    />
+                  </ReactCrop>
+                </div>
               )}
 
               {temperature !== 0 && (
