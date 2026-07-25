@@ -447,7 +447,8 @@ const CustomerOrdersPage = () => {
                         <div>
                           <p className="font-medium text-gray-800 text-sm">{formatDate(order.created_at)}</p>
                           <p className="text-xs text-gray-600">
-                            {itemCount} {itemCount === 1 ? "item" : "items"} · {formatCents(order.total_amount)}
+                            <span className="font-mono">#{order.id.slice(0, 8).toUpperCase()}</span>
+                            {" · "}{itemCount} {itemCount === 1 ? "item" : "items"} · {formatCents(order.total_amount)}
                             {shopLabel && <span className="ml-1">· {shopLabel}</span>}
                           </p>
                         </div>
