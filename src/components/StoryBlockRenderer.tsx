@@ -125,6 +125,9 @@ const StoryBlockRenderer = ({ block, accentColor = "#4A90A4" }: Props) => {
       <div className="my-4 pl-4 border-l-2" style={{ borderColor: accentColor }}>
         <p className="text-sm font-semibold text-gray-800 mb-1">{b.title}</p>
         {b.description && <p className="text-sm text-gray-600">{b.description}</p>}
+        {b.imageUrl && (
+          <img src={b.imageUrl} alt="" className="mt-3 w-full max-w-sm rounded-lg object-cover" />
+        )}
         {b.videoUrl && (
           <video src={b.videoUrl} controls className="mt-3 w-full max-w-sm rounded-lg" />
         )}

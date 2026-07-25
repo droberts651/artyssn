@@ -63,6 +63,7 @@ export type StepBlock = {
   title: string;
   description: string;
   videoUrl?: string | null;
+  imageUrl?: string | null;
 };
 
 export type QuoteBlock = {
@@ -395,15 +396,18 @@ const StepBlockEditor = ({
   index,
   onChange,
   onSelectVideo,
+  onSelectImage,
   isUploading,
 }: {
   block: StepBlock;
   index: number;
   onChange: (b: StepBlock) => void;
   onSelectVideo: (file: File, blockId: string) => void;
+  onSelectImage: (file: File, blockId: string) => void;
   isUploading?: boolean;
 }) => {
   const videoInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   return (
     <div className="p-3 flex gap-3 items-start">
       <div className="w-7 h-7 rounded-full bg-[#4A90A4] flex items-center justify-center flex-shrink-0 mt-1">
@@ -423,7 +427,18 @@ const StepBlockEditor = ({
           className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 resize-none min-h-16 focus:outline-none focus:border-[#4A90A4]"
           style={{ fontFamily: "inherit" }}
         />
-        {block.videoUrl ? (
+        {block.imageUrl ? (
+          <div className="relative w-32 h-20 rounded-lg overflow-hidden border border-gray-200 group">
+            <img src={block.imageUrl} alt="" className="w-full h-full object-cover" />
+            <button
+              type="button"
+              onClick={() => onChange({ ...block, imageUrl: null })}
+              className="absolute top-1 right-1 bg-black/60 rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+            >
+              <X size={10} className="text-white" />
+            </button>
+          </div>
+        ) : block.videoUrl ? (
           <div className="relative w-32 h-20 rounded-lg overflow-hidden border border-gray-200 group">
             <video src={block.videoUrl} className="w-full h-full object-cover" />
             <button
@@ -435,7 +450,16 @@ const StepBlockEditor = ({
             </button>
           </div>
         ) : (
-          <>
+          <div className="flex gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => imageInputRef.current?.click()}
+              disabled={isUploading}
+              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-dashed border-gray-300 text-gray-500 hover:border-[#4A90A4] hover:text-[#4A90A4] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Image size={12} />
+              {isUploading ? "Uploading…" : "+ Attach image"}
+            </button>
             <button
               type="button"
               onClick={() => videoInputRef.current?.click()}
@@ -445,6 +469,18 @@ const StepBlockEditor = ({
               <Film size={12} />
               {isUploading ? "Uploading…" : "+ Attach video (max 10 s)"}
             </button>
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files?.[0]) {
+                  onSelectImage(e.target.files[0], block.id);
+                  e.target.value = "";
+                }
+              }}
+            />
             <input
               ref={videoInputRef}
               type="file"
@@ -457,7 +493,7 @@ const StepBlockEditor = ({
                 }
               }}
             />
-          </>
+          </div>
         )}
       </div>
     </div>
@@ -517,6 +553,7 @@ const SortableBlock = ({
   onRemove,
   onSelect,
   onSelectVideo,
+  onSelectImage,
   onUpload,
   isUploading,
 }: {
@@ -526,6 +563,7 @@ const SortableBlock = ({
   onRemove: (id: string) => void;
   onSelect: (file: File, blockId: string) => void;
   onSelectVideo: (file: File, blockId: string) => void;
+  onSelectImage: (file: File, blockId: string) => void;
   onUpload: (file: File, blockId: string, type: "image" | "video") => Promise<void>;
   isUploading?: boolean;
 }) => {
@@ -601,6 +639,7 @@ const SortableBlock = ({
           index={stepIndex}
           onChange={onChange as (b: StepBlock) => void}
           onSelectVideo={onSelectVideo}
+          onSelectImage={onSelectImage}
           isUploading={isUploading}
         />
       )}
@@ -720,7 +759,11 @@ const StoryBlockEditor = ({
       onChange(
         blocks.map((b) => {
           if (b.id !== blockId) return b;
-          if (b.type === "step") return { ...b, videoUrl: data.publicUrl };
+          if (b.type === "step") {
+            return type === "video"
+              ? { ...b, videoUrl: data.publicUrl }
+              : { ...b, imageUrl: data.publicUrl };
+          }
           return { ...b, url: data.publicUrl };
         })
       );
@@ -827,6 +870,7 @@ const StoryBlockEditor = ({
                   onRemove={removeBlock}
                   onSelect={handleImageSelect}
                   onSelectVideo={handleVideoSelect}
+                  onSelectImage={handleImageSelect}
                   onUpload={handleUpload}
                   isUploading={uploadingIds.has(block.id)}
                 />
