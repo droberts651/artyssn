@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { captureException } from "../_shared/sentry.ts";
+import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -39,6 +40,10 @@ export async function handler(req: Request): Promise<Response> {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    if (!await checkRateLimit(supabase, user.id, "buy-shipping-label")) {
+      return rateLimitResponse(corsHeaders);
     }
 
     // ── Parse & validate body ─────────────────────────────────────────────────

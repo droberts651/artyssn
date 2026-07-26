@@ -81,6 +81,7 @@ Deno.test("buy-shipping-label — purchases label when shipment_id matches store
 
   try {
     supabaseMock.queue({ user: { id: USER_ID } });           // auth.getUser
+    supabaseMock.queue(true);                                // rate limit check
     supabaseMock.queue([{ id: ITEM_ID }]);                   // order_items ownership check
     supabaseMock.queue({ easypost_shipment_id: SHPMT_ID });  // order_fulfillments shipment_id check
     supabaseMock.queue(null);                                // order_fulfillments update (shipped)
@@ -109,6 +110,7 @@ Deno.test("buy-shipping-label — rejects when shipment_id does not match stored
 
   try {
     supabaseMock.queue({ user: { id: USER_ID } });                        // auth.getUser
+    supabaseMock.queue(true);                                             // rate limit check
     supabaseMock.queue([{ id: ITEM_ID }]);                                // order_items ownership check
     supabaseMock.queue({ easypost_shipment_id: "shpmt_DIFFERENT_ONE" });  // stored id differs
 

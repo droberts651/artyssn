@@ -8,6 +8,7 @@
 //   calculate-shipping       30 / hour  (EasyPost cost)
 //   get-shipping-rates       20 / hour  (EasyPost cost)
 //   buy-shipping-label       20 / hour  (EasyPost cost)
+//   create-return-label      10 / hour  (EasyPost cost — shipment create + label buy per call)
 //   artist-estimate-shipping 20 / hour  (EasyPost cost, authenticated artist tool)
 //   estimate-shipping       120 / hour  (weight-tier lookup, keyed by IP, no EasyPost)
 //   send-contact-form         3 / hour  (keyed by IP, no auth — Resend quota + inbox flooding)
@@ -24,6 +25,7 @@ export const RATE_LIMITS: Record<string, RateLimitConfig> = {
   "calculate-shipping":        { maxRequests: 30,  windowSeconds: 3600 },
   "get-shipping-rates":        { maxRequests: 20,  windowSeconds: 3600 },
   "buy-shipping-label":        { maxRequests: 20,  windowSeconds: 3600 },
+  "create-return-label":       { maxRequests: 10,  windowSeconds: 3600 }, // EasyPost cost (shipment create + label buy per call)
   "artist-estimate-shipping":  { maxRequests: 20,  windowSeconds: 3600 },
   "estimate-shipping":         { maxRequests: 120, windowSeconds: 3600 }, // keyed by IP, no auth
   "send-contact-form":         { maxRequests: 3,   windowSeconds: 3600 }, // keyed by IP, no auth
