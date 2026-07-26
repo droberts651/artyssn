@@ -446,7 +446,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
-      <DialogContent className="max-w-[62rem] flex flex-col max-h-[96dvh]">
+      <DialogContent className="max-w-[62rem] flex flex-col max-h-[96dvh] overflow-hidden">
 
         {/* Header */}
         <DialogHeader className="pb-3 border-b border-gray-100">
