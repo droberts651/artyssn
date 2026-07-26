@@ -55,7 +55,7 @@ const PricingCalculator = () => {
           setCustomFeeExpiresAt(data.custom_fee_expires_at);
         }
       });
-  }, [user?.id]);
+  }, [user]);
 
   const materials = parseFloat(materialCost) || 0;
   const labor = (parseFloat(timeHours) || 0) * (parseFloat(hourlyRate) || 0);
@@ -861,7 +861,7 @@ const AIGuide = () => {
           setTotalGrams(data.reduce((sum, r) => sum + Number(r.estimated_grams_co2), 0));
         }
       });
-  }, [user?.id]);
+  }, [user]);
 
   return (
     <div className="space-y-5">

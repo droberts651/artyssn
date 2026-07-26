@@ -51,7 +51,7 @@ const ArtistMessagesPage = () => {
     setIsLoadingConvs(false);
   };
 
-  useEffect(() => { fetchConversations(); }, [user?.id]);
+  useEffect(() => { fetchConversations(); }, [user]);
 
   const fetchMessages = async (convId: string) => {
     setIsLoadingMsgs(true);
