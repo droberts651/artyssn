@@ -516,12 +516,6 @@ const ShippingEstimator = () => {
             className="w-full px-2.5 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-[#4A90A4]" />
         </div>
         <div>
-          <label className="text-xs text-gray-500 block mb-1">Destination Zip</label>
-          <input type="text" maxLength={5} placeholder="e.g. 10001"
-            value={toZip} onChange={(e) => setToZip(e.target.value.replace(/\D/g, ""))}
-            className="w-full px-2.5 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-[#4A90A4]" />
-        </div>
-        <div>
           <label className="text-xs text-gray-500 block mb-1">Length (in)</label>
           <input type="number" min="0.1" step="0.1" placeholder="e.g. 12"
             value={length} onChange={(e) => setLength(e.target.value)}
@@ -537,6 +531,12 @@ const ShippingEstimator = () => {
           <label className="text-xs text-gray-500 block mb-1">Height (in)</label>
           <input type="number" min="0.1" step="0.1" placeholder="e.g. 4"
             value={height} onChange={(e) => setHeight(e.target.value)}
+            className="w-full px-2.5 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-[#4A90A4]" />
+        </div>
+        <div>
+          <label className="text-xs text-gray-500 block mb-1">Destination Zip</label>
+          <input type="text" maxLength={5} placeholder="e.g. 10001"
+            value={toZip} onChange={(e) => setToZip(e.target.value.replace(/\D/g, ""))}
             className="w-full px-2.5 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-[#4A90A4]" />
         </div>
         <div className="flex items-end">
