@@ -8,6 +8,7 @@ import { Loader2, RotateCcw, RotateCw, Scissors, Palette, Move, ImagePlus, Copy,
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { convertHeicToJpeg } from "@/lib/imageUtils";
+import { rotatedRectWithMaxArea } from "@/lib/canvasMath";
 
 type EditorSettings = {
   brightness: number;
@@ -270,42 +271,60 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     const srcW = hasCrop ? completedCrop!.width * scaleX : img.naturalWidth;
     const srcH = hasCrop ? completedCrop!.height * scaleY : img.naturalHeight;
 
-    // Expand canvas to the rotated bounding box so nothing gets clipped
+    // Expand to the rotated bounding box so nothing gets clipped during rotation
     const rad  = (rotation * Math.PI) / 180;
     const cosA = Math.abs(Math.cos(rad));
     const sinA = Math.abs(Math.sin(rad));
     const bboxW = Math.round(srcW * cosA + srcH * sinA);
     const bboxH = Math.round(srcW * sinA + srcH * cosA);
 
-    canvas.width  = bboxW;
-    canvas.height = bboxH;
-
     const naturalOffsetX = offsetX * scaleX;
     const naturalOffsetY = offsetY * scaleY;
 
+    // For non-zero rotation: draw onto an intermediate bounding-box canvas first,
+    // then center-crop to the largest inscribed axis-aligned rectangle (eliminates
+    // the transparent/background corner gaps that would otherwise require a manual
+    // crop step after every small straightening adjustment).
+    // For rotation === 0: draw directly onto the output canvas — no behavior change.
+    const drawTarget = rotation !== 0 ? document.createElement("canvas") : canvas;
+    drawTarget.width  = bboxW;
+    drawTarget.height = bboxH;
+    const drawCtx = drawTarget === canvas ? ctx : drawTarget.getContext("2d")!;
+
     // Fill background first — no filter so colour adjustments don't tint it
     if (hasTransparency && bgFill) {
-      ctx.filter = "none";
-      ctx.fillStyle = bgFill;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      drawCtx.filter = "none";
+      drawCtx.fillStyle = bgFill;
+      drawCtx.fillRect(0, 0, bboxW, bboxH);
     } else if (hasTransparency && bgImageUrl && bgImgEl.current) {
-      ctx.filter = "none";
+      drawCtx.filter = "none";
       const bi = bgImgEl.current;
-      const scale = Math.max(canvas.width / bi.naturalWidth, canvas.height / bi.naturalHeight);
+      const scale = Math.max(bboxW / bi.naturalWidth, bboxH / bi.naturalHeight);
       const bw = bi.naturalWidth * scale;
       const bh = bi.naturalHeight * scale;
-      ctx.drawImage(bi, (canvas.width - bw) / 2, (canvas.height - bh) / 2, bw, bh);
+      drawCtx.drawImage(bi, (bboxW - bw) / 2, (bboxH - bh) / 2, bw, bh);
     }
 
     // Draw image with colour adjustments, offset, and rotation
-    ctx.save();
-    ctx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;
-    ctx.translate(bboxW / 2 + naturalOffsetX, bboxH / 2 + naturalOffsetY);
-    ctx.rotate(rad);
-    ctx.drawImage(img, srcX, srcY, srcW, srcH, -srcW / 2, -srcH / 2, srcW, srcH);
-    ctx.restore();
+    drawCtx.save();
+    drawCtx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;
+    drawCtx.translate(bboxW / 2 + naturalOffsetX, bboxH / 2 + naturalOffsetY);
+    drawCtx.rotate(rad);
+    drawCtx.drawImage(img, srcX, srcY, srcW, srcH, -srcW / 2, -srcH / 2, srcW, srcH);
+    drawCtx.restore();
+
+    // Center-crop the intermediate canvas down to the gap-free inscribed rectangle
+    if (rotation !== 0) {
+      const inner = rotatedRectWithMaxArea(srcW, srcH, rad);
+      const innerW = Math.floor(inner.width);
+      const innerH = Math.floor(inner.height);
+      canvas.width  = innerW;
+      canvas.height = innerH;
+      ctx.drawImage(drawTarget, (bboxW - innerW) / 2, (bboxH - innerH) / 2, innerW, innerH, 0, 0, innerW, innerH);
+    }
 
     // Temperature overlay (color compositing — same W3C spec as CSS mix-blend-mode: color)
+    // Applied on the final (cropped) canvas so dimensions are correct
     if (temperature !== 0) {
       ctx.save();
       ctx.globalCompositeOperation = "color";
@@ -317,7 +336,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
       ctx.restore();
     }
 
-    // Vignette on top
+    // Vignette on top — radius computed from final canvas so it reaches the corners correctly
     if (vignette > 0) {
       ctx.filter = "none";
       const cx = canvas.width / 2;
