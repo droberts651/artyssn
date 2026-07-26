@@ -95,7 +95,7 @@ serve(async (req) => {
     // Find the specific artist's fulfillment row by tracking number.
     const { data: fulfillment, error: lookupError } = await supabase
       .from("order_fulfillments")
-      .select("id, order_id, artist_id")
+      .select("id, order_id, artist_id, status")
       .eq("tracking_number", trackingNumber)
       .maybeSingle();
 
@@ -106,6 +106,17 @@ serve(async (req) => {
 
     if (!fulfillment) {
       console.log("No fulfillment row found for tracking:", trackingNumber, "— skipping");
+      return new Response(JSON.stringify({ received: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Idempotency guard: EasyPost retries webhooks on timeout, so the same
+    // "delivered" event can arrive more than once. A duplicate would reset
+    // delivered_at/payout_eligible_at (delaying artist payout) and send a
+    // second delivery email. Skip silently if already processed.
+    if (fulfillment.status === "delivered") {
+      console.log("Fulfillment already delivered for tracking:", trackingNumber, "— duplicate event, skipping");
       return new Response(JSON.stringify({ received: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

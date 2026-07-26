@@ -177,7 +177,7 @@ Deno.test("easypost-webhook — tracker.updated delivered marks fulfillment as d
   // After the response is returned, a fire-and-forget IIFE sends a delivery
   // email.  The IIFE dequeues one more time (orders.select), finds null from
   // queue underrun, and exits early — no assertion needed for it.
-  supabaseMock.queue({ id: FULFILLMENT_ID, order_id: ORDER_ID, artist_id: ARTIST_ID });
+  supabaseMock.queue({ id: FULFILLMENT_ID, order_id: ORDER_ID, artist_id: ARTIST_ID, status: "shipped" });
   supabaseMock.queue(null); // fulfillment update
 
   const res = await handler(req);
@@ -204,15 +204,44 @@ Deno.test("easypost-webhook — tracker.updated delivered marks fulfillment as d
   supabaseMock.reset();
 });
 
-// NOTE: Idempotency gap in easypost-webhook
-//
-// The handler has no guard against processing the same tracker.updated delivered
-// event twice.  A duplicate delivery of the same webhook would:
-//   1. Find the same fulfillment row (whose status is already "delivered")
-//   2. Overwrite delivered_at and payout_eligible_at with new timestamps,
-//      resetting the 7-day payout window
-//   3. Send a second delivery confirmation email to the customer
-//
-// Fix: after the fulfillment lookup, check `if (fulfillment.status === "delivered")`
-// and return 200 early — the same pattern used in stripe-webhook's
-// `if (order.status === "paid")` guard.
+Deno.test("easypost-webhook — duplicate delivered event is idempotent (no update, no email)", async () => {
+  supabaseMock.reset();
+
+  const body = JSON.stringify({
+    description: "tracker.updated",
+    result: { tracking_code: TRACKING, status: "delivered" },
+  });
+  const req = await makeSignedRequest(body);
+
+  // Fulfillment row already shows status: "delivered" from the first event.
+  // The handler should detect this and return 200 immediately without writing
+  // to the DB or sending a second email.
+  supabaseMock.queue({ id: FULFILLMENT_ID, order_id: ORDER_ID, artist_id: ARTIST_ID, status: "delivered" });
+
+  // Mock fetch so that if sendEmail is accidentally called, the test captures it.
+  let emailCalled = false;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url: string | URL | Request): Promise<Response> => {
+    const urlStr = url instanceof Request ? url.url : url.toString();
+    if (urlStr.includes("resend.com")) {
+      emailCalled = true;
+      return new Response("{}", { status: 200 });
+    }
+    return originalFetch(url as any);
+  };
+
+  try {
+    const res = await handler(req);
+    const json = await res.json();
+
+    assertEquals(res.status, 200);
+    assertEquals(json.received, true);
+    assertEquals(supabaseMock.updateLog.length, 0, "no DB update should occur for a duplicate event");
+    // Allow the fire-and-forget IIFE a tick to settle before checking email.
+    await new Promise<void>((r) => setTimeout(r, 10));
+    assertEquals(emailCalled, false, "no email should be sent for a duplicate event");
+  } finally {
+    globalThis.fetch = originalFetch;
+    supabaseMock.reset();
+  }
+});
