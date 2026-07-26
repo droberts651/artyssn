@@ -5,6 +5,7 @@ import { formatDate, formatRelativeTime } from "@/lib/dateUtils";
 import { Artist, ArtistSortField, PerformanceFlag, RevenueFilter, fmt } from "@/hooks/useAdminData";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { supabase } from "@/lib/supabaseClient";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
@@ -747,59 +748,94 @@ const AdminArtistsTab = ({
                   <td className="px-4 py-3 text-gray-500">{formatDate(artist.created_at)}</td>
                   <td className="px-4 py-3">
                     <div className="flex flex-col items-start gap-1.5">
-                      <Link to={`/artists/${artist.id}/shop`} className="inline-flex items-center gap-1 text-xs text-[#4A90A4] hover:underline">
-                        View shop <ExternalLink className="h-3 w-3" />
-                      </Link>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Link to={`/artists/${artist.id}/shop`} className="inline-flex items-center gap-1 text-xs text-[#4A90A4] hover:underline">
+                            View shop <ExternalLink className="h-3 w-3" />
+                          </Link>
+                        </TooltipTrigger>
+                        <TooltipContent>Preview this artist's public storefront.</TooltipContent>
+                      </Tooltip>
                       {artist.accountDeactivatedAt ? (
-                        <button
-                          type="button"
-                          onClick={() => handleReactivate(artist.id, artist.full_name)}
-                          className="inline-flex items-center gap-1 text-xs text-emerald-600 hover:underline"
-                        >
-                          <UserCheck className="h-3 w-3" /> Reactivate
-                        </button>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <button
+                              type="button"
+                              onClick={() => handleReactivate(artist.id, artist.full_name)}
+                              className="inline-flex items-center gap-1 text-xs text-emerald-600 hover:underline"
+                            >
+                              <UserCheck className="h-3 w-3" /> Reactivate
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-56">Restore login access. Does not automatically republish the shop or relist items — review and re-enable manually.</TooltipContent>
+                        </Tooltip>
                       ) : (
                         <>
                           {artist.adminSuspended ? (
-                            <button
-                              type="button"
-                              onClick={() => handleRestoreShop(artist.id, artist.full_name)}
-                              className="inline-flex items-center gap-1 text-xs text-emerald-600 hover:underline"
-                            >
-                              <Eye className="h-3 w-3" /> Restore visibility
-                            </button>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRestoreShop(artist.id, artist.full_name)}
+                                  className="inline-flex items-center gap-1 text-xs text-emerald-600 hover:underline"
+                                >
+                                  <Eye className="h-3 w-3" /> Restore visibility
+                                </button>
+                              </TooltipTrigger>
+                              <TooltipContent>Make this shop publicly visible again.</TooltipContent>
+                            </Tooltip>
                           ) : (
-                            <button
-                              type="button"
-                              onClick={() => setActionEdit({ artistId: artist.id, mode: "suspend", reason: "" })}
-                              className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-red-600"
-                            >
-                              <EyeOff className="h-3 w-3" /> Suspend shop
-                            </button>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <button
+                                  type="button"
+                                  onClick={() => setActionEdit({ artistId: artist.id, mode: "suspend", reason: "" })}
+                                  className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-red-600"
+                                >
+                                  <EyeOff className="h-3 w-3" /> Suspend shop
+                                </button>
+                              </TooltipTrigger>
+                              <TooltipContent className="max-w-56">Hide this shop from public view. The artist can still log in — this only affects visibility. Reversible.</TooltipContent>
+                            </Tooltip>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => setActionEdit({ artistId: artist.id, mode: "deactivate", reason: "" })}
-                            className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-red-600"
-                          >
-                            <UserX className="h-3 w-3" /> Deactivate
-                          </button>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                onClick={() => setActionEdit({ artistId: artist.id, mode: "deactivate", reason: "" })}
+                                className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-red-600"
+                              >
+                                <UserX className="h-3 w-3" /> Deactivate
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-60">Hide the shop, remove all active listings from public view, and lock the artist out of their account. Reversible, but nothing auto-restores — listings must be manually republished after reactivating.</TooltipContent>
+                          </Tooltip>
                         </>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => setPurgeEdit({ artistId: artist.id, confirmName: "", reason: "" })}
-                        className="inline-flex items-center gap-1 text-xs text-gray-300 hover:text-red-700"
-                      >
-                        <Trash2 className="h-3 w-3" /> Permanently delete
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setHistoryEdit({ artistId: artist.id, artistName: artist.full_name || artist.store_name || "this artist" })}
-                        className="inline-flex items-center gap-1 text-xs text-gray-300 hover:text-[#4A90A4]"
-                      >
-                        <History className="h-3 w-3" /> View history
-                      </button>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            onClick={() => setPurgeEdit({ artistId: artist.id, confirmName: "", reason: "" })}
+                            className="inline-flex items-center gap-1 text-xs text-gray-300 hover:text-red-700"
+                          >
+                            <Trash2 className="h-3 w-3" /> Permanently delete
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-60">Irreversibly deletes this artist and all their data. Cannot be undone. Intended for test/mock accounts only — use Deactivate for real artists.</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            onClick={() => setHistoryEdit({ artistId: artist.id, artistName: artist.full_name || artist.store_name || "this artist" })}
+                            className="inline-flex items-center gap-1 text-xs text-gray-300 hover:text-[#4A90A4]"
+                          >
+                            <History className="h-3 w-3" /> View history
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-56">View the log of past account actions (suspensions, deactivations, deletions) and any admin notes on this account.</TooltipContent>
+                      </Tooltip>
                     </div>
                   </td>
                 </tr>
