@@ -10,6 +10,17 @@ const corsHeaders = {
 // Effectively permanent — GoTrue's ban_duration wants a duration string, not "forever".
 const PERMANENT_BAN = "876000h"; // ~100 years
 
+async function snapshotArtist(supabaseAdmin: ReturnType<typeof createClient>, artistId: string) {
+  const [{ data: artistProfile }, { data: { user: authUser } }] = await Promise.all([
+    supabaseAdmin.from("profiles").select("full_name").eq("id", artistId).single(),
+    supabaseAdmin.auth.admin.getUserById(artistId),
+  ]);
+  return {
+    target_user_name:  (artistProfile as { full_name: string | null } | null)?.full_name ?? null,
+    target_user_email: authUser?.email ?? null,
+  };
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -46,6 +57,8 @@ serve(async (req) => {
         throw new Error("A reason is required to deactivate an artist");
       }
 
+      const snapshot = await snapshotArtist(supabaseAdmin, artistId);
+
       // Suspend the shop (also forces is_shop_published false — the artist's own
       // RLS policy blocks them from setting it back to true while admin_suspended).
       const { error: acctError } = await supabaseAdmin
@@ -79,10 +92,20 @@ serve(async (req) => {
       });
       if (banError) throw banError;
 
+      await supabaseAdmin.from("account_deletion_log").insert({
+        action: "soft_delete",
+        target_user_id: artistId,
+        admin_id: user.id,
+        reason: reason.trim(),
+        ...snapshot,
+      });
+
       return new Response(JSON.stringify({ success: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     } else if (action === "reactivate") {
+      const snapshot = await snapshotArtist(supabaseAdmin, artistId);
+
       const { error: acctError } = await supabaseAdmin
         .from("artist_accounts")
         .update({
@@ -104,6 +127,15 @@ serve(async (req) => {
       // Deliberately does NOT restore is_shop_published or item status — the artist
       // (or admin) reviews and re-publishes/relists manually rather than everything
       // silently reappearing the moment the ban is lifted.
+
+      await supabaseAdmin.from("account_deletion_log").insert({
+        action: "reactivate",
+        target_user_id: artistId,
+        admin_id: user.id,
+        reason: null,
+        ...snapshot,
+      });
+
       return new Response(JSON.stringify({ success: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

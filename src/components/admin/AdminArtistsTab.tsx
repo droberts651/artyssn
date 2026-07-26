@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { ExternalLink, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, X, Ban, Coffee, Percent, EyeOff, Eye, UserX, UserCheck, Trash2 } from "lucide-react";
+import { ExternalLink, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, X, Ban, Coffee, Percent, EyeOff, Eye, UserX, UserCheck, Trash2, History, ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { formatDate, formatRelativeTime } from "@/lib/dateUtils";
 import { Artist, ArtistSortField, PerformanceFlag, RevenueFilter, fmt } from "@/hooks/useAdminData";
 import { Button } from "@/components/ui/button";
@@ -139,6 +139,186 @@ type ActionEdit = {
   reason: string;
 };
 
+type DeletionLogEntry = {
+  id: string;
+  action: "soft_delete" | "reactivate" | "hard_delete";
+  reason: string | null;
+  created_at: string;
+  target_user_name: string | null;
+  target_user_email: string | null;
+  admin: { full_name: string | null } | null;
+  account_deletion_notes: { id: string; note: string; created_at: string; admin: { full_name: string | null } | null }[];
+};
+
+const ACTION_LABELS: Record<DeletionLogEntry["action"], { label: string; cls: string }> = {
+  soft_delete: { label: "Deactivated",  cls: "bg-red-50 text-red-700 border-red-200" },
+  reactivate:  { label: "Reactivated",  cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  hard_delete: { label: "Permanently deleted", cls: "bg-gray-100 text-gray-700 border-gray-200" },
+};
+
+function DeletionHistoryModal({
+  artistId,
+  artistName,
+  onClose,
+}: {
+  artistId: string;
+  artistName: string;
+  onClose: () => void;
+}) {
+  const [entries, setEntries] = useState<DeletionLogEntry[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [noteTexts, setNoteTexts] = useState<Record<string, string>>({});
+  const [savingNote, setSavingNote] = useState<string | null>(null);
+
+  const fetchLog = async () => {
+    setLoading(true);
+    const { data } = await supabase
+      .from("account_deletion_log")
+      .select(`
+        id, action, reason, created_at, target_user_name, target_user_email,
+        admin:admin_id (full_name),
+        account_deletion_notes (id, note, created_at, admin:admin_id (full_name))
+      `)
+      .eq("target_user_id", artistId)
+      .order("created_at", { ascending: false });
+    setEntries((data as unknown as DeletionLogEntry[]) ?? []);
+    setLoading(false);
+  };
+
+  // Fetch on mount
+  useEffect(() => { fetchLog(); }, []);
+
+  const handleAddNote = async (logId: string) => {
+    const note = noteTexts[logId]?.trim();
+    if (!note) return;
+    setSavingNote(logId);
+    const { data: { user } } = await supabase.auth.getUser();
+    const { error } = await supabase.from("account_deletion_notes").insert({
+      log_id: logId,
+      admin_id: user?.id ?? null,
+      note,
+    });
+    if (error) {
+      toast({ title: "Failed to save note", variant: "destructive" });
+    } else {
+      setNoteTexts((prev) => ({ ...prev, [logId]: "" }));
+      fetchLog();
+    }
+    setSavingNote(null);
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 space-y-4 max-h-[80vh] flex flex-col">
+        <div className="flex items-center justify-between flex-shrink-0">
+          <div>
+            <h3 className="text-base font-semibold text-gray-800">Account action history</h3>
+            <p className="text-xs text-gray-500 mt-0.5">{artistName}</p>
+          </div>
+          <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-600">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="overflow-y-auto flex-1 space-y-3">
+          {loading ? (
+            <p className="text-sm text-gray-500 text-center py-6">Loading…</p>
+          ) : !entries || entries.length === 0 ? (
+            <p className="text-sm text-gray-500 text-center py-6">No actions recorded for this artist.</p>
+          ) : entries.map((entry) => {
+            const { label, cls } = ACTION_LABELS[entry.action];
+            const isOpen = expanded[entry.id] ?? false;
+            const noteCount = entry.account_deletion_notes.length;
+            return (
+              <div key={entry.id} className="border border-gray-100 rounded-xl overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setExpanded((prev) => ({ ...prev, [entry.id]: !isOpen }))}
+                  className="w-full flex items-start gap-3 p-3 hover:bg-gray-50 transition-colors text-left"
+                >
+                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full border text-xs font-medium flex-shrink-0 mt-0.5 ${cls}`}>
+                    {label}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs text-gray-600">
+                      {new Date(entry.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                      {entry.admin?.full_name && <span className="text-gray-400"> · {entry.admin.full_name}</span>}
+                    </p>
+                    {entry.reason && (
+                      <p className="text-xs text-gray-700 mt-0.5 truncate">{entry.reason}</p>
+                    )}
+                    {noteCount > 0 && (
+                      <p className="text-xs text-gray-400 mt-0.5">{noteCount} note{noteCount !== 1 ? "s" : ""}</p>
+                    )}
+                  </div>
+                  {isOpen ? <ChevronDown className="h-3.5 w-3.5 text-gray-400 flex-shrink-0 mt-0.5" /> : <ChevronRight className="h-3.5 w-3.5 text-gray-400 flex-shrink-0 mt-0.5" />}
+                </button>
+
+                {isOpen && (
+                  <div className="border-t border-gray-100 bg-gray-50 p-3 space-y-3">
+                    {entry.reason && (
+                      <div>
+                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">Reason</p>
+                        <p className="text-sm text-gray-700">{entry.reason}</p>
+                      </div>
+                    )}
+                    {entry.target_user_email && (
+                      <div>
+                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">Email at time of action</p>
+                        <p className="text-sm text-gray-700 font-mono">{entry.target_user_email}</p>
+                      </div>
+                    )}
+
+                    {entry.account_deletion_notes.length > 0 && (
+                      <div>
+                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-2">Notes</p>
+                        <div className="space-y-2">
+                          {[...entry.account_deletion_notes]
+                            .sort((a, b) => a.created_at.localeCompare(b.created_at))
+                            .map((n) => (
+                              <div key={n.id} className="bg-white rounded-lg border border-gray-100 p-2.5">
+                                <p className="text-xs text-gray-500 mb-1">
+                                  {n.admin?.full_name ?? "Admin"} ·{" "}
+                                  {new Date(n.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                                </p>
+                                <p className="text-sm text-gray-700 whitespace-pre-wrap">{n.note}</p>
+                              </div>
+                            ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div>
+                      <p className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-1.5">Add note</p>
+                      <Textarea
+                        value={noteTexts[entry.id] ?? ""}
+                        onChange={(e) => setNoteTexts((prev) => ({ ...prev, [entry.id]: e.target.value }))}
+                        placeholder="Internal note for this action…"
+                        className="text-xs h-16 resize-none"
+                      />
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="mt-1.5 h-7 text-xs"
+                        disabled={!noteTexts[entry.id]?.trim() || savingNote === entry.id}
+                        onClick={() => handleAddNote(entry.id)}
+                      >
+                        <Plus className="h-3 w-3 mr-1" />
+                        {savingNote === entry.id ? "Saving…" : "Save note"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const AdminArtistsTab = ({
   artists, sortedArtists, artistSort, onToggleSort,
   revenueFilter, setRevenueFilter, onResolveFlag, onRefresh,
@@ -148,8 +328,9 @@ const AdminArtistsTab = ({
   const [savingFee, setSavingFee] = useState(false);
   const [actionEdit, setActionEdit] = useState<ActionEdit | null>(null);
   const [savingAction, setSavingAction] = useState(false);
-  const [purgeEdit, setPurgeEdit] = useState<{ artistId: string; confirmName: string } | null>(null);
+  const [purgeEdit, setPurgeEdit] = useState<{ artistId: string; confirmName: string; reason: string } | null>(null);
   const [purging, setPurging] = useState(false);
+  const [historyEdit, setHistoryEdit] = useState<{ artistId: string; artistName: string } | null>(null);
 
   const handleSaveFee = async (edit: FeeEdit) => {
     const percent = parseInt(edit.customFeePercent, 10);
@@ -264,12 +445,12 @@ const AdminArtistsTab = ({
     }
   };
 
-  const handlePurge = async (edit: { artistId: string; confirmName: string }) => {
+  const handlePurge = async (edit: { artistId: string; confirmName: string; reason: string }) => {
     setPurging(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const { data, error } = await supabase.functions.invoke("admin-purge-artist", {
-        body: { artistId: edit.artistId, confirmName: edit.confirmName },
+        body: { artistId: edit.artistId, confirmName: edit.confirmName, reason: edit.reason.trim() || null },
         headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : undefined,
       });
       if (error) throw error;
@@ -607,10 +788,17 @@ const AdminArtistsTab = ({
                       )}
                       <button
                         type="button"
-                        onClick={() => setPurgeEdit({ artistId: artist.id, confirmName: "" })}
+                        onClick={() => setPurgeEdit({ artistId: artist.id, confirmName: "", reason: "" })}
                         className="inline-flex items-center gap-1 text-xs text-gray-300 hover:text-red-700"
                       >
                         <Trash2 className="h-3 w-3" /> Permanently delete
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHistoryEdit({ artistId: artist.id, artistName: artist.full_name || artist.store_name || "this artist" })}
+                        className="inline-flex items-center gap-1 text-xs text-gray-300 hover:text-[#4A90A4]"
+                      >
+                        <History className="h-3 w-3" /> View history
                       </button>
                     </div>
                   </td>
@@ -756,6 +944,14 @@ const AdminArtistsTab = ({
         );
       })()}
 
+      {historyEdit && (
+        <DeletionHistoryModal
+          artistId={historyEdit.artistId}
+          artistName={historyEdit.artistName}
+          onClose={() => setHistoryEdit(null)}
+        />
+      )}
+
       {purgeEdit && (() => {
         const artist = artists.find(a => a.id === purgeEdit.artistId);
         const expectedName = (artist?.full_name || "").trim();
@@ -780,6 +976,19 @@ const AdminArtistsTab = ({
                 </ul>
                 Use this for test/fake accounts only. For a real artist, use Deactivate instead —
                 it keeps order and financial history intact.
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-gray-600 block mb-1.5">
+                  Reason <span className="text-gray-400">(optional — logged in audit trail)</span>
+                </label>
+                <textarea
+                  value={purgeEdit.reason}
+                  onChange={e => setPurgeEdit(prev => prev ? { ...prev, reason: e.target.value } : null)}
+                  placeholder="e.g. Test account, GDPR deletion request"
+                  className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-red-400 placeholder:text-gray-300"
+                  rows={2}
+                />
               </div>
 
               <div>

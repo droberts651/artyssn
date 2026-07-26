@@ -35,7 +35,7 @@ serve(async (req) => {
       .single();
     if (profile?.role !== "admin") throw new Error("Admin access required");
 
-    const { artistId, confirmName } = await req.json();
+    const { artistId, confirmName, reason } = await req.json();
     if (!artistId) throw new Error("Missing artistId");
 
     // Type-to-confirm check happens here too, not just in the UI — a raw API call
@@ -50,6 +50,12 @@ serve(async (req) => {
       throw new Error("Confirmation text didn't match the artist's name — nothing was deleted.");
     }
 
+    // Snapshot identity before any rows are deleted — profile and auth row both
+    // disappear during the purge, so we must capture them now.
+    const { data: { user: artistAuthUser } } = await supabaseAdmin.auth.admin.getUserById(artistId);
+    const snapshotName  = (artistProfile?.full_name || "").trim() || null;
+    const snapshotEmail = artistAuthUser?.email ?? null;
+
     // Runs the whole cascade (items, orders that turn out to be entirely theirs,
     // reviews, messages, forum activity, etc.) as one transaction — see the
     // admin_purge_artist migration for exactly what it touches.
@@ -57,6 +63,18 @@ serve(async (req) => {
       p_artist_id: artistId,
     });
     if (purgeError) throw purgeError;
+
+    // Log before deleting the auth row so the UUID is still a valid FK at insert
+    // time. The ON DELETE SET NULL on the log table will null it out afterward,
+    // but the snapshot fields (name, email) survive the hard delete.
+    await supabaseAdmin.from("account_deletion_log").insert({
+      action: "hard_delete",
+      target_user_id: artistId,
+      admin_id: user.id,
+      reason: reason?.trim() || null,
+      target_user_name:  snapshotName,
+      target_user_email: snapshotEmail,
+    });
 
     // The profile row is gone at this point; the actual login has to be removed
     // separately since that lives outside the public schema.
