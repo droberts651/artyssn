@@ -9,7 +9,8 @@
 //   get-shipping-rates       20 / hour  (EasyPost cost)
 //   buy-shipping-label       20 / hour  (EasyPost cost)
 //   create-return-label      10 / hour  (EasyPost cost — shipment create + label buy per call)
-//   artist-estimate-shipping 20 / hour  (EasyPost cost, authenticated artist tool)
+//   artist-estimate-shipping         20 / hour  (EasyPost cost, authenticated artist tool)
+//   artist-estimate-shipping-average 10 / hour  (EasyPost cost, does 5 lookups per call)
 //   estimate-shipping       120 / hour  (weight-tier lookup, keyed by IP, no EasyPost)
 //   send-contact-form         3 / hour  (keyed by IP, no auth — Resend quota + inbox flooding)
 //   translate-post            20 / hour  (Google Translate quota, authenticated user)
@@ -26,7 +27,8 @@ export const RATE_LIMITS: Record<string, RateLimitConfig> = {
   "get-shipping-rates":        { maxRequests: 20,  windowSeconds: 3600 },
   "buy-shipping-label":        { maxRequests: 20,  windowSeconds: 3600 },
   "create-return-label":       { maxRequests: 10,  windowSeconds: 3600 }, // EasyPost cost (shipment create + label buy per call)
-  "artist-estimate-shipping":  { maxRequests: 20,  windowSeconds: 3600 },
+  "artist-estimate-shipping":          { maxRequests: 20, windowSeconds: 3600 },
+  "artist-estimate-shipping-average":  { maxRequests: 10, windowSeconds: 3600 }, // EasyPost cost, does 5 lookups per call
   "estimate-shipping":         { maxRequests: 120, windowSeconds: 3600 }, // keyed by IP, no auth
   "send-contact-form":         { maxRequests: 3,   windowSeconds: 3600 }, // keyed by IP, no auth
   "translate-post":            { maxRequests: 20,  windowSeconds: 3600 },
@@ -71,7 +73,7 @@ export async function checkRateLimit(
 
 export function rateLimitResponse(corsHeaders: Record<string, string>): Response {
   return new Response(
-    JSON.stringify({ error: "Too many requests. Please wait a moment and try again." }),
+    JSON.stringify({ error: "You've reached the limit for this action. Please try again in a little while." }),
     { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 429 },
   );
 }

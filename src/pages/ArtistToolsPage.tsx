@@ -449,6 +449,18 @@ const TaxGuide = () => (
   </div>
 );
 
+type AvgDestination = {
+  zip: string;
+  label: string;
+  rates: { carrier: string; service: string; rate: number }[] | null;
+  error?: string;
+};
+
+type AvgData = {
+  destinations: AvgDestination[];
+  average_cheapest_rate_cents: number;
+};
+
 const ShippingEstimator = () => {
   const { user } = useAuthStore();
   const [weight, setWeight] = useState("");
@@ -456,18 +468,31 @@ const ShippingEstimator = () => {
   const [width, setWidth] = useState("");
   const [height, setHeight] = useState("");
   const [toZip, setToZip] = useState("");
+
+  // Single-zip state
   const [isLoading, setIsLoading] = useState(false);
   const [rates, setRates] = useState<{ carrier: string; service: string; rate: number }[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // National average state
+  const [isAvgLoading, setIsAvgLoading] = useState(false);
+  const [avgData, setAvgData] = useState<AvgData | null>(null);
+  const [avgError, setAvgError] = useState<string | null>(null);
+
+  // Shared
   const [noAddress, setNoAddress] = useState(false);
 
-  const canEstimate = weight && length && width && height && toZip.length === 5 && /^\d{5}$/.test(toZip);
+  const dimsReady = !!(weight && length && width && height);
+  const canEstimate = dimsReady && toZip.length === 5 && /^\d{5}$/.test(toZip);
+  const canEstimateAvg = dimsReady;
 
   const handleEstimate = async () => {
     if (!user || !canEstimate) return;
     setIsLoading(true);
     setRates(null);
     setError(null);
+    setAvgData(null);
+    setAvgError(null);
     setNoAddress(false);
 
     try {
@@ -497,6 +522,41 @@ const ShippingEstimator = () => {
     }
   };
 
+  const handleNationalAverage = async () => {
+    if (!user || !canEstimateAvg) return;
+    setIsAvgLoading(true);
+    setAvgData(null);
+    setAvgError(null);
+    setRates(null);
+    setError(null);
+    setNoAddress(false);
+
+    try {
+      const { data, error: fnError } = await supabase.functions.invoke("artist-estimate-shipping-average", {
+        body: {
+          weight_oz: parseFloat(weight),
+          length_in: parseFloat(length),
+          width_in: parseFloat(width),
+          height_in: parseFloat(height),
+        },
+      });
+
+      if (fnError) throw fnError;
+      if (data?.error === "no_ship_from_address") {
+        setNoAddress(true);
+        return;
+      }
+      if (data?.destinations) {
+        setAvgData(data as AvgData);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to get rates. Check your dimensions and try again.";
+      setAvgError(msg);
+    } finally {
+      setIsAvgLoading(false);
+    }
+  };
+
   return (
     <div className="bg-[#EEF5F8] border border-[#C2E0EA] rounded-lg p-4 mb-6">
       <div className="flex items-center gap-2 mb-3">
@@ -504,11 +564,12 @@ const ShippingEstimator = () => {
         <p className="text-sm font-semibold text-[#1A4A5C]">Estimate Shipping Cost</p>
       </div>
       <p className="text-xs text-gray-600 mb-4">
-        Enter your item's packed dimensions and a destination zip to see real carrier rates.
-        Use this to decide whether to build shipping into your price or charge separately.
+        Enter your packed dimensions, then look up rates to a specific zip code or get a
+        national average across five U.S. regions — useful when deciding whether to offer
+        free shipping.
       </p>
 
-      <div className="grid grid-cols-2 gap-3 mb-3">
+      <div className="grid grid-cols-2 gap-3 mb-2">
         <div>
           <label className="text-xs text-gray-500 block mb-1">Weight (oz)</label>
           <input type="number" min="0.1" step="0.1" placeholder="e.g. 12"
@@ -550,8 +611,16 @@ const ShippingEstimator = () => {
         </div>
       </div>
 
+      <button
+        onClick={handleNationalAverage}
+        disabled={!canEstimateAvg || isAvgLoading}
+        className="w-full px-3 py-1.5 text-sm font-medium border border-[#4A90A4] text-[#4A90A4] hover:bg-white rounded-md disabled:opacity-50 disabled:cursor-not-allowed transition-colors mb-3"
+      >
+        {isAvgLoading ? "Calculating..." : "National average (5 regions) →"}
+      </button>
+
       {noAddress && (
-        <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+        <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
           <p className="text-xs text-amber-800">
             You need to set your ship-from address before using this tool.{" "}
             <Link to="/artist/profile" className="underline font-medium">
@@ -561,9 +630,8 @@ const ShippingEstimator = () => {
         </div>
       )}
 
-      {error && (
-        <p className="mt-3 text-xs text-red-600">{error}</p>
-      )}
+      {error && <p className="text-xs text-red-600">{error}</p>}
+      {avgError && <p className="text-xs text-red-600">{avgError}</p>}
 
       {rates && rates.length > 0 && (
         <div className="mt-3 space-y-1.5">
@@ -580,6 +648,40 @@ const ShippingEstimator = () => {
             </div>
           ))}
           <p className="text-xs text-gray-600 mt-1">
+            Rates are estimates based on your packed dimensions. Final rate at order time may vary slightly.
+          </p>
+        </div>
+      )}
+
+      {avgData && (
+        <div className="mt-3">
+          <div className="flex items-center justify-between bg-white rounded-lg px-3 py-2.5 border border-[#C2E0EA] mb-2">
+            <div>
+              <p className="text-sm font-semibold text-gray-800">National average</p>
+              <p className="text-xs text-gray-500">Cheapest carrier, averaged across 5 regions</p>
+            </div>
+            <span className="text-lg font-bold text-[#4A90A4]">
+              ${(avgData.average_cheapest_rate_cents / 100).toFixed(2)}
+            </span>
+          </div>
+          <div className="space-y-1">
+            {avgData.destinations.map((d) => (
+              <div key={d.zip} className="flex items-center justify-between bg-white rounded-lg px-3 py-2 border border-gray-100">
+                <span className="text-xs text-gray-700">{d.label}</span>
+                {d.rates && d.rates.length > 0 ? (
+                  <div className="text-right">
+                    <span className="text-sm font-semibold text-[#4A90A4]">
+                      ${(d.rates[0].rate / 100).toFixed(2)}
+                    </span>
+                    <span className="text-xs text-gray-400 ml-1">{d.rates[0].carrier}</span>
+                  </div>
+                ) : (
+                  <span className="text-xs text-gray-400">unavailable</span>
+                )}
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-gray-600 mt-2">
             Rates are estimates based on your packed dimensions. Final rate at order time may vary slightly.
           </p>
         </div>
@@ -958,7 +1060,7 @@ const ListingGuide = () => (
     />
     <TipItem
       title="Free shipping — use the estimator before deciding"
-      body="Offering free shipping can increase views and conversions since customers see one final price with no checkout surprises. If you turn it on, build your typical shipping cost into your item price — the Artyssn platform fee (15%) applies to your full listed price, so the shipping cost you absorb is also subject to the fee. Use the Shipping Estimator in the Shipping Guide to get real carrier rates for your item's packed dimensions before you decide. Try a few different destination zip codes to bracket the range — shipping from New Hampshire to California costs more than shipping within New England."
+      body="Offering free shipping can increase views and conversions since customers see one final price with no checkout surprises. If you turn it on, build your typical shipping cost into your item price — the Artyssn platform fee (15%) applies to your full listed price, so the shipping cost you absorb is also subject to the fee. Use the Shipping Estimator in the Shipping Guide to get real carrier rates for your item's packed dimensions before you decide. The one-click national average gives you a ballpark across five U.S. regions; for more precision, try a few destination zip codes that bracket your typical buyers — shipping from New Hampshire to California costs more than shipping within New England."
     />
     <TipItem
       title="Quantity — set it accurately"
