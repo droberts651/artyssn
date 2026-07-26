@@ -72,13 +72,13 @@ const GradientSlider = ({
     className="relative flex w-full touch-none select-none items-center"
   >
     <SliderPrimitive.Track
-      className="relative h-4 w-full grow rounded-full overflow-hidden"
+      className="relative h-[13.5px] w-full grow rounded-full overflow-hidden"
       style={{ background: gradient }}
     >
       <SliderPrimitive.Range className="absolute h-full opacity-0" />
     </SliderPrimitive.Track>
     <SliderPrimitive.Thumb
-      className="block h-5 w-5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4A90A4] focus-visible:ring-offset-2"
+      className="block h-[17px] w-[17px] rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4A90A4] focus-visible:ring-offset-2"
       style={{
         background: [
           "repeating-linear-gradient(90deg, rgba(255,255,255,0) 0px, rgba(255,255,255,0.045) 1px, rgba(255,255,255,0) 2px)",
@@ -462,7 +462,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
         <div className="flex gap-4 overflow-hidden flex-1 min-h-0">
 
           {/* LEFT: Controls */}
-          <div className="w-56 flex-shrink-0 flex flex-col gap-3 overflow-y-auto pr-1">
+          <div className="w-56 flex-shrink-0 flex flex-col gap-3 overflow-y-scroll pr-1">
 
             {/* Group 1 — Tools */}
             <div className="rounded-lg border border-gray-200 overflow-hidden">
