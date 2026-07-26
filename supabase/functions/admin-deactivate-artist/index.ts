@@ -156,7 +156,11 @@ serve(async (req) => {
     }
   } catch (err: unknown) {
     await captureException(err, { function: "admin-deactivate-artist" });
-    const message = err instanceof Error ? err.message : "Unexpected error";
+    const message = err instanceof Error
+      ? err.message
+      : (typeof err === "object" && err !== null && "message" in err)
+      ? String((err as { message: unknown }).message)
+      : JSON.stringify(err);
     return new Response(JSON.stringify({ error: message }), {
       status: 400,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
