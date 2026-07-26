@@ -11,14 +11,18 @@ const corsHeaders = {
 const PERMANENT_BAN = "876000h"; // ~100 years
 
 async function snapshotArtist(supabaseAdmin: ReturnType<typeof createClient>, artistId: string) {
-  const [{ data: artistProfile }, { data: { user: authUser } }] = await Promise.all([
-    supabaseAdmin.from("profiles").select("full_name").eq("id", artistId).single(),
-    supabaseAdmin.auth.admin.getUserById(artistId),
-  ]);
-  return {
-    target_user_name:  (artistProfile as { full_name: string | null } | null)?.full_name ?? null,
-    target_user_email: authUser?.email ?? null,
-  };
+  try {
+    const [{ data: artistProfile }, { data: authData }] = await Promise.all([
+      supabaseAdmin.from("profiles").select("full_name").eq("id", artistId).single(),
+      supabaseAdmin.auth.admin.getUserById(artistId),
+    ]);
+    return {
+      target_user_name:  (artistProfile as { full_name: string | null } | null)?.full_name ?? null,
+      target_user_email: (authData as { user?: { email?: string } } | null)?.user?.email ?? null,
+    };
+  } catch {
+    return { target_user_name: null, target_user_email: null };
+  }
 }
 
 serve(async (req) => {
@@ -92,13 +96,17 @@ serve(async (req) => {
       });
       if (banError) throw banError;
 
-      await supabaseAdmin.from("account_deletion_log").insert({
-        action: "soft_delete",
-        target_user_id: artistId,
-        admin_id: user.id,
-        reason: reason.trim(),
-        ...snapshot,
-      });
+      try {
+        await supabaseAdmin.from("account_deletion_log").insert({
+          action: "soft_delete",
+          target_user_id: artistId,
+          admin_id: user.id,
+          reason: reason.trim(),
+          ...snapshot,
+        });
+      } catch (logErr) {
+        await captureException(logErr, { function: "admin-deactivate-artist", context: "audit log insert" });
+      }
 
       return new Response(JSON.stringify({ success: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -128,13 +136,17 @@ serve(async (req) => {
       // (or admin) reviews and re-publishes/relists manually rather than everything
       // silently reappearing the moment the ban is lifted.
 
-      await supabaseAdmin.from("account_deletion_log").insert({
-        action: "reactivate",
-        target_user_id: artistId,
-        admin_id: user.id,
-        reason: null,
-        ...snapshot,
-      });
+      try {
+        await supabaseAdmin.from("account_deletion_log").insert({
+          action: "reactivate",
+          target_user_id: artistId,
+          admin_id: user.id,
+          reason: null,
+          ...snapshot,
+        });
+      } catch (logErr) {
+        await captureException(logErr, { function: "admin-deactivate-artist", context: "audit log insert" });
+      }
 
       return new Response(JSON.stringify({ success: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },

@@ -52,9 +52,12 @@ serve(async (req) => {
 
     // Snapshot identity before any rows are deleted — profile and auth row both
     // disappear during the purge, so we must capture them now.
-    const { data: { user: artistAuthUser } } = await supabaseAdmin.auth.admin.getUserById(artistId);
-    const snapshotName  = (artistProfile?.full_name || "").trim() || null;
-    const snapshotEmail = artistAuthUser?.email ?? null;
+    let snapshotEmail: string | null = null;
+    try {
+      const { data: authData } = await supabaseAdmin.auth.admin.getUserById(artistId);
+      snapshotEmail = (authData as { user?: { email?: string } } | null)?.user?.email ?? null;
+    } catch { /* non-fatal — snapshot best-effort */ }
+    const snapshotName = (artistProfile?.full_name || "").trim() || null;
 
     // Runs the whole cascade (items, orders that turn out to be entirely theirs,
     // reviews, messages, forum activity, etc.) as one transaction — see the
@@ -67,14 +70,18 @@ serve(async (req) => {
     // Log before deleting the auth row so the UUID is still a valid FK at insert
     // time. The ON DELETE SET NULL on the log table will null it out afterward,
     // but the snapshot fields (name, email) survive the hard delete.
-    await supabaseAdmin.from("account_deletion_log").insert({
-      action: "hard_delete",
-      target_user_id: artistId,
-      admin_id: user.id,
-      reason: reason?.trim() || null,
-      target_user_name:  snapshotName,
-      target_user_email: snapshotEmail,
-    });
+    try {
+      await supabaseAdmin.from("account_deletion_log").insert({
+        action: "hard_delete",
+        target_user_id: artistId,
+        admin_id: user.id,
+        reason: reason?.trim() || null,
+        target_user_name:  snapshotName,
+        target_user_email: snapshotEmail,
+      });
+    } catch (logErr) {
+      await captureException(logErr, { function: "admin-purge-artist", context: "audit log insert" });
+    }
 
     // The profile row is gone at this point; the actual login has to be removed
     // separately since that lives outside the public schema.
