@@ -189,6 +189,7 @@ serve(async (req) => {
 
         console.log("Delivery email sent for order:", order.id);
       } catch (emailErr) {
+        await captureException(emailErr, { function: "easypost-webhook", context: "delivery-email" });
         console.error("Delivery email failed:", emailErr);
       }
     })();

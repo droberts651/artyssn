@@ -209,7 +209,7 @@ serve(async (req) => {
         customer_photo_url: customer_photo_url ?? null,
       });
 
-    if (insertError) throw new Error(insertError.message);
+    if (insertError) throw new Error("Failed to save return request — please try again");
 
     // Mark only this artist's fulfillment row as return_requested.
     // Other artists in the same order are unaffected.

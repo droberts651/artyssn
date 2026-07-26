@@ -126,7 +126,8 @@ Respond with ONLY a valid JSON object. No markdown, no code block, no explanatio
 
     if (!response.ok) {
       const errText = await response.text();
-      throw new Error(`Claude API error: ${errText}`);
+      console.error("Claude API error response:", errText);
+      throw new Error("AI listing service is currently unavailable — please try again");
     }
 
     const claudeData = await response.json();

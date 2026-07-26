@@ -128,7 +128,7 @@ serve(async (req) => {
     });
 
     const shipment = await res.json();
-    if (!res.ok) throw new Error(shipment.error?.message || JSON.stringify(shipment));
+    if (!res.ok) throw new Error(shipment.error?.message || "Failed to retrieve shipping rates — please try again");
 
     // Persist the EasyPost shipment_id so buy-shipping-label can verify the
     // client passes the rate from the shipment actually created for this order.

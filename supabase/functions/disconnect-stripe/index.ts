@@ -36,7 +36,7 @@ serve(async (req) => {
       .update({ stripe_connect_id: null, payout_enabled: false })
       .eq("user_id", user.id);
 
-    if (error) throw new Error(`Failed to disconnect: ${error.message}`);
+    if (error) throw new Error("Failed to disconnect Stripe account — please try again");
 
     return new Response(
       JSON.stringify({ success: true }),

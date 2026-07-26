@@ -108,9 +108,8 @@ export async function handler(req: Request): Promise<Response> {
     console.log("EasyPost label_url:", shipment.postage_label?.label_url);
 
     if (!res.ok) {
-      const msg = shipment.error?.message || JSON.stringify(shipment);
-      console.log("EasyPost error:", msg);
-      throw new Error(msg);
+      console.log("EasyPost error:", JSON.stringify(shipment));
+      throw new Error(shipment.error?.message || "Failed to purchase label — please try again");
     }
 
     const labelUrl = shipment.postage_label?.label_url;
@@ -183,7 +182,7 @@ export async function handler(req: Request): Promise<Response> {
 
     if (fulfillmentError) {
       console.log("Fulfillment update error:", fulfillmentError.message);
-      throw new Error(fulfillmentError.message);
+      throw new Error("Failed to save shipment details — label was purchased successfully, please contact support");
     }
 
     // Record this artist's label cost on their first order_item row for this order.
