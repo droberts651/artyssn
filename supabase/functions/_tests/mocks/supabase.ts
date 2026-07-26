@@ -74,7 +74,15 @@ class QueryBuilder {
   }
 }
 
+class MockAdminAuth {
+  getUserById(_id: string): Promise<DbResult> {
+    return Promise.resolve(dequeue());
+  }
+}
+
 class MockAuth {
+  admin = new MockAdminAuth();
+
   getUser(_token: string): Promise<DbResult> {
     return Promise.resolve(dequeue());
   }
