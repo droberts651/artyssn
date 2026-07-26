@@ -965,6 +965,9 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
                 <Link to="/artist/tools#shipping" className="text-xs text-blue-600 hover:underline">
                   Learn more about pricing for free shipping →
                 </Link>
+                <Link to="/artist/tools#shipping" className="text-xs text-[#4A90A4] hover:underline block mt-1">
+                  Estimate your shipping cost from your profile address →
+                </Link>
               </div>
             </FormItem>
           )} />

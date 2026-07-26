@@ -17,6 +17,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Image, Loader2, X, RotateCcw, Check } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { compressImage } from "@/lib/imageUtils";
@@ -258,6 +259,9 @@ const AddonItemForm = ({
                 <FormDescription className="text-xs mt-0.5">
                   Build the shipping cost into the add-on's price if you turn this on.
                 </FormDescription>
+                <Link to="/artist/tools#shipping" className="text-xs text-[#4A90A4] hover:underline block mt-1">
+                  Estimate your shipping cost from your profile address →
+                </Link>
               </div>
             </FormItem>
           )} />
