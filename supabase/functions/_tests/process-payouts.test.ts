@@ -9,6 +9,13 @@ Deno.env.set("CRON_SECRET", "test-cron-secret");
 
 const ORDER_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const ARTIST_ID = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+const FULFILLMENT_ID = "ffffffff-ffff-ffff-ffff-ffffffffffff";
+
+// The handler builds this label for each fulfillment in processed/skipped arrays.
+const LABEL = `order ${ORDER_ID} / artist ${ARTIST_ID}`;
+
+// Minimal eligible fulfillment row — shape returned by the initial order_fulfillments.select().
+const fulfillmentRow = { id: FULFILLMENT_ID, order_id: ORDER_ID, artist_id: ARTIST_ID };
 
 function makeRequest(): Request {
   return new Request("https://example.com/process-payouts", {
@@ -22,25 +29,23 @@ function reset(): void {
   stripeRecorder.reset();
 }
 
-// A minimal eligible order with a single item from one artist.
-const eligibleOrder = {
-  id: ORDER_ID,
-  order_items: [{ artist_id: ARTIST_ID, item_price: 2000, quantity: 1, label_cost_cents: 0 }],
-};
-
 // ─── tests ───────────────────────────────────────────────────────────────────
 
 Deno.test("skips order already claimed by a concurrent cron run", async () => {
   reset();
 
-  supabaseMock.queue([eligibleOrder]); // fetch eligible orders → 1 found
-  supabaseMock.queue([]);              // conditional UPDATE returns [] → lock failed
+  // DB call order inside handler:
+  // 1. order_fulfillments.select (fetch eligible rows)
+  // 2. order_fulfillments.update({payout_status: "processing"}).select("id") → lock
+  //    Lock returns [] → fulfillment was already claimed; push to skipped
+  supabaseMock.queue([fulfillmentRow]); // fetch eligible fulfillments → 1 found
+  supabaseMock.queue([]);              // lock update returns no rows → claimed
 
   const res = await handler(makeRequest());
   const json = await res.json();
 
   assertEquals(res.status, 200);
-  assertEquals(json.skipped, [ORDER_ID]);
+  assertEquals(json.skipped, [LABEL]);
   assertEquals(json.processed, []);
   // No Stripe transfer should have been attempted
   assertEquals(stripeRecorder.transferCalls.length, 0);
@@ -53,27 +58,29 @@ Deno.test("transfers correct amount after platform fee and artist's own label co
   // platformFee = Math.round(2000 × 15 / 100) = 300
   // artistLabelCost = 200 (from order_items.label_cost_cents)
   // transferAmount = 2000 - 300 - 200 = 1500
-  const orderWithLabel = {
-    id: ORDER_ID,
-    order_items: [{ artist_id: ARTIST_ID, item_price: 2000, quantity: 1, label_cost_cents: 200 }],
-  };
-
-  supabaseMock.queue([orderWithLabel]);   // eligible orders
-  supabaseMock.queue([{ id: ORDER_ID }]); // lock succeeds (UPDATE returned a row)
-  supabaseMock.queue([{                   // artist_accounts
-    user_id: ARTIST_ID,
-    stripe_connect_id: "acct_test123",
-    payout_enabled: true,
-  }]);
-  // stripe.transfers.create fires here (recorder)
-  supabaseMock.queue(null); // orders.update({ payout_status: "paid" })  — Promise.all[0]
-  supabaseMock.queue(null); // transactions.update({ payout_status: "paid" }) — Promise.all[1]
+  //
+  // DB call order per fulfillment:
+  // 1. order_fulfillments.select (initial eligible fetch)
+  // 2. order_fulfillments.update (lock → payout_status = "processing").select("id")
+  // 3. order_items.select (items for this artist in this order)
+  // 4. artist_accounts.select.maybeSingle (Stripe account + fee rate)
+  // 5. stripe.transfers.create (not a DB call)
+  // 6. order_fulfillments.update (mark payout_status = "paid")
+  // 7. order_fulfillments.select (check remaining unpaid fulfillments)
+  // 8. transactions.update (mark payout_status = "paid") ← only if step 7 returns []
+  supabaseMock.queue([fulfillmentRow]);
+  supabaseMock.queue([{ id: FULFILLMENT_ID }]); // lock succeeds
+  supabaseMock.queue([{ item_price: 2000, quantity: 1, label_cost_cents: 200 }]);
+  supabaseMock.queue({ stripe_connect_id: "acct_test123", payout_enabled: true, custom_fee_percent: null, custom_fee_expires_at: null });
+  supabaseMock.queue(null); // mark fulfillment paid
+  supabaseMock.queue([]);   // no unpaid remaining → update transactions
+  supabaseMock.queue(null); // transactions update
 
   const res = await handler(makeRequest());
   const json = await res.json();
 
   assertEquals(res.status, 200);
-  assertEquals(json.processed, [ORDER_ID]);
+  assertEquals(json.processed, [LABEL]);
   assertEquals(json.failed, []);
 
   assertEquals(stripeRecorder.transferCalls.length, 1);
@@ -87,37 +94,41 @@ Deno.test("deducts each artist's own label cost independently in a multi-artist 
   reset();
 
   const ARTIST2_ID = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+  const FULFILLMENT_A_ID = "aaaaaaaa-ffff-ffff-ffff-ffffffffffff";
+  const FULFILLMENT_B_ID = "bbbbbbbb-ffff-ffff-ffff-ffffffffffff";
 
-  // Each artist ships their own items with their own label — no cross-artist allocation.
+  // Each artist has their own fulfillment row — paid out independently.
   // Artist A: 3000 cents, own label cost 300
   // Artist B: 1000 cents, own label cost 100
-  // Artist A platform fee = Math.round(3000 × 0.15) = 450
-  // Artist B platform fee = Math.round(1000 × 0.15) = 150
-  // Artist A transfer = 3000 - 450 - 300 = 2250
-  // Artist B transfer = 1000 - 150 - 100 = 750
-  const multiArtistOrder = {
-    id: ORDER_ID,
-    order_items: [
-      { artist_id: ARTIST_ID,  item_price: 3000, quantity: 1, label_cost_cents: 300 },
-      { artist_id: ARTIST2_ID, item_price: 1000, quantity: 1, label_cost_cents: 100 },
-    ],
-  };
+  // Artist A platform fee = Math.round(3000 × 0.15) = 450 → transfer 3000 - 450 - 300 = 2250
+  // Artist B platform fee = Math.round(1000 × 0.15) = 150 → transfer 1000 - 150 - 100 = 750
 
-  supabaseMock.queue([multiArtistOrder]);
-  supabaseMock.queue([{ id: ORDER_ID }]); // lock
-  supabaseMock.queue([                    // artist accounts for both
-    { user_id: ARTIST_ID,  stripe_connect_id: "acct_A", payout_enabled: true },
-    { user_id: ARTIST2_ID, stripe_connect_id: "acct_B", payout_enabled: true },
+  // 1. Initial fetch returns 2 fulfillment rows
+  supabaseMock.queue([
+    { id: FULFILLMENT_A_ID, order_id: ORDER_ID, artist_id: ARTIST_ID },
+    { id: FULFILLMENT_B_ID, order_id: ORDER_ID, artist_id: ARTIST2_ID },
   ]);
-  // Two stripe.transfers.create calls follow
-  supabaseMock.queue(null); // orders.update paid
-  supabaseMock.queue(null); // transactions.update paid
+
+  // Loop iteration 1 — process fulfillment A
+  supabaseMock.queue([{ id: FULFILLMENT_A_ID }]); // lock A
+  supabaseMock.queue([{ item_price: 3000, quantity: 1, label_cost_cents: 300 }]); // items A
+  supabaseMock.queue({ stripe_connect_id: "acct_A", payout_enabled: true, custom_fee_percent: null, custom_fee_expires_at: null }); // account A
+  supabaseMock.queue(null); // mark A paid
+  supabaseMock.queue([{ id: FULFILLMENT_B_ID }]); // B is still unpaid → skip transactions update
+
+  // Loop iteration 2 — process fulfillment B
+  supabaseMock.queue([{ id: FULFILLMENT_B_ID }]); // lock B
+  supabaseMock.queue([{ item_price: 1000, quantity: 1, label_cost_cents: 100 }]); // items B
+  supabaseMock.queue({ stripe_connect_id: "acct_B", payout_enabled: true, custom_fee_percent: null, custom_fee_expires_at: null }); // account B
+  supabaseMock.queue(null); // mark B paid
+  supabaseMock.queue([]);   // all paid → update transactions
+  supabaseMock.queue(null); // transactions update
 
   const res = await handler(makeRequest());
   const json = await res.json();
 
   assertEquals(res.status, 200);
-  assertEquals(json.processed, [ORDER_ID]);
+  assertEquals(json.processed.length, 2);
   assertEquals(stripeRecorder.transferCalls.length, 2);
 
   const byDest = Object.fromEntries(
@@ -133,28 +144,19 @@ Deno.test("uses the artist's custom fee rate instead of the platform default", a
   // itemsCents = 2000 (1 item × $20), custom rate 10%
   // platformFee = Math.round(2000 × 10 / 100) = 200
   // transferAmount = 2000 - 200 - 0 (no label cost) = 1800
-  const order = {
-    id: ORDER_ID,
-    order_items: [{ artist_id: ARTIST_ID, item_price: 2000, quantity: 1, label_cost_cents: 0 }],
-  };
-
-  supabaseMock.queue([order]);
-  supabaseMock.queue([{ id: ORDER_ID }]); // lock succeeds
-  supabaseMock.queue([{                    // artist_accounts — 10% custom rate, no expiry
-    user_id: ARTIST_ID,
-    stripe_connect_id: "acct_test123",
-    payout_enabled: true,
-    custom_fee_percent: 10,
-    custom_fee_expires_at: null,
-  }]);
-  supabaseMock.queue(null); // orders.update paid
-  supabaseMock.queue(null); // transactions.update paid
+  supabaseMock.queue([fulfillmentRow]);
+  supabaseMock.queue([{ id: FULFILLMENT_ID }]); // lock succeeds
+  supabaseMock.queue([{ item_price: 2000, quantity: 1, label_cost_cents: 0 }]);
+  supabaseMock.queue({ stripe_connect_id: "acct_test123", payout_enabled: true, custom_fee_percent: 10, custom_fee_expires_at: null });
+  supabaseMock.queue(null); // mark paid
+  supabaseMock.queue([]);   // all paid
+  supabaseMock.queue(null); // transactions update
 
   const res = await handler(makeRequest());
   const json = await res.json();
 
   assertEquals(res.status, 200);
-  assertEquals(json.processed, [ORDER_ID]);
+  assertEquals(json.processed, [LABEL]);
   assertEquals(stripeRecorder.transferCalls.length, 1);
   assertEquals(stripeRecorder.transferCalls[0].params.amount, 1800);
 });
@@ -165,22 +167,13 @@ Deno.test("falls back to the platform default rate when the artist's custom rate
   // itemsCents = 2000, expired 10% rate → falls back to 15%
   // platformFee = Math.round(2000 × 15 / 100) = 300
   // transferAmount = 2000 - 300 = 1700
-  const order = {
-    id: ORDER_ID,
-    order_items: [{ artist_id: ARTIST_ID, item_price: 2000, quantity: 1, label_cost_cents: 0 }],
-  };
-
-  supabaseMock.queue([order]);
-  supabaseMock.queue([{ id: ORDER_ID }]);
-  supabaseMock.queue([{
-    user_id: ARTIST_ID,
-    stripe_connect_id: "acct_test123",
-    payout_enabled: true,
-    custom_fee_percent: 10,
-    custom_fee_expires_at: "2020-01-01T00:00:00Z", // expired
-  }]);
-  supabaseMock.queue(null);
-  supabaseMock.queue(null);
+  supabaseMock.queue([fulfillmentRow]);
+  supabaseMock.queue([{ id: FULFILLMENT_ID }]); // lock succeeds
+  supabaseMock.queue([{ item_price: 2000, quantity: 1, label_cost_cents: 0 }]);
+  supabaseMock.queue({ stripe_connect_id: "acct_test123", payout_enabled: true, custom_fee_percent: 10, custom_fee_expires_at: "2020-01-01T00:00:00Z" }); // expired
+  supabaseMock.queue(null); // mark paid
+  supabaseMock.queue([]);   // all paid
+  supabaseMock.queue(null); // transactions update
 
   const res = await handler(makeRequest());
   assertEquals(res.status, 200);

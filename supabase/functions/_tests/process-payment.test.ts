@@ -65,6 +65,7 @@ function queueHappyPath(): void {
     id: ORDER_ID,
     shipping_address: JSON.stringify(shippingInfo),
   });
+  supabaseMock.queue(null);                                                   // order_fulfillments insert (per-artist rows)
   supabaseMock.queue([]);                                                     // artist_accounts fetch (no custom rate → platform default)
   supabaseMock.queue(null);                                                   // transactions insert
   supabaseMock.queue(null);                                                   // order_items insert
@@ -196,6 +197,7 @@ Deno.test("applies a custom, non-expired fee rate to the transaction record", as
   supabaseMock.queue(true);                                                   // decrement stock
   supabaseMock.queue(null);                                                   // reservations delete
   supabaseMock.queue({ id: ORDER_ID, shipping_address: JSON.stringify(shippingInfo) }); // orders insert
+  supabaseMock.queue(null);                                                   // order_fulfillments insert (per-artist rows)
   supabaseMock.queue([{ user_id: ARTIST_ID, custom_fee_percent: 10, custom_fee_expires_at: null }]); // artist_accounts — 10% rate, no expiry
   supabaseMock.queue(null);                                                   // transactions insert
   supabaseMock.queue(null);                                                   // order_items insert
@@ -221,6 +223,7 @@ Deno.test("reverts to the standard 15% rate once the artist's custom rate has ex
   supabaseMock.queue(true);
   supabaseMock.queue(null);
   supabaseMock.queue({ id: ORDER_ID, shipping_address: JSON.stringify(shippingInfo) });
+  supabaseMock.queue(null); // order_fulfillments insert (per-artist rows)
   supabaseMock.queue([{ user_id: ARTIST_ID, custom_fee_percent: 10, custom_fee_expires_at: "2020-01-01T00:00:00Z" }]); // expired
   supabaseMock.queue(null);
   supabaseMock.queue(null);
