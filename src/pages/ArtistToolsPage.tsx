@@ -839,7 +839,7 @@ const PayoutsGuide = () => (
 
     <TipItem
       title="What's deducted before your payout"
-      body="Your payout amount is the order total minus Artyssn's 15% platform fee minus your actual shipping label cost for your items. Each artist ships independently, so only your own label costs are ever deducted from your payout — you're never charged for another artist's shipping. The Stripe processing fee on the customer's original payment is taken before the money reaches Artyssn's balance and is not passed on to you as a separate deduction."
+      body="Your payout amount is the order total minus Artyssn's 15% platform fee minus your actual shipping label cost for your items. When you generate a label through Artyssn, we pay the carrier for it immediately so your customer's order can ship right away — the amount deducted from your payout is exactly that cost, with no markup added. Each artist ships independently, so only your own label costs are ever deducted from your payout — you're never charged for another artist's shipping. The Stripe processing fee on the customer's original payment is taken before the money reaches Artyssn's balance and is not passed on to you as a separate deduction."
     />
   </div>
 );
