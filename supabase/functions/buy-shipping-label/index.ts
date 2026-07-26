@@ -55,11 +55,6 @@ export async function handler(req: Request): Promise<Response> {
     const EASYPOST_API_KEY = Deno.env.get("EASYPOST_API_KEY")!;
 
     // ── Ownership check ───────────────────────────────────────────────────────
-    // SECURITY TODO (pre-launch): shipment_id/rate_id are not verified to belong
-    // to this order. A malicious artist could pass a rate from a cheaper/different
-    // shipment. Fix: store the EasyPost shipment_id on the order when rates are
-    // fetched (in calculate-shipping), then verify it matches here before purchasing.
-    // Risk is financial (Artyssn pays for the label) not data integrity.
     // Confirm the caller is an artist who has items in this order.
     const { data: ownerCheck } = await supabase
       .from("order_items")
@@ -71,6 +66,27 @@ export async function handler(req: Request): Promise<Response> {
     if (!ownerCheck || ownerCheck.length === 0) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // ── Shipment ID verification ──────────────────────────────────────────────
+    // get-shipping-rates persists the EasyPost shipment_id it creates for this
+    // (order, artist) pair. Verify the client passes that same id before calling
+    // EasyPost's /buy endpoint — prevents passing a rate from a cheaper/different
+    // shipment (financial risk: Artyssn pays for the label).
+    // Null means rates were fetched before this column existed; skip the check
+    // so historically in-progress orders are not broken.
+    const { data: fulfillmentRow } = await supabase
+      .from("order_fulfillments")
+      .select("easypost_shipment_id")
+      .eq("order_id", order_id)
+      .eq("artist_id", user.id)
+      .single();
+
+    if (fulfillmentRow?.easypost_shipment_id && fulfillmentRow.easypost_shipment_id !== shipment_id) {
+      return new Response(JSON.stringify({ error: "shipment_id does not match the rates fetched for this order" }), {
+        status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

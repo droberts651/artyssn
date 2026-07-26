@@ -130,6 +130,14 @@ serve(async (req) => {
     const shipment = await res.json();
     if (!res.ok) throw new Error(shipment.error?.message || JSON.stringify(shipment));
 
+    // Persist the EasyPost shipment_id so buy-shipping-label can verify the
+    // client passes the rate from the shipment actually created for this order.
+    await supabaseAdmin
+      .from("order_fulfillments")
+      .update({ easypost_shipment_id: shipment.id })
+      .eq("order_id", order_id)
+      .eq("artist_id", user.id);
+
     const rates = (shipment.rates || [])
       .filter((r: any) => r.id && r.rate)
       .map((r: any) => ({
