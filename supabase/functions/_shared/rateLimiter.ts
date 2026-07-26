@@ -11,6 +11,7 @@
 //   create-return-label      10 / hour  (EasyPost cost — shipment create + label buy per call)
 //   artist-estimate-shipping         20 / hour  (EasyPost cost, authenticated artist tool)
 //   artist-estimate-shipping-average 10 / hour  (EasyPost cost, does 5 lookups per call)
+//   self-attest-delivery             10 / hour  (prevents rapid-fire abuse of validation checks)
 //   estimate-shipping       120 / hour  (weight-tier lookup, keyed by IP, no EasyPost)
 //   send-contact-form         3 / hour  (keyed by IP, no auth — Resend quota + inbox flooding)
 //   translate-post            20 / hour  (Google Translate quota, authenticated user)
@@ -29,6 +30,7 @@ export const RATE_LIMITS: Record<string, RateLimitConfig> = {
   "create-return-label":       { maxRequests: 10,  windowSeconds: 3600 }, // EasyPost cost (shipment create + label buy per call)
   "artist-estimate-shipping":          { maxRequests: 20, windowSeconds: 3600 },
   "artist-estimate-shipping-average":  { maxRequests: 10, windowSeconds: 3600 }, // EasyPost cost, does 5 lookups per call
+  "self-attest-delivery":              { maxRequests: 10, windowSeconds: 3600 }, // prevents rapid-fire abuse of validation checks
   "estimate-shipping":         { maxRequests: 120, windowSeconds: 3600 }, // keyed by IP, no auth
   "send-contact-form":         { maxRequests: 3,   windowSeconds: 3600 }, // keyed by IP, no auth
   "translate-post":            { maxRequests: 20,  windowSeconds: 3600 },

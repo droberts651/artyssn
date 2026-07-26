@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
-import { payoutEligibleAt } from "@/lib/currency";
 import { isValidTrackingNumber } from "@/lib/trackingUtils";
 
 export type OrderItem = {
@@ -163,24 +162,12 @@ export const useArtistOrders = (userId: string | undefined) => {
 
     setIsUpdating(true);
     try {
-      const now = new Date().toISOString();
-      const eligibleAt = payoutEligibleAt().toISOString();
+      const { data, error: fnError } = await supabase.functions.invoke("self-attest-delivery", {
+        body: { order_id: orderId, tracking_number: trackingNumber },
+      });
 
-      // Update this artist's fulfillment row — per-artist source of truth.
-      const { error: fulfillmentError } = await supabase
-        .from("order_fulfillments")
-        .update({
-          status: "completed",
-          delivered_at: now,
-          payout_eligible_at: eligibleAt,
-          self_attested_at: now,
-          self_attested_tracking: trackingNumber,
-          updated_at: now,
-        })
-        .eq("order_id", orderId)
-        .eq("artist_id", userId);
-
-      if (fulfillmentError) throw fulfillmentError;
+      if (fnError) throw fnError;
+      if (data?.error) throw new Error(data.error);
 
       toast({ title: "Delivery confirmed — payout window started" });
       fetchOrders();

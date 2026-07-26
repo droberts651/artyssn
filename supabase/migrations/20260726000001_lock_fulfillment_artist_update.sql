@@ -1,0 +1,12 @@
+-- Remove the blanket artist UPDATE policy on order_fulfillments.
+--
+-- All fulfillment writes now go exclusively through service-role edge functions:
+--   - self-attest-delivery (self-attestation of delivery)
+--   - buy-shipping-label / future mark-shipped function (shipped_at side,
+--     already writing via service-role — the blanket policy was redundant
+--     there too but harmless until now)
+--
+-- Artists can still read their own rows via "artists can view own fulfillment
+-- rows" (SELECT policy) and customers can read via their own SELECT policy.
+-- The admin full-access policy is unaffected. No other policies are changed.
+DROP POLICY IF EXISTS "artists can update own fulfillment rows" ON public.order_fulfillments;
