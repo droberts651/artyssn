@@ -404,7 +404,7 @@ const AdminArtistsTab = ({
         });
         if (error) throw error;
         if (data?.error) throw new Error(data.error);
-        toast({ title: "Artist deactivated", description: "Listings hidden and login disabled." });
+        toast({ title: "Artist deactivated", description: data?.logWarning ?? "Listings hidden and login disabled." });
       }
       setActionEdit(null);
       onRefresh();
@@ -439,7 +439,7 @@ const AdminArtistsTab = ({
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      toast({ title: "Artist reactivated" });
+      toast({ title: "Artist reactivated", description: data?.logWarning });
       onRefresh();
     } catch (err) {
       toast({ title: "Failed", description: getErrorMessage(err), variant: "destructive" });

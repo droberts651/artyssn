@@ -96,19 +96,22 @@ serve(async (req) => {
       });
       if (banError) throw banError;
 
-      try {
-        await supabaseAdmin.from("account_deletion_log").insert({
-          action: "soft_delete",
-          target_user_id: artistId,
-          admin_id: user.id,
-          reason: reason.trim(),
-          ...snapshot,
-        });
-      } catch (logErr) {
-        await captureException(logErr, { function: "admin-deactivate-artist", context: "audit log insert" });
+      const { error: logError } = await supabaseAdmin.from("account_deletion_log").insert({
+        action: "soft_delete",
+        target_user_id: artistId,
+        admin_id: user.id,
+        reason: reason.trim(),
+        ...snapshot,
+      });
+      if (logError) {
+        console.error("account_deletion_log insert failed:", logError);
+        await captureException(logError, { function: "admin-deactivate-artist", step: "log_insert_soft_delete" });
       }
 
-      return new Response(JSON.stringify({ success: true }), {
+      return new Response(JSON.stringify({
+        success: true,
+        logWarning: logError ? "Deactivation succeeded but the audit log entry failed to save." : undefined,
+      }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     } else if (action === "reactivate") {
@@ -136,19 +139,22 @@ serve(async (req) => {
       // (or admin) reviews and re-publishes/relists manually rather than everything
       // silently reappearing the moment the ban is lifted.
 
-      try {
-        await supabaseAdmin.from("account_deletion_log").insert({
-          action: "reactivate",
-          target_user_id: artistId,
-          admin_id: user.id,
-          reason: null,
-          ...snapshot,
-        });
-      } catch (logErr) {
-        await captureException(logErr, { function: "admin-deactivate-artist", context: "audit log insert" });
+      const { error: logError } = await supabaseAdmin.from("account_deletion_log").insert({
+        action: "reactivate",
+        target_user_id: artistId,
+        admin_id: user.id,
+        reason: null,
+        ...snapshot,
+      });
+      if (logError) {
+        console.error("account_deletion_log insert failed:", logError);
+        await captureException(logError, { function: "admin-deactivate-artist", step: "log_insert_reactivate" });
       }
 
-      return new Response(JSON.stringify({ success: true }), {
+      return new Response(JSON.stringify({
+        success: true,
+        logWarning: logError ? "Reactivation succeeded but the audit log entry failed to save." : undefined,
+      }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     } else {
