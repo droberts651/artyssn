@@ -917,92 +917,72 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
             )}
           </div>
 
-          {/* Placeholder for a second service card when needed */}
-          <div className="hidden sm:block" />
-
-        </div>
-      </div>
-
-      {/* AI Listing Assistant Usage */}
-      <div>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold text-gray-800">AI Listing Assistant Usage</h2>
-          <p className="text-sm text-gray-500 mt-0.5">Platform-wide calls to the AI listing assistant</p>
-        </div>
-        <div className="bg-white rounded-xl border border-gray-100 p-6">
-          {aiUsageLoading ? (
-            <div className="flex items-center gap-2 text-sm text-gray-400 py-4">
-              <Loader2 size={14} className="animate-spin" /> Loading…
+          {/* AI Listing Assistant */}
+          <div className="bg-white rounded-xl border border-gray-100 p-6">
+            <div className="mb-4">
+              <p className="text-sm font-medium text-gray-500">AI Listing Assistant</p>
+              <p className="text-xs text-gray-400 mt-0.5">Platform-wide calls · est. cost</p>
             </div>
-          ) : !aiUsage ? (
-            <p className="text-sm text-gray-400 py-4">No data available</p>
-          ) : (
-            <div className="space-y-6">
-
-              {/* Call counts + CO2 per window */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                {(
-                  [
-                    { label: "Today",        value: aiUsage.today,   co2: aiUsage.co2Today   },
-                    { label: "Last 7 days",  value: aiUsage.week,    co2: aiUsage.co2Week    },
-                    { label: "Last 30 days", value: aiUsage.month,   co2: aiUsage.co2Month   },
-                    { label: "All time",     value: aiUsage.allTime, co2: aiUsage.co2AllTime },
-                  ] as const
-                ).map(({ label, value, co2 }) => (
-                  <div key={label}>
-                    <p className="text-xs font-medium text-gray-500 mb-1">{label}</p>
-                    <p className="text-2xl font-bold text-gray-800">{value.toLocaleString()}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">{co2.toFixed(1)}g CO₂</p>
-                  </div>
-                ))}
+            {aiUsageLoading ? (
+              <div className="flex items-center gap-2 text-sm text-gray-400">
+                <Loader2 size={14} className="animate-spin" /> Loading…
               </div>
-
-              {/* Cost estimate */}
-              <div className="border-t border-gray-100 pt-4 text-sm text-gray-600">
-                <span className="font-medium">Estimated 30-day cost: </span>
-                <span className="font-semibold text-gray-800">
-                  ${(aiUsage.month * COST_PER_CALL_USD).toFixed(2)}
-                </span>
-                <span className="text-xs text-gray-400 ml-1.5">
-                  (approx. ${COST_PER_CALL_USD.toFixed(3)}/call · varies by image count)
-                </span>
+            ) : !aiUsage ? (
+              <p className="text-sm text-gray-400">No data available</p>
+            ) : (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                  {(
+                    [
+                      { label: "Today",    value: aiUsage.today,   co2: aiUsage.co2Today   },
+                      { label: "30 days",  value: aiUsage.month,   co2: aiUsage.co2Month   },
+                      { label: "7 days",   value: aiUsage.week,    co2: aiUsage.co2Week    },
+                      { label: "All time", value: aiUsage.allTime, co2: aiUsage.co2AllTime },
+                    ] as const
+                  ).map(({ label, value, co2 }) => (
+                    <div key={label}>
+                      <p className="text-xs text-gray-400">{label}</p>
+                      <p className="text-xl font-bold text-gray-800 leading-tight">{value.toLocaleString()}</p>
+                      <p className="text-[10px] text-gray-400">{co2.toFixed(1)}g CO₂</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="border-t border-gray-100 pt-3 text-xs text-gray-500">
+                  Est. 30d cost:{" "}
+                  <span className="font-semibold text-gray-800">${(aiUsage.month * COST_PER_CALL_USD).toFixed(2)}</span>
+                  <span className="text-gray-400 ml-1">~${COST_PER_CALL_USD.toFixed(3)}/call</span>
+                </div>
+                <div className="border-t border-gray-100 pt-3">
+                  <p className="text-[10px] text-gray-400 mb-2">Daily — last 30 days</p>
+                  {(() => {
+                    const max      = Math.max(...aiUsage.dailyCounts.map(d => d.count), 1);
+                    const todayKey = new Date().toISOString().slice(0, 10);
+                    return (
+                      <>
+                        <div className="flex items-end gap-px h-10">
+                          {aiUsage.dailyCounts.map(({ date, count }) => (
+                            <div
+                              key={date}
+                              title={`${date}: ${count} call${count !== 1 ? "s" : ""}`}
+                              style={{ height: count === 0 ? "2px" : `${Math.max(3, (count / max) * 40)}px` }}
+                              className={`flex-1 rounded-sm ${
+                                date === todayKey ? "bg-[#1A4A5C]" : count === 0 ? "bg-gray-100" : "bg-[#4A90A4]"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <div className="flex justify-between mt-1">
+                          <span className="text-[9px] text-gray-400">{aiUsage.dailyCounts[0]?.date}</span>
+                          <span className="text-[9px] text-gray-400">Today</span>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
               </div>
+            )}
+          </div>
 
-              {/* Daily call count — last 30 days */}
-              <div className="border-t border-gray-100 pt-4">
-                <p className="text-xs font-medium text-gray-500 mb-3">Daily calls — last 30 days</p>
-                {(() => {
-                  const max      = Math.max(...aiUsage.dailyCounts.map(d => d.count), 1);
-                  const todayKey = new Date().toISOString().slice(0, 10);
-                  return (
-                    <>
-                      <div className="flex items-end gap-px h-16">
-                        {aiUsage.dailyCounts.map(({ date, count }) => (
-                          <div
-                            key={date}
-                            title={`${date}: ${count} call${count !== 1 ? "s" : ""}`}
-                            style={{ height: count === 0 ? "2px" : `${Math.max(4, (count / max) * 64)}px` }}
-                            className={`flex-1 rounded-sm ${
-                              date === todayKey
-                                ? "bg-[#1A4A5C]"
-                                : count === 0
-                                  ? "bg-gray-100"
-                                  : "bg-[#4A90A4]"
-                            }`}
-                          />
-                        ))}
-                      </div>
-                      <div className="flex justify-between mt-1.5">
-                        <span className="text-[10px] text-gray-400">{aiUsage.dailyCounts[0]?.date}</span>
-                        <span className="text-[10px] text-gray-400">Today</span>
-                      </div>
-                    </>
-                  );
-                })()}
-              </div>
-
-            </div>
-          )}
         </div>
       </div>
 
