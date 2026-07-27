@@ -103,9 +103,7 @@ serve(async (req) => {
         reason: reason.trim(),
         ...snapshot,
       };
-      console.log("account_deletion_log insert attempt:", JSON.stringify(logPayload));
       const { error: logError } = await supabaseAdmin.from("account_deletion_log").insert(logPayload);
-      console.log("account_deletion_log insert result:", logError ? JSON.stringify(logError) : "ok");
       if (logError) {
         console.error("account_deletion_log insert failed:", logError);
         await captureException(logError, { function: "admin-deactivate-artist", step: "log_insert_soft_delete" });

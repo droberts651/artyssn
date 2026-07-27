@@ -174,7 +174,7 @@ function DeletionHistoryModal({
 
   const fetchLog = async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("account_deletion_log")
       .select(`
         id, action, reason, created_at, target_user_name, target_user_email,
@@ -183,6 +183,7 @@ function DeletionHistoryModal({
       `)
       .eq("target_user_id", artistId)
       .order("created_at", { ascending: false });
+    if (error) console.error("fetchLog error:", error);
     setEntries((data as unknown as DeletionLogEntry[]) ?? []);
     setLoading(false);
   };
