@@ -572,9 +572,11 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
   const [easypostError, setEasypostError] = useState<string | null>(null);
   const [easypostFetchedAt, setEasypostFetchedAt] = useState<Date | null>(null);
   const [labelStats, setLabelStats] = useState<{
-    count30d: number; countAllTime: number;
-    cost30dCents: number; costAllTimeCents: number;
+    countToday: number; countWeek: number; count30d: number; countAllTime: number;
+    costTodayCents: number; costWeekCents: number; cost30dCents: number; costAllTimeCents: number;
   } | null>(null);
+  const [labelFilter, setLabelFilter]   = useState<"today" | "week" | "month" | "all">("month");
+  const [aiFilter,    setAiFilter]      = useState<"today" | "week" | "month" | "all">("month");
 
   useEffect(() => {
     if (!financialsData) fetchFinancials();
@@ -646,29 +648,38 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
 
   useEffect(() => {
     const fetchLabelStats = async () => {
-      const monthAgo = new Date(Date.now() - 30 * 86_400_000).toISOString();
+      const now        = new Date();
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+      const weekAgo    = new Date(now.getTime() -  7 * 86_400_000).toISOString();
+      const monthAgo   = new Date(now.getTime() - 30 * 86_400_000).toISOString();
 
       const [{ data: orders }, { data: items }] = await Promise.all([
-        supabase
-          .from("orders")
-          .select("shipped_at")
-          .not("label_url", "is", null),
-        supabase
-          .from("order_items")
-          .select("label_cost_cents, orders!inner(shipped_at)")
-          .gt("label_cost_cents", 0),
+        supabase.from("orders").select("shipped_at").not("label_url", "is", null),
+        supabase.from("order_items").select("label_cost_cents, orders!inner(shipped_at)").gt("label_cost_cents", 0),
       ]);
 
       if (!orders || !items) return;
 
-      const count30d      = orders.filter(o => o.shipped_at && o.shipped_at >= monthAgo).length;
-      const countAllTime  = orders.length;
-      const cost30dCents  = items
-        .filter((i: any) => i.orders?.shipped_at && i.orders.shipped_at >= monthAgo)
-        .reduce((s: number, i: any) => s + (i.label_cost_cents ?? 0), 0);
-      const costAllTimeCents = items.reduce((s: number, i: any) => s + (i.label_cost_cents ?? 0), 0);
+      const shippedAt = (i: any): string | null => {
+        const o = i.orders;
+        return (Array.isArray(o) ? o[0]?.shipped_at : o?.shipped_at) ?? null;
+      };
 
-      setLabelStats({ count30d, countAllTime, cost30dCents, costAllTimeCents });
+      const countFor = (since: string) => orders.filter(o => o.shipped_at && o.shipped_at >= since).length;
+      const costFor  = (since: string) =>
+        items.filter(i => { const s = shippedAt(i); return s && s >= since; })
+             .reduce((sum: number, i: any) => sum + (i.label_cost_cents ?? 0), 0);
+
+      setLabelStats({
+        countToday:      countFor(todayStart),
+        countWeek:       countFor(weekAgo),
+        count30d:        countFor(monthAgo),
+        countAllTime:    orders.length,
+        costTodayCents:  costFor(todayStart),
+        costWeekCents:   costFor(weekAgo),
+        cost30dCents:    costFor(monthAgo),
+        costAllTimeCents: items.reduce((sum: number, i: any) => sum + (i.label_cost_cents ?? 0), 0),
+      });
     };
     fetchLabelStats();
   }, []);
@@ -985,20 +996,39 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
                 Updated {easypostFetchedAt.toLocaleTimeString()}
               </p>
             )}
-            {labelStats && (
-              <div className="border-t border-gray-100 mt-4 pt-4 grid grid-cols-2 gap-x-4 gap-y-3">
-                <div>
-                  <p className="text-[10px] text-gray-400 uppercase tracking-wide mb-0.5">Labels — 30d</p>
-                  <p className="text-lg font-bold text-gray-800">{labelStats.count30d.toLocaleString()}</p>
-                  <p className="text-xs text-gray-400">${(labelStats.cost30dCents / 100).toFixed(2)}</p>
+            {labelStats && (() => {
+              const periods = [
+                { key: "today", label: "Today", count: labelStats.countToday,   cents: labelStats.costTodayCents   },
+                { key: "week",  label: "Week",  count: labelStats.countWeek,    cents: labelStats.costWeekCents    },
+                { key: "month", label: "30d",   count: labelStats.count30d,     cents: labelStats.cost30dCents     },
+                { key: "all",   label: "All",   count: labelStats.countAllTime, cents: labelStats.costAllTimeCents },
+              ] as const;
+              const active = periods.find(p => p.key === labelFilter)!;
+              return (
+                <div className="border-t border-gray-100 mt-4 pt-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="text-[10px] text-gray-400 uppercase tracking-wide">Labels purchased</p>
+                    <div className="flex gap-0.5">
+                      {periods.map(p => (
+                        <button
+                          key={p.key}
+                          onClick={() => setLabelFilter(p.key)}
+                          className={`text-[10px] px-1.5 py-0.5 rounded transition-colors ${
+                            labelFilter === p.key
+                              ? "bg-[#1A4A5C] text-white"
+                              : "text-gray-400 hover:text-gray-600"
+                          }`}
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <p className="text-2xl font-bold text-gray-800 leading-tight">{active.count.toLocaleString()}</p>
+                  <p className="text-xs text-gray-400 mt-0.5">${(active.cents / 100).toFixed(2)} spent</p>
                 </div>
-                <div>
-                  <p className="text-[10px] text-gray-400 uppercase tracking-wide mb-0.5">Labels — all time</p>
-                  <p className="text-lg font-bold text-gray-800">{labelStats.countAllTime.toLocaleString()}</p>
-                  <p className="text-xs text-gray-400">${(labelStats.costAllTimeCents / 100).toFixed(2)}</p>
-                </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
 
           {/* AI Listing Assistant */}
@@ -1013,35 +1043,45 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
               </div>
             ) : !aiUsage ? (
               <p className="text-sm text-gray-400">No data available</p>
-            ) : (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                  {(
-                    [
-                      { label: "Today",    value: aiUsage.today,   co2: aiUsage.co2Today   },
-                      { label: "30 days",  value: aiUsage.month,   co2: aiUsage.co2Month   },
-                      { label: "7 days",   value: aiUsage.week,    co2: aiUsage.co2Week    },
-                      { label: "All time", value: aiUsage.allTime, co2: aiUsage.co2AllTime },
-                    ] as const
-                  ).map(({ label, value, co2 }) => (
-                    <div key={label}>
-                      <p className="text-xs text-gray-400">{label}</p>
-                      <p className="text-xl font-bold text-gray-800 leading-tight">{value.toLocaleString()}</p>
-                      <p className="text-[10px] text-gray-400">{co2.toFixed(1)}g CO₂</p>
+            ) : (() => {
+              const aiPeriods = [
+                { key: "today", label: "Today", value: aiUsage.today,   co2: aiUsage.co2Today,   cost: aiUsage.today   * COST_PER_CALL_USD },
+                { key: "week",  label: "Week",  value: aiUsage.week,    co2: aiUsage.co2Week,    cost: aiUsage.week    * COST_PER_CALL_USD },
+                { key: "month", label: "30d",   value: aiUsage.month,   co2: aiUsage.co2Month,   cost: aiUsage.month   * COST_PER_CALL_USD },
+                { key: "all",   label: "All",   value: aiUsage.allTime, co2: aiUsage.co2AllTime, cost: aiUsage.allTime * COST_PER_CALL_USD },
+              ] as const;
+              const active = aiPeriods.find(p => p.key === aiFilter)!;
+              return (
+                <div className="space-y-4">
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <p className="text-[10px] text-gray-400 uppercase tracking-wide">Calls</p>
+                      <div className="flex gap-0.5">
+                        {aiPeriods.map(p => (
+                          <button
+                            key={p.key}
+                            onClick={() => setAiFilter(p.key)}
+                            className={`text-[10px] px-1.5 py-0.5 rounded transition-colors ${
+                              aiFilter === p.key
+                                ? "bg-[#1A4A5C] text-white"
+                                : "text-gray-400 hover:text-gray-600"
+                            }`}
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  ))}
+                    <p className="text-2xl font-bold text-gray-800 leading-tight">{active.value.toLocaleString()}</p>
+                    <p className="text-xs text-gray-400 mt-0.5">{active.co2.toFixed(1)}g CO₂ · est. ${active.cost.toFixed(2)}</p>
+                  </div>
+                  <div className="border-t border-gray-100 pt-3">
+                    <p className="text-[10px] text-gray-400 mb-2">Daily — last 30 days</p>
+                    <MiniBarChart data={aiUsage.dailyCounts} height={40} />
+                  </div>
                 </div>
-                <div className="border-t border-gray-100 pt-3 text-xs text-gray-500">
-                  Est. 30d cost:{" "}
-                  <span className="font-semibold text-gray-800">${(aiUsage.month * COST_PER_CALL_USD).toFixed(2)}</span>
-                  <span className="text-gray-400 ml-1">~${COST_PER_CALL_USD.toFixed(3)}/call</span>
-                </div>
-                <div className="border-t border-gray-100 pt-3">
-                  <p className="text-[10px] text-gray-400 mb-2">Daily — last 30 days</p>
-                  <MiniBarChart data={aiUsage.dailyCounts} height={40} />
-                </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
 
         </div>
