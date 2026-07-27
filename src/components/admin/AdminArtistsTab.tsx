@@ -400,7 +400,7 @@ const AdminArtistsTab = ({
         if (error) throw error;
 
         const targetArtist = artists.find(a => a.id === actionEdit.artistId);
-        const { error: logErr } = await supabase.from("account_deletion_log").insert({
+        await supabase.from("account_deletion_log").insert({
           action: "suspend",
           target_user_id: actionEdit.artistId,
           admin_id: user?.id ?? null,
@@ -408,7 +408,6 @@ const AdminArtistsTab = ({
           target_user_name: targetArtist?.full_name ?? null,
           target_user_email: null,
         });
-        if (logErr) console.error("suspend log insert failed:", logErr);
 
         toast({ title: "Shop suspended", description: "Hidden from browse, search, and the artist directory." });
       } else {
@@ -440,7 +439,7 @@ const AdminArtistsTab = ({
     if (error) {
       toast({ title: "Failed", description: getErrorMessage(error), variant: "destructive" });
     } else {
-      const { error: logErr } = await supabase.from("account_deletion_log").insert({
+      await supabase.from("account_deletion_log").insert({
         action: "unsuspend",
         target_user_id: artistId,
         admin_id: user?.id ?? null,
@@ -448,7 +447,6 @@ const AdminArtistsTab = ({
         target_user_name: name,
         target_user_email: null,
       });
-      if (logErr) console.error("unsuspend log insert failed:", logErr);
       toast({ title: "Suspension lifted", description: "The artist can publish their shop again." });
       onRefresh();
     }
