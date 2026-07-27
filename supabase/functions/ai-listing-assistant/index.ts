@@ -30,6 +30,11 @@ const CATEGORIES = [
   "Mixed Media & Contemporary Craft",
 ];
 
+const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+type AllowedMimeType = typeof ALLOWED_MIME_TYPES[number];
+// ~6.7 MB base64 encodes ~5 MB decoded
+const MAX_BASE64_BYTES = 6_700_000;
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -57,35 +62,48 @@ serve(async (req) => {
       return rateLimitResponse(corsHeaders);
     }
 
-    const { imageBase64, mimeType } = await req.json();
-    if (!imageBase64) throw new Error("No image provided");
+    const { images: imagePayloads } = await req.json();
 
-    const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
-    type AllowedMimeType = typeof ALLOWED_MIME_TYPES[number];
-    const resolvedMimeType: AllowedMimeType = ALLOWED_MIME_TYPES.includes(mimeType)
-      ? mimeType
-      : null;
-    if (!resolvedMimeType) {
-      throw new Error(
-        `Unsupported image type "${mimeType}". Allowed types: ${ALLOWED_MIME_TYPES.join(", ")}.`
-      );
+    if (!Array.isArray(imagePayloads) || imagePayloads.length === 0) {
+      throw new Error("At least one image is required");
+    }
+    if (imagePayloads.length > 5) {
+      throw new Error(`Too many images (${imagePayloads.length}). Maximum is 5.`);
     }
 
-    // ~6.7MB base64 encodes ~5MB decoded
-    const MAX_BASE64_BYTES = 6_700_000;
-    if (imageBase64.length > MAX_BASE64_BYTES) {
-      throw new Error(
-        `Image too large (${(imageBase64.length / 1_000_000).toFixed(1)} MB base64). Maximum is 5 MB.`
-      );
+    // Validate each image individually — same rules as before, looped
+    const validatedImages: { imageBase64: string; mimeType: AllowedMimeType }[] = [];
+    for (let i = 0; i < imagePayloads.length; i++) {
+      const { imageBase64, mimeType } = imagePayloads[i] ?? {};
+      const label = `Image ${i + 1}`;
+
+      if (!imageBase64) throw new Error(`${label}: no image data provided`);
+
+      const resolvedMimeType = ALLOWED_MIME_TYPES.includes(mimeType as AllowedMimeType)
+        ? (mimeType as AllowedMimeType)
+        : null;
+      if (!resolvedMimeType) {
+        throw new Error(
+          `${label}: unsupported type "${mimeType}". Allowed types: ${ALLOWED_MIME_TYPES.join(", ")}.`
+        );
+      }
+
+      if (imageBase64.length > MAX_BASE64_BYTES) {
+        throw new Error(
+          `${label}: too large (${(imageBase64.length / 1_000_000).toFixed(1)} MB base64). Maximum is 5 MB.`
+        );
+      }
+
+      validatedImages.push({ imageBase64, mimeType: resolvedMimeType });
     }
 
     const prompt = `You are an SEO copywriter specializing in handmade goods marketplaces. Your job is to write listing copy that ranks well in search engines and converts browsers into buyers.
 
-Analyze this photo of a handmade item and return a JSON object with exactly these fields:
+Analyze these photos of the same handmade item — they may show different angles, details, or lighting — and return a JSON object with exactly these fields. Synthesize information from all photos together: if one photo shows materials clearly and another shows the overall form, combine both. Focus on what is consistently visible across the photos.
 
 - "title": Max 80 characters. Front-load the most searchable phrase — lead with the primary material and item type, then add a distinguishing detail. Think: what would someone type into Google to find this? Example: "Hand-thrown stoneware coffee mug — matte teal glaze, 12 oz"
 
-- "description": 3-4 sentences. First sentence must include the primary search phrase naturally (e.g. "This hand-thrown stoneware mug..."). Then cover: visible materials and colors, technique or process, approximate size or weight if determinable, and who it's ideal for or what occasion it suits. Write warmly and specifically — no vague praise like "beautiful" or "stunning". Specific detail outperforms adjectives.
+- "description": 3-4 sentences. First sentence must include the primary search phrase naturally (e.g. "This hand-thrown stoneware mug..."). Then cover: visible materials and colors, technique or process, size or weight only as described below, and who it's ideal for or what occasion it suits. Write warmly and specifically — no vague praise like "beautiful" or "stunning". Specific detail outperforms adjectives. SIZE/WEIGHT RULE: only state a specific measurement (inches, cm, oz, lb, etc.) if a scale reference is visibly present in the photos — a ruler, coin, hand, or common object of known size next to the item. Do not estimate or guess a specific number from appearance alone, even if the item looks like a standard size — visual cues without a reference object are not reliable enough to state as fact. If no scale reference is present, describe size qualitatively only when it is reasonably inferable from framing or composition (e.g. "fits comfortably in one hand", "tabletop-sized", "oversized statement piece"), or omit size entirely. Never state a specific inch/cm/oz measurement without visible evidence for it.
 
 - "category": Choose exactly one from: ${CATEGORIES.join(", ")}
 
@@ -94,6 +112,13 @@ Analyze this photo of a handmade item and return a JSON object with exactly thes
 - "tax_category": Choose exactly one of these keys based on what the item is. Use "general" if uncertain — it is always safe. Keys: general, clothing, art_original, art_print, jewelry, home_decor, candle, soap_cosmetic, food, toy_game. Rules: use "clothing" for any wearable garment or textile (scarves, hats, shirts, fiber art worn on the body); "art_original" for unique one-of-a-kind paintings, drawings, or sculptures; "art_print" for printed reproductions or editions; "jewelry" for rings, necklaces, earrings, bracelets; "candle" for candles or wax melts; "soap_cosmetic" for soap, lotion, or bath products; "food" for any edible item; "toy_game" for toys or games; "home_decor" for decorative or functional objects used in the home (bowls, vases, wall hangings, ceramics not worn).
 
 Respond with ONLY a valid JSON object. No markdown, no code block, no explanation.`;
+
+    // Build one message with all image blocks first, then the text prompt —
+    // this is the standard multi-image layout in the Claude Messages API.
+    const imageBlocks = validatedImages.map(({ imageBase64, mimeType }) => ({
+      type: "image",
+      source: { type: "base64", media_type: mimeType, data: imageBase64 },
+    }));
 
     const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -109,14 +134,7 @@ Respond with ONLY a valid JSON object. No markdown, no code block, no explanatio
           {
             role: "user",
             content: [
-              {
-                type: "image",
-                source: {
-                  type: "base64",
-                  media_type: resolvedMimeType,
-                  data: imageBase64,
-                },
-              },
+              ...imageBlocks,
               { type: "text", text: prompt },
             ],
           },

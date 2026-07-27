@@ -1035,6 +1035,10 @@ const ListingGuide = () => (
       A well-filled listing sells. Here's what each field is for, plus shortcuts to save time as your shop grows.
     </p>
     <TipItem
+      title="AI listing assistant — choosing your best photos"
+      body="You can select up to 3 photos for the AI to analyze when generating your title, description, tags, and category. More isn't always better — pick photos that actually add information: a clear, well-lit main shot; a close-up showing texture, glaze, or craftsmanship detail; a different angle (back, interior, or side); and a scale reference next to a common object if size isn't obvious from the main shot. Skip duplicate angles, blurry photos, or heavily filtered images that shift the true color — the AI describes what it sees, so inaccurate photos lead to inaccurate copy you'll have to fix by hand."
+    />
+    <TipItem
       title="Title — lead with what it is"
       body="Put the most searchable phrase first: material and item type before anything else. 'Hand-thrown stoneware coffee mug — teal ombre glaze, 12 oz' outperforms 'Morning Vessel No. 3' in search. Aim for 60–80 characters. The AI listing assistant writes titles this way by default — if you use it, keep the structure when you edit."
     />
@@ -1044,7 +1048,7 @@ const ListingGuide = () => (
     />
     <TipItem
       title="Category — choose the most specific one available"
-      body="Category affects both how Artyssn surfaces your listing to browsing customers and how it ranks in filtered searches. If multiple categories apply, pick the one that most specifically describes what the item is, not what it's made of. A ceramic vase is 'Home Décor → Vessels', not just 'Ceramics & Pottery'. The AI assistant picks a category from the image — accept it or override with the dropdown."
+      body="Category affects both how Artyssn surfaces your listing to browsing customers and how it ranks in filtered searches. If multiple categories apply, pick the one that most specifically describes what the item is, not what it's made of. A ceramic vase is 'Home Décor → Vessels', not just 'Ceramics & Pottery'. The AI assistant picks a category from your selected photos — accept it or override with the dropdown."
     />
     <TipItem
       title="Tags — think like a gift buyer"
@@ -1052,7 +1056,7 @@ const ListingGuide = () => (
     />
     <TipItem
       title="Tax category — what it means and why it matters"
-      body="Under US marketplace facilitator laws, Artyssn collects and remits sales tax on your behalf — you don't file or pay it yourself for orders through the platform. The tax category tells Artyssn what kind of product it is so the correct rate is applied. Some categories are tax-exempt in certain states: clothing is exempt in New York, Pennsylvania, Minnesota, and several others, which means a lower checkout total for buyers there. Getting the category right doesn't affect your payout — it only determines what your buyer pays. If you're unsure, 'General / Other' is always a safe default. The AI assistant will suggest a category based on your photo."
+      body="Under US marketplace facilitator laws, Artyssn collects and remits sales tax on your behalf — you don't file or pay it yourself for orders through the platform. The tax category tells Artyssn what kind of product it is so the correct rate is applied. Some categories are tax-exempt in certain states: clothing is exempt in New York, Pennsylvania, Minnesota, and several others, which means a lower checkout total for buyers there. Getting the category right doesn't affect your payout — it only determines what your buyer pays. If you're unsure, 'General / Other' is always a safe default. The AI assistant will suggest a category based on your selected photos."
     />
     <TipItem
       title="Price — don't forget the platform fee"

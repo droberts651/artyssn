@@ -75,6 +75,7 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>;
 
 const MAX_IMAGES = 10;
+const AI_SELECT_CAP = 3;
 type UploadStatus = 'pending' | 'uploading' | 'done' | 'error' | 'converting';
 
 type EditorSettings = {
@@ -126,12 +127,18 @@ const SortableImage = ({
   onRemove,
   onEdit,
   onRetry,
+  aiSelectionIndex,
+  aiAtCap,
+  onToggleAI,
 }: {
   image: ImageItem;
   index: number;
   onRemove: (id: string) => void;
   onEdit: (image: ImageItem) => void;
   onRetry: (id: string) => void;
+  aiSelectionIndex: number | null;
+  aiAtCap: boolean;
+  onToggleAI: (id: string) => void;
 }) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: image.id });
   const style = {
@@ -140,9 +147,18 @@ const SortableImage = ({
     opacity: isDragging ? 0.4 : 1,
     zIndex: isDragging ? 10 : 1,
   };
+  const aiEligible = !!(image.file && image.uploadStatus === 'done');
 
   return (
-    <div ref={setNodeRef} style={style} className="relative aspect-square rounded overflow-hidden border border-gray-200 bg-gray-50">
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`relative aspect-square rounded overflow-hidden bg-gray-50 transition-[border,box-shadow] ${
+        aiSelectionIndex !== null
+          ? "border-2 border-[#4A90A4] ring-1 ring-[#4A90A4]/30"
+          : "border border-gray-200"
+      }`}
+    >
       {image.uploadStatus === 'converting' ? (
         <div className="w-full h-full flex flex-col items-center justify-center bg-gray-50 rounded">
           <Loader2 size={18} className="text-[#4A90A4] animate-spin mb-1" />
@@ -190,12 +206,37 @@ const SortableImage = ({
           <X size={14} />
         </button>
       </div>
+      {/* AI image selector — only for uploaded images that have a file to send */}
+      {aiEligible && (
+        <button
+          type="button"
+          onClick={e => { e.stopPropagation(); onToggleAI(image.id); }}
+          disabled={aiAtCap && aiSelectionIndex === null}
+          title={
+            aiSelectionIndex !== null
+              ? `Photo ${aiSelectionIndex + 1} in AI analysis — click to deselect`
+              : aiAtCap
+              ? `${AI_SELECT_CAP} photos already selected`
+              : "Include in AI analysis"
+          }
+          className={`absolute bottom-1 left-1 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold leading-none transition-colors ${
+            aiSelectionIndex !== null
+              ? "bg-[#4A90A4] text-white"
+              : aiAtCap
+              ? "bg-black/20 text-white/40 cursor-not-allowed"
+              : "bg-black/40 text-white hover:bg-black/60"
+          }`}
+        >
+          {aiSelectionIndex !== null ? aiSelectionIndex + 1 : "+"}
+        </button>
+      )}
     </div>
   );
 };
 
 const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, defaultTaxCategory }: { onSuccess?: (newItemId?: string) => void; initialValues?: InitialValues | null; onHasChanges?: (hasChanges: boolean) => void; saveTrigger?: number; defaultTaxCategory?: string }) => {
   const [images, setImages] = useState<ImageItem[]>([]);
+  const [aiSelectedIds, setAiSelectedIds] = useState<string[]>([]);
   const [video, setVideo] = useState<VideoItem | null>(null);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
   const videoElRef = useRef<HTMLVideoElement>(null);
@@ -377,6 +418,26 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
     }
   };
 
+  // Auto-select the first eligible image; clean up removed images from selection.
+  useEffect(() => {
+    const eligibleIds = images
+      .filter(img => img.file && img.uploadStatus === 'done')
+      .map(img => img.id);
+    setAiSelectedIds(prev => {
+      const stillValid = prev.filter(id => eligibleIds.includes(id));
+      if (stillValid.length === 0 && eligibleIds.length > 0) return [eligibleIds[0]];
+      return stillValid;
+    });
+  }, [images]);
+
+  const toggleAIImage = (id: string) => {
+    setAiSelectedIds(prev => {
+      if (prev.includes(id)) return prev.filter(pid => pid !== id);
+      if (prev.length >= AI_SELECT_CAP) return prev;
+      return [...prev, id];
+    });
+  };
+
   const resizeImageToBase64 = async (file: File, maxSize = 1024): Promise<string> => {
     // Convert HEIC before loading into <img> — canvas can't decode it any more
     // than the image editor can, so the AI Assist feature would fail silently
@@ -403,13 +464,20 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
   };
 
   const handleAIAssist = async () => {
-    const imageWithFile = images.find((img) => img.file);
-    if (!imageWithFile?.file) return;
+    const selectedImages = aiSelectedIds
+      .map(id => images.find(img => img.id === id))
+      .filter((img): img is ImageItem => !!img?.file);
+    if (selectedImages.length === 0) return;
     setIsAnalyzing(true);
     try {
-      const base64 = await resizeImageToBase64(imageWithFile.file);
+      const imagePayloads = await Promise.all(
+        selectedImages.map(async img => ({
+          imageBase64: await resizeImageToBase64(img.file!),
+          mimeType: "image/jpeg" as const,
+        }))
+      );
       const { data, error } = await supabase.functions.invoke("ai-listing-assistant", {
-        body: { imageBase64: base64, mimeType: "image/jpeg" },
+        body: { images: imagePayloads },
       });
       if (error) {
         let msg = error.message;
@@ -422,7 +490,8 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
       if (data.category)     form.setValue("category", data.category, { shouldValidate: true });
       if (data.tags)         form.setValue("tags", data.tags, { shouldValidate: true });
       if (data.tax_category) form.setValue("taxCategory", data.tax_category, { shouldValidate: true });
-      if (user) supabase.from("ai_usage").insert({ artist_id: user.id, estimated_grams_co2: 2.0 }).then(() => {});
+      // ~2g CO2 per image — rough estimate, scales with image count
+      if (user) supabase.from("ai_usage").insert({ artist_id: user.id, estimated_grams_co2: 2.0 * selectedImages.length }).then(() => {});
       toast({ title: "Listing details filled in!", description: "AI suggestions applied — review and edit before posting." });
     } catch (err) {
       toast({ title: "AI assist failed", description: getErrorMessage(err, "Could not analyze your image. Please fill in details manually."), variant: "destructive" });
@@ -757,9 +826,22 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={images.map(img => img.id)} strategy={rectSortingStrategy}>
               <div className="grid grid-cols-8 gap-2 mb-2">
-                {images.map((img, index) => (
-                  <SortableImage key={img.id} image={img} index={index} onRemove={removeImage} onEdit={setEditingImage} onRetry={handleRetryImage} />
-                ))}
+                {images.map((img, index) => {
+                  const aiSelectionIndex = aiSelectedIds.indexOf(img.id);
+                  return (
+                    <SortableImage
+                      key={img.id}
+                      image={img}
+                      index={index}
+                      onRemove={removeImage}
+                      onEdit={setEditingImage}
+                      onRetry={handleRetryImage}
+                      aiSelectionIndex={aiSelectionIndex === -1 ? null : aiSelectionIndex}
+                      aiAtCap={aiSelectedIds.length >= AI_SELECT_CAP}
+                      onToggleAI={toggleAIImage}
+                    />
+                  );
+                })}
                 {images.length < MAX_IMAGES && (
                   <>
                     {/* Library picker — all devices */}
@@ -849,7 +931,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
               <p className="text-sm font-semibold text-[#4A90A4] flex items-center gap-1.5">
                 <Sparkles size={15} /> AI Listing Assistant
               </p>
-              <p className="text-xs text-[#4A90A4]/70 mt-0.5">Auto-fill title, description, category, and tags from your cover photo.</p>
+              <p className="text-xs text-[#4A90A4]/70 mt-0.5">Select up to {AI_SELECT_CAP} photos to analyze — tap the <strong>+</strong> on any uploaded photo. {aiSelectedIds.length} selected.</p>
             </div>
             <Button type="button" size="sm" disabled={isAnalyzing} onClick={handleAIAssist} className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white flex-shrink-0">
               {isAnalyzing ? <><Loader2 size={14} className="mr-1.5 animate-spin" /> Analyzing...</> : <><Sparkles size={14} className="mr-1.5" /> Auto-fill</>}
