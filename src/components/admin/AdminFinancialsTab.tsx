@@ -505,6 +505,43 @@ const ExpenseSection = ({ expenses, onRefresh }: ExpenseSectionProps) => {
   );
 };
 
+// ── MiniBarChart ────────────────────────────────────────────────────────────
+
+function MiniBarChart({ data, height = 40 }: { data: { date: string; count: number }[]; height?: number }) {
+  const [hovered, setHovered] = useState<{ date: string; count: number; idx: number } | null>(null);
+  const max      = Math.max(...data.map(d => d.count), 1);
+  const todayKey = new Date().toISOString().slice(0, 10);
+
+  return (
+    <div className="relative" onMouseLeave={() => setHovered(null)}>
+      {hovered && (
+        <div
+          className="absolute -top-5 text-[10px] bg-gray-800 text-white px-1.5 py-0.5 rounded pointer-events-none whitespace-nowrap z-10"
+          style={{ left: `${((hovered.idx + 0.5) / data.length) * 100}%`, transform: "translateX(-50%)" }}
+        >
+          {hovered.count}
+        </div>
+      )}
+      <div className="flex items-end gap-px" style={{ height: `${height}px` }}>
+        {data.map(({ date, count }, idx) => (
+          <div
+            key={date}
+            onMouseEnter={() => setHovered({ date, count, idx })}
+            style={{ height: count === 0 ? "2px" : `${Math.max(3, (count / max) * height)}px` }}
+            className={`flex-1 rounded-sm cursor-default ${
+              date === todayKey ? "bg-[#1A4A5C]" : count === 0 ? "bg-gray-100" : "bg-[#4A90A4]"
+            }`}
+          />
+        ))}
+      </div>
+      <div className="flex justify-between mt-1">
+        <span className="text-[9px] text-gray-400">{data[0]?.date}</span>
+        <span className="text-[9px] text-gray-400">Today</span>
+      </div>
+    </div>
+  );
+}
+
 // ── AdminFinancialsTab ──────────────────────────────────────────────────────
 
 type AiUsageStats = {
@@ -1001,30 +1038,7 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
                 </div>
                 <div className="border-t border-gray-100 pt-3">
                   <p className="text-[10px] text-gray-400 mb-2">Daily — last 30 days</p>
-                  {(() => {
-                    const max      = Math.max(...aiUsage.dailyCounts.map(d => d.count), 1);
-                    const todayKey = new Date().toISOString().slice(0, 10);
-                    return (
-                      <>
-                        <div className="flex items-end gap-px h-10">
-                          {aiUsage.dailyCounts.map(({ date, count }) => (
-                            <div
-                              key={date}
-                              title={`${date}: ${count} call${count !== 1 ? "s" : ""}`}
-                              style={{ height: count === 0 ? "2px" : `${Math.max(3, (count / max) * 40)}px` }}
-                              className={`flex-1 rounded-sm ${
-                                date === todayKey ? "bg-[#1A4A5C]" : count === 0 ? "bg-gray-100" : "bg-[#4A90A4]"
-                              }`}
-                            />
-                          ))}
-                        </div>
-                        <div className="flex justify-between mt-1">
-                          <span className="text-[9px] text-gray-400">{aiUsage.dailyCounts[0]?.date}</span>
-                          <span className="text-[9px] text-gray-400">Today</span>
-                        </div>
-                      </>
-                    );
-                  })()}
+                  <MiniBarChart data={aiUsage.dailyCounts} height={40} />
                 </div>
               </div>
             )}
