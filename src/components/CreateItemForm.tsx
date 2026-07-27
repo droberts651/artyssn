@@ -147,7 +147,7 @@ const SortableImage = ({
     opacity: isDragging ? 0.4 : 1,
     zIndex: isDragging ? 10 : 1,
   };
-  const aiEligible = !!(image.file && image.uploadStatus === 'done');
+  const aiEligible = image.uploadStatus === 'done' && !!(image.file || image.existingUrl || image.uploadedUrl);
 
   return (
     <div
@@ -421,7 +421,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
   // Auto-select the first eligible image; clean up removed images from selection.
   useEffect(() => {
     const eligibleIds = images
-      .filter(img => img.file && img.uploadStatus === 'done')
+      .filter(img => img.uploadStatus === 'done' && (img.file || img.existingUrl || img.uploadedUrl))
       .map(img => img.id);
     setAiSelectedIds(prev => {
       const stillValid = prev.filter(id => eligibleIds.includes(id));
@@ -438,15 +438,27 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
     });
   };
 
-  const resizeImageToBase64 = async (file: File, maxSize = 1024): Promise<string> => {
-    // Convert HEIC before loading into <img> — canvas can't decode it any more
-    // than the image editor can, so the AI Assist feature would fail silently
-    const converted = await convertHeicToJpeg(file);
+  const resizeImageToBase64 = async (source: File | string, maxSize = 1024): Promise<string> => {
+    const isUrl = typeof source === 'string';
+    let imgSrc: string;
+    let cleanup: (() => void) | undefined;
+
+    if (isUrl) {
+      // Draft-restored image from storage URL — crossOrigin required for canvas.toDataURL
+      // on Supabase storage URLs (same constraint as the image editor's canvas path)
+      imgSrc = source;
+    } else {
+      // Fresh file upload — convert HEIC before canvas decode, same as before
+      const converted = await convertHeicToJpeg(source);
+      imgSrc = URL.createObjectURL(converted);
+      cleanup = () => URL.revokeObjectURL(imgSrc);
+    }
+
     return new Promise((resolve, reject) => {
       const img = new window.Image();
-      const url = URL.createObjectURL(converted);
+      if (isUrl) img.crossOrigin = "anonymous";
       img.onload = () => {
-        URL.revokeObjectURL(url);
+        cleanup?.();
         const canvas = document.createElement("canvas");
         let { width, height } = img;
         if (width > maxSize || height > maxSize) {
@@ -459,20 +471,20 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
         resolve(canvas.toDataURL("image/jpeg", 0.85).split(",")[1]);
       };
       img.onerror = reject;
-      img.src = url;
+      img.src = imgSrc;
     });
   };
 
   const handleAIAssist = async () => {
     const selectedImages = aiSelectedIds
       .map(id => images.find(img => img.id === id))
-      .filter((img): img is ImageItem => !!img?.file);
+      .filter((img): img is ImageItem => !!img && img.uploadStatus === 'done' && !!(img.file || img.existingUrl || img.uploadedUrl));
     if (selectedImages.length === 0) return;
     setIsAnalyzing(true);
     try {
       const imagePayloads = await Promise.all(
         selectedImages.map(async img => ({
-          imageBase64: await resizeImageToBase64(img.file!),
+          imageBase64: await resizeImageToBase64(img.file ?? img.existingUrl ?? img.uploadedUrl!),
           mimeType: "image/jpeg" as const,
         }))
       );
@@ -925,7 +937,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
         </div>
 
         {/* AI Assist */}
-        {images.some((img) => img.file) && (
+        {images.some((img) => img.uploadStatus === 'done' && (img.file || img.existingUrl || img.uploadedUrl)) && (
           <div className="bg-[#D1E8E2] border border-[#A9D6E5] rounded-lg p-4 flex items-center justify-between gap-4">
             <div>
               <p className="text-sm font-semibold text-[#4A90A4] flex items-center gap-1.5">
