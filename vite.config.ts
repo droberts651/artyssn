@@ -13,6 +13,11 @@ export default defineConfig(() => ({
   optimizeDeps: {
     exclude: ["@imgly/background-removal"],
   },
+  build: {
+    rolldownOptions: {
+      external: ["onnxruntime-web/webgpu"],
+    },
+  },
   plugins: [
     react(),
     // SW disabled for diagnostics — re-enable VitePWA once spinner issue is isolated
