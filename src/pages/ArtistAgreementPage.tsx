@@ -92,7 +92,7 @@ const ArtistAgreementPage = () => {
       setAgreedAt(now);
       setTermsVersion(CURRENT_TERMS_VERSION);
       if (isCustomer) await fetchProfile();
-      toast({ title: "Agreement recorded", description: "You can now set up your shop." });
+      toast({ title: "Agreement recorded", description: isCustomer ? "You can now set up your shop." : agreedAt ? "Thank you for reviewing the updated terms." : "You can now set up your shop." });
       navigate("/artist/dashboard");
     } catch (err) {
       toast({ title: "Failed to record agreement", description: getErrorMessage(err), variant: "destructive" });
@@ -439,7 +439,7 @@ const ArtistAgreementPage = () => {
           </div>
         </div>
       </div>
-      {!agreedAt && user && (
+      {(!agreedAt || (termsVersion !== null && termsVersion < CURRENT_TERMS_VERSION)) && user && (
         <div className="sticky bottom-0 bg-white border-t border-gray-200 shadow-lg z-10">
           <div className="container-custom max-w-3xl py-4 flex flex-col sm:flex-row items-center justify-end gap-4">
             <p className="text-sm text-gray-500">By clicking the button you confirm you have read and agree to these standards.</p>
@@ -450,7 +450,9 @@ const ArtistAgreementPage = () => {
             >
               {isSubmitting
                 ? <><Loader2 size={15} className="animate-spin mr-2" /> Submitting…</>
-                : isCustomer ? "I Agree — Become an Artist" : "I Agree — Create My Shop"}
+                : isCustomer ? "I Agree — Become an Artist"
+                : agreedAt ? "I Agree — Accept Updated Terms"
+                : "I Agree — Create My Shop"}
             </Button>
           </div>
         </div>
