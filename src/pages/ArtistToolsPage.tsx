@@ -1036,7 +1036,7 @@ const ListingGuide = () => (
     </p>
     <TipItem
       title="AI listing assistant — choosing your best photos"
-      body="You can select up to 3 photos for the AI to analyze when generating your title, description, tags, and category. More isn't always better — pick photos that actually add information: a clear, well-lit main shot; a close-up showing texture, glaze, or craftsmanship detail; a different angle (back, interior, or side); and a scale reference next to a common object if size isn't obvious from the main shot. Skip duplicate angles, blurry photos, or heavily filtered images that shift the true color — the AI describes what it sees, so inaccurate photos lead to inaccurate copy you'll have to fix by hand."
+      body="You can select up to 5 photos for the AI to analyze when generating your title, description, tags, and category. More isn't always better — pick photos that actually add information: a clear, well-lit main shot; a close-up showing texture, glaze, or craftsmanship detail; a different angle (back, interior, or side); and a scale reference next to a common object if size isn't obvious from the main shot. Skip duplicate angles, blurry photos, or heavily filtered images that shift the true color — the AI describes what it sees, so inaccurate photos lead to inaccurate copy you'll have to fix by hand."
     />
     <TipItem
       title="Title — lead with what it is"

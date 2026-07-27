@@ -75,7 +75,7 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>;
 
 const MAX_IMAGES = 10;
-const AI_SELECT_CAP = 3;
+const AI_SELECT_CAP = 5;
 type UploadStatus = 'pending' | 'uploading' | 'done' | 'error' | 'converting';
 
 type EditorSettings = {
