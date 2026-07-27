@@ -893,19 +893,24 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
                 {easypostLoading ? "Refreshing…" : "Refresh"}
               </button>
             </div>
-            {easypostError ? (
-              <p className="text-sm text-red-500">{easypostError}</p>
-            ) : easypostLoading && !easypostBalance ? (
+            {easypostLoading && !easypostBalance ? (
               <div className="flex items-center gap-2 text-sm text-gray-400">
                 <Loader2 size={14} className="animate-spin" /> Loading…
               </div>
+            ) : easypostError?.includes("404") || easypostError?.includes("could not be found") ? (
+              <div>
+                <p className="text-2xl font-bold text-gray-300">—</p>
+                <p className="text-xs text-amber-500 mt-1">Test mode — balance unavailable until EasyPost is live</p>
+              </div>
+            ) : easypostError ? (
+              <p className="text-sm text-red-500">{easypostError}</p>
             ) : (
               <p className="text-3xl font-bold text-gray-800">
                 ${parseFloat(easypostBalance ?? "0").toFixed(2)}
                 <span className="text-sm font-normal text-gray-400 ml-1.5">USD</span>
               </p>
             )}
-            {easypostFetchedAt && (
+            {easypostFetchedAt && !easypostError && (
               <p className="text-xs text-gray-400 mt-3">
                 Updated {easypostFetchedAt.toLocaleTimeString()}
               </p>
