@@ -15,7 +15,10 @@ export default defineConfig(() => ({
   },
   build: {
     rolldownOptions: {
-      external: ["onnxruntime-web/webgpu"],
+      external: [
+        "onnxruntime-web",
+        /^onnxruntime-web\/.*/,
+      ],
     },
   },
   plugins: [
