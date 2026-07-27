@@ -507,13 +507,80 @@ const ExpenseSection = ({ expenses, onRefresh }: ExpenseSectionProps) => {
 
 // ── AdminFinancialsTab ──────────────────────────────────────────────────────
 
+type AiUsageStats = {
+  today: number;
+  week: number;
+  month: number;
+  allTime: number;
+  co2Today: number;
+  co2Week: number;
+  co2Month: number;
+  co2AllTime: number;
+  dailyCounts: { date: string; count: number }[];
+};
+
+// Cost estimate: flat $0.006/call (midpoint of $0.003–$0.009 range).
+// Actual cost varies by image count (1–5 per call); image_count is not
+// stored in ai_usage, so this is inherently approximate — shown as such in UI.
+const COST_PER_CALL_USD = 0.006;
+
 const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials }: Props) => {
   const currentYear = new Date().getFullYear();
   const [exportYear, setExportYear] = useState(currentYear);
   const [exporting, setExporting] = useState(false);
+  const [aiUsage, setAiUsage] = useState<AiUsageStats | null>(null);
+  const [aiUsageLoading, setAiUsageLoading] = useState(true);
 
   useEffect(() => {
     if (!financialsData) fetchFinancials();
+  }, []);
+
+  useEffect(() => {
+    const fetchAiUsage = async () => {
+      const { data, error } = await supabase
+        .from("ai_usage")
+        .select("used_at, estimated_grams_co2")
+        .order("used_at", { ascending: false });
+
+      if (error || !data) { setAiUsageLoading(false); return; }
+
+      const now        = new Date();
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const weekAgo    = new Date(now.getTime() - 7  * 86_400_000);
+      const monthAgo   = new Date(now.getTime() - 30 * 86_400_000);
+
+      let today = 0, week = 0, month = 0;
+      let co2Today = 0, co2Week = 0, co2Month = 0, co2AllTime = 0;
+      const dailyMap: Record<string, number> = {};
+
+      for (const row of data) {
+        const usedAt = new Date(row.used_at);
+        const co2    = (row.estimated_grams_co2 as number) ?? 1.0;
+        co2AllTime += co2;
+        if (usedAt >= monthAgo) {
+          month++;
+          co2Month += co2;
+          const key = (row.used_at as string).slice(0, 10);
+          dailyMap[key] = (dailyMap[key] ?? 0) + 1;
+        }
+        if (usedAt >= weekAgo)    { week++;  co2Week  += co2; }
+        if (usedAt >= todayStart) { today++; co2Today += co2; }
+      }
+
+      const dailyCounts = Array.from({ length: 30 }, (_, i) => {
+        const d   = new Date(now.getTime() - (29 - i) * 86_400_000);
+        const key = d.toISOString().slice(0, 10);
+        return { date: key, count: dailyMap[key] ?? 0 };
+      });
+
+      setAiUsage({
+        today, week, month, allTime: data.length,
+        co2Today, co2Week, co2Month, co2AllTime,
+        dailyCounts,
+      });
+      setAiUsageLoading(false);
+    };
+    fetchAiUsage();
   }, []);
 
   const handleExport = async () => {
@@ -778,6 +845,89 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
               : <><Download size={14} className="mr-2" />Export {exportYear}</>
             }
           </Button>
+        </div>
+      </div>
+
+      {/* AI Listing Assistant Usage */}
+      <div>
+        <div className="mb-4">
+          <h2 className="text-lg font-semibold text-gray-800">AI Listing Assistant Usage</h2>
+          <p className="text-sm text-gray-500 mt-0.5">Platform-wide calls to the AI listing assistant</p>
+        </div>
+        <div className="bg-white rounded-xl border border-gray-100 p-6">
+          {aiUsageLoading ? (
+            <div className="flex items-center gap-2 text-sm text-gray-400 py-4">
+              <Loader2 size={14} className="animate-spin" /> Loading…
+            </div>
+          ) : !aiUsage ? (
+            <p className="text-sm text-gray-400 py-4">No data available</p>
+          ) : (
+            <div className="space-y-6">
+
+              {/* Call counts + CO2 per window */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                {(
+                  [
+                    { label: "Today",        value: aiUsage.today,   co2: aiUsage.co2Today   },
+                    { label: "Last 7 days",  value: aiUsage.week,    co2: aiUsage.co2Week    },
+                    { label: "Last 30 days", value: aiUsage.month,   co2: aiUsage.co2Month   },
+                    { label: "All time",     value: aiUsage.allTime, co2: aiUsage.co2AllTime },
+                  ] as const
+                ).map(({ label, value, co2 }) => (
+                  <div key={label}>
+                    <p className="text-xs font-medium text-gray-500 mb-1">{label}</p>
+                    <p className="text-2xl font-bold text-gray-800">{value.toLocaleString()}</p>
+                    <p className="text-xs text-gray-400 mt-0.5">{co2.toFixed(1)}g CO₂</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Cost estimate */}
+              <div className="border-t border-gray-100 pt-4 text-sm text-gray-600">
+                <span className="font-medium">Estimated 30-day cost: </span>
+                <span className="font-semibold text-gray-800">
+                  ${(aiUsage.month * COST_PER_CALL_USD).toFixed(2)}
+                </span>
+                <span className="text-xs text-gray-400 ml-1.5">
+                  (approx. ${COST_PER_CALL_USD.toFixed(3)}/call · varies by image count)
+                </span>
+              </div>
+
+              {/* Daily call count — last 30 days */}
+              <div className="border-t border-gray-100 pt-4">
+                <p className="text-xs font-medium text-gray-500 mb-3">Daily calls — last 30 days</p>
+                {(() => {
+                  const max      = Math.max(...aiUsage.dailyCounts.map(d => d.count), 1);
+                  const todayKey = new Date().toISOString().slice(0, 10);
+                  return (
+                    <>
+                      <div className="flex items-end gap-px h-16">
+                        {aiUsage.dailyCounts.map(({ date, count }) => (
+                          <div
+                            key={date}
+                            title={`${date}: ${count} call${count !== 1 ? "s" : ""}`}
+                            style={{ height: count === 0 ? "2px" : `${Math.max(4, (count / max) * 64)}px` }}
+                            className={`flex-1 rounded-sm ${
+                              date === todayKey
+                                ? "bg-[#1A4A5C]"
+                                : count === 0
+                                  ? "bg-gray-100"
+                                  : "bg-[#4A90A4]"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <div className="flex justify-between mt-1.5">
+                        <span className="text-[10px] text-gray-400">{aiUsage.dailyCounts[0]?.date}</span>
+                        <span className="text-[10px] text-gray-400">Today</span>
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+
+            </div>
+          )}
         </div>
       </div>
 
