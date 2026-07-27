@@ -13,6 +13,7 @@ export type UserProfile = {
   role: UserRole;
   is_bio_published: boolean;
   forum_banned: boolean;
+  terms_version: number | null;
 };
 
 export type AuthState = {
@@ -144,7 +145,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('id, full_name, avatar_url, role, is_bio_published, forum_banned')
+        .select('id, full_name, avatar_url, role, is_bio_published, forum_banned, terms_version')
         .eq('id', user.id)
         .single();
 
@@ -162,6 +163,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
             role: data.role,
             is_bio_published: data.is_bio_published ?? false,
             forum_banned: data.forum_banned ?? false,
+            terms_version: data.terms_version ?? null,
           }
         });
       }

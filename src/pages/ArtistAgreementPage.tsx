@@ -32,6 +32,8 @@ const ArtistAgreementPage = () => {
   const [termsVersion, setTermsVersion] = useState<number | null>(null);
   const [isCustomer, setIsCustomer] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  const [hasScrolledToBottom, setHasScrolledToBottom] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -44,8 +46,23 @@ const ArtistAgreementPage = () => {
         if (data?.terms_agreed_at) setAgreedAt(data.terms_agreed_at);
         if (data?.terms_version) setTermsVersion(data.terms_version);
         if (data?.role === "customer") setIsCustomer(true);
+        setProfileLoaded(true);
       });
   }, [user?.id]);
+
+  const isReagreement = agreedAt !== null && termsVersion !== null && termsVersion < CURRENT_TERMS_VERSION;
+
+  useEffect(() => {
+    if (!isReagreement) return;
+    const check = () => {
+      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 100) {
+        setHasScrolledToBottom(true);
+      }
+    };
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    return () => window.removeEventListener("scroll", check);
+  }, [isReagreement]);
 
   const handleAgree = async () => {
     if (!user) return;
@@ -91,7 +108,7 @@ const ArtistAgreementPage = () => {
 
       setAgreedAt(now);
       setTermsVersion(CURRENT_TERMS_VERSION);
-      if (isCustomer) await fetchProfile();
+      await fetchProfile();
       toast({ title: "Agreement recorded", description: isCustomer ? "You can now set up your shop." : agreedAt ? "Thank you for reviewing the updated terms." : "You can now set up your shop." });
       navigate("/artist/dashboard");
     } catch (err) {
@@ -122,6 +139,12 @@ const ArtistAgreementPage = () => {
             {/* What's changed panel — only shown to artists re-agreeing, not first-timers */}
             {termsVersion !== null && termsVersion < CURRENT_TERMS_VERSION && (
               <div className="bg-[#EEF5F8] border border-[#C2E0EA] rounded-xl p-5 mb-6">
+                <div className="flex items-start gap-2 mb-3 pb-3 border-b border-[#C2E0EA]">
+                  <AlertCircle size={14} className="text-[#4A90A4] mt-0.5 flex-shrink-0" />
+                  <p className="text-sm text-[#1A4A5C]">
+                    Scroll through the updated agreement below, then click <strong>I Agree — Accept Updated Terms</strong> to continue to your dashboard.
+                  </p>
+                </div>
                 <p className="text-sm font-semibold text-[#1A4A5C] mb-3 flex items-center gap-2">
                   <Sparkles size={14} className="text-[#4A90A4]" />
                   What's changed since you last agreed
@@ -442,10 +465,16 @@ const ArtistAgreementPage = () => {
       {(!agreedAt || (termsVersion !== null && termsVersion < CURRENT_TERMS_VERSION)) && user && (
         <div className="sticky bottom-0 bg-white border-t border-gray-200 shadow-lg z-10">
           <div className="container-custom max-w-3xl py-4 flex flex-col sm:flex-row items-center justify-end gap-4">
-            <p className="text-sm text-gray-500">By clicking the button you confirm you have read and agree to these standards.</p>
+            {isReagreement && !hasScrolledToBottom ? (
+              <p className="text-sm text-amber-600 flex items-center gap-1.5">
+                <AlertCircle size={14} className="flex-shrink-0" /> Scroll to the bottom to continue
+              </p>
+            ) : (
+              <p className="text-sm text-gray-500">By clicking the button you confirm you have read and agree to these standards.</p>
+            )}
             <Button
               onClick={handleAgree}
-              disabled={isSubmitting}
+              disabled={isSubmitting || !profileLoaded || (isReagreement && !hasScrolledToBottom)}
               className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white shrink-0 w-full sm:w-auto"
             >
               {isSubmitting

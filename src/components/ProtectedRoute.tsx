@@ -4,6 +4,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/components/ui/use-toast";
+import { CURRENT_TERMS_VERSION } from "@/lib/termsVersion";
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -18,6 +19,10 @@ const ProtectedRoute = ({ children, allowedRoles = [] }: ProtectedRouteProps) =>
 
   const unauthenticated = !isLoading && !user;
   const unauthorized = !isLoading && !!user && allowedRoles.length > 0 && !!profile && !allowedRoles.includes(profile.role);
+  const needsTermsReagreement = !isLoading && !!user && !!profile &&
+    profile.role === 'artist' &&
+    (profile.terms_version ?? 0) < CURRENT_TERMS_VERSION &&
+    location.pathname !== '/artist/agreement';
 
   useEffect(() => {
     if (unauthenticated && !hasShownAuthToast.current) {
@@ -47,6 +52,10 @@ const ProtectedRoute = ({ children, allowedRoles = [] }: ProtectedRouteProps) =>
 
   if (unauthorized) {
     return <Navigate to="/unauthorized" replace />;
+  }
+
+  if (needsTermsReagreement) {
+    return <Navigate to="/artist/agreement" replace />;
   }
 
   return <>{children}</>;

@@ -38,10 +38,8 @@ import {
   X,
   Coffee,
   Settings,
-  Info,
 } from "lucide-react";
 import BannerEditor from "@/components/BannerEditor";
-import { CURRENT_TERMS_VERSION, TERMS_CHANGE_SUMMARY } from "@/lib/termsVersion";
 import ImageEditor from "@/components/ImageEditor";
 import { compressImage, convertHeicToJpeg, isHeicFile } from "@/lib/imageUtils";
 
@@ -120,11 +118,6 @@ const ArtistDashboard = () => {
   const [bannerCategory, setBannerCategory] = useState<string | null>(null);
   const { payoutEnabled, isConnectingStripe, handleConnectStripe, refetchStripeStatus, syncStripeStatus } = useConnectStripe();
   const [isShopPublished, setIsShopPublished] = useState(false);
-  const [termsAgreed, setTermsAgreed] = useState<boolean>(true);
-  const [termsVersion, setTermsVersion] = useState<number | null>(null);
-  const [reagreementDismissed, setReagreementDismissed] = useState(
-    () => sessionStorage.getItem("reagreement_dismissed_v" + CURRENT_TERMS_VERSION) === "true"
-  );
   const [acceptsCustomOrders, setAcceptsCustomOrders] = useState(false);
   const [isTogglingCustomOrders, setIsTogglingCustomOrders] = useState(false);
   const [forumPosts, setForumPosts] = useState<ForumPreviewPost[]>([]);
@@ -158,26 +151,10 @@ const ArtistDashboard = () => {
 
         const { data: profileData } = await supabase
           .from("profiles")
-          .select("terms_agreed_at, terms_version, terms_reagreement_notified_at, accepts_custom_orders")
+          .select("accepts_custom_orders")
           .eq("id", user.id)
           .single();
-        setTermsAgreed(!!profileData?.terms_agreed_at);
-        setTermsVersion(profileData?.terms_version ?? null);
         setAcceptsCustomOrders(profileData?.accepts_custom_orders ?? false);
-
-        // First time this artist sees the re-agreement banner for the current
-        // version, stamp it — this is the clock admin uses to judge how long
-        // someone has been on notice. Only stamped once per version bump.
-        const needsReagreement = !!profileData?.terms_agreed_at
-          && (profileData?.terms_version ?? 0) < CURRENT_TERMS_VERSION;
-        if (needsReagreement && !profileData?.terms_reagreement_notified_at) {
-          const notifiedAt = new Date().toISOString();
-          supabase
-            .from("profiles")
-            .update({ terms_reagreement_notified_at: notifiedAt })
-            .eq("id", user.id)
-            .then(({ error }) => { if (error) console.error("Failed to stamp re-agreement notice:", error); });
-        }
 
         // Fetch listings
         const { data: listings } = await supabase
@@ -534,10 +511,6 @@ const ArtistDashboard = () => {
     });
   };
 
-  const handleReagreementDismiss = () => {
-    sessionStorage.setItem("reagreement_dismissed_v" + CURRENT_TERMS_VERSION, "true");
-    setReagreementDismissed(true);
-  };
 
   const co2Equivalence = (grams: number) => {
     if (grams < 1) {
@@ -900,59 +873,6 @@ const ArtistDashboard = () => {
             </div>
           )}
 
-          {/* Terms agreement banner */}
-          {!termsAgreed && (
-            <div className="bg-red-50 border border-red-300 rounded-lg p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <AlertCircle size={20} className="text-red-500 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold text-red-800">Please agree to the Artist Agreement before opening your shop</p>
-                  <p className="text-sm text-red-700 mt-0.5">Review and accept the platform's seller standards to activate your account.</p>
-                </div>
-              </div>
-              <Link
-                to="/artist/agreement"
-                className="bg-red-500 hover:bg-red-600 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors shrink-0 text-center"
-              >
-                Review & Agree
-              </Link>
-            </div>
-          )}
-
-          {/* Re-agreement banner — shown when artist has agreed but to an older version */}
-          {termsAgreed && termsVersion !== null && termsVersion < CURRENT_TERMS_VERSION && !reagreementDismissed && (
-            <div className="bg-amber-50 border border-amber-300 rounded-lg p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <Info size={20} className="text-amber-600 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold text-amber-800">
-                    We've updated our Artist Agreement
-                  </p>
-                  <p className="text-sm text-amber-700 mt-0.5">
-                    {TERMS_CHANGE_SUMMARY[CURRENT_TERMS_VERSION] ||
-                      "Some terms have changed. Please take a moment to review the updates."}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <Link
-                  to="/artist/agreement"
-                  onClick={handleReagreementDismiss}
-                  className="bg-amber-500 hover:bg-amber-600 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors text-center"
-                >
-                  See what's new
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleReagreementDismiss}
-                  className="text-amber-400 hover:text-amber-600 flex-shrink-0"
-                  aria-label="Dismiss"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-            </div>
-          )}
 
           {/* Stripe Connect Banner */}
           {!payoutEnabled && (
@@ -970,8 +890,7 @@ const ArtistDashboard = () => {
                 size="sm"
                 className="bg-amber-500 hover:bg-amber-600 text-white shrink-0"
                 onClick={handleConnectStripe}
-                disabled={isConnectingStripe || !termsAgreed}
-                title={!termsAgreed ? "You must agree to the Artist Agreement first" : undefined}
+                disabled={isConnectingStripe}
               >
                 {isConnectingStripe
                   ? <><Loader2 size={14} className="animate-spin mr-1.5" /> Connecting…</>
@@ -1060,21 +979,6 @@ const ArtistDashboard = () => {
                   </div>
                 )}
 
-                {/* Terms agreement nudge */}
-                {!termsAgreed && (
-                  <div className="flex items-center justify-between p-3 bg-red-50 rounded-lg border border-red-300 mt-3">
-                    <div className="flex items-center gap-3">
-                      <AlertCircle size={18} className="text-red-500 shrink-0" />
-                      <div>
-                        <p className="text-sm font-medium text-gray-800">Agree to the Artist Agreement</p>
-                        <p className="text-xs text-gray-500">Required before your shop can go live</p>
-                      </div>
-                    </div>
-                    <Button variant="outline" size="sm" asChild>
-                      <Link to="/artist/agreement">Review</Link>
-                    </Button>
-                  </div>
-                )}
 
                 {/* Stripe connect nudge */}
                 {!payoutEnabled && (
