@@ -7,6 +7,12 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+const ok = (body: unknown) =>
+  new Response(JSON.stringify(body), {
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    status: 200,
+  });
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -23,21 +29,21 @@ serve(async (req) => {
 
     // Auth — admin only
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader) throw new Error("Missing authorization header");
+    if (!authHeader) return ok({ error: "Missing authorization header" });
     const token = authHeader.replace("Bearer ", "");
     const { data: { user }, error: userError } = await supabaseClient.auth.getUser(token);
-    if (userError || !user) throw new Error("Unauthorized");
+    if (userError || !user) return ok({ error: "Unauthorized" });
 
     const { data: profile } = await supabaseAdmin
       .from("profiles")
       .select("role")
       .eq("id", user.id)
       .single();
-    if (profile?.role !== "admin") throw new Error("Admin access required");
+    if (profile?.role !== "admin") return ok({ error: "Admin access required" });
 
     // Fetch EasyPost account balance
     const apiKey = Deno.env.get("EASYPOST_API_KEY");
-    if (!apiKey) throw new Error("EasyPost API key not configured");
+    if (!apiKey) return ok({ error: "EasyPost API key not configured" });
 
     const response = await fetch("https://api.easypost.com/v2/user", {
       headers: {
@@ -46,23 +52,16 @@ serve(async (req) => {
       },
     });
 
-    if (!response.ok) {
-      const errText = await response.text();
-      throw new Error(`EasyPost API error ${response.status}: ${errText}`);
-    }
-
     const data = await response.json();
 
-    return new Response(
-      JSON.stringify({ balance: data.balance ?? null, currency: "USD" }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 },
-    );
+    if (!response.ok) {
+      return ok({ error: `EasyPost API error ${response.status}: ${data?.error?.message ?? JSON.stringify(data)}` });
+    }
+
+    return ok({ balance: data.balance ?? null, currency: "USD" });
 
   } catch (error) {
     await captureException(error, { function: "get-easypost-balance" });
-    return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 },
-    );
+    return ok({ error: error instanceof Error ? error.message : "Unknown error" });
   }
 });
