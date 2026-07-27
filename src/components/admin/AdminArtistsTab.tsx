@@ -142,7 +142,7 @@ type ActionEdit = {
 
 type DeletionLogEntry = {
   id: string;
-  action: "soft_delete" | "reactivate" | "hard_delete";
+  action: "soft_delete" | "reactivate" | "hard_delete" | "suspend" | "unsuspend";
   reason: string | null;
   created_at: string;
   target_user_name: string | null;
@@ -152,9 +152,11 @@ type DeletionLogEntry = {
 };
 
 const ACTION_LABELS: Record<DeletionLogEntry["action"], { label: string; cls: string }> = {
-  soft_delete: { label: "Deactivated",  cls: "bg-red-50 text-red-700 border-red-200" },
-  reactivate:  { label: "Reactivated",  cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  soft_delete: { label: "Deactivated",       cls: "bg-red-50 text-red-700 border-red-200" },
+  reactivate:  { label: "Reactivated",       cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   hard_delete: { label: "Permanently deleted", cls: "bg-gray-100 text-gray-700 border-gray-200" },
+  suspend:     { label: "Shop suspended",    cls: "bg-amber-50 text-amber-700 border-amber-200" },
+  unsuspend:   { label: "Shop restored",     cls: "bg-blue-50 text-blue-700 border-blue-200" },
 };
 
 function DeletionHistoryModal({
@@ -396,6 +398,17 @@ const AdminArtistsTab = ({
           })
           .eq("user_id", actionEdit.artistId);
         if (error) throw error;
+
+        const targetArtist = artists.find(a => a.id === actionEdit.artistId);
+        await supabase.from("account_deletion_log").insert({
+          action: "suspend",
+          target_user_id: actionEdit.artistId,
+          admin_id: user?.id ?? null,
+          reason: actionEdit.reason.trim(),
+          target_user_name: targetArtist?.full_name ?? null,
+          target_user_email: null,
+        });
+
         toast({ title: "Shop suspended", description: "Hidden from browse, search, and the artist directory." });
       } else {
         const { data: { session } } = await supabase.auth.getSession();
@@ -418,6 +431,7 @@ const AdminArtistsTab = ({
 
   const handleRestoreShop = async (artistId: string, name: string | null) => {
     if (!confirm(`Restore shop visibility for ${name || "this artist"}? They'll be able to publish again.`)) return;
+    const { data: { user } } = await supabase.auth.getUser();
     const { error } = await supabase
       .from("artist_accounts")
       .update({ admin_suspended: false, admin_suspended_reason: null, admin_suspended_at: null, admin_suspended_by: null })
@@ -425,6 +439,14 @@ const AdminArtistsTab = ({
     if (error) {
       toast({ title: "Failed", description: getErrorMessage(error), variant: "destructive" });
     } else {
+      await supabase.from("account_deletion_log").insert({
+        action: "unsuspend",
+        target_user_id: artistId,
+        admin_id: user?.id ?? null,
+        reason: null,
+        target_user_name: name,
+        target_user_email: null,
+      });
       toast({ title: "Suspension lifted", description: "The artist can publish their shop again." });
       onRefresh();
     }
