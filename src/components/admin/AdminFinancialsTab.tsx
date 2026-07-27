@@ -530,6 +530,10 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
   const [exporting, setExporting] = useState(false);
   const [aiUsage, setAiUsage] = useState<AiUsageStats | null>(null);
   const [aiUsageLoading, setAiUsageLoading] = useState(true);
+  const [easypostBalance, setEasypostBalance] = useState<string | null>(null);
+  const [easypostLoading, setEasypostLoading] = useState(true);
+  const [easypostError, setEasypostError] = useState<string | null>(null);
+  const [easypostFetchedAt, setEasypostFetchedAt] = useState<Date | null>(null);
 
   useEffect(() => {
     if (!financialsData) fetchFinancials();
@@ -582,6 +586,22 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
     };
     fetchAiUsage();
   }, []);
+
+  const fetchEasypostBalance = async () => {
+    setEasypostLoading(true);
+    setEasypostError(null);
+    const { data, error } = await supabase.functions.invoke("get-easypost-balance");
+    if (error || data?.error) {
+      setEasypostError(data?.error ?? error?.message ?? "Failed to fetch balance");
+      setEasypostBalance(null);
+    } else {
+      setEasypostBalance(data.balance);
+      setEasypostFetchedAt(new Date());
+    }
+    setEasypostLoading(false);
+  };
+
+  useEffect(() => { fetchEasypostBalance(); }, []);
 
   const handleExport = async () => {
     setExporting(true);
@@ -845,6 +865,56 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
               : <><Download size={14} className="mr-2" />Export {exportYear}</>
             }
           </Button>
+        </div>
+      </div>
+
+      {/* Platform Services */}
+      <div>
+        <div className="mb-4">
+          <h2 className="text-lg font-semibold text-gray-800">Platform Services</h2>
+          <p className="text-sm text-gray-500 mt-0.5">Live account balances for external services</p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+          {/* EasyPost balance */}
+          <div className="bg-white rounded-xl border border-gray-100 p-6">
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <p className="text-sm font-medium text-gray-500">EasyPost Balance</p>
+                <p className="text-xs text-gray-400 mt-0.5">Postage account — funds available to purchase labels</p>
+              </div>
+              <button
+                type="button"
+                onClick={fetchEasypostBalance}
+                disabled={easypostLoading}
+                className="text-xs text-[#4A90A4] hover:text-[#1A4A5C] disabled:opacity-40 transition-colors flex items-center gap-1"
+              >
+                <Loader2 size={11} className={easypostLoading ? "animate-spin" : "hidden"} />
+                {easypostLoading ? "Refreshing…" : "Refresh"}
+              </button>
+            </div>
+            {easypostError ? (
+              <p className="text-sm text-red-500">{easypostError}</p>
+            ) : easypostLoading && !easypostBalance ? (
+              <div className="flex items-center gap-2 text-sm text-gray-400">
+                <Loader2 size={14} className="animate-spin" /> Loading…
+              </div>
+            ) : (
+              <p className="text-3xl font-bold text-gray-800">
+                ${parseFloat(easypostBalance ?? "0").toFixed(2)}
+                <span className="text-sm font-normal text-gray-400 ml-1.5">USD</span>
+              </p>
+            )}
+            {easypostFetchedAt && (
+              <p className="text-xs text-gray-400 mt-3">
+                Updated {easypostFetchedAt.toLocaleTimeString()}
+              </p>
+            )}
+          </div>
+
+          {/* Placeholder for a second service card when needed */}
+          <div className="hidden sm:block" />
+
         </div>
       </div>
 
