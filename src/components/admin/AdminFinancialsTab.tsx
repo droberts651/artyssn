@@ -534,6 +534,10 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
   const [easypostLoading, setEasypostLoading] = useState(true);
   const [easypostError, setEasypostError] = useState<string | null>(null);
   const [easypostFetchedAt, setEasypostFetchedAt] = useState<Date | null>(null);
+  const [labelStats, setLabelStats] = useState<{
+    count30d: number; countAllTime: number;
+    cost30dCents: number; costAllTimeCents: number;
+  } | null>(null);
 
   useEffect(() => {
     if (!financialsData) fetchFinancials();
@@ -602,6 +606,35 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
   };
 
   useEffect(() => { fetchEasypostBalance(); }, []);
+
+  useEffect(() => {
+    const fetchLabelStats = async () => {
+      const monthAgo = new Date(Date.now() - 30 * 86_400_000).toISOString();
+
+      const [{ data: orders }, { data: items }] = await Promise.all([
+        supabase
+          .from("orders")
+          .select("shipped_at")
+          .not("label_url", "is", null),
+        supabase
+          .from("order_items")
+          .select("label_cost_cents, orders!inner(shipped_at)")
+          .gt("label_cost_cents", 0),
+      ]);
+
+      if (!orders || !items) return;
+
+      const count30d      = orders.filter(o => o.shipped_at && o.shipped_at >= monthAgo).length;
+      const countAllTime  = orders.length;
+      const cost30dCents  = items
+        .filter((i: any) => i.orders?.shipped_at && i.orders.shipped_at >= monthAgo)
+        .reduce((s: number, i: any) => s + (i.label_cost_cents ?? 0), 0);
+      const costAllTimeCents = items.reduce((s: number, i: any) => s + (i.label_cost_cents ?? 0), 0);
+
+      setLabelStats({ count30d, countAllTime, cost30dCents, costAllTimeCents });
+    };
+    fetchLabelStats();
+  }, []);
 
   const handleExport = async () => {
     setExporting(true);
@@ -914,6 +947,20 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
               <p className="text-xs text-gray-400 mt-3">
                 Updated {easypostFetchedAt.toLocaleTimeString()}
               </p>
+            )}
+            {labelStats && (
+              <div className="border-t border-gray-100 mt-4 pt-4 grid grid-cols-2 gap-x-4 gap-y-3">
+                <div>
+                  <p className="text-[10px] text-gray-400 uppercase tracking-wide mb-0.5">Labels — 30d</p>
+                  <p className="text-lg font-bold text-gray-800">{labelStats.count30d.toLocaleString()}</p>
+                  <p className="text-xs text-gray-400">${(labelStats.cost30dCents / 100).toFixed(2)}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-gray-400 uppercase tracking-wide mb-0.5">Labels — all time</p>
+                  <p className="text-lg font-bold text-gray-800">{labelStats.countAllTime.toLocaleString()}</p>
+                  <p className="text-xs text-gray-400">${(labelStats.costAllTimeCents / 100).toFixed(2)}</p>
+                </div>
+              </div>
             )}
           </div>
 
