@@ -181,15 +181,16 @@ const ArtistDashboard = () => {
         const shuffled = [...imageList].sort(() => Math.random() - 0.5);
         setHeroImages(shuffled.slice(0, 3));
 
-        // Fetch revenue from sales
-        const { data: salesData } = await supabase
-          .from("sales")
-          .select("total_amount")
+        // Fetch revenue from order_items — same source as admin financials,
+        // item_price is in cents so we divide by 100. Excludes cancelled orders.
+        const { data: orderItemsData } = await supabase
+          .from("order_items")
+          .select("item_price, quantity, orders!inner(status)")
           .eq("artist_id", user.id)
-          .eq("status", "completed");
+          .neq("orders.status", "cancelled");
 
-        const totalRevenue = (salesData || []).reduce(
-          (sum, sale) => sum + Number(sale.total_amount), 0
+        const totalRevenue = (orderItemsData || []).reduce(
+          (sum, oi) => sum + (oi.item_price * oi.quantity) / 100, 0
         );
         setStats((prev) => ({ ...prev, totalRevenue }));
 
