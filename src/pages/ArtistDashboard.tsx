@@ -181,17 +181,19 @@ const ArtistDashboard = () => {
         const shuffled = [...imageList].sort(() => Math.random() - 0.5);
         setHeroImages(shuffled.slice(0, 3));
 
-        // Fetch revenue from order_items — same source as admin financials,
-        // item_price is in cents so we divide by 100. Excludes cancelled orders.
+        // Net earnings: item gross (cents) × 85% after platform fee, minus label cost.
+        // Excludes cancelled orders.
         const { data: orderItemsData } = await supabase
           .from("order_items")
-          .select("item_price, quantity, orders!inner(status)")
+          .select("item_price, quantity, label_cost_cents, orders!inner(status)")
           .eq("artist_id", user.id)
           .neq("orders.status", "cancelled");
 
-        const totalRevenue = (orderItemsData || []).reduce(
-          (sum, oi) => sum + (oi.item_price * oi.quantity) / 100, 0
-        );
+        const totalRevenue = (orderItemsData || []).reduce((sum, oi: any) => {
+          const netAfterFee = oi.item_price * oi.quantity * 0.85;
+          const labelCost   = oi.label_cost_cents ?? 0;
+          return sum + (netAfterFee - labelCost) / 100;
+        }, 0);
         setStats((prev) => ({ ...prev, totalRevenue }));
 
         // Fetch AI usage
@@ -928,8 +930,8 @@ const ArtistDashboard = () => {
               </div>
               <div>
                 <p className="text-2xl font-bold text-[#4A90A4]">${stats.totalRevenue.toFixed(2)}</p>
-                <p className="text-sm text-gray-500">Gross Sales</p>
-                <p className="text-xs text-gray-600">before platform fees</p>
+                <p className="text-sm text-gray-500">Net Earnings</p>
+                <p className="text-xs text-gray-600">after fees & shipping</p>
               </div>
             </Link>
 

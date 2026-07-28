@@ -864,8 +864,9 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
     );
   }
 
+  const netRevenue    = financialsData.grossRevenue - financialsData.stripeFeesTotal;
   const avgOrderValue = financialsData.orderCount > 0
-    ? Math.round(financialsData.grossRevenue / financialsData.orderCount)
+    ? Math.round(netRevenue / financialsData.orderCount)
     : 0;
 
   const cashCards = [
@@ -1122,10 +1123,10 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           {[
-            { label: "Gross Revenue",   value: fmt(financialsData.grossRevenue),       note: "total customer payments" },
-            { label: "Artyssn Revenue", value: fmt(financialsData.platformRevenue),    note: "actual platform fees" },
-            { label: "Artist Payouts",  value: fmt(financialsData.artistPayoutsTotal), note: "paid or pending transfer" },
-            { label: "Avg Order Value", value: fmt(avgOrderValue),                      note: `across ${financialsData.orderCount} orders` },
+            { label: "Net Revenue",      value: fmt(netRevenue),                         note: `${fmt(financialsData.grossRevenue)} gross − ${fmt(financialsData.stripeFeesTotal)} Stripe` },
+            { label: "Platform Revenue", value: fmt(financialsData.platformRevenue),    note: "15% fees collected from artists" },
+            { label: "Artist Payouts",   value: fmt(financialsData.artistPayoutsTotal), note: "paid or pending transfer" },
+            { label: "Avg Order Value",  value: fmt(avgOrderValue),                     note: `after Stripe fees · ${financialsData.orderCount} orders` },
           ].map(({ label, value, note }) => (
             <div key={label} className="bg-white rounded-xl border border-gray-100 p-5">
               <p className="text-sm font-medium text-gray-500 mb-2">{label}</p>
