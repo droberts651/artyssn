@@ -124,6 +124,7 @@ serve(async (req) => {
         await Promise.all([
           supabaseAdmin.from("orders").update({ status: "cancelled" }).eq("id", order_id),
           supabaseAdmin.from("transactions").update({ status: "cancelled" }).eq("order_id", order_id),
+          supabaseAdmin.from("order_fulfillments").update({ status: "cancelled" }).eq("order_id", order_id),
         ]);
         return new Response(
           JSON.stringify({ success: true, order_cancelled: true }),
@@ -168,6 +169,7 @@ serve(async (req) => {
       await Promise.all([
         supabaseAdmin.from("orders").update({ status: "cancelled" }).eq("id", order_id),
         supabaseAdmin.from("transactions").update({ status: "cancelled" }).eq("order_id", order_id),
+        supabaseAdmin.from("order_fulfillments").update({ status: "cancelled" }).eq("order_id", order_id),
       ]);
 
       return new Response(

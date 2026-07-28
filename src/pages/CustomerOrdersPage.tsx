@@ -326,7 +326,10 @@ const CustomerOrdersPage = () => {
       const { data, error } = await supabase.functions.invoke("cancel-order", {
         body: { order_id: orderId, ...(itemId ? { item_id: itemId } : {}) },
       });
-      if (error) throw error;
+      if (error) {
+        const body = await (error as any).context?.json?.().catch(() => null);
+        throw new Error(body?.error || error.message);
+      }
       if (data?.error) throw new Error(data.error);
 
       if (data?.order_cancelled) {
