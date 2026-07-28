@@ -214,6 +214,57 @@ Deno.test("applies a custom, non-expired fee rate to the transaction record", as
   assertEquals(tx.artist_payout, 2250);
 });
 
+Deno.test("persists selectedTiers to order_fulfillments when provided", async () => {
+  reset();
+
+  // Queue the full happy path, then add one update call for the selectedTiers row.
+  queueHappyPath();
+  supabaseMock.queue(null); // order_fulfillments update (quoted fields)
+
+  const selectedTiers = [
+    {
+      artistId: ARTIST_ID,
+      tier: "faster",
+      carrier: "USPS",
+      service: "Priority",
+      rate_id: "rate_priority_xyz",
+      shipment_id: "shpmt_abc123",
+      cents: 1200,
+      delivery_days: 2,
+    },
+  ];
+
+  const res = await handler(makeRequest({ ...standardBody, selectedTiers }));
+  assertEquals(res.status, 200);
+
+  // Verify the update was recorded with the right quoted fields
+  const fulfillmentUpdate = supabaseMock.updateLog.find(
+    (u) => u.table === "order_fulfillments",
+  );
+  const data = fulfillmentUpdate?.data as Record<string, unknown> | undefined;
+  assertEquals(data?.quoted_tier, "faster");
+  assertEquals(data?.quoted_carrier, "USPS");
+  assertEquals(data?.quoted_service, "Priority");
+  assertEquals(data?.quoted_rate_id, "rate_priority_xyz");
+  assertEquals(data?.quoted_shipment_id, "shpmt_abc123");
+  assertEquals(data?.quoted_cents, 1200);
+});
+
+Deno.test("selectedTiers omitted — no order_fulfillments update is performed", async () => {
+  reset();
+  queueHappyPath();
+
+  // No selectedTiers → the update block must NOT run, so no extra queue entry needed
+  const res = await handler(makeRequest(standardBody));
+  assertEquals(res.status, 200);
+
+  // updateLog must have no order_fulfillments entries
+  const fulfillmentUpdate = supabaseMock.updateLog.find(
+    (u) => u.table === "order_fulfillments",
+  );
+  assertEquals(fulfillmentUpdate, undefined);
+});
+
 Deno.test("reverts to the standard 15% rate once the artist's custom rate has expired", async () => {
   reset();
   supabaseMock.queue({ user: { id: USER_ID, email: shippingInfo.email } });

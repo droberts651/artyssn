@@ -7,6 +7,17 @@ import { sendOrderEmails } from "../_shared/orderEmails.ts";
 import { priceToCents, platformFeeCents, artistPayoutCents, resolveShippingCents, resolveArtistFeePercent, PLATFORM_FEE_PERCENT } from "../_shared/currency.ts";
 import { captureException } from "../_shared/sentry.ts";
 
+const SelectedTierSchema = z.object({
+  artistId: z.string().uuid(),
+  tier: z.enum(["standard", "faster", "express"]),
+  carrier: z.string().max(100),
+  service: z.string().max(100),
+  rate_id: z.string().max(200),
+  shipment_id: z.string().max(200),
+  cents: z.number().int().min(0).max(50000),
+  delivery_days: z.number().int().nullable().optional(),
+});
+
 const PaymentRequestSchema = z.object({
   items: z.array(
     z.object({
@@ -24,6 +35,7 @@ const PaymentRequestSchema = z.object({
   }),
   artistNotes: z.record(z.string().max(500)).optional().nullable(),
   shippingCents: z.number().int().min(0).max(10000).optional(),
+  selectedTiers: z.array(SelectedTierSchema).optional().nullable(),
 });
 
 const corsHeaders = {
@@ -72,7 +84,7 @@ export async function handler(req: Request): Promise<Response> {
         { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
       );
     }
-    const { items, shippingInfo, artistNotes, shippingCents } = parseResult.data;
+    const { items, shippingInfo, artistNotes, shippingCents, selectedTiers } = parseResult.data;
 
     // ✅ FIXED: query "items" table instead of "products"
     const itemIds = items.map((item) => item.id);
@@ -171,18 +183,30 @@ export async function handler(req: Request): Promise<Response> {
     const shippingAmount = resolveShippingCents(shippingCents);
     const grandTotal = totalAmount + shippingAmount;
 
-    // Create Stripe payment intent
-    const paymentIntent = await stripe.paymentIntents.create({
-      amount: grandTotal,
-      currency: "usd",
-      automatic_payment_methods: { enabled: true },
-      metadata: {
-        userId: user.id,
-        orderItems: JSON.stringify(
-          items.map((item) => ({ id: item.id, quantity: item.quantity }))
-        ),
-      },
-    });
+    // Create Stripe payment intent — if this fails, roll back all decremented
+    // stock before surfacing the error so inventory isn't silently lost.
+    let paymentIntent: Stripe.PaymentIntent;
+    try {
+      paymentIntent = await stripe.paymentIntents.create({
+        amount: grandTotal,
+        currency: "usd",
+        automatic_payment_methods: { enabled: true },
+        metadata: {
+          userId: user.id,
+          orderItems: JSON.stringify(
+            items.map((item) => ({ id: item.id, quantity: item.quantity }))
+          ),
+        },
+      });
+    } catch (stripeErr) {
+      for (const item of decrementedItems) {
+        await supabaseAdmin.rpc("increment_item_stock", {
+          p_item_id: item.id,
+          p_quantity: item.quantity,
+        });
+      }
+      throw stripeErr;
+    }
 
     // Create order record — payout_eligible_at is set later when delivery is confirmed
     const { data: order, error: orderError } = await supabaseAdmin
@@ -214,6 +238,25 @@ export async function handler(req: Request): Promise<Response> {
     }));
     if (fulfillmentRows.length > 0) {
       await supabaseAdmin.from("order_fulfillments").insert(fulfillmentRows);
+    }
+
+    // Persist the customer's chosen shipping tier so Stage C (buy-shipping-label)
+    // can enforce carrier/service at label-purchase time. One update per artist group.
+    if (selectedTiers && selectedTiers.length > 0) {
+      for (const t of selectedTiers) {
+        await supabaseAdmin
+          .from("order_fulfillments")
+          .update({
+            quoted_shipment_id: t.shipment_id,
+            quoted_rate_id: t.rate_id,
+            quoted_carrier: t.carrier,
+            quoted_service: t.service,
+            quoted_cents: t.cents,
+            quoted_tier: t.tier,
+          })
+          .eq("order_id", order.id)
+          .eq("artist_id", t.artistId);
+      }
     }
 
     // Resolve each artist's effective platform fee rate (custom rate if set and not expired).

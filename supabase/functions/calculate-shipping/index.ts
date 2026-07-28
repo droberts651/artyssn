@@ -8,26 +8,123 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const FALLBACK_SHIPPING_CENTS = 700; // $7.00 fallback per artist group when rates unavailable
+const FALLBACK_SHIPPING_CENTS = 700; // $7.00 per artist group when EasyPost unavailable
 
-serve(async (req) => {
+// ── Tier collapsing ───────────────────────────────────────────────────────────
+//
+// EasyPost returns many rates per shipment. We collapse them into up to 3 tiers
+// so the customer sees a meaningful choice without drowning in options.
+//
+// Speed buckets (0 = slow, 1 = medium, 2 = fast):
+//   When delivery_days is available:  ≤1 → 2, ≤3 → 1, >3 → 0
+//   When delivery_days is null: inferred from service name keywords.
+//
+// Tier rules:
+//   standard — cheapest rate overall
+//   faster   — cheapest rate in a higher speed bucket than standard (omit if none)
+//   express  — cheapest rate in the highest speed bucket, only if it is a
+//               genuinely higher bucket than faster (omit to avoid 3 near-dupes)
+
+type RawRate = {
+  id: string;
+  rate: string;
+  carrier: string;
+  service: string;
+  delivery_days: number | null;
+  currency: string;
+};
+
+export type ShippingTier = {
+  tier: "standard" | "faster" | "express";
+  carrier: string;
+  service: string;
+  rate_id: string;
+  shipment_id: string;
+  cents: number;
+  delivery_days: number | null;
+};
+
+export type ShippingGroup = {
+  artistId: string;
+  tiers: ShippingTier[];
+};
+
+const FAST_KEYWORDS   = ["EXPRESS", "OVERNIGHT", "NEXTDAY", "NEXT_DAY", "2DAY", "2_DAY", "SECONDDAY", "SECOND_DAY", "PRIORITY_EXPRESS", "PRIORITYEXPRESS"];
+const SLOW_KEYWORDS   = ["GROUND", "PARCEL_SELECT", "PARCELSELECT", "MEDIA_MAIL", "MEDIAMAIL", "SELECT", "STANDARD", "ECONOMY"];
+
+function speedBucketFromName(service: string): number {
+  const s = service.toUpperCase().replace(/\s+/g, "_");
+  if (FAST_KEYWORDS.some((k) => s.includes(k))) return 2;
+  if (SLOW_KEYWORDS.some((k) => s.includes(k))) return 0;
+  return 1;
+}
+
+function speedBucket(rate: RawRate): number {
+  if (rate.delivery_days != null) {
+    if (rate.delivery_days <= 1) return 2;
+    if (rate.delivery_days <= 3) return 1;
+    return 0;
+  }
+  return speedBucketFromName(rate.service);
+}
+
+export function collapseTiers(rates: RawRate[], shipmentId: string): ShippingTier[] {
+  const valid = rates.filter((r) => r.id && r.rate && parseFloat(r.rate) > 0);
+  if (valid.length === 0) return [];
+
+  // Annotate each rate with its speed bucket, then sort cheapest-first within bucket
+  const annotated = valid
+    .map((r) => ({ ...r, bucket: speedBucket(r) }))
+    .sort((a, b) => parseFloat(a.rate) - parseFloat(b.rate));
+
+  const toTier = (r: typeof annotated[0], tier: ShippingTier["tier"]): ShippingTier => ({
+    tier,
+    carrier: r.carrier,
+    service: r.service,
+    rate_id: r.id,
+    shipment_id: shipmentId,
+    cents: Math.round(parseFloat(r.rate) * 100),
+    delivery_days: r.delivery_days,
+  });
+
+  // standard: cheapest overall
+  const stdRate = annotated[0];
+  const tiers: ShippingTier[] = [toTier(stdRate, "standard")];
+
+  // faster: cheapest in a strictly higher bucket than standard
+  const fasterRate = annotated.find((r) => r.bucket > stdRate.bucket) ?? null;
+  if (fasterRate) tiers.push(toTier(fasterRate, "faster"));
+
+  // express: cheapest in the highest available bucket — only if strictly
+  // higher bucket than faster (so we never produce two tiers in the same bucket)
+  const maxBucket = Math.max(...annotated.map((r) => r.bucket));
+  const refBucket = fasterRate?.bucket ?? stdRate.bucket;
+  if (maxBucket > refBucket) {
+    const expressRate = annotated.find((r) => r.bucket === maxBucket)!;
+    tiers.push(toTier(expressRate, "express"));
+  }
+
+  return tiers;
+}
+
+// ── Handler ───────────────────────────────────────────────────────────────────
+
+export async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    // ── Clients ───────────────────────────────────────────────────────────────
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-      { auth: { persistSession: false } }
+      { auth: { persistSession: false } },
     );
     const supabaseClient = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_ANON_KEY")!,
     );
 
-    // ── Auth ──────────────────────────────────────────────────────────────────
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) throw new Error("Missing authorization header");
     const token = authHeader.replace("Bearer ", "");
@@ -38,14 +135,12 @@ serve(async (req) => {
       return rateLimitResponse(corsHeaders);
     }
 
-    // ── Body ──────────────────────────────────────────────────────────────────
     const { items, shippingInfo } = await req.json();
     if (!items || items.length === 0) throw new Error("No items provided");
     if (!shippingInfo) throw new Error("No shipping info provided");
 
     const EASYPOST_API_KEY = Deno.env.get("EASYPOST_API_KEY")!;
 
-    // Fetch item dimensions from DB
     const itemIds = items.map((i: any) => i.id);
     const { data: dbItems, error: itemsError } = await supabaseAdmin
       .from("items")
@@ -54,7 +149,6 @@ serve(async (req) => {
 
     if (itemsError || !dbItems) throw new Error("Failed to fetch item dimensions");
 
-    // Group items by artist_id, accumulating parcel dimensions
     type ArtistGroup = {
       allFree: boolean;
       totalWeight: number;
@@ -67,7 +161,6 @@ serve(async (req) => {
     for (const cartItem of items) {
       const dbItem = dbItems.find((d: any) => d.id === cartItem.id);
       if (!dbItem) continue;
-
       if (!byArtist[dbItem.artist_id]) {
         byArtist[dbItem.artist_id] = { allFree: true, totalWeight: 0, maxLength: 0, maxWidth: 0, maxHeight: 0 };
       }
@@ -76,30 +169,31 @@ serve(async (req) => {
       const qty = cartItem.quantity || 1;
       group.totalWeight += (dbItem.weight_oz || 16) * qty;
       group.maxLength = Math.max(group.maxLength, dbItem.length_in || 12);
-      group.maxWidth = Math.max(group.maxWidth, dbItem.width_in || 9);
+      group.maxWidth  = Math.max(group.maxWidth,  dbItem.width_in  || 9);
       group.maxHeight = Math.max(group.maxHeight, dbItem.height_in || 4);
     }
 
-    let totalShippingCents = 0;
+    const shippingGroups: ShippingGroup[] = [];
 
     for (const artistId of Object.keys(byArtist)) {
       const group = byArtist[artistId];
 
-      // All items from this artist offer free shipping — customer pays nothing
       if (group.allFree) {
-        console.log(`Artist ${artistId} offers free shipping on all items in cart`);
+        shippingGroups.push({ artistId, tiers: [] });
         continue;
       }
 
-      const { data: account, error: accountError } = await supabaseAdmin
+      const { data: account } = await supabaseAdmin
         .from("artist_accounts")
         .select("ship_from_address")
         .eq("user_id", artistId)
         .single();
 
-      if (accountError || !account?.ship_from_address) {
-        console.log(`No ship_from_address for artist ${artistId}, using fallback`);
-        totalShippingCents += FALLBACK_SHIPPING_CENTS;
+      if (!account?.ship_from_address) {
+        shippingGroups.push({
+          artistId,
+          tiers: [{ tier: "standard", carrier: "fallback", service: "Standard", rate_id: "", shipment_id: "", cents: FALLBACK_SHIPPING_CENTS, delivery_days: null }],
+        });
         continue;
       }
 
@@ -134,7 +228,7 @@ serve(async (req) => {
               },
               parcel: {
                 length: group.maxLength,
-                width: group.maxWidth,
+                width:  group.maxWidth,
                 height: group.maxHeight,
                 weight: group.totalWeight,
               },
@@ -143,40 +237,56 @@ serve(async (req) => {
         });
 
         const shipment = await res.json();
-        console.log(`EasyPost rates for artist ${artistId}:`, res.status, shipment.rates?.length ?? 0, "rates");
 
         if (!res.ok || !shipment.rates || shipment.rates.length === 0) {
-          totalShippingCents += FALLBACK_SHIPPING_CENTS;
+          shippingGroups.push({
+            artistId,
+            tiers: [{ tier: "standard", carrier: "fallback", service: "Standard", rate_id: "", shipment_id: "", cents: FALLBACK_SHIPPING_CENTS, delivery_days: null }],
+          });
           continue;
         }
 
-        const cheapest = shipment.rates
-          .filter((r: any) => r.rate)
-          .sort((a: any, b: any) => parseFloat(a.rate) - parseFloat(b.rate))[0];
+        const tiers = collapseTiers(shipment.rates as RawRate[], shipment.id as string);
 
-        if (!cheapest) {
-          totalShippingCents += FALLBACK_SHIPPING_CENTS;
+        // Fallback guard: collapseTiers should always return at least one tier
+        // from a non-empty rate list, but defend against unexpected empty results.
+        if (tiers.length === 0) {
+          shippingGroups.push({
+            artistId,
+            tiers: [{ tier: "standard", carrier: "fallback", service: "Standard", rate_id: "", shipment_id: "", cents: FALLBACK_SHIPPING_CENTS, delivery_days: null }],
+          });
           continue;
         }
 
-        totalShippingCents += Math.round(parseFloat(cheapest.rate) * 100);
+        shippingGroups.push({ artistId, tiers });
       } catch (err: any) {
         console.log(`EasyPost call failed for artist ${artistId}:`, err.message);
-        totalShippingCents += FALLBACK_SHIPPING_CENTS;
+        shippingGroups.push({
+          artistId,
+          tiers: [{ tier: "standard", carrier: "fallback", service: "Standard", rate_id: "", shipment_id: "", cents: FALLBACK_SHIPPING_CENTS, delivery_days: null }],
+        });
       }
     }
 
+    // Backward-compat: sum the standard tier across all groups so the existing
+    // checkout UI (Stage A) still gets a single shippingCents number to display.
+    const shippingCents = shippingGroups.reduce((sum, g) => {
+      const std = g.tiers.find((t) => t.tier === "standard");
+      return sum + (std?.cents ?? 0);
+    }, 0);
+
     return new Response(
-      JSON.stringify({ shippingCents: totalShippingCents }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      JSON.stringify({ shippingCents, shippingGroups }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
 
   } catch (err: any) {
     await captureException(err, { function: "calculate-shipping" });
-    console.log("calculate-shipping error:", err.message);
     return new Response(JSON.stringify({ error: err.message }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
-});
+}
+
+serve(handler);

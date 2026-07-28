@@ -39,6 +39,41 @@ const stripePromise = loadStripe(STRIPE_KEY);
 
 const RESERVATION_SECONDS = 15 * 60;
 
+// ── Shipping tier types (mirrors the shape returned by calculate-shipping) ────
+
+type TierName = "standard" | "faster" | "express";
+
+type ShippingTier = {
+  tier: TierName;
+  carrier: string;
+  service: string;
+  rate_id: string;
+  shipment_id: string;
+  cents: number;
+  delivery_days: number | null;
+};
+
+type ShippingGroup = {
+  artistId: string;
+  tiers: ShippingTier[];
+};
+
+// Sum the selected tier's cost across all groups.
+// Groups with no tiers (all-free-shipping group) contribute 0.
+function computeSelectedCents(
+  groups: ShippingGroup[],
+  sels: Record<string, TierName>,
+): number {
+  return groups.reduce((sum, g) => {
+    if (g.tiers.length === 0) return sum;
+    const tierName = sels[g.artistId] ?? "standard";
+    const tier = g.tiers.find((t) => t.tier === tierName) ?? g.tiers[0];
+    return sum + (tier?.cents ?? 0);
+  }, 0);
+}
+
+// ── PaymentForm ───────────────────────────────────────────────────────────────
+
 const PaymentForm = ({
   clientSecret,
   orderId,
@@ -96,6 +131,8 @@ const PaymentForm = ({
   );
 };
 
+// ── CheckoutPage ──────────────────────────────────────────────────────────────
+
 const CheckoutPage = () => {
   const navigate = useNavigate();
   const { user } = useAuthStore();
@@ -110,6 +147,7 @@ const CheckoutPage = () => {
     addLock();
     return () => removeLock();
   }, []);
+
   const [clientSecret, setClientSecret] = useState("");
   const [orderId, setOrderId] = useState("");
   const [shippingCents, setShippingCents] = useState<number | null>(null);
@@ -119,6 +157,11 @@ const CheckoutPage = () => {
   const reservationExpiresAt = useRef<Date | null>(null);
   const paymentCompleted = useRef(false);
   const previewAddressRef = useRef<{ address: string; city: string; state: string; zipCode: string } | null>(null);
+
+  // Shipping tier state — populated from calculate-shipping's shippingGroups field.
+  // selectedTiers defaults each artistId to "standard" when groups first arrive.
+  const [shippingGroups, setShippingGroups] = useState<ShippingGroup[] | null>(null);
+  const [selectedTiers, setSelectedTiers] = useState<Record<string, TierName>>({});
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -219,6 +262,7 @@ const CheckoutPage = () => {
     const { address, city, state, zipCode } = formData;
     if (!address || !city || !state || !zipCode || items.length === 0) {
       setPreviewShipping(null);
+      setShippingGroups(null); // groups are address-specific; clear on incomplete address
       return;
     }
     setIsCalculatingPreview(true);
@@ -238,7 +282,24 @@ const CheckoutPage = () => {
           },
         });
         if (!error && data && typeof data.shippingCents === "number") {
-          setPreviewShipping(data.shippingCents);
+          // Seed group state from preview response.
+          // Preserve existing tier selections when groups share the same artistId
+          // (e.g. user changed ZIP but the artist is the same).
+          if (data.shippingGroups && Array.isArray(data.shippingGroups)) {
+            const groups = data.shippingGroups as ShippingGroup[];
+            setShippingGroups(groups);
+            setSelectedTiers((prev) => {
+              const next: Record<string, TierName> = {};
+              for (const g of groups) {
+                next[g.artistId] = prev[g.artistId] ?? "standard";
+              }
+              return next;
+            });
+            // Preview shipping = sum of default (standard) tiers, same as API's shippingCents
+            setPreviewShipping(computeSelectedCents(groups, {})); // {} → all default to standard
+          } else {
+            setPreviewShipping(data.shippingCents);
+          }
           previewAddressRef.current = { address, city, state, zipCode };
         }
       } catch {
@@ -309,7 +370,6 @@ const CheckoutPage = () => {
 
     try {
       // Step 1 — reserve items atomically before creating the payment intent.
-      // This prevents two customers from buying the last item simultaneously.
       const { data: reserveData, error: reserveError } = await supabase.rpc("reserve_cart_items", {
         p_user_id: user.id,
         p_items: items.map((i) => ({ item_id: i.id, quantity: i.quantity })),
@@ -331,8 +391,13 @@ const CheckoutPage = () => {
       setSecondsLeft(RESERVATION_SECONDS);
 
       // Step 2 — calculate shipping.
-      // If the preview already ran for this exact address, reuse it — no
-      // second EasyPost round-trip needed.
+      // Track the groups and tier selections in local vars so we can use them
+      // synchronously for the process-payment call in Step 3 (state updates are
+      // async; local vars reflect the values we'll actually send).
+      let groupsForPayment: ShippingGroup[] | null = shippingGroups;
+      let tiersForPayment: Record<string, TierName> = selectedTiers;
+      let calculatedShipping: number | null = null;
+
       const shippingInfo = {
         name: formData.fullName,
         email: formData.email,
@@ -342,30 +407,69 @@ const CheckoutPage = () => {
         zipCode: formData.zipCode,
       };
 
-      let calculatedShipping: number | null = null;
       const p = previewAddressRef.current;
       const previewStillValid =
         previewShipping !== null &&
+        shippingGroups !== null &&
         p !== null &&
         p.address === formData.address &&
         p.city === formData.city &&
         p.state === formData.state &&
         p.zipCode === formData.zipCode;
 
-      if (previewStillValid) {
-        calculatedShipping = previewShipping;
-        setShippingCents(previewShipping);
+      if (previewStillValid && groupsForPayment) {
+        // Reuse the preview response — no extra EasyPost round-trip.
+        calculatedShipping = computeSelectedCents(groupsForPayment, tiersForPayment);
+        setShippingCents(calculatedShipping);
       } else {
         const { data: shippingData, error: shippingError } = await supabase.functions.invoke("calculate-shipping", {
           body: { items, shippingInfo },
         });
-        if (!shippingError && shippingData && typeof shippingData.shippingCents === "number") {
-          calculatedShipping = shippingData.shippingCents;
-          setShippingCents(calculatedShipping);
+        if (!shippingError && shippingData) {
+          if (shippingData.shippingGroups && Array.isArray(shippingData.shippingGroups)) {
+            groupsForPayment = shippingData.shippingGroups as ShippingGroup[];
+            // Preserve any selections the user already made; default new groups to "standard"
+            const freshDefaults: Record<string, TierName> = {};
+            for (const g of groupsForPayment) {
+              freshDefaults[g.artistId] = tiersForPayment[g.artistId] ?? "standard";
+            }
+            tiersForPayment = freshDefaults;
+            setShippingGroups(groupsForPayment);
+            setSelectedTiers(tiersForPayment);
+            calculatedShipping = computeSelectedCents(groupsForPayment, tiersForPayment);
+          } else if (typeof shippingData.shippingCents === "number") {
+            calculatedShipping = shippingData.shippingCents;
+          }
+          if (calculatedShipping !== null) setShippingCents(calculatedShipping);
         }
       }
 
-      // Step 3 — create payment intent (process-payment also verifies reservation + decrements stock)
+      // Step 3 — create payment intent.
+      // Build the selectedTiers array from the local snapshots, not React state,
+      // so they're guaranteed consistent with calculatedShipping above.
+      const selectedTiersPayload = groupsForPayment?.reduce<Array<{
+        artistId: string; tier: TierName;
+        carrier: string; service: string; rate_id: string;
+        shipment_id: string; cents: number; delivery_days: number | null;
+      }>>((acc, group) => {
+        if (group.tiers.length === 0) return acc; // free-shipping group
+        const tierName = tiersForPayment[group.artistId] ?? "standard";
+        const tier = group.tiers.find((t) => t.tier === tierName) ?? group.tiers[0];
+        if (tier) {
+          acc.push({
+            artistId: group.artistId,
+            tier: tier.tier,
+            carrier: tier.carrier,
+            service: tier.service,
+            rate_id: tier.rate_id,
+            shipment_id: tier.shipment_id,
+            cents: tier.cents,
+            delivery_days: tier.delivery_days,
+          });
+        }
+        return acc;
+      }, []);
+
       const filteredNotes = Object.fromEntries(
         Object.entries(artistNotes).filter(([, v]) => v.trim().length > 0)
       );
@@ -375,6 +479,7 @@ const CheckoutPage = () => {
           shippingInfo,
           ...(Object.keys(filteredNotes).length > 0 ? { artistNotes: filteredNotes } : {}),
           ...(calculatedShipping !== null ? { shippingCents: calculatedShipping } : {}),
+          ...(selectedTiersPayload && selectedTiersPayload.length > 0 ? { selectedTiers: selectedTiersPayload } : {}),
         },
       });
       if (error) {
@@ -404,6 +509,17 @@ const CheckoutPage = () => {
   };
 
   const countdownColor = secondsLeft > 300 ? "text-green-600" : secondsLeft > 120 ? "text-amber-600" : "text-red-600";
+
+  // Live shipping total: sum of whichever tier is selected per group.
+  // Falls back to the flat previewShipping value if groups haven't loaded yet.
+  const liveShippingCents = shippingGroups !== null
+    ? computeSelectedCents(shippingGroups, selectedTiers)
+    : null;
+
+  // Groups that have more than one tier (otherwise nothing to choose from)
+  const choosableGroups = shippingGroups?.filter((g) => g.tiers.length > 1) ?? [];
+  // Only show a store-name label if there are multiple non-free groups
+  const multipleGroups = (shippingGroups?.filter((g) => g.tiers.length > 0) ?? []).length > 1;
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -539,6 +655,65 @@ const CheckoutPage = () => {
                       )}
                     </div>
 
+                    {/* Shipping Speed — visible once EasyPost returns multiple tiers */}
+                    {choosableGroups.length > 0 && (
+                      <div className="mb-6">
+                        <h2 className="text-lg font-semibold mb-4 text-craft-navy">Shipping Speed</h2>
+                        <div className="space-y-4">
+                          {choosableGroups.map((group) => (
+                            <div key={group.artistId}>
+                              {multipleGroups && (
+                                <p className="text-sm font-medium text-gray-600 mb-2">
+                                  {artistGroups.find((ag) => ag.artistId === group.artistId)?.storeName ?? "Items"}
+                                </p>
+                              )}
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                {group.tiers.map((tier) => {
+                                  const isSelected = (selectedTiers[group.artistId] ?? "standard") === tier.tier;
+                                  const tierLabel =
+                                    tier.tier === "standard" ? "Standard"
+                                    : tier.tier === "faster" ? "Faster"
+                                    : "Express";
+                                  const serviceLabel =
+                                    tier.carrier !== "fallback"
+                                      ? `${tier.carrier} · ${tier.service}`
+                                      : "Standard shipping";
+                                  return (
+                                    <button
+                                      key={tier.tier}
+                                      type="button"
+                                      onClick={() =>
+                                        setSelectedTiers((prev) => ({
+                                          ...prev,
+                                          [group.artistId]: tier.tier,
+                                        }))
+                                      }
+                                      className={`flex flex-col items-start p-3 rounded-lg border-2 text-left transition-colors ${
+                                        isSelected
+                                          ? "border-craft-slateblue bg-craft-slateblue/5"
+                                          : "border-gray-200 hover:border-gray-300 bg-white"
+                                      }`}
+                                    >
+                                      <span className="text-sm font-semibold text-gray-800">{tierLabel}</span>
+                                      <span className="text-xs text-gray-500 mt-0.5 leading-snug">{serviceLabel}</span>
+                                      {tier.delivery_days !== null && (
+                                        <span className="text-xs text-gray-400">
+                                          ~{tier.delivery_days === 1 ? "1 day" : `${tier.delivery_days} days`}
+                                        </span>
+                                      )}
+                                      <span className="text-sm font-medium text-gray-800 mt-1.5">
+                                        {tier.cents === 0 ? "Free" : `$${(tier.cents / 100).toFixed(2)}`}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     <Button
                       onClick={createPaymentIntent}
                       className="w-full bg-craft-slateblue hover:bg-craft-slateblue/90 mt-4 text-white"
@@ -600,9 +775,12 @@ const CheckoutPage = () => {
                         <span>${calculateTotal().toFixed(2)}</span>
                       </div>
                       {(() => {
-                        // At the payment step, shippingCents is authoritative.
-                        // Before that, show the live preview as soon as the address is complete.
-                        const displayShipping = clientSecret ? shippingCents : previewShipping;
+                        // At the payment step, shippingCents is authoritative (already charged).
+                        // Before that, prefer the live tier-computed value; fall back to the
+                        // flat previewShipping when groups haven't loaded yet.
+                        const displayShipping = clientSecret
+                          ? shippingCents
+                          : liveShippingCents !== null ? liveShippingCents : previewShipping;
                         const addressComplete = !!(formData.address && formData.city && formData.state && formData.zipCode);
                         const isSpinning = !clientSecret && isCalculatingPreview;
 
