@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { formatMonthYear } from "@/lib/dateUtils";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { resolveArtistFeePercent } from "@/lib/currency";
 
 export type Tab = "overview" | "revenue" | "financials" | "orders" | "listings" | "artists" | "reviews" | "feature-requests" | "bug-reports" | "returns" | "applications" | "invite-codes" | "hero-images" | "messages" | "forum";
 
@@ -226,6 +227,7 @@ export type InfoRequestRound = {
 
 export type Stats = {
   totalRevenueCents: number;
+  platformRevenueCents: number;
   orderCount: number;
   artistCount: number;
   listingCount: number;
@@ -334,7 +336,7 @@ export const ORDER_STATUSES = ["pending", "paid", "processing", "shipped", "deli
 export const useAdminData = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [stats, setStats] = useState<Stats>({
-    totalRevenueCents: 0, orderCount: 0, artistCount: 0,
+    totalRevenueCents: 0, platformRevenueCents: 0, orderCount: 0, artistCount: 0,
     listingCount: 0, reviewCount: 0, feedbackCount: 0, featureRequestCount: 0, returnCount: 0,
     pendingApplicationCount: 0, pendingOrderCount: 0, pendingReturnCount: 0, unansweredMessagesOver24h: 0,
     forumPostCount: 0, forumFlagCount: 0,
@@ -364,14 +366,14 @@ export const useAdminData = () => {
   const fetchAll = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes, flagsRes, pendingApplicationsRes, forumPostsRes, forumCountRes, forumFlagsRes, moderationLogRes, unansweredMessagesRes] = await Promise.all([
+      const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes, flagsRes, pendingApplicationsRes, forumPostsRes, forumCountRes, forumFlagsRes, moderationLogRes, unansweredMessagesRes, platformFeeRes] = await Promise.all([
         supabase.from("orders").select("id, created_at, status, total_amount, user_id, tracking_number").order("created_at", { ascending: false }),
         supabase.from("profiles").select("id, full_name, created_at, forum_banned, forum_ban_reason, terms_version, terms_reagreement_notified_at, artist_accounts(store_name, on_break, break_returns_at, custom_fee_percent, custom_fee_expires_at, admin_suspended, admin_suspended_reason, admin_suspended_at, account_deactivated_at, hero_opt_out)").eq("role", "artist").order("created_at", { ascending: false }),
         supabase.from("product_reviews").select("id, created_at, rating, comment, reviewer_name, item_id, items(title)").order("created_at", { ascending: false }),
         supabase.from("items").select("id, title, price, category, created_at, image_url, artist_id").eq("status", "active").order("created_at", { ascending: false }),
         supabase.from("feedback_submissions").select("id, created_at, submitter_name, title, description, status, user_id").order("created_at", { ascending: false }),
         supabase.from("forum_posts").select("id, title, content, created_at, author_id, author:profiles(full_name)").eq("is_feature_request", true).order("created_at", { ascending: false }),
-        supabase.from("order_items").select("item_price, quantity, items(artist_id), orders(created_at, status)"),
+        supabase.from("order_items").select("item_price, quantity, label_cost_cents, artist_id, items(artist_id), orders(created_at, status)"),
         supabase.from("return_requests").select("id, order_id, created_at, reason, status, is_full_refund, carrier_claim_needed, dispute_flagged, customer_photo_url, artist_condition, artist_condition_photo_url, label_cost_cents, refund_amount_cents, claimed_refund_amount_cents, stripe_refund_id, refunded_at, user_id").order("created_at", { ascending: false }),
         supabase.from("artist_performance_flags").select("id, artist_id, flag_type, metric_value, threshold_value, status, created_at, admin_notes").eq("status", "open").order("created_at", { ascending: false }),
         supabase.from("artist_applications").select("id", { count: "exact", head: true }).in("status", ["pending", "info_requested"]),
@@ -380,6 +382,7 @@ export const useAdminData = () => {
         supabase.from("forum_flags").select("id, post_id, reason, status, created_at, reporter_id").eq("status", "pending").order("created_at", { ascending: false }),
         supabase.from("forum_moderation_log").select("id, action, target_user_id, target_user_name, target_post_preview, note, created_at, admin_id").order("created_at", { ascending: false }).limit(100),
         supabase.rpc("count_unanswered_conversations", { p_cutoff: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString() }),
+        supabase.from("transactions").select("platform_fee, orders!inner(status)").neq("orders.status", "cancelled"),
       ]);
 
       const rawOrders = (ordersRes.data || []) as Omit<Order, "customer_name">[];
@@ -399,20 +402,30 @@ export const useAdminData = () => {
       const weekAgo  = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
       const monthAgo = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
       const yearStart = new Date(now.getFullYear(), 0, 1);
+      // Build fee map from already-fetched artist profiles (custom_fee_percent may be set for early adopters)
+      const feeMap: Record<string, number> = {};
+      for (const a of (artistsRes.data || []) as { id: string; artist_accounts: { custom_fee_percent: number | null; custom_fee_expires_at: string | null }[] | null }[]) {
+        const acct = Array.isArray(a.artist_accounts) ? a.artist_accounts[0] : (a.artist_accounts as { custom_fee_percent: number | null; custom_fee_expires_at: string | null } | null);
+        feeMap[a.id] = resolveArtistFeePercent(acct?.custom_fee_percent, acct?.custom_fee_expires_at);
+      }
+
       const revenueMap: Record<string, RevenueBreakdown> = {};
       const lastSaleMap: Record<string, string> = {};
 
       for (const oi of (orderItemsRes.data || []) as {
-        item_price: number; quantity: number;
+        item_price: number; quantity: number; label_cost_cents: number | null; artist_id: string | null;
         items: { artist_id: string }[] | null;
         orders: { created_at: string; status: string }[] | null;
       }[]) {
-        const item0 = oi.items?.[0];
         const order0 = oi.orders?.[0];
-        if (!item0?.artist_id || !order0 || order0.status === "cancelled") continue;
-        const aid = item0.artist_id;
+        const aid = oi.artist_id ?? oi.items?.[0]?.artist_id;
+        if (!aid || !order0 || order0.status === "cancelled") continue;
         const d = new Date(order0.created_at);
-        const amt = oi.item_price * oi.quantity;
+        const subtotal    = oi.item_price * oi.quantity;
+        const fee         = feeMap[aid] ?? 15;
+        const platformFee = Math.round(subtotal * fee / 100);
+        const labelCost   = oi.label_cost_cents ?? 0;
+        const amt         = (subtotal - platformFee - labelCost) / 100;
         if (!revenueMap[aid]) revenueMap[aid] = { weekly: 0, monthly: 0, ytd: 0, allTime: 0 };
         revenueMap[aid].allTime += amt;
         if (d >= yearStart) revenueMap[aid].ytd     += amt;
@@ -605,8 +618,10 @@ export const useAdminData = () => {
       }));
 
       const revenue = enrichedOrders.filter((o) => o.status !== "cancelled").reduce((s, o) => s + o.total_amount, 0);
+      const platformRevenue = ((platformFeeRes.data || []) as { platform_fee: number }[]).reduce((s, tx) => s + (tx.platform_fee || 0), 0);
       setStats({
         totalRevenueCents: revenue,
+        platformRevenueCents: platformRevenue,
         orderCount: enrichedOrders.length, artistCount: enrichedArtists.length,
         listingCount: enrichedListings.length, reviewCount: enrichedReviews.length,
         feedbackCount: enrichedFeedbacks.length, featureRequestCount: enrichedFeatureReqs.length,

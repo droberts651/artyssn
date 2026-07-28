@@ -50,15 +50,20 @@ const AuthPage = () => {
             image_url,
             title,
             artist_id,
-            profiles:artist_id ( full_name, artist_accounts ( store_name ) )
+            profiles:artist_id ( full_name, artist_accounts ( store_name, hero_opt_out ) )
           `)
           .eq("status", "active")
           .eq("is_addon", false)
           .not("image_url", "is", null)
           .limit(50);
         if (cancelled) return;
-        if (data && data.length > 0) {
-          const random = data[Math.floor(Math.random() * data.length)] as any;
+        const eligible = (data || []).filter((item: any) => {
+          const acct = item.profiles?.artist_accounts;
+          const heroOptOut = Array.isArray(acct) ? acct[0]?.hero_opt_out : acct?.hero_opt_out;
+          return heroOptOut !== true;
+        });
+        if (eligible.length > 0) {
+          const random = eligible[Math.floor(Math.random() * eligible.length)] as any;
           setPanelItem({
             id: random.id,
             image_url: random.image_url,

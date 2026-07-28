@@ -9,6 +9,7 @@ import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
 import { useConnectStripe } from "@/hooks/useConnectStripe";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { resolveArtistFeePercent } from "@/lib/currency";
 import { formatRelativeTime } from "@/lib/dateUtils";
 import {
   Package,
@@ -181,18 +182,32 @@ const ArtistDashboard = () => {
         const shuffled = [...imageList].sort(() => Math.random() - 0.5);
         setHeroImages(shuffled.slice(0, 3));
 
-        // Net earnings: item gross (cents) × 85% after platform fee, minus label cost.
+        // Net earnings: item gross (cents) after this artist's effective fee, minus label cost.
         // Excludes cancelled orders.
-        const { data: orderItemsData } = await supabase
-          .from("order_items")
-          .select("item_price, quantity, label_cost_cents, orders!inner(status)")
-          .eq("artist_id", user.id)
-          .neq("orders.status", "cancelled");
+        const [{ data: orderItemsData }, { data: artistAccount }] = await Promise.all([
+          supabase
+            .from("order_items")
+            .select("item_price, quantity, label_cost_cents, orders!inner(status)")
+            .eq("artist_id", user.id)
+            .neq("orders.status", "cancelled"),
+          supabase
+            .from("artist_accounts")
+            .select("custom_fee_percent, custom_fee_expires_at")
+            .eq("user_id", user.id)
+            .maybeSingle(),
+        ]);
+
+        const feePercent = resolveArtistFeePercent(
+          artistAccount?.custom_fee_percent,
+          artistAccount?.custom_fee_expires_at,
+        );
 
         const totalRevenue = (orderItemsData || []).reduce((sum, oi: any) => {
-          const netAfterFee = oi.item_price * oi.quantity * 0.85;
-          const labelCost   = oi.label_cost_cents ?? 0;
-          return sum + (netAfterFee - labelCost) / 100;
+          const subtotal     = oi.item_price * oi.quantity;
+          const platformFee  = Math.round(subtotal * feePercent / 100);
+          const artistPayout = subtotal - platformFee;
+          const labelCost    = oi.label_cost_cents ?? 0;
+          return sum + (artistPayout - labelCost) / 100;
         }, 0);
         setStats((prev) => ({ ...prev, totalRevenue }));
 
@@ -830,53 +845,6 @@ const ArtistDashboard = () => {
             </div>
           )}
 
-          {/* Platform preferences card — shown once shop is published */}
-          {isShopPublished && (
-            <div className="bg-white rounded-xl border border-gray-100 p-4 mb-6">
-              <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-                <Settings size={14} className="text-gray-400" />
-                Platform Preferences
-              </h3>
-
-              {/* Hero / promotional image use */}
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-gray-700">
-                    Feature my images on Artyssn
-                  </p>
-                  <p className="text-xs text-gray-400 mt-0.5 leading-relaxed">
-                    Allow Artyssn to use images from your listings, bio, and stories
-                    in platform hero images and discovery surfaces.{" "}
-                    <Link to="/artist/tools" className="text-[#4A90A4] hover:underline">
-                      Learn more →
-                    </Link>
-                  </p>
-                </div>
-                {/* Toggle */}
-                <button
-                  type="button"
-                  onClick={() => handleToggleHeroOptOut(!heroOptOut)}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors flex-shrink-0 mt-0.5 ${
-                    !heroOptOut ? "bg-[#4A90A4]" : "bg-gray-200"
-                  }`}
-                  aria-label={heroOptOut ? "Enable platform image use" : "Disable platform image use"}
-                >
-                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                    !heroOptOut ? "translate-x-6" : "translate-x-1"
-                  }`} />
-                </button>
-              </div>
-
-              {heroOptOut && (
-                <p className="text-xs text-amber-600 mt-2 flex items-center gap-1.5">
-                  <AlertCircle size={11} className="flex-shrink-0" />
-                  Your images are excluded from platform hero and promotional surfaces.
-                </p>
-              )}
-            </div>
-          )}
-
-
           {/* Stripe Connect Banner */}
           {!payoutEnabled && (
             <div className="bg-amber-50 border border-amber-300 rounded-lg p-5 mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1391,6 +1359,46 @@ const ArtistDashboard = () => {
                     />
                   </button>
                 </div>
+              </div>
+
+              {/* Platform Preferences */}
+              <div className="bg-white rounded-lg shadow-sm p-6">
+                <h2 className="text-lg font-semibold text-[#4A90A4] mb-1 flex items-center gap-2">
+                  <Settings size={16} className="text-[#4A90A4]" />
+                  Platform Preferences
+                </h2>
+                <div className="flex items-start justify-between gap-4 mt-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-gray-700">
+                      Feature my images on Artyssn
+                    </p>
+                    <p className="text-xs text-gray-400 mt-0.5 leading-relaxed">
+                      Allow Artyssn to use images from your listings, bio, and stories
+                      in platform hero images and discovery surfaces.{" "}
+                      <Link to="/artist/tools" className="text-[#4A90A4] hover:underline">
+                        Learn more →
+                      </Link>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleHeroOptOut(!heroOptOut)}
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors flex-shrink-0 mt-0.5 ${
+                      !heroOptOut ? "bg-[#4A90A4]" : "bg-gray-200"
+                    }`}
+                    aria-label={heroOptOut ? "Enable platform image use" : "Disable platform image use"}
+                  >
+                    <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                      !heroOptOut ? "translate-x-6" : "translate-x-1"
+                    }`} />
+                  </button>
+                </div>
+                {heroOptOut && (
+                  <p className="text-xs text-amber-600 mt-2 flex items-center gap-1.5">
+                    <AlertCircle size={11} className="flex-shrink-0" />
+                    Your images are excluded from platform hero and promotional surfaces.
+                  </p>
+                )}
               </div>
 
               {/* Platform Tips */}

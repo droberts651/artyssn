@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
+import { resolveArtistFeePercent } from "@/lib/currency";
 import { formatDate } from "@/lib/dateUtils";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { useAuthStore } from "@/lib/auth";
@@ -130,12 +131,41 @@ const ArtistAnalytics = () => {
           
           setSales(processedSales);
           setTotalOrders(processedSales.length);
-          setTotalRevenue(processedSales.reduce((acc, sale) => acc + (sale.total_amount || 0), 0));
-          
+
           // Process monthly sales data
           const monthlyData = processMonthlyData(processedSales);
           setMonthlySales(monthlyData);
         }
+
+        // Net earnings — same formula as artist dashboard so the numbers match.
+        // Uses this artist's effective fee rate (custom rate if set and not expired).
+        const [{ data: netData }, { data: artistAccount }] = await Promise.all([
+          supabase
+            .from("order_items")
+            .select("item_price, quantity, label_cost_cents, orders!inner(status)")
+            .eq("artist_id", user.id)
+            .neq("orders.status", "cancelled"),
+          supabase
+            .from("artist_accounts")
+            .select("custom_fee_percent, custom_fee_expires_at")
+            .eq("user_id", user.id)
+            .maybeSingle(),
+        ]);
+
+        const feePercent = resolveArtistFeePercent(
+          artistAccount?.custom_fee_percent,
+          artistAccount?.custom_fee_expires_at,
+        );
+
+        const netRevenue = (netData || []).reduce((sum: number, oi: any) => {
+          const subtotal     = oi.item_price * oi.quantity;
+          const platformFee  = Math.round(subtotal * feePercent / 100);
+          const artistPayout = subtotal - platformFee;
+          const labelCost    = oi.label_cost_cents ?? 0;
+          return sum + (artistPayout - labelCost) / 100;
+        }, 0);
+        setTotalRevenue(netRevenue);
+
       } catch (error) {
         console.error("Error fetching data:", error);
         toast({

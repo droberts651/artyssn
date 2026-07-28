@@ -54,6 +54,7 @@ const ALERT_STYLES: Record<AlertLevel, { tab: string; badge: string }> = {
 
 const buildOverviewCards = (stats: Stats) => [
   { label: "Total Revenue",     value: fmt(stats.totalRevenueCents),        icon: TrendingUp,  note: "non-cancelled orders", tab: "revenue"          as Tab },
+  { label: "Platform Revenue",  value: fmt(stats.platformRevenueCents),     icon: TrendingUp,  note: "Artyssn's share",      tab: "revenue"          as Tab },
   { label: "Total Orders",      value: stats.orderCount.toString(),          icon: ShoppingBag, note: "all time",             tab: "orders"           as Tab },
   { label: "Active Listings",   value: stats.listingCount.toString(),        icon: Package,     note: "currently live",       tab: "listings"         as Tab },
   { label: "Artists",           value: stats.artistCount.toString(),         icon: Users,       note: "registered",           tab: "artists"          as Tab },
