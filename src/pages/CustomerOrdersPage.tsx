@@ -432,7 +432,10 @@ const CustomerOrdersPage = () => {
                 const cfg = STATUS_CONFIG[computeDisplayStatus(order)] ?? STATUS_CONFIG.pending;
                 const StatusIcon = cfg.icon;
                 const isExpanded = expandedId === order.id;
-                const itemCount = order.order_items.reduce((sum, i) => sum + i.quantity, 0);
+                const activeItems = order.order_items.filter((i) => !i.cancelled_at);
+                const cancelledItems = order.order_items.filter((i) => !!i.cancelled_at);
+                const itemCount = activeItems.reduce((sum, i) => sum + i.quantity, 0);
+                const cancelledAmount = cancelledItems.reduce((sum, i) => sum + i.item_price * i.quantity, 0);
                 const showReturnForm = returningOrderId === order.id;
                 const isDelivered = order.status === "delivered" || order.status === "completed";
                 const shopName = order.store_name || order.artist_name;
@@ -451,7 +454,7 @@ const CustomerOrdersPage = () => {
                           <p className="font-medium text-gray-800 text-sm">{formatDate(order.created_at)}</p>
                           <p className="text-xs text-gray-600">
                             <span className="font-mono">#{order.id.slice(0, 8).toUpperCase()}</span>
-                            {" · "}{itemCount} {itemCount === 1 ? "item" : "items"} · {formatCents(order.total_amount)}
+                            {" · "}{itemCount} {itemCount === 1 ? "item" : "items"} · {formatCents(order.total_amount - cancelledAmount)}
                             {shopLabel && <span className="ml-1">· {shopLabel}</span>}
                           </p>
                         </div>
@@ -633,15 +636,21 @@ const CustomerOrdersPage = () => {
 
                         {/* Price breakdown */}
                         {(() => {
-                          const itemsSubtotal = order.order_items.reduce(
+                          // Use all items (active + cancelled) to recover the original
+                          // shipping amount: total_amount = allItemsCost + shipping.
+                          const allItemsTotal = order.order_items.reduce(
                             (sum, i) => sum + i.item_price * i.quantity, 0
                           );
-                          const shipping = order.total_amount - itemsSubtotal;
+                          const activeSubtotal = activeItems.reduce(
+                            (sum, i) => sum + i.item_price * i.quantity, 0
+                          );
+                          const shipping = order.total_amount - allItemsTotal;
+                          const netTotal = order.total_amount - cancelledAmount;
                           return (
                             <div className="bg-gray-50 rounded-lg px-4 py-3 space-y-2 text-sm">
                               <div className="flex justify-between text-gray-600">
                                 <span>Subtotal</span>
-                                <span>{formatCents(itemsSubtotal)}</span>
+                                <span>{formatCents(activeSubtotal)}</span>
                               </div>
                               <div className="flex justify-between text-gray-600">
                                 <span>Shipping</span>
@@ -651,9 +660,15 @@ const CustomerOrdersPage = () => {
                                 <span>Sales tax</span>
                                 <span>—</span>
                               </div>
+                              {cancelledAmount > 0 && (
+                                <div className="flex justify-between text-gray-500 text-xs border-t border-gray-200 pt-2">
+                                  <span>Refunded (cancelled items)</span>
+                                  <span>−{formatCents(cancelledAmount)}</span>
+                                </div>
+                              )}
                               <div className="flex justify-between font-semibold text-gray-800 border-t border-gray-200 pt-2">
                                 <span>Order Total</span>
-                                <span>{formatCents(order.total_amount)}</span>
+                                <span>{formatCents(netTotal)}</span>
                               </div>
                             </div>
                           );
