@@ -42,12 +42,18 @@ test('test', async ({ page }) => {
   await page.getByRole('textbox', { name: 'ZIP Code' }).fill('01810');
   await page.getByRole('button', { name: 'Faster UPSDAP · Ground ~1 day $' }).click();
   await page.getByRole('button', { name: 'Proceed to Payment' }).click();
-  await page.locator('iframe[name="__privateStripeFrame37110"]').contentFrame().getByRole('textbox', { name: 'Card number' }).click();
-  await page.locator('iframe[name="__privateStripeFrame37110"]').contentFrame().getByRole('textbox', { name: 'Card number' }).fill('4242 4242 4242 4242');
-  await page.locator('iframe[name="__privateStripeFrame37110"]').contentFrame().getByRole('textbox', { name: 'Expiration date MM / YY' }).fill('09 / 26');
-  await page.locator('iframe[name="__privateStripeFrame37110"]').contentFrame().getByRole('textbox', { name: 'Security code' }).fill('111');
-  await page.locator('iframe[name="__privateStripeFrame37110"]').contentFrame().getByRole('textbox', { name: 'ZIP code' }).click();
-  await page.locator('iframe[name="__privateStripeFrame37110"]').contentFrame().getByRole('textbox', { name: 'ZIP code' }).fill('01810');
+  await page
+    .frameLocator('iframe[title="Secure card number input frame"]')
+    .getByPlaceholder('Card number')
+    .fill('4242424242424242');
+  await page
+    .frameLocator('iframe[title="Secure expiration date input frame"]')
+    .getByPlaceholder('MM / YY')
+    .fill('12/34');
+  await page
+    .frameLocator('iframe[title="Secure CVC input frame"]')
+    .getByPlaceholder('CVC')
+    .fill('123');
   await page.getByRole('button', { name: 'Complete Order' }).click();
   await page.getByRole('button', { name: 'View My Orders' }).click();
 });
