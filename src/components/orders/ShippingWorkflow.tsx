@@ -52,16 +52,21 @@ const ShippingWorkflow = ({
         </div>
 
         {quotedInfo.carrier ? (
-          <div className="flex items-start gap-2 mb-3 p-2.5 bg-amber-50 rounded-lg border border-amber-200">
-            <Info size={13} className="text-amber-600 flex-shrink-0 mt-0.5" />
-            <p className="text-xs text-amber-800">
-              Customer paid for{" "}
-              <span className="font-semibold">{quotedInfo.carrier} {quotedInfo.service}</span>
-              {quotedInfo.cents != null && <span> ({formatCents(quotedInfo.cents)})</span>}
-              {quotedInfo.tier && <span className="ml-1 text-amber-700">· {quotedInfo.tier} delivery</span>}
-              . This rate will be pre-selected below.
+          <>
+            <div className="flex items-start gap-2 mb-2 p-2.5 bg-amber-50 rounded-lg border border-amber-200">
+              <Info size={13} className="text-amber-600 flex-shrink-0 mt-0.5" />
+              <p className="text-xs text-amber-800">
+                Customer paid for{" "}
+                <span className="font-semibold">{quotedInfo.carrier} {quotedInfo.service}</span>
+                {quotedInfo.cents != null && <span> ({formatCents(quotedInfo.cents)})</span>}
+                {quotedInfo.tier && <span className="ml-1 text-amber-700">· {quotedInfo.tier} delivery</span>}
+                . This rate will be pre-selected below.
+              </p>
+            </div>
+            <p className="text-xs text-gray-400 mb-3 px-0.5">
+              If this rate is no longer available, we'll automatically match an equivalent from the same carrier and service. If no equivalent exists, you'll see an error and need to contact support.
             </p>
-          </div>
+          </>
         ) : (
           <div className="flex items-start gap-2 mb-3 p-2.5 bg-gray-100 rounded-lg border border-gray-200">
             <Info size={13} className="text-gray-400 flex-shrink-0 mt-0.5" />

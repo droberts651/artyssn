@@ -720,6 +720,10 @@ const ShippingGuide = () => (
       body="Artyssn's integrated shipping lets you get live rates from USPS, UPS, and FedEx without leaving the platform. Open any pending order, click 'Ship This Order', enter the parcel dimensions and weight, and select a rate. The label is purchased instantly and the tracking number is recorded on the order automatically."
     />
     <TipItem
+      title="Why you can't pick a different shipping rate at label purchase"
+      body="When a customer checks out, they pay for a specific shipping tier (for example, USPS Ground Advantage). That cost is already collected as part of their payment. When you open the Ship This Order flow, the rate the customer paid for is automatically pre-selected — that's the one you're expected to use. If the original quoted rate has expired by the time you buy the label, Artyssn will automatically locate an equivalent rate from the same carrier and service class and use it instead. If no equivalent is available, you'll see an error message explaining the mismatch; in that case, contact support rather than selecting a different carrier or service."
+    />
+    <TipItem
       title="Pack for the worst case"
       body="Your item will be thrown, stacked, and dropped. Double-box fragile items. Use at least 2 inches of padding on all sides. Ceramic and glass should be wrapped individually and nested in packing peanuts or crumpled paper."
     />
