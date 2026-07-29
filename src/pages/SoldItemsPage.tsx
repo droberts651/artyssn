@@ -142,16 +142,14 @@ const SoldItemsPage = () => {
                       {/* Cart overlay */}
                       {item.product_id && (
                         <div className="absolute inset-0 bg-black bg-opacity-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center pointer-events-none">
-                          <div className="pointer-events-auto">
-                            <Button
-                              size="icon"
-                              variant="secondary"
-                              className="rounded-full bg-craft-slateblue text-white hover:bg-craft-slateblue/90"
-                              onClick={() => handleAddToCart(item)}
-                            >
-                              <ShoppingCart size={18} />
-                            </Button>
-                          </div>
+                          <Button
+                            size="icon"
+                            variant="secondary"
+                            className="rounded-full bg-craft-slateblue text-white hover:bg-craft-slateblue/90 pointer-events-auto"
+                            onClick={() => handleAddToCart(item)}
+                          >
+                            <ShoppingCart size={18} />
+                          </Button>
                         </div>
                       )}
                     </div>

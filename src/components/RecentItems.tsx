@@ -106,18 +106,18 @@ const RecentItems = () => {
                     />
                   </Link>
                   <div className="absolute inset-0 bg-black bg-opacity-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center pointer-events-none">
-                    <div className="flex gap-3 pointer-events-auto">
+                    <div className="flex gap-3">
                       <Button
                         size="icon"
                         variant="secondary"
-                        className="rounded-full bg-white text-craft-navy hover:bg-white/90"
+                        className="rounded-full bg-white text-craft-navy hover:bg-white/90 pointer-events-auto"
                       >
                         <Heart size={18} />
                       </Button>
                       <Button
                         size="icon"
                         variant="secondary"
-                        className="rounded-full bg-craft-slateblue text-white hover:bg-craft-slateblue/90"
+                        className="rounded-full bg-craft-slateblue text-white hover:bg-craft-slateblue/90 pointer-events-auto"
                         onClick={() => handleAddToCart(item)}
                       >
                         <ShoppingCart size={18} />

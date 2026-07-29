@@ -385,19 +385,17 @@ const SearchResultsPage = () => {
                             />
                           </Link>
                           <div className="absolute inset-0 bg-black bg-opacity-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center pointer-events-none">
-                            <div className="pointer-events-auto">
-                              <Button
-                                size="icon"
-                                variant="secondary"
-                                className="rounded-full bg-craft-navy text-white hover:bg-craft-navy/90"
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  handleAddToCart(item);
-                                }}
-                              >
-                                <ShoppingCart size={18} />
-                              </Button>
-                            </div>
+                            <Button
+                              size="icon"
+                              variant="secondary"
+                              className="rounded-full bg-craft-navy text-white hover:bg-craft-navy/90 pointer-events-auto"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                handleAddToCart(item);
+                              }}
+                            >
+                              <ShoppingCart size={18} />
+                            </Button>
                           </div>
                         </div>
                         <CardContent className="p-4 flex-grow">

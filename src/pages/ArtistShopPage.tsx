@@ -51,19 +51,19 @@ const ItemCard = ({ item, onAddToCart, onBreak }: { item: Item; onAddToCart: (it
         <div className="w-full h-full flex items-center justify-center text-gray-600 text-sm">No image</div>
       )}
       <div className="absolute inset-0 bg-black bg-opacity-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center pointer-events-none">
-        <div className="pointer-events-auto flex gap-2">
+        <div className="flex gap-2">
           {!onBreak && (
             <Button
               type="button"
               size="icon"
               variant="secondary"
-              className="rounded-full bg-craft-slateblue text-white hover:bg-craft-slateblue/90"
+              className="rounded-full bg-craft-slateblue text-white hover:bg-craft-slateblue/90 pointer-events-auto"
               onClick={() => onAddToCart(item)}
             >
               <ShoppingCart size={18} />
             </Button>
           )}
-          <WishlistButton itemId={item.id} className="bg-white/90 hover:bg-white" />
+          <WishlistButton itemId={item.id} className="bg-white/90 hover:bg-white pointer-events-auto" />
         </div>
       </div>
     </div>
