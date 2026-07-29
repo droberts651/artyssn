@@ -1,5 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// Defaults to testing the live Vercel deployment, since that's what's
+// actually being tested day-to-day. Set TEST_TARGET=local to spin up and
+// test the local dev server instead (e.g. npx cross-env TEST_TARGET=local
+// npx playwright test).
+const isLocal = process.env.TEST_TARGET === "local";
+const baseURL = isLocal
+  ? "http://localhost:5173"
+  : (process.env.VERCEL_URL ?? "https://artyssn.vercel.app");
+
 export default defineConfig({
   testDir: "./tests",
   fullyParallel: true,
@@ -8,7 +17,7 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: "html",
   use: {
-    baseURL: "http://localhost:5173",
+    baseURL,
     trace: "on-first-retry",
   },
   projects: [
@@ -17,10 +26,16 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
   ],
-  webServer: {
-    command: "npm run dev",
-    url: "http://localhost:5173",
-    reuseExistingServer: true,
-    timeout: 120000,
-  },
+  // Only launch a local dev server when explicitly testing locally —
+  // testing the Vercel deployment shouldn't spin anything up.
+  ...(isLocal
+    ? {
+        webServer: {
+          command: "npm run dev",
+          url: "http://localhost:5173",
+          reuseExistingServer: true,
+          timeout: 120000,
+        },
+      }
+    : {}),
 });
