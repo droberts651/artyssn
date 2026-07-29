@@ -1,7 +1,27 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { captureException } from "../_shared/sentry.ts";
+import { sendEmail } from "../_shared/resend.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+
+async function alertAdmin(event: string, piId: string, orderId: string | null, err: unknown): Promise<void> {
+  const message = err instanceof Error ? err.message : String(err);
+  await sendEmail({
+    to: "droberts651@gmail.com",
+    subject: `⚠️ Webhook error — ${event}`,
+    html: `
+      <p><strong>A webhook handler failed silently.</strong> The event returned 200 to Stripe (no retry), but processing did not complete.</p>
+      <ul>
+        <li><strong>Event:</strong> ${event}</li>
+        <li><strong>Payment intent:</strong> ${piId}</li>
+        ${orderId ? `<li><strong>Order ID:</strong> ${orderId}</li>` : ""}
+        <li><strong>Error:</strong> ${message}</li>
+        <li><strong>Time:</strong> ${new Date().toISOString()}</li>
+      </ul>
+      <p>Check Sentry and Supabase logs for the full stack trace. Manual intervention may be required.</p>
+    `,
+  });
+}
 
 serve(async (req) => {
   const signature = req.headers.get("stripe-signature");
@@ -107,6 +127,7 @@ serve(async (req) => {
     } catch (err) {
       await captureException(err, { function: "stripe-webhook" });
       console.error(`Error processing ${event.type}:`, (err as Error).message);
+      await alertAdmin(event.type, paymentIntent.id, null, err);
     }
 
     return new Response(JSON.stringify({ received: true }), { status: 200 });
@@ -201,6 +222,7 @@ serve(async (req) => {
     // Log but still return 200 — Stripe retries on non-2xx which can cause duplicates
     await captureException(err, { function: "stripe-webhook" });
     console.error("Error processing payment_intent.succeeded:", (err as Error).message);
+    await alertAdmin("payment_intent.succeeded", paymentIntent.id, order?.id ?? null, err);
   }
 
   return new Response(JSON.stringify({ received: true }), {
