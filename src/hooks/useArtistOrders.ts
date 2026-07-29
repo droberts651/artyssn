@@ -11,7 +11,14 @@ export type OrderItem = {
   item_price: number;
   item_title: string | null;
   item_image_url: string | null;
-  items: { title: string; image_url: string } | null;
+  items: {
+    title: string;
+    image_url: string;
+    weight_oz: number | null;
+    length_in: number | null;
+    width_in: number | null;
+    height_in: number | null;
+  } | null;
   cancelled_at: string | null;
 };
 
@@ -48,6 +55,10 @@ export type Order = {
   payout_status: string | null;
   self_attested_at: string | null;
   self_attested_tracking: string | null;
+  quoted_carrier: string | null;
+  quoted_service: string | null;
+  quoted_cents: number | null;
+  quoted_tier: string | null;
   order_items: OrderItem[];
   return_request: ReturnRequest | null;
 };
@@ -68,7 +79,7 @@ export const useArtistOrders = (userId: string | undefined) => {
       const { data: orderItems, error: itemsError } = await supabase
         .from("order_items")
         .select(`id, order_id, product_id, quantity, item_price, item_title, item_image_url, cancelled_at,
-          items:product_id (title, image_url)`)
+          items:product_id (title, image_url, weight_oz, length_in, width_in, height_in)`)
         .eq("artist_id", userId);
 
       if (itemsError) throw itemsError;
@@ -84,7 +95,7 @@ export const useArtistOrders = (userId: string | undefined) => {
           .select("id, order_id, reason, status, customer_photo_url, is_full_refund, carrier_claim_needed, label_cost_cents, refund_amount_cents, artist_condition, artist_condition_photo_url, dispute_flagged")
           .in("order_id", orderIds),
         supabase.from("order_fulfillments")
-          .select("order_id, status, tracking_number, carrier, label_url, label_cost_cents, insurance_amount_cents, shipped_at, delivered_at, self_attested_at, self_attested_tracking, payout_status, payout_eligible_at, notes")
+          .select("order_id, status, tracking_number, carrier, label_url, label_cost_cents, insurance_amount_cents, shipped_at, delivered_at, self_attested_at, self_attested_tracking, payout_status, payout_eligible_at, notes, quoted_carrier, quoted_service, quoted_cents, quoted_tier")
           .eq("artist_id", userId)
           .in("order_id", orderIds),
       ]);
@@ -119,6 +130,10 @@ export const useArtistOrders = (userId: string | undefined) => {
           payout_status:         f?.payout_status         ?? order.payout_status,
           payout_eligible_at:    f?.payout_eligible_at    ?? order.payout_eligible_at,
           notes:                 f?.notes                 ?? order.notes,
+          quoted_carrier:        f?.quoted_carrier        ?? null,
+          quoted_service:        f?.quoted_service        ?? null,
+          quoted_cents:          f?.quoted_cents          ?? null,
+          quoted_tier:           f?.quoted_tier           ?? null,
           order_items: orderItems.filter((i) => i.order_id === order.id),
           return_request: returnsMap.get(order.id) ?? null,
         };

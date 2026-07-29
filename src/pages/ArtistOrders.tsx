@@ -13,7 +13,7 @@ import {
   Package, Truck, CheckCircle, Clock, AlertCircle, RotateCcw, ShieldCheck, LayoutList, Download, MessageSquare, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useArtistOrders, Order, PENDING_STATUSES, READY_STATUSES } from "@/hooks/useArtistOrders";
+import { useArtistOrders, Order, OrderItem, PENDING_STATUSES, READY_STATUSES } from "@/hooks/useArtistOrders";
 import { useShippingWorkflow } from "@/hooks/useShippingWorkflow";
 import ShippingWorkflow from "@/components/orders/ShippingWorkflow";
 import ConditionReportForm, { CONDITION_OPTIONS } from "@/components/orders/ConditionReportForm";
@@ -41,6 +41,21 @@ const formatAddress = (address: unknown): string => {
 };
 
 const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+const computeParcelFromItems = (items: OrderItem[]) => {
+  const active = items.filter((i) => !i.cancelled_at);
+  if (active.length === 0) return {};
+  const totalWeight = active.reduce((sum, i) => sum + (i.items?.weight_oz ?? 16) * i.quantity, 0);
+  const maxLength = Math.max(...active.map((i) => i.items?.length_in ?? 12));
+  const maxWidth = Math.max(...active.map((i) => i.items?.width_in ?? 9));
+  const maxHeight = Math.max(...active.map((i) => i.items?.height_in ?? 4));
+  return {
+    weight: String(totalWeight),
+    length: String(maxLength),
+    width: String(maxWidth),
+    height: String(maxHeight),
+  };
+};
 
 const FILTER_COLORS: Record<string, { base: string; active: string }> = {
   all:       { base: "bg-white text-[#4A90A4] border-[#4A90A4] hover:bg-[#EEF5F8]",         active: "ring-2 ring-offset-1 ring-[#4A90A4] bg-[#EEF5F8]" },
@@ -290,7 +305,11 @@ const ArtistOrders = () => {
                             onClick={(e) => {
                               e.stopPropagation();
                               setExpandedId(order.id);
-                              shipping.openShipping(order.id);
+                              shipping.openShipping(
+                                order.id,
+                                computeParcelFromItems(order.order_items),
+                                { carrier: order.quoted_carrier, service: order.quoted_service, cents: order.quoted_cents, tier: order.quoted_tier }
+                              );
                             }}
                           >
                             <Truck size={14} className="mr-1.5" /> Ship
@@ -362,6 +381,7 @@ const ArtistOrders = () => {
                             isLoadingRates={shipping.isLoadingRates}
                             labelResult={shipping.labelResult}
                             isUpdating={shipping.isUpdating}
+                            quotedInfo={shipping.quotedInfo}
                             onClose={shipping.resetShipping}
                             onGetRates={shipping.handleGetRates}
                             onBuyLabel={shipping.handleBuyLabel}
@@ -413,7 +433,14 @@ const ArtistOrders = () => {
                             <Button
                               className="bg-[#4A90A4] hover:bg-[#62A8BC]"
                               size="sm"
-                              onClick={(e) => { e.stopPropagation(); shipping.openShipping(order.id); }}
+                              onClick={(e) => {
+                              e.stopPropagation();
+                              shipping.openShipping(
+                                order.id,
+                                computeParcelFromItems(order.order_items),
+                                { carrier: order.quoted_carrier, service: order.quoted_service, cents: order.quoted_cents, tier: order.quoted_tier }
+                              );
+                            }}
                             >
                               <Truck size={14} className="mr-2" /> Ship This Order
                             </Button>

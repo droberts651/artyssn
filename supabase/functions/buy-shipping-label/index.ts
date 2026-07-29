@@ -84,7 +84,7 @@ export async function handler(req: Request): Promise<Response> {
     // so historically in-progress orders are not broken.
     const { data: fulfillmentRow } = await supabase
       .from("order_fulfillments")
-      .select("easypost_shipment_id")
+      .select("easypost_shipment_id, quoted_rate_id, quoted_carrier, quoted_service")
       .eq("order_id", order_id)
       .eq("artist_id", user.id)
       .single();
@@ -96,6 +96,43 @@ export async function handler(req: Request): Promise<Response> {
       });
     }
 
+    // ── Rate enforcement ──────────────────────────────────────────────────────
+    // Ensure the purchased label matches the delivery tier the customer paid for.
+    // If the rate_id changed (EasyPost refreshed rates), find the equivalent
+    // carrier+service match in the current rate list before proceeding.
+    const quotedRateId: string | null = fulfillmentRow?.quoted_rate_id ?? null;
+    const quotedCarrier: string | null = fulfillmentRow?.quoted_carrier ?? null;
+    const quotedService: string | null = fulfillmentRow?.quoted_service ?? null;
+    let effectiveRateId = rate_id;
+
+    if (quotedRateId && rate_id !== quotedRateId) {
+      const freshRes = await fetch(`https://api.easypost.com/v2/shipments/${shipment_id}`, {
+        headers: { "Authorization": `Basic ${btoa(EASYPOST_API_KEY + ":")}` },
+      });
+      if (freshRes.ok) {
+        const freshShipment = await freshRes.json();
+        const freshRates: Array<{ id: string; carrier: string; service: string }> = freshShipment.rates ?? [];
+        const equivalent = freshRates.find(
+          (r) =>
+            r.carrier.toUpperCase() === (quotedCarrier ?? "").toUpperCase() &&
+            r.service.toUpperCase() === (quotedService ?? "").toUpperCase()
+        );
+        if (equivalent) {
+          console.log(`Rate re-quoted: ${quotedRateId} → ${equivalent.id} (${equivalent.carrier} ${equivalent.service})`);
+          effectiveRateId = equivalent.id;
+        } else {
+          return new Response(
+            JSON.stringify({
+              error: `The rate you selected does not match what the customer paid for (${quotedCarrier} ${quotedService}). Please select the matching rate.`,
+            }),
+            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+      } else {
+        console.log(`Rate enforcement: re-fetch failed (status ${freshRes.status}), proceeding with submitted rate`);
+      }
+    }
+
     const res = await fetch(`https://api.easypost.com/v2/shipments/${shipment_id}/buy`, {
       method: "POST",
       headers: {
@@ -103,7 +140,7 @@ export async function handler(req: Request): Promise<Response> {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        rate: { id: rate_id },
+        rate: { id: effectiveRateId },
       }),
     });
 

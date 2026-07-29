@@ -52,6 +52,25 @@ function mockFetch(buyResponse: unknown, buyStatus = 200): () => void {
   return () => { globalThis.fetch = original; };
 }
 
+// Queue-based mock: each EasyPost call consumes the next queued response in order.
+function mockFetchQueue(...responses: Array<{ body: unknown; status?: number }>): () => void {
+  const original = globalThis.fetch;
+  const q = [...responses];
+  globalThis.fetch = async (url: string | URL | Request): Promise<Response> => {
+    const urlStr = url instanceof Request ? url.url : url.toString();
+    if (!urlStr.includes("api.easypost.com")) {
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
+    const next = q.shift();
+    if (!next) throw new Error("Unexpected EasyPost call (mockFetchQueue exhausted)");
+    return new Response(JSON.stringify(next.body), {
+      status: next.status ?? 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  return () => { globalThis.fetch = original; };
+}
+
 // ── tests ─────────────────────────────────────────────────────────────────────
 
 Deno.test("buy-shipping-label — rejects unauthenticated requests", async () => {
@@ -123,6 +142,112 @@ Deno.test("buy-shipping-label — rejects when shipment_id does not match stored
 
     assertEquals(res.status, 400);
     assertStringIncludes(json.error, "shipment_id");
+  } finally {
+    restoreFetch();
+    supabaseMock.reset();
+  }
+});
+
+// ── Rate-enforcement tests ─────────────────────────────────────────────────────
+
+const freshShipmentWithUsps = {
+  rates: [
+    { id: "rate_fresh_usps_priority", carrier: "USPS", service: "Priority" },
+    { id: "rate_fresh_ups_ground",    carrier: "UPS",  service: "Ground"   },
+  ],
+};
+
+const freshShipmentNoUsps = {
+  rates: [
+    { id: "rate_fresh_ups_ground", carrier: "UPS",   service: "Ground"        },
+    { id: "rate_fresh_fedex",      carrier: "FedEx", service: "Home Delivery" },
+  ],
+};
+
+Deno.test("buy-shipping-label — no quote on record → any rate accepted without enforcement", async () => {
+  supabaseMock.reset();
+  const restoreFetch = mockFetch(easypostBuyResponse);
+  try {
+    supabaseMock.queue({ user: { id: USER_ID } });
+    supabaseMock.queue(true);
+    supabaseMock.queue([{ id: ITEM_ID }]);
+    // quoted_rate_id is null → enforcement is skipped entirely
+    supabaseMock.queue({ easypost_shipment_id: SHPMT_ID, quoted_rate_id: null, quoted_carrier: null, quoted_service: null });
+    supabaseMock.queue(null); // order_fulfillments update
+    supabaseMock.queue(null); // order_items update
+
+    const res = await handler(makeRequest({ order_id: ORDER_ID, shipment_id: SHPMT_ID, rate_id: "rate_any" }));
+    assertEquals(res.status, 200);
+    const json = await res.json();
+    assertEquals(json.tracking_number, easypostBuyResponse.tracking_code);
+  } finally {
+    restoreFetch();
+    supabaseMock.reset();
+  }
+});
+
+Deno.test("buy-shipping-label — exact quoted rate_id match → accepted without re-fetching EasyPost", async () => {
+  supabaseMock.reset();
+  const restoreFetch = mockFetch(easypostBuyResponse);
+  try {
+    supabaseMock.queue({ user: { id: USER_ID } });
+    supabaseMock.queue(true);
+    supabaseMock.queue([{ id: ITEM_ID }]);
+    supabaseMock.queue({ easypost_shipment_id: SHPMT_ID, quoted_rate_id: "rate_exact", quoted_carrier: "USPS", quoted_service: "Priority" });
+    supabaseMock.queue(null);
+    supabaseMock.queue(null);
+
+    const res = await handler(makeRequest({ order_id: ORDER_ID, shipment_id: SHPMT_ID, rate_id: "rate_exact" }));
+    assertEquals(res.status, 200);
+    const json = await res.json();
+    assertEquals(json.tracking_number, easypostBuyResponse.tracking_code);
+  } finally {
+    restoreFetch();
+    supabaseMock.reset();
+  }
+});
+
+Deno.test("buy-shipping-label — rate_id changed (re-quoted) but carrier+service match found → accepted", async () => {
+  supabaseMock.reset();
+  // EasyPost calls in order: GET /shipments (enforcement re-fetch), then POST /buy
+  const restoreFetch = mockFetchQueue(
+    { body: freshShipmentWithUsps },
+    { body: easypostBuyResponse },
+  );
+  try {
+    supabaseMock.queue({ user: { id: USER_ID } });
+    supabaseMock.queue(true);
+    supabaseMock.queue([{ id: ITEM_ID }]);
+    supabaseMock.queue({ easypost_shipment_id: SHPMT_ID, quoted_rate_id: "rate_old_usps", quoted_carrier: "USPS", quoted_service: "Priority" });
+    supabaseMock.queue(null);
+    supabaseMock.queue(null);
+
+    // Artist submits a fresh rate_id that differs from the stored quoted one
+    const res = await handler(makeRequest({ order_id: ORDER_ID, shipment_id: SHPMT_ID, rate_id: "rate_fresh_usps_priority" }));
+    assertEquals(res.status, 200);
+    const json = await res.json();
+    assertEquals(json.tracking_number, easypostBuyResponse.tracking_code);
+  } finally {
+    restoreFetch();
+    supabaseMock.reset();
+  }
+});
+
+Deno.test("buy-shipping-label — rate mismatch with no equivalent in fresh rates → rejected", async () => {
+  supabaseMock.reset();
+  // Only GET is needed; POST /buy must not be reached
+  const restoreFetch = mockFetchQueue({ body: freshShipmentNoUsps });
+  try {
+    supabaseMock.queue({ user: { id: USER_ID } });
+    supabaseMock.queue(true);
+    supabaseMock.queue([{ id: ITEM_ID }]);
+    supabaseMock.queue({ easypost_shipment_id: SHPMT_ID, quoted_rate_id: "rate_old_usps", quoted_carrier: "USPS", quoted_service: "Priority" });
+
+    const res = await handler(makeRequest({ order_id: ORDER_ID, shipment_id: SHPMT_ID, rate_id: "rate_some_other" }));
+    assertEquals(res.status, 400);
+    const json = await res.json();
+    assertStringIncludes(json.error, "USPS");
+    assertStringIncludes(json.error, "Priority");
   } finally {
     restoreFetch();
     supabaseMock.reset();

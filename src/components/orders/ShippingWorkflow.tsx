@@ -1,8 +1,8 @@
-import { X, Loader2, CheckCircle, Download, ShieldCheck } from "lucide-react";
+import { X, Loader2, CheckCircle, Download, ShieldCheck, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ParcelState, LabelResult, ShippingRate } from "@/hooks/useShippingWorkflow";
+import { ParcelState, LabelResult, ShippingRate, QuotedInfo } from "@/hooks/useShippingWorkflow";
 
 const formatCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
@@ -18,6 +18,7 @@ type Props = {
   isLoadingRates: boolean;
   labelResult: LabelResult | null;
   isUpdating: boolean;
+  quotedInfo: QuotedInfo;
   onClose: () => void;
   onGetRates: (orderId: string) => void;
   onBuyLabel: (orderId: string) => void;
@@ -27,7 +28,7 @@ const ShippingWorkflow = ({
   orderId, shippingStep, setShippingStep,
   parcel, setParcel, rates, selectedRateId, setSelectedRateId,
   isLoadingRates, labelResult, isUpdating,
-  onClose, onGetRates, onBuyLabel,
+  quotedInfo, onClose, onGetRates, onBuyLabel,
 }: Props) => (
   <div className="mb-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
     <div className="flex items-center justify-between mb-4">
@@ -43,12 +44,31 @@ const ShippingWorkflow = ({
 
     {shippingStep === "parcel" && (
       <>
-        <div className="flex items-start gap-2 mb-4 p-2.5 bg-[#EEF5F8] rounded-lg border border-[#C2E0EA]">
+        <div className="flex items-start gap-2 mb-3 p-2.5 bg-[#EEF5F8] rounded-lg border border-[#C2E0EA]">
           <CheckCircle size={13} className="text-[#4A90A4] flex-shrink-0 mt-0.5" />
           <p className="text-xs text-[#1A4A5C]">
             Buying your label here automatically notifies the customer, records tracking, and starts your 7-day payout countdown once delivered.
           </p>
         </div>
+
+        {quotedInfo.carrier ? (
+          <div className="flex items-start gap-2 mb-3 p-2.5 bg-amber-50 rounded-lg border border-amber-200">
+            <Info size={13} className="text-amber-600 flex-shrink-0 mt-0.5" />
+            <p className="text-xs text-amber-800">
+              Customer paid for{" "}
+              <span className="font-semibold">{quotedInfo.carrier} {quotedInfo.service}</span>
+              {quotedInfo.cents != null && <span> ({formatCents(quotedInfo.cents)})</span>}
+              {quotedInfo.tier && <span className="ml-1 text-amber-700">· {quotedInfo.tier} delivery</span>}
+              . This rate will be pre-selected below.
+            </p>
+          </div>
+        ) : (
+          <div className="flex items-start gap-2 mb-3 p-2.5 bg-gray-100 rounded-lg border border-gray-200">
+            <Info size={13} className="text-gray-400 flex-shrink-0 mt-0.5" />
+            <p className="text-xs text-gray-500">No delivery preference on record for this order.</p>
+          </div>
+        )}
+
         <div className="grid grid-cols-2 gap-3 mb-4">
           <div>
             <Label className="text-xs text-gray-500">Weight (oz)</Label>
@@ -86,25 +106,39 @@ const ShippingWorkflow = ({
     {shippingStep === "rates" && (
       <>
         <div className="space-y-2 mb-4 max-h-48 overflow-y-auto">
-          {rates.map((rate) => (
-            <button
-              key={rate.rate_id}
-              onClick={() => setSelectedRateId(rate.rate_id)}
-              className={`w-full text-left p-3 rounded-lg border transition-colors ${
-                selectedRateId === rate.rate_id ? "border-[#4A90A4] bg-[#EEF5F8]" : "border-gray-200 hover:border-gray-300 bg-white"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-800">{rate.provider} — {rate.servicelevel_name}</p>
-                  {rate.estimated_days != null && (
-                    <p className="text-xs text-gray-500">{rate.estimated_days} business day{rate.estimated_days !== 1 ? "s" : ""}</p>
-                  )}
+          {rates.map((rate) => {
+            const isQuotedRate =
+              !!quotedInfo.carrier &&
+              !!quotedInfo.service &&
+              rate.provider.toUpperCase() === quotedInfo.carrier.toUpperCase() &&
+              rate.servicelevel_name.toUpperCase() === quotedInfo.service.toUpperCase();
+            return (
+              <button
+                key={rate.rate_id}
+                onClick={() => setSelectedRateId(rate.rate_id)}
+                className={`w-full text-left p-3 rounded-lg border transition-colors ${
+                  selectedRateId === rate.rate_id ? "border-[#4A90A4] bg-[#EEF5F8]" : "border-gray-200 hover:border-gray-300 bg-white"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-sm font-medium text-gray-800">{rate.provider} — {rate.servicelevel_name}</p>
+                      {isQuotedRate && (
+                        <span className="text-xs bg-amber-100 text-amber-800 font-medium px-1.5 py-0.5 rounded border border-amber-200">
+                          Customer's choice
+                        </span>
+                      )}
+                    </div>
+                    {rate.estimated_days != null && (
+                      <p className="text-xs text-gray-500">{rate.estimated_days} business day{rate.estimated_days !== 1 ? "s" : ""}</p>
+                    )}
+                  </div>
+                  <p className="text-sm font-semibold text-[#1A4A5C]">${Number(rate.amount).toFixed(2)}</p>
                 </div>
-                <p className="text-sm font-semibold text-[#1A4A5C]">${Number(rate.amount).toFixed(2)}</p>
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setShippingStep("parcel")}>Back</Button>
