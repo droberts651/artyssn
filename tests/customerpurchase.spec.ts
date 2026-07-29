@@ -24,22 +24,6 @@ test('test', async ({ page }) => {
   await page.getByText('Massachusetts').click();
   await page.getByRole('textbox', { name: 'ZIP Code' }).click();
   await page.getByRole('textbox', { name: 'ZIP Code' }).fill('01810');
-  await page.getByRole('button', { name: 'Proceed to Payment' }).click();
-  await page.getByRole('button', { name: 'Faster UPSDAP · Ground ~1 day $' }).click();
-  await page.getByRole('button', { name: 'Back to Cart' }).click();
-  await page.getByRole('button', { name: '1' }).click();
-  await page.getByRole('button', { name: 'Checkout' }).click();
-  await page.getByRole('textbox', { name: 'Full Name' }).click();
-  await page.getByRole('textbox', { name: 'Full Name' }).fill('test customer');
-  await page.getByRole('textbox', { name: 'Address' }).click();
-  await page.getByRole('textbox', { name: 'Address' }).fill('2 Longwood Drive');
-  await page.getByRole('textbox', { name: 'Address' }).press('Tab');
-  await page.getByRole('textbox', { name: 'City' }).fill('Andover');
-  await page.getByRole('textbox', { name: 'City' }).press('Tab');
-  await page.getByRole('combobox', { name: 'State' }).click();
-  await page.getByText('Massachusetts').click();
-  await page.getByRole('textbox', { name: 'ZIP Code' }).click();
-  await page.getByRole('textbox', { name: 'ZIP Code' }).fill('01810');
   await page.getByRole('button', { name: 'Faster UPSDAP · Ground ~1 day $' }).click();
   await page.getByRole('button', { name: 'Proceed to Payment' }).click();
   await page
