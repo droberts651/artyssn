@@ -162,6 +162,10 @@ const CheckoutPage = () => {
   // selectedTiers defaults each artistId to "standard" when groups first arrive.
   const [shippingGroups, setShippingGroups] = useState<ShippingGroup[] | null>(null);
   const [selectedTiers, setSelectedTiers] = useState<Record<string, TierName>>({});
+  // Tracks which artistIds the customer has explicitly clicked a shipping option for.
+  // selectedTiers defaults every group to "standard" as soon as rates load, so it can't
+  // be used on its own to tell whether the customer actually made a choice.
+  const [touchedShippingGroups, setTouchedShippingGroups] = useState<Set<string>>(new Set());
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -520,6 +524,9 @@ const CheckoutPage = () => {
   const choosableGroups = shippingGroups?.filter((g) => g.tiers.length > 1) ?? [];
   // Only show a store-name label if there are multiple non-free groups
   const multipleGroups = (shippingGroups?.filter((g) => g.tiers.length > 0) ?? []).length > 1;
+  // Block checkout until the customer has explicitly picked a shipping speed
+  // for every group that actually has a choice to make.
+  const shippingSelectionPending = choosableGroups.some((g) => !touchedShippingGroups.has(g.artistId));
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -682,12 +689,13 @@ const CheckoutPage = () => {
                                     <button
                                       key={tier.tier}
                                       type="button"
-                                      onClick={() =>
+                                      onClick={() => {
                                         setSelectedTiers((prev) => ({
                                           ...prev,
                                           [group.artistId]: tier.tier,
-                                        }))
-                                      }
+                                        }));
+                                        setTouchedShippingGroups((prev) => new Set(prev).add(group.artistId));
+                                      }}
                                       className={`flex flex-col items-start p-3 rounded-lg border-2 text-left transition-colors ${
                                         isSelected
                                           ? "border-craft-slateblue bg-craft-slateblue/5"
@@ -714,10 +722,15 @@ const CheckoutPage = () => {
                       </div>
                     )}
 
+                    {shippingSelectionPending && (
+                      <p className="text-sm text-amber-600 mb-2">
+                        Please select a shipping speed above before proceeding.
+                      </p>
+                    )}
                     <Button
                       onClick={createPaymentIntent}
                       className="w-full bg-craft-slateblue hover:bg-craft-slateblue/90 mt-4 text-white"
-                      disabled={isProcessing || items.length === 0 || stockIssues.length > 0}
+                      disabled={isProcessing || items.length === 0 || stockIssues.length > 0 || shippingSelectionPending}
                     >
                       {isProcessing ? "Reserving items..." : "Proceed to Payment"}
                     </Button>

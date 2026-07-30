@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 
 test('test', async ({ page }) => {
+  test.setTimeout(60000);
+
   await page.goto('https://artyssn.vercel.app/');
   await page.getByRole('button').nth(1).click();
   await page.getByRole('link', { name: 'Login / Sign Up' }).click();
@@ -26,10 +28,13 @@ test('test', async ({ page }) => {
   await page.getByRole('textbox', { name: 'ZIP Code' }).fill('01810');
   await page.getByRole('button', { name: 'Faster UPSDAP · Ground ~1 day $' }).click();
   await page.getByRole('button', { name: 'Proceed to Payment' }).click();
-const paymentFrame = page.frameLocator('iframe[title="Secure payment input frame"]');
-  await paymentFrame.getByRole('textbox', { name: 'Card number' }).fill('4242424242424242');
-  await paymentFrame.getByRole('textbox', { name: 'Expiration date' }).fill('12/34');
-  await paymentFrame.getByRole('textbox', { name: 'Security code' }).fill('123');
+
+  const paymentFrame = page.frameLocator('iframe[title="Secure payment input frame"]');
+  await paymentFrame.getByRole('textbox', { name: 'Card number' }).pressSequentially('4242424242424242', { delay: 50 });
+  await paymentFrame.getByRole('textbox', { name: 'Expiration date' }).pressSequentially('1234', { delay: 50 });
+  await paymentFrame.getByRole('textbox', { name: 'Security code' }).pressSequentially('123', { delay: 50 });
+  await paymentFrame.getByRole('textbox', { name: 'ZIP code' }).pressSequentially('01810', { delay: 50 });
+
   await page.getByRole('button', { name: 'Complete Order' }).click();
   await page.getByRole('button', { name: 'View My Orders' }).click();
 });
