@@ -90,8 +90,11 @@ const AuthPage = () => {
   const [role, setRole] = useState<"artist" | "customer">(hasValidInvite ? "artist" : "customer");
 
   // Only allow internal paths as redirect targets to prevent open-redirect.
+  // Must be a single leading slash — "//evil.com" and "/\evil.com" both pass a
+  // plain startsWith("/") check but browsers/react-router can resolve them as
+  // protocol-relative URLs to an external host.
   const rawRedirect = new URLSearchParams(location.search).get("redirect");
-  const redirectTo = rawRedirect?.startsWith("/") ? rawRedirect : null;
+  const redirectTo = rawRedirect && /^\/(?!\/|\\)/.test(rawRedirect) ? rawRedirect : null;
 
   // Redirect once profile is loaded after login/signup.
   // Honor ?redirect= first; fall back to role-based destination.
