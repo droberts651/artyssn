@@ -402,7 +402,7 @@ const ArtistStoriesPage = () => {
     <>
       <Navbar />
       <div className="min-h-screen bg-neutral-200 py-12">
-        <div className="container-custom max-w-4xl">
+        <div className={`container-custom ${showForm ? "max-w-7xl" : "max-w-4xl"}`}>
 
           {/* Header */}
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
@@ -422,9 +422,10 @@ const ArtistStoriesPage = () => {
             )}
           </div>
 
-          {/* Create / Edit Form */}
+          {/* Create / Edit Form — side by side with a sticky live preview on lg+ */}
           {showForm && (
-            <div className="bg-white rounded-lg shadow-sm p-6 mb-8 border-l-4 border-[#4A90A4]">
+          <div className="lg:grid lg:grid-cols-5 lg:gap-8 lg:items-start">
+            <div className="lg:col-span-2 bg-white rounded-lg shadow-sm p-6 mb-8 lg:mb-0 border-l-4 border-[#4A90A4]">
               <h2 className="text-lg font-semibold text-[#4A90A4] mb-6">
                 {editingId ? "Edit Story" : "Create New Story"}
               </h2>
@@ -602,6 +603,42 @@ const ArtistStoriesPage = () => {
                 </div>
               </div>
             </div>
+
+            {/* Live Preview — reuses StoryContent, the exact component the real /stories/:slug
+                page renders, so this isn't an approximation. Sticky on lg+ so it stays in
+                view while the form (which can run long) scrolls beneath it. */}
+            <div className="lg:col-span-3">
+              <div className="lg:sticky lg:top-6">
+                <div className="mb-4">
+                  <h2 className="text-lg font-semibold text-gray-800">Live Preview</h2>
+                  <p className="text-sm text-gray-500">This is exactly how your story will appear</p>
+                </div>
+                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
+                  {blocks.length === 0 ? (
+                    <div className="py-16 text-center text-gray-500">
+                      <p className="text-sm">Add content blocks above to see a live preview of your story here.</p>
+                    </div>
+                  ) : (
+                    <StoryContent
+                      title={formData.title}
+                      summary={formData.summary}
+                      content={formData.content}
+                      storyType={formData.story_type}
+                      coverImageUrl={coverPreview || existingCoverUrl}
+                      blocks={blocks}
+                      artistId={user?.id ?? null}
+                      artistName={profile?.full_name || "Artist"}
+                      storeName={storeName}
+                      avatarUrl={profile?.avatar_url ?? null}
+                      shopLogoUrl={shopLogoUrl}
+                      relatedItems={[]}
+                      onBack={() => {}}
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
           )}
 
           {/* Filter Bar + Stories List — hidden while the editor is open */}
@@ -700,42 +737,6 @@ const ArtistStoriesPage = () => {
             </div>
           ))}
         </div>
-
-        {/* Live Preview — reuses StoryContent, the exact component the real /stories/:slug
-            page renders, so this isn't an approximation. Sized to the real page's own
-            content width (max-w-6xl), which is wider than this form's max-w-4xl — that's
-            intentional, per the accuracy-over-fit tradeoff for this panel specifically. */}
-        {showForm && (
-          <div className="container-custom max-w-6xl mt-8">
-            <div className="mb-4">
-              <h2 className="text-lg font-semibold text-gray-800">Live Preview</h2>
-              <p className="text-sm text-gray-500">This is exactly how your story will appear</p>
-            </div>
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-              {blocks.length === 0 ? (
-                <div className="py-16 text-center text-gray-500">
-                  <p className="text-sm">Add content blocks above to see a live preview of your story here.</p>
-                </div>
-              ) : (
-                <StoryContent
-                  title={formData.title}
-                  summary={formData.summary}
-                  content={formData.content}
-                  storyType={formData.story_type}
-                  coverImageUrl={coverPreview || existingCoverUrl}
-                  blocks={blocks}
-                  artistId={user?.id ?? null}
-                  artistName={profile?.full_name || "Artist"}
-                  storeName={storeName}
-                  avatarUrl={profile?.avatar_url ?? null}
-                  shopLogoUrl={shopLogoUrl}
-                  relatedItems={[]}
-                  onBack={() => {}}
-                />
-              )}
-            </div>
-          </div>
-        )}
         </div>
 
 {showPreview && user && (
