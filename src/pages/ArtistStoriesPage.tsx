@@ -15,6 +15,7 @@ import { formatLongDate } from "@/lib/dateUtils";
 import StoryBlockEditor, { StoryBlock, TextBlock, StepBlock, QuoteBlock } from "@/components/StoryBlockEditor";
 import AIStoryAssistant from "@/components/AIStoryAssistant";
 import StoryPreview from "@/components/StoryPreview";
+import StoryContent from "@/components/StoryContent";
 import BannerEditor from "@/components/BannerEditor";
 import {
   Plus,
@@ -699,6 +700,42 @@ const ArtistStoriesPage = () => {
             </div>
           ))}
         </div>
+
+        {/* Live Preview — reuses StoryContent, the exact component the real /stories/:slug
+            page renders, so this isn't an approximation. Sized to the real page's own
+            content width (max-w-6xl), which is wider than this form's max-w-4xl — that's
+            intentional, per the accuracy-over-fit tradeoff for this panel specifically. */}
+        {showForm && (
+          <div className="container-custom max-w-6xl mt-8">
+            <div className="mb-4">
+              <h2 className="text-lg font-semibold text-gray-800">Live Preview</h2>
+              <p className="text-sm text-gray-500">This is exactly how your story will appear</p>
+            </div>
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+              {blocks.length === 0 ? (
+                <div className="py-16 text-center text-gray-500">
+                  <p className="text-sm">Add content blocks above to see a live preview of your story here.</p>
+                </div>
+              ) : (
+                <StoryContent
+                  title={formData.title}
+                  summary={formData.summary}
+                  content={formData.content}
+                  storyType={formData.story_type}
+                  coverImageUrl={coverPreview || existingCoverUrl}
+                  blocks={blocks}
+                  artistId={user?.id ?? null}
+                  artistName={profile?.full_name || "Artist"}
+                  storeName={storeName}
+                  avatarUrl={profile?.avatar_url ?? null}
+                  shopLogoUrl={shopLogoUrl}
+                  relatedItems={[]}
+                  onBack={() => {}}
+                />
+              )}
+            </div>
+          </div>
+        )}
         </div>
 
 {showPreview && user && (

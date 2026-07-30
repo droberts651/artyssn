@@ -24,7 +24,6 @@ import { getErrorMessage } from "@/lib/errorUtils";
 import { toast } from "@/hooks/use-toast";
 import ImageEditor from "@/components/ImageEditor";
 import VideoTrimmer from "@/components/VideoTrimmer";
-import StoryBlockRenderer from "@/components/StoryBlockRenderer";
 
 export const MAX_STORY_VIDEOS = 3;
 const STORY_VIDEO_MAX_SECONDS = 30;
@@ -320,17 +319,6 @@ const ImageBlockEditor = ({
                 <div className="flex justify-between text-[10px] text-gray-400">
                   <span>Narrow</span>
                   <span>Wide</span>
-                </div>
-
-                {/* Live preview — same renderer the public story page uses, so this
-                    reflects the real effect of the width change, not an approximation.
-                    Boxed and capped well under the real content column width since this
-                    sits in a narrow editor sidebar, not the full page. */}
-                <div className="pt-1">
-                  <p className="text-[10px] font-medium text-gray-400 uppercase tracking-wide mb-1">Preview</p>
-                  <div className="border border-gray-200 rounded-lg bg-white p-3 max-w-md overflow-hidden">
-                    <StoryBlockRenderer block={normalisedBlock} />
-                  </div>
                 </div>
               </div>
             )}
