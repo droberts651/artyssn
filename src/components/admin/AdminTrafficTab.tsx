@@ -1,0 +1,184 @@
+import { useState, useEffect, useCallback } from "react";
+import { supabase } from "@/lib/supabaseClient";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+
+const RANGE_DAYS = 30;
+
+type PageViewRow = { path: string; referrer: string | null; visitor_id: string; created_at: string };
+type DailyPoint = { day: string; label: string; pageviews: number; visitors: number };
+type CountEntry = { key: string; count: number };
+
+const dayKey = (d: Date) => d.toISOString().slice(0, 10);
+
+const buildDailySeries = (rows: PageViewRow[]): DailyPoint[] => {
+  const byDay = new Map<string, { pageviews: number; visitors: Set<string> }>();
+  for (const row of rows) {
+    const key = dayKey(new Date(row.created_at));
+    if (!byDay.has(key)) byDay.set(key, { pageviews: 0, visitors: new Set() });
+    const entry = byDay.get(key)!;
+    entry.pageviews++;
+    entry.visitors.add(row.visitor_id);
+  }
+
+  const points: DailyPoint[] = [];
+  const today = new Date();
+  for (let i = RANGE_DAYS - 1; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    const key = dayKey(d);
+    const entry = byDay.get(key);
+    points.push({
+      day: key,
+      label: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+      pageviews: entry?.pageviews ?? 0,
+      visitors: entry ? entry.visitors.size : 0,
+    });
+  }
+  return points;
+};
+
+const topCounts = (values: (string | null)[], limit: number): CountEntry[] => {
+  const counts = new Map<string, number>();
+  for (const v of values) {
+    if (!v) continue;
+    counts.set(v, (counts.get(v) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([key, count]) => ({ key, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit);
+};
+
+const isExternalReferrer = (referrer: string) => {
+  try {
+    return new URL(referrer).host !== window.location.host;
+  } catch {
+    return false;
+  }
+};
+
+const AdminTrafficTab = () => {
+  const [rows, setRows] = useState<PageViewRow[] | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const fetchTraffic = useCallback(async () => {
+    setLoading(true);
+    const since = new Date(Date.now() - RANGE_DAYS * 24 * 60 * 60 * 1000).toISOString();
+    const { data, error } = await supabase
+      .from("page_views")
+      .select("path, referrer, visitor_id, created_at")
+      .gte("created_at", since)
+      .order("created_at", { ascending: true });
+    if (!error && data) setRows(data);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { if (!rows) fetchTraffic(); }, [rows, fetchTraffic]);
+
+  if (loading || !rows) {
+    return <p className="text-sm text-gray-600 text-center py-16">Loading traffic data…</p>;
+  }
+
+  const daily = buildDailySeries(rows);
+  const totalPageviews = rows.length;
+  const uniqueVisitors = new Set(rows.map((r) => r.visitor_id)).size;
+  const avgPerVisitor = uniqueVisitors > 0 ? (totalPageviews / uniqueVisitors).toFixed(1) : "0";
+  const topPages = topCounts(rows.map((r) => r.path), 10);
+  const topReferrers = topCounts(
+    rows.map((r) => r.referrer).filter((r): r is string => !!r && isExternalReferrer(r)),
+    10
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {[
+          { label: "Pageviews", note: `last ${RANGE_DAYS} days`, value: totalPageviews.toLocaleString() },
+          { label: "Unique Visitors", note: `last ${RANGE_DAYS} days`, value: uniqueVisitors.toLocaleString() },
+          { label: "Pages / Visitor", note: "average", value: avgPerVisitor },
+        ].map(({ label, note, value }) => (
+          <div key={label} className="bg-white rounded-xl border border-gray-100 px-5 py-4">
+            <p className="text-xs text-gray-600 mb-1">{label}</p>
+            <p className="text-2xl font-bold text-gray-800">{value}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{note}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="bg-white rounded-xl border border-gray-100 p-6">
+        <h2 className="text-base font-semibold text-gray-800 mb-4">Traffic over time</h2>
+        {totalPageviews === 0 ? (
+          <p className="text-sm text-gray-600 text-center py-16">No traffic recorded yet.</p>
+        ) : (
+          <div className="h-80">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={daily}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="label" />
+                <YAxis allowDecimals={false} />
+                <Tooltip />
+                <Legend />
+                <Line type="monotone" dataKey="pageviews" stroke="#4A90A4" name="Pageviews" activeDot={{ r: 6 }} />
+                <Line type="monotone" dataKey="visitors" stroke="#A9D6E5" name="Unique Visitors" activeDot={{ r: 6 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white rounded-xl border border-gray-100 p-6">
+          <h2 className="text-base font-semibold text-gray-800 mb-4">Top Pages</h2>
+          {topPages.length === 0 ? (
+            <p className="text-sm text-gray-600 text-center py-8">No page data yet.</p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-xs text-gray-500 border-b border-gray-100">
+                  <th className="text-left pb-2 font-medium">Path</th>
+                  <th className="text-right pb-2 font-medium">Views</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {topPages.map((p) => (
+                  <tr key={p.key} className="hover:bg-gray-50/50">
+                    <td className="py-2 pr-4 text-gray-700 truncate max-w-[220px]">{p.key}</td>
+                    <td className="py-2 text-right text-gray-600">{p.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        <div className="bg-white rounded-xl border border-gray-100 p-6">
+          <h2 className="text-base font-semibold text-gray-800 mb-4">Top Referrers</h2>
+          {topReferrers.length === 0 ? (
+            <p className="text-sm text-gray-600 text-center py-8">No external referrers yet.</p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-xs text-gray-500 border-b border-gray-100">
+                  <th className="text-left pb-2 font-medium">Referrer</th>
+                  <th className="text-right pb-2 font-medium">Visits</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {topReferrers.map((r) => (
+                  <tr key={r.key} className="hover:bg-gray-50/50">
+                    <td className="py-2 pr-4 text-gray-700 truncate max-w-[220px]">
+                      {(() => { try { return new URL(r.key).host; } catch { return r.key; } })()}
+                    </td>
+                    <td className="py-2 text-right text-gray-600">{r.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default AdminTrafficTab;

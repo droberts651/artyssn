@@ -5,7 +5,7 @@ import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { resolveArtistFeePercent } from "@/lib/currency";
 
-export type Tab = "overview" | "revenue" | "financials" | "orders" | "listings" | "artists" | "reviews" | "feature-requests" | "bug-reports" | "returns" | "applications" | "invite-codes" | "hero-images" | "messages" | "forum";
+export type Tab = "overview" | "revenue" | "financials" | "orders" | "listings" | "artists" | "reviews" | "feature-requests" | "bug-reports" | "returns" | "applications" | "invite-codes" | "hero-images" | "messages" | "forum" | "traffic";
 
 // PostgREST embeds a to-one relationship (like forum_posts.author_id -> profiles.id)
 // as a plain object, not a single-item array — despite other to-many-shaped embeds

@@ -62,6 +62,7 @@ const ArtistApplicationReplyPage = lazy(() => import("./pages/ArtistApplicationR
 // Components
 import ProtectedRoute from "./components/ProtectedRoute";
 import ScrollToTop from "./components/ScrollToTop";
+import PageviewTracker from "./components/PageviewTracker";
 import ErrorBoundary from "./components/ErrorBoundary";
 import PWAInstallBanner from "./components/PWAInstallBanner";
 import SiteGate from "./components/SiteGate";
@@ -98,6 +99,7 @@ const App = () => {
         <Sonner />
         <BrowserRouter>
           <ScrollToTop />
+          <PageviewTracker />
           <Suspense fallback={null}>
             <Routes>
               {/* Public routes */}
