@@ -179,15 +179,19 @@ const ArtistStoriesPage = () => {
   const [showPreview, setShowPreview] = useState(false);
   const [previewingStory, setPreviewingStory] = useState<Story | null>(null);
   const [shopLogoUrl, setShopLogoUrl] = useState<string | null>(null);
+  const [storeName, setStoreName] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
     supabase
       .from("artist_accounts")
-      .select("shop_logo_url")
+      .select("shop_logo_url, store_name")
       .eq("user_id", user.id)
       .single()
-      .then(({ data }) => setShopLogoUrl(data?.shop_logo_url ?? null));
+      .then(({ data }) => {
+        setShopLogoUrl(data?.shop_logo_url ?? null);
+        setStoreName(data?.store_name ?? null);
+      });
   }, [user?.id]);
 
   const fetchStories = useCallback(async () => {
@@ -697,29 +701,35 @@ const ArtistStoriesPage = () => {
         </div>
         </div>
 
-{showPreview && (
+{showPreview && user && (
   <StoryPreview
     title={formData.title}
     summary={formData.summary}
+    content={formData.content}
     story_type={formData.story_type}
     cover_image_url={coverPreview || existingCoverUrl}
     blocks={blocks}
+    artistId={user.id}
+    storyId={editingId}
     artistName={profile?.full_name || "Artist"}
-    storeName={null}
+    storeName={storeName}
     avatarUrl={profile?.avatar_url}
     shopLogoUrl={shopLogoUrl}
     onClose={() => setShowPreview(false)}
   />
 )}
-{previewingStory && (
+{previewingStory && user && (
   <StoryPreview
     title={previewingStory.title}
     summary={previewingStory.summary ?? ""}
+    content={previewingStory.content}
     story_type={previewingStory.story_type}
     cover_image_url={previewingStory.cover_image_url}
     blocks={previewingStory.blocks ?? []}
+    artistId={user.id}
+    storyId={previewingStory.id}
     artistName={profile?.full_name || "Artist"}
-    storeName={null}
+    storeName={storeName}
     avatarUrl={profile?.avatar_url}
     shopLogoUrl={shopLogoUrl}
     onClose={() => setPreviewingStory(null)}
