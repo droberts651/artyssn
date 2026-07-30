@@ -1,5 +1,6 @@
 
 import { useState, useEffect, useRef } from "react";
+import * as Sentry from "@sentry/react";
 import { useNavigate } from "react-router-dom";
 import { useUpdateGuardStore } from "@/store/updateGuardStore";
 import { ChevronLeft, CreditCard, Clock, AlertTriangle } from "lucide-react";
@@ -101,24 +102,45 @@ const PaymentForm = ({
     setIsProcessing(true);
     addLock();
 
-    const { error } = await stripe.confirmPayment({
-      elements,
-      confirmParams: {
-        return_url: window.location.origin + "/order-confirmation?order_id=" + orderId,
-      },
-      redirect: "if_required",
-    });
+    // Breadcrumbs + explicit try/catch around confirmPayment — a prior incident (silent
+    // hang after a successful charge: no toast, no redirect, no thrown error) left no
+    // trace of where the flow actually stopped. This turns the next occurrence into a
+    // traceable Sentry event instead of silence.
+    Sentry.addBreadcrumb({ category: "checkout", message: "confirmPayment: calling", level: "info" });
 
-    if (error) {
-      toast({ title: "Payment failed", description: getErrorMessage(error, "An unexpected error occurred. Please try again."), variant: "destructive" });
-      setIsProcessing(false);
-      removeLock();
-    } else {
+    try {
+      const { error } = await stripe.confirmPayment({
+        elements,
+        confirmParams: {
+          return_url: window.location.origin + "/order-confirmation?order_id=" + orderId,
+        },
+        redirect: "if_required",
+      });
+
+      Sentry.addBreadcrumb({
+        category: "checkout",
+        message: error ? "confirmPayment: resolved with error" : "confirmPayment: resolved without error",
+        level: "info",
+      });
+
+      if (error) {
+        toast({ title: "Payment failed", description: getErrorMessage(error, "An unexpected error occurred. Please try again."), variant: "destructive" });
+        setIsProcessing(false);
+        removeLock();
+        return;
+      }
+
       onSuccess();
       clearCart();
       removeLock();
       toast({ title: "Order placed successfully!", description: "Thank you for shopping with Artyssn" });
+      Sentry.addBreadcrumb({ category: "checkout", message: "navigating to order-confirmation", level: "info" });
       navigate("/order-confirmation?order_id=" + orderId);
+    } catch (err) {
+      Sentry.captureException(err, { tags: { area: "checkout-confirm-payment" } });
+      toast({ title: "Payment failed", description: getErrorMessage(err, "An unexpected error occurred. Please try again."), variant: "destructive" });
+      setIsProcessing(false);
+      removeLock();
     }
   };
 

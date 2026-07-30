@@ -35,6 +35,13 @@ test('test', async ({ page }) => {
   await paymentFrame.getByRole('textbox', { name: 'Security code' }).pressSequentially('123', { delay: 50 });
   await paymentFrame.getByRole('textbox', { name: 'ZIP code' }).pressSequentially('01810', { delay: 50 });
 
+  // Stripe's Payment Element does async validation after the last keystroke settles
+  // (postal code / card checks, risk signals) before it's actually ready to confirm.
+  // Clicking Complete Order immediately after typing can land in that gap: the click
+  // registers but nothing happens (no "Processing...", no confirm API call, no error) —
+  // seen repeatedly when this test ran back-to-back with no pause here.
+  await page.waitForTimeout(1000);
+
   await page.getByRole('button', { name: 'Complete Order' }).click();
   await page.getByRole('button', { name: 'View My Orders' }).click();
 });
