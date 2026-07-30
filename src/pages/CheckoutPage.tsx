@@ -86,13 +86,18 @@ const PaymentForm = ({
   const stripe = useStripe();
   const elements = useElements();
   const [isProcessing, setIsProcessing] = useState(false);
+  // useElements() returns non-null as soon as the Elements provider initializes,
+  // which is earlier than the child PaymentElement finishing its own mount — on a
+  // slow connection stripe.confirmPayment() can fire in that gap and throw
+  // "elements should have a mounted Payment Element". onReady is the real signal.
+  const [isPaymentElementReady, setIsPaymentElementReady] = useState(false);
   const navigate = useNavigate();
   const { clearCart } = useCartStore();
   const { addLock, removeLock } = useUpdateGuardStore();
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!stripe || !elements) return;
+    if (!stripe || !elements || !isPaymentElementReady) return;
     setIsProcessing(true);
     addLock();
 
@@ -119,11 +124,11 @@ const PaymentForm = ({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      <PaymentElement />
+      <PaymentElement onReady={() => setIsPaymentElementReady(true)} />
       <Button
         type="submit"
         className="w-full bg-craft-slateblue hover:bg-craft-slateblue/90 mt-4 text-white"
-        disabled={isProcessing || !stripe || !elements}
+        disabled={isProcessing || !stripe || !elements || !isPaymentElementReady}
       >
         {isProcessing ? "Processing..." : <><CreditCard className="mr-2" size={16} /> Complete Order</>}
       </Button>
