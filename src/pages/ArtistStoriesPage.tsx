@@ -13,6 +13,7 @@ import { compressImage, convertHeicToJpeg } from "@/lib/imageUtils";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { formatLongDate } from "@/lib/dateUtils";
 import StoryBlockEditor, { StoryBlock, TextBlock, StepBlock, QuoteBlock } from "@/components/StoryBlockEditor";
+import { useUndoableState } from "@/hooks/useUndoableState";
 import AIStoryAssistant from "@/components/AIStoryAssistant";
 import StoryPreview from "@/components/StoryPreview";
 import StoryContent from "@/components/StoryContent";
@@ -36,6 +37,8 @@ import {
   Wrench,
   Layers,
   MoreHorizontal,
+  Undo2,
+  Redo2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -172,7 +175,15 @@ const ArtistStoriesPage = () => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [formData, setFormData] = useState(emptyForm);
-  const [blocks, setBlocks] = useState<StoryBlock[]>([]);
+  const {
+    state: blocks,
+    setState: setBlocks,
+    undo: undoBlocks,
+    redo: redoBlocks,
+    canUndo: canUndoBlocks,
+    canRedo: canRedoBlocks,
+    reset: resetBlocks,
+  } = useUndoableState<StoryBlock[]>([]);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [existingCoverUrl, setExistingCoverUrl] = useState<string | null>(null);
@@ -217,6 +228,37 @@ const ArtistStoriesPage = () => {
   useEffect(() => {
     fetchStories();
   }, [fetchStories]);
+
+  // Ctrl/Cmd+Z (and Shift/Y for redo) undoes block-editor changes — layout,
+  // width, crop ratio, add/remove/reorder — none of which are text input, so
+  // the browser's native undo (which does already work for title/summary/
+  // caption text) never sees them. Skipped while focus is in a text-editable
+  // field so it doesn't fight with that native undo.
+  useEffect(() => {
+    if (!showForm) return;
+
+    const isTextEditable = (el: Element | null): boolean => {
+      if (!el) return false;
+      if (el.tagName === "TEXTAREA") return true;
+      if (el.tagName === "INPUT") {
+        const type = (el as HTMLInputElement).type;
+        return !["range", "checkbox", "radio", "button", "submit", "file", "color"].includes(type);
+      }
+      return (el as HTMLElement).isContentEditable ?? false;
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") return;
+      if (isTextEditable(document.activeElement)) return;
+
+      e.preventDefault();
+      if (e.shiftKey) redoBlocks();
+      else undoBlocks();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showForm, undoBlocks, redoBlocks]);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
@@ -272,7 +314,7 @@ const ArtistStoriesPage = () => {
       slug: story.slug || slugify(story.title),
       is_published: story.is_published,
     });
-    setBlocks(story.blocks || []);
+    resetBlocks(story.blocks || []);
     setExistingCoverUrl(story.cover_image_url);
     setCoverFile(null);
     setCoverPreview(null);
@@ -284,7 +326,7 @@ const ArtistStoriesPage = () => {
     setShowForm(false);
     setEditingId(null);
     setFormData(emptyForm);
-    setBlocks([]);
+    resetBlocks([]);
     setCoverFile(null);
     setCoverPreview(null);
     setExistingCoverUrl(null);
@@ -541,10 +583,32 @@ const ArtistStoriesPage = () => {
 
                 {/* Block Editor */}
                 <div className="space-y-2">
-                  <Label>
-                    Story Content
-                    <span className="text-gray-600 font-normal ml-2 text-xs">shown on your story page — add blocks below</span>
-                  </Label>
+                  <div className="flex items-center justify-between">
+                    <Label>
+                      Story Content
+                      <span className="text-gray-600 font-normal ml-2 text-xs">shown on your story page — add blocks below</span>
+                    </Label>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={undoBlocks}
+                        disabled={!canUndoBlocks}
+                        title="Undo (Ctrl+Z)"
+                        className="p-1.5 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+                      >
+                        <Undo2 size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={redoBlocks}
+                        disabled={!canRedoBlocks}
+                        title="Redo (Ctrl+Shift+Z)"
+                        className="p-1.5 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+                      >
+                        <Redo2 size={15} />
+                      </button>
+                    </div>
+                  </div>
                   <StoryBlockEditor blocks={blocks} onChange={setBlocks} />
                 </div>
 
