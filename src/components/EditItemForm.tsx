@@ -544,18 +544,11 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
         )} />
 
         {/* Core fields */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <FormField control={form.control} name="price" render={({ field }) => (
             <FormItem>
               <FormLabel>Price ($)</FormLabel>
               <FormControl><Input type="number" min="0.01" step="0.01" {...field} onFocus={(e) => e.target.select()} /></FormControl>
-              <FormMessage />
-            </FormItem>
-          )} />
-          <FormField control={form.control} name="weightOz" render={({ field }) => (
-            <FormItem>
-              <FormLabel>Weight (oz)</FormLabel>
-              <FormControl><Input type="number" min="0.1" step="0.1" placeholder="8" {...field} onFocus={(e) => e.target.select()} /></FormControl>
               <FormMessage />
             </FormItem>
           )} />
@@ -610,8 +603,15 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
           )} />
           {!form.watch("freeShipping") && (
             <div>
-              <p className="text-sm font-medium text-gray-700 mb-3">Package Dimensions (inches)</p>
-              <div className="grid grid-cols-3 gap-4">
+              <p className="text-sm font-medium text-gray-700 mb-3">Weight &amp; Package Dimensions</p>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <FormField control={form.control} name="weightOz" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Weight (oz)</FormLabel>
+                    <FormControl><Input type="number" min="0.1" step="0.1" placeholder="8" {...field} onFocus={(e) => e.target.select()} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
                 {(["lengthIn", "widthIn", "heightIn"] as const).map((name) => (
                   <FormField key={name} control={form.control} name={name} render={({ field }) => (
                     <FormItem>
