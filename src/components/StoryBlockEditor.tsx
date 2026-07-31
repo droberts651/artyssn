@@ -134,8 +134,6 @@ const ImageBlockEditor = ({
   isUploading?: boolean;
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
-  const imgRef = useRef<HTMLImageElement>(null);
-  const [orientation, setOrientation] = useState<"landscape" | "portrait" | null>(null);
 
   // Normalise fields missing on blocks saved before layout was added.
   const normalisedBlock: ImageBlock = {
@@ -143,30 +141,6 @@ const ImageBlockEditor = ({
     layout: block.layout || "full",
     sideText: block.sideText || "",
   };
-
-  // Detect orientation when the uploaded image URL changes. Prefer the thumbnail
-  // <img> already rendered below — it's already loaded by the browser, so reading
-  // its naturalWidth/naturalHeight avoids a second network request and sidesteps
-  // any cross-origin quirks with loading a fresh Image() against Supabase Storage.
-  // Falls back to a fresh Image() load (below) if the thumbnail isn't ready yet.
-  useEffect(() => {
-    if (!normalisedBlock.url) { setOrientation(null); return; }
-
-    if (imgRef.current && imgRef.current.naturalWidth > 0) {
-      setOrientation(imgRef.current.naturalWidth >= imgRef.current.naturalHeight ? "landscape" : "portrait");
-      return;
-    }
-
-    // Uses window.Image explicitly since `Image` in this file's scope is the lucide-react icon.
-    const img = new window.Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      if (img.naturalWidth > 0) {
-        setOrientation(img.naturalWidth >= img.naturalHeight ? "landscape" : "portrait");
-      }
-    };
-    img.src = normalisedBlock.url;
-  }, [normalisedBlock.url]);
 
   return (
     <div className="p-3 flex gap-3 items-start">
@@ -177,16 +151,9 @@ const ImageBlockEditor = ({
       >
         {normalisedBlock.url ? (
           <img
-            ref={imgRef}
             src={normalisedBlock.url}
             alt="block"
             className="w-full h-full object-cover"
-            onLoad={(e) => {
-              const el = e.currentTarget;
-              if (el.naturalWidth > 0) {
-                setOrientation(el.naturalWidth >= el.naturalHeight ? "landscape" : "portrait");
-              }
-            }}
           />
         ) : (
           <div className="text-center">
@@ -237,42 +204,13 @@ const ImageBlockEditor = ({
             </div>
 
             {(normalisedBlock.layout === "left" || normalisedBlock.layout === "right") && (
-              <div className="space-y-1.5">
-                <textarea
-                  value={normalisedBlock.sideText}
-                  onChange={(e) => onChange({ ...normalisedBlock, sideText: e.target.value })}
-                  placeholder="Text that appears beside this image..."
-                  className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#4A90A4] resize-none"
-                  rows={6}
-                />
-                {(() => {
-                  // Rendered at the same sm:w-2/5 width, a portrait image is taller than a
-                  // landscape one, so it needs more side text to fill its height. Default to
-                  // landscape ranges until orientation is detected (or if detection fails).
-                  const len      = normalisedBlock.sideText.length;
-                  const ideal    = orientation === "portrait" ? 1500 : 600;
-                  const idealMax = orientation === "portrait" ? 2000 : 900;
-                  const tooShort = orientation === "portrait" ? 800  : 300;
-                  const tooClose = orientation === "portrait" ? 1200 : 450;
-                  const orientationLabel = orientation === "portrait" ? "portrait" : "landscape";
-
-                  const guidance =
-                    len === 0       ? { label: `Tip: ~${ideal}–${idealMax} characters fills a typical ${orientationLabel} image`, color: "text-gray-400" } :
-                    len < tooShort  ? { label: "Too short — text won't fill the image height", color: "text-amber-500" } :
-                    len < tooClose  ? { label: "Getting there — add a bit more for a balanced look", color: "text-amber-500" } :
-                    len <= idealMax ? { label: `Good length for a ${orientationLabel} image ✓`, color: "text-emerald-600" } :
-                                      { label: "Getting long — may overflow below the image", color: "text-amber-500" };
-
-                  return (
-                    <div className="flex items-center justify-between text-xs">
-                      <span className={guidance.color}>{guidance.label}</span>
-                      <span className={`font-mono ${len > idealMax ? "text-amber-500" : "text-gray-400"}`}>
-                        {len}
-                      </span>
-                    </div>
-                  );
-                })()}
-              </div>
+              <textarea
+                value={normalisedBlock.sideText}
+                onChange={(e) => onChange({ ...normalisedBlock, sideText: e.target.value })}
+                placeholder="Text that appears beside this image..."
+                className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#4A90A4] resize-none"
+                rows={6}
+              />
             )}
 
             {/* Crop ratio */}
