@@ -63,6 +63,19 @@ export type Order = {
   return_request: ReturnRequest | null;
 };
 
+// NOTE: these are checked against the *enriched* order.status used throughout
+// ArtistOrders.tsx, which is order_fulfillments.status overriding orders.status
+// whenever a fulfillment row exists (see the enrichment below) — true for
+// essentially every order. Fulfillment status only ever moves
+// pending -> shipped -> delivered/completed/cancelled; it never becomes
+// "paid" or "processing" (those values only ever appear on the raw, un-overlaid
+// orders.status column, set by the Stripe webhook). So in practice "pending"
+// here means "not yet shipped" for a real paid order just as often as it means
+// "never actually paid" — these two lists do NOT distinguish those cases, and
+// swapping display-layer checks from PENDING_STATUSES to READY_STATUSES would
+// hide real, paid, actionable orders rather than just unpaid ones. Genuinely
+// unpaid orders are kept out of `orders` entirely by the fetch-level filter
+// below instead.
 export const PENDING_STATUSES = ["pending", "paid", "processing"];
 export const READY_STATUSES = ["paid", "processing"];
 
@@ -90,7 +103,12 @@ export const useArtistOrders = (userId: string | undefined) => {
 
       const orderIds = [...new Set(orderItems.map((i) => i.order_id))];
       const [ordersResult, returnsResult, fulfillmentsResult] = await Promise.all([
-        supabase.from("orders").select("*").in("id", orderIds).order("created_at", { ascending: false }),
+        // Exclude orders that were never actually paid for (orders.status still
+        // "pending") — an artist has no legitimate reason to see item/address
+        // details, let alone an actionable "Ship" button, for a sale that never
+        // happened (declined card, abandoned checkout). This checks the raw
+        // orders.status column, before any order_fulfillments overlay.
+        supabase.from("orders").select("*").in("id", orderIds).neq("status", "pending").order("created_at", { ascending: false }),
         supabase.from("return_requests")
           .select("id, order_id, reason, status, customer_photo_url, is_full_refund, carrier_claim_needed, label_cost_cents, refund_amount_cents, artist_condition, artist_condition_photo_url, dispute_flagged")
           .in("order_id", orderIds),
