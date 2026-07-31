@@ -67,23 +67,38 @@ export function getErrorMessage(
 ): string {
   if (!error) return fallback;
 
-  const raw = error instanceof Error ? error.message : String(error);
-  if (!raw || raw === "[object Object]") return fallback;
+  // Error-like objects (e.g. Stripe's StripeError from confirmPayment) aren't real
+  // Error instances but do carry a .message — and often a .code (e.g. "card_declined")
+  // that several patterns below target but that never appears verbatim inside .message.
+  // Without this, `error instanceof Error` is false, String(error) becomes the literal
+  // string "[object Object]", and every Stripe-specific mapping below is unreachable.
+  const errObj = typeof error === "object" && error !== null ? (error as Record<string, unknown>) : null;
+  const message =
+    error instanceof Error ? error.message
+    : errObj && typeof errObj.message === "string" ? errObj.message
+    : String(error);
+  const code = errObj && typeof errObj.code === "string" ? errObj.code : "";
 
+  if (!message || message === "[object Object]") return fallback;
+
+  // Match against "code message" so patterns can target either Stripe's snake_case
+  // code or its human-readable message text — but only ever show `message` itself
+  // below if nothing matches, so a matched code prefix is never displayed raw.
+  const matchable = code ? `${code} ${message}` : message;
   for (const [pattern, friendly] of ERROR_MAP) {
-    if (pattern.test(raw)) return friendly;
+    if (pattern.test(matchable)) return friendly;
   }
 
   // Rate limit message is already user-friendly
-  if (/too many requests/i.test(raw)) return raw;
+  if (/too many requests/i.test(message)) return message;
 
   // If the raw message contains obvious technical jargon, hide it
-  if (TECHNICAL_INDICATORS.some((s) => raw.toLowerCase().includes(s))) {
+  if (TECHNICAL_INDICATORS.some((s) => message.toLowerCase().includes(s))) {
     return fallback;
   }
 
   // Short messages that look safe to show
-  if (raw.length <= 150) return raw;
+  if (message.length <= 150) return message;
 
   return fallback;
 }

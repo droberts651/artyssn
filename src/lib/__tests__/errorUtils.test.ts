@@ -46,6 +46,29 @@ describe("getErrorMessage", () => {
       const err = new Error("insufficient_funds");
       expect(getErrorMessage(err)).toBe("Your card has insufficient funds.");
     });
+
+    // Stripe.js's confirmPayment() resolves { error } as a plain object shaped like
+    // { type, code, message }, not a real Error instance — these lock in the fix for
+    // that shape, since `new Error(...)` above wouldn't have caught the regression.
+    it("handles a Stripe-shaped plain object error via its code", () => {
+      const err = { type: "card_error", code: "card_declined", message: "Your card was declined." };
+      expect(getErrorMessage(err)).toBe("Your card was declined. Please try a different payment method.");
+    });
+
+    it("handles a Stripe-shaped plain object error via its message text alone", () => {
+      const err = { type: "card_error", message: "Your card was declined." };
+      expect(getErrorMessage(err)).toBe("Your card was declined. Please try a different payment method.");
+    });
+
+    it("falls back to the plain-object message, not a code+message concatenation, when nothing matches", () => {
+      const err = { type: "card_error", code: "some_unmapped_code", message: "A short unmapped message." };
+      expect(getErrorMessage(err)).toBe("A short unmapped message.");
+    });
+
+    it("does not show the literal string '[object Object]' for a plain object with no message", () => {
+      const err = { type: "card_error" };
+      expect(getErrorMessage(err)).toBe("Something went wrong. Please try again.");
+    });
   });
 
   describe("fallback behavior", () => {
