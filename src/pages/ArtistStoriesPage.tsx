@@ -424,7 +424,7 @@ const ArtistStoriesPage = () => {
 
           {/* Create / Edit Form — side by side with a sticky live preview on lg+ */}
           {showForm && (
-          <div className="lg:grid lg:grid-cols-5 lg:gap-8 lg:items-start">
+          <div className="lg:grid lg:grid-cols-5 lg:gap-8">
             <div className="lg:col-span-2 bg-white rounded-lg shadow-sm p-6 mb-8 lg:mb-0 border-l-4 border-[#4A90A4]">
               <h2 className="text-lg font-semibold text-[#4A90A4] mb-6">
                 {editingId ? "Edit Story" : "Create New Story"}
@@ -613,7 +613,7 @@ const ArtistStoriesPage = () => {
                   <h2 className="text-lg font-semibold text-gray-800">Live Preview</h2>
                   <p className="text-sm text-gray-500">This is exactly how your story will appear</p>
                 </div>
-                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
+                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
                   {blocks.length === 0 ? (
                     <div className="py-16 text-center text-gray-500">
                       <p className="text-sm">Add content blocks above to see a live preview of your story here.</p>
