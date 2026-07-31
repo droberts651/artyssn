@@ -735,6 +735,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
               ) : (
                 <div
                   style={{
+                    position: "relative",
                     alignSelf: "center",
                     transform: rotation !== 0 ? `rotate(${rotation}deg) scale(${previewScale})` : undefined,
                     transformOrigin: "center center",
@@ -761,23 +762,53 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                       }}
                     />
                   </ReactCrop>
+
+                  {/* Nested inside the same wrapper (and rotation transform) as the crop/image
+                      itself, and scoped to the crop rectangle once one's drawn, so what's shown
+                      here is what handleApply will actually bake onto the cropped canvas —
+                      not the vignette/temperature spread over the full pre-crop image. */}
+                  {temperature !== 0 && (
+                    <div style={{
+                      position: "absolute", pointerEvents: "none",
+                      ...(completedCrop && completedCrop.width > 0 && completedCrop.height > 0
+                        ? { left: completedCrop.x, top: completedCrop.y, width: completedCrop.width, height: completedCrop.height }
+                        : { inset: 0 }),
+                      backgroundColor: temperature > 0
+                        ? `rgba(255, 140, 0, ${(temperature / 100) * 0.20})`
+                        : `rgba(40, 120, 255, ${(Math.abs(temperature) / 100) * 0.20})`,
+                      mixBlendMode: "color",
+                    }} />
+                  )}
+                  {vignette > 0 && (
+                    <div style={{
+                      position: "absolute", pointerEvents: "none",
+                      ...(completedCrop && completedCrop.width > 0 && completedCrop.height > 0
+                        ? { left: completedCrop.x, top: completedCrop.y, width: completedCrop.width, height: completedCrop.height }
+                        : { inset: 0 }),
+                      background: `radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,${(vignette / 100) * 0.75}) 100%)`,
+                    }} />
+                  )}
                 </div>
               )}
 
-              {temperature !== 0 && (
-                <div style={{
-                  position: "absolute", inset: 0, pointerEvents: "none",
-                  backgroundColor: temperature > 0
-                    ? `rgba(255, 140, 0, ${(temperature / 100) * 0.20})`
-                    : `rgba(40, 120, 255, ${(Math.abs(temperature) / 100) * 0.20})`,
-                  mixBlendMode: "color",
-                }} />
-              )}
-              {vignette > 0 && (
-                <div style={{
-                  position: "absolute", inset: 0, pointerEvents: "none",
-                  background: `radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,${(vignette / 100) * 0.75}) 100%)`,
-                }} />
+              {repositionMode && (
+                <>
+                  {temperature !== 0 && (
+                    <div style={{
+                      position: "absolute", inset: 0, pointerEvents: "none",
+                      backgroundColor: temperature > 0
+                        ? `rgba(255, 140, 0, ${(temperature / 100) * 0.20})`
+                        : `rgba(40, 120, 255, ${(Math.abs(temperature) / 100) * 0.20})`,
+                      mixBlendMode: "color",
+                    }} />
+                  )}
+                  {vignette > 0 && (
+                    <div style={{
+                      position: "absolute", inset: 0, pointerEvents: "none",
+                      background: `radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,${(vignette / 100) * 0.75}) 100%)`,
+                    }} />
+                  )}
+                </>
               )}
             </div>
           </div>
