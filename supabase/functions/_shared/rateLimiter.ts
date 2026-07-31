@@ -4,6 +4,7 @@
 // Limits per function:
 //   ai-story-writer          10 / hour  (Anthropic API cost)
 //   ai-listing-assistant     10 / hour  (Anthropic API cost)
+//   ai-suggest-tags          20 / hour  (Anthropic API cost — text-only, cheaper than image calls)
 //   process-payment          10 / hour  (fraud prevention)
 //   calculate-shipping       30 / hour  (EasyPost cost)
 //   get-shipping-rates       20 / hour  (EasyPost cost)
@@ -23,6 +24,7 @@ export type RateLimitConfig = { maxRequests: number; windowSeconds: number };
 export const RATE_LIMITS: Record<string, RateLimitConfig> = {
   "ai-story-writer":           { maxRequests: 10,  windowSeconds: 3600 },
   "ai-listing-assistant":      { maxRequests: 10,  windowSeconds: 3600 },
+  "ai-suggest-tags":           { maxRequests: 20,  windowSeconds: 3600 },
   "process-payment":           { maxRequests: 10,  windowSeconds: 3600 },
   "calculate-shipping":        { maxRequests: 30,  windowSeconds: 3600 },
   "get-shipping-rates":        { maxRequests: 20,  windowSeconds: 3600 },

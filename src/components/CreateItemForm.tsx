@@ -56,6 +56,7 @@ import { useItemAddons } from "@/hooks/useItemAddons";
 import ItemAddonsSection from "@/components/items/ItemAddonsSection";
 import CategoryCombobox from "@/components/ui/CategoryCombobox";
 import { TAX_CATEGORIES } from "@/lib/taxCategories";
+import SuggestTagsButton from "@/components/items/SuggestTagsButton";
 
 const formSchema = z.object({
   title: z.string().min(3, { message: "Title must be at least 3 characters" }).max(100),
@@ -1087,9 +1088,18 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
         {/* Tags */}
         <FormField control={form.control} name="tags" render={({ field }) => (
           <FormItem>
-            <FormLabel>Tags</FormLabel>
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <FormLabel>Tags</FormLabel>
+              <SuggestTagsButton
+                title={form.watch("title")}
+                description={form.watch("description")}
+                category={form.watch("category")}
+                tags={field.value ?? ""}
+                onTagsChange={(next) => field.onChange(next)}
+              />
+            </div>
             <FormControl><Input placeholder="handmade, sustainable, vintage (comma separated)" {...field} /></FormControl>
-            <FormDescription>Help buyers find your item with relevant tags.</FormDescription>
+            <FormDescription>Help buyers find your item with relevant tags. Write your title and description first, then use "Suggest SEO Tags" to add more.</FormDescription>
             <FormMessage />
           </FormItem>
         )} />
