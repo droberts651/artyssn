@@ -694,7 +694,11 @@ const ArtistProfilePage = () => {
 
           {activeTab === "bio" && (
           <div className="lg:grid lg:grid-cols-5 lg:gap-8">
-            <div className="lg:col-span-2 bg-white rounded-lg shadow-sm p-8 space-y-8 mb-8 lg:mb-0 border-l-4 border-[#4A90A4]">
+            <div className="lg:col-span-2 bg-white rounded-lg shadow-sm mb-8 lg:mb-0 border-l-4 border-[#4A90A4] flex flex-col lg:max-h-[75vh]">
+              {/* Independently scrollable on lg+ (paired with the same on the
+                  preview card) — once the sticky preview lags behind, hover
+                  over either box and scroll it to manually line them back up. */}
+              <div className="p-8 space-y-8 lg:overflow-y-auto">
 
               {/* Bio Page Banner Image */}
               <div className="space-y-2">
@@ -769,9 +773,11 @@ const ArtistProfilePage = () => {
                   <StoryBlockEditor blocks={bioBlocks} onChange={setBioBlocks} />
                 </div>
               </div>
+              </div>
 
-              {/* Bio publish toggle */}
-              <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-100">
+              {/* Bio publish toggle — kept outside the scrollable region above
+                  so it (and Save, below) stay reachable without scrolling. */}
+              <div className="flex items-center justify-between p-4 mx-8 mt-4 bg-gray-50 rounded-lg border border-gray-100">
                 <div>
                   <p className="text-sm font-medium text-gray-800">
                     {formData.is_bio_published ? "Bio page is live" : "Bio page is draft"}
@@ -808,7 +814,7 @@ const ArtistProfilePage = () => {
               </div>
 
               {/* Save */}
-              <div className="flex justify-end pt-4 border-t border-gray-100">
+              <div className="flex justify-end px-8 pb-8 pt-4 mt-4 border-t border-gray-100">
                 <Button
                   type="button"
                   onClick={handleSave}
@@ -829,14 +835,17 @@ const ArtistProfilePage = () => {
 
             {/* Live Preview — reuses BioContent, the exact rendering ArtistBioPage
                 uses for the real /artists/:id page, so this isn't an approximation.
-                Sticky on lg+ so it stays in view while the form scrolls beneath it. */}
+                Sticky on lg+ so it stays in view while the form scrolls beneath it.
+                Capped height + its own scroll (mirroring the editor card) lets the
+                artist hover here and scroll just this box to re-sync it with the
+                editor once the sticky effect releases and they drift apart. */}
             <div className="lg:col-span-3">
               <div className="lg:sticky lg:top-6">
                 <div className="mb-4">
                   <h2 className="text-lg font-semibold text-gray-800">Live Preview</h2>
                   <p className="text-sm text-gray-500">This is exactly how your bio will appear</p>
                 </div>
-                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-hidden lg:max-h-[75vh] lg:overflow-y-auto">
                   {bioBlocks.length === 0 ? (
                     <div className="py-16 text-center text-gray-500">
                       <p className="text-sm">Add content blocks above to see a live preview of your bio here.</p>
