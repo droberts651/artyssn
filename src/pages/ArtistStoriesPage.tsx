@@ -474,7 +474,7 @@ const ArtistStoriesPage = () => {
                   The cap lives here, not on the outer card, so it doesn't
                   shrink the grid row (and with it the preview's sticky
                   containing block). */}
-              <div className="p-6 lg:max-h-[300vh] lg:overflow-y-auto">
+              <div className="p-6 lg:max-h-[300vh] lg:overflow-y-auto lg:overscroll-contain">
               <h2 className="text-lg font-semibold text-[#4A90A4] mb-6">
                 {editingId ? "Edit Story" : "Create New Story"}
               </h2>
@@ -690,7 +690,7 @@ const ArtistStoriesPage = () => {
                   <h2 className="text-lg font-semibold text-gray-800">Live Preview</h2>
                   <p className="text-sm text-gray-500">This is exactly how your story will appear</p>
                 </div>
-                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-hidden lg:max-h-[300vh] lg:overflow-y-auto">
+                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-hidden lg:max-h-[300vh] lg:overflow-y-auto lg:overscroll-contain">
                   {blocks.length === 0 ? (
                     <div className="py-16 text-center text-gray-500">
                       <p className="text-sm">Add content blocks above to see a live preview of your story here.</p>

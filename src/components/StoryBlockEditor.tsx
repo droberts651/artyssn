@@ -148,6 +148,7 @@ const ImageBlockEditor = ({
   isUploading?: boolean;
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
+  const sideTextRef = useRef<HTMLTextAreaElement>(null);
 
   // Normalise fields missing on blocks saved before layout was added.
   const normalisedBlock: ImageBlock = {
@@ -155,6 +156,14 @@ const ImageBlockEditor = ({
     layout: block.layout || "full",
     sideText: block.sideText || "",
   };
+
+  // Auto-grow to fit content, same as the main text block editor.
+  useEffect(() => {
+    const el = sideTextRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [normalisedBlock.sideText]);
 
   return (
     <div className="p-3 flex gap-3 items-start">
@@ -219,11 +228,11 @@ const ImageBlockEditor = ({
 
             {(normalisedBlock.layout === "left" || normalisedBlock.layout === "right") && (
               <textarea
+                ref={sideTextRef}
                 value={normalisedBlock.sideText}
                 onChange={(e) => onChange({ ...normalisedBlock, sideText: e.target.value })}
                 placeholder="Text that appears beside this image..."
-                className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#4A90A4] resize-none"
-                rows={6}
+                className="w-full text-sm px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:outline-none focus:border-[#4A90A4] resize-none overflow-hidden min-h-24"
               />
             )}
 
