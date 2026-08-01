@@ -95,15 +95,29 @@ const TextBlockEditor = ({
 }: {
   block: TextBlock;
   onChange: (b: TextBlock) => void;
-}) => (
-  <textarea
-    value={block.content}
-    onChange={(e) => onChange({ ...block, content: e.target.value })}
-    placeholder="Write your story here..."
-    className="w-full p-3 text-sm leading-relaxed border-none bg-transparent resize-none min-h-24 focus:outline-none text-gray-700"
-    style={{ fontFamily: "inherit" }}
-  />
-);
+}) => {
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Auto-grow to fit content instead of clipping long paragraphs into a
+  // fixed-height box with its own internal scrollbar.
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [block.content]);
+
+  return (
+    <textarea
+      ref={textareaRef}
+      value={block.content}
+      onChange={(e) => onChange({ ...block, content: e.target.value })}
+      placeholder="Write your story here..."
+      className="w-full p-3 text-sm leading-relaxed border-none bg-transparent resize-none min-h-24 overflow-hidden focus:outline-none text-gray-700"
+      style={{ fontFamily: "inherit" }}
+    />
+  );
+};
 
 const IMAGE_LAYOUT_OPTIONS = [
   { value: "full",      label: "Full width",  icon: "▬" },
