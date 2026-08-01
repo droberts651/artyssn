@@ -88,6 +88,17 @@ export type StoryBlock =
 const generateId = () =>
   `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
+// scrollHeight always excludes border, but box-sizing: border-box (Tailwind's
+// default) makes style.height include it — without adding it back, bordered
+// textareas are left ~border-width short and grow one scrollbar-triggering
+// pixel too small.
+const autoGrowTextarea = (el: HTMLTextAreaElement) => {
+  el.style.height = "auto";
+  const cs = getComputedStyle(el);
+  const borderY = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+  el.style.height = `${el.scrollHeight + borderY}px`;
+};
+
 // Individual block components
 const TextBlockEditor = ({
   block,
@@ -101,10 +112,7 @@ const TextBlockEditor = ({
   // Auto-grow to fit content instead of clipping long paragraphs into a
   // fixed-height box with its own internal scrollbar.
   useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
+    if (textareaRef.current) autoGrowTextarea(textareaRef.current);
   }, [block.content]);
 
   return (
@@ -159,10 +167,7 @@ const ImageBlockEditor = ({
 
   // Auto-grow to fit content, same as the main text block editor.
   useEffect(() => {
-    const el = sideTextRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
+    if (sideTextRef.current) autoGrowTextarea(sideTextRef.current);
   }, [normalisedBlock.sideText]);
 
   return (
