@@ -82,10 +82,15 @@ const OrderConfirmationPage = () => {
   const orderNumber = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
 
   const handleContinueShopping = () => {
-    // Get the last visited category from localStorage, if available
+    // Get the last visited category from localStorage, if available. Nothing
+    // in the app currently writes this key, but localStorage isn't otherwise
+    // trusted input (an XSS elsewhere, a malicious extension, or a future
+    // feature could write it) — validate the same way AuthPage validates its
+    // redirect param before handing it to navigate(), rather than assuming
+    // it's always safe just because it's internally-named.
     const lastCategory = localStorage.getItem("lastVisitedCategory");
 
-    if (lastCategory) {
+    if (lastCategory && /^\/(?!\/|\\)/.test(lastCategory)) {
       navigate(lastCategory);
     } else {
       // Default to categories page if no last category
