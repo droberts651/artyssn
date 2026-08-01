@@ -1,47 +1,48 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from "@playwright/test";
+import { loginAsTestCustomer, clearCart, checkoutQaItem, cancelOrderAsCustomer, SUCCESS_CARD } from "./helpers/checkout";
+import { supabaseAdmin, supabaseAnon, env } from "./helpers/supabaseAdmin";
 
-test('test', async ({ page }) => {
-  test.setTimeout(60000);
+// Guards the two payment-integrity bugs found and fixed in this codebase:
+// (1) OrderConfirmationPage used to write status:"paid" client-side based on
+//     nothing but URL params — this asserts the order is still "pending" at
+//     the exact moment the client lands on the confirmation page.
+// (2) A DB trigger (sync_order_status_from_fulfillments) used to grant "paid"
+//     the instant an order_fulfillments row was created, regardless of
+//     payment outcome — this asserts "paid" only ever appears after the real
+//     Stripe webhook has had time to run, with a genuinely completed
+//     transaction to back it up.
+test("successful checkout: order stays pending until the webhook confirms it, then shows a real paid transaction", async ({ page }) => {
+  test.setTimeout(90000);
 
-  await page.goto('https://artyssn.vercel.app/');
-  await page.getByRole('button').nth(1).click();
-  await page.getByRole('link', { name: 'Login / Sign Up' }).click();
-  await page.getByRole('textbox', { name: 'Email Address' }).click();
-  await page.getByRole('textbox', { name: 'Email Address' }).fill('test@customer.com');
-  await page.getByRole('textbox', { name: 'Password' }).click();
-  await page.getByRole('textbox', { name: 'Password' }).fill('password1234');
-  await page.getByRole('button', { name: 'Sign In' }).click();
-  await page.getByRole('link', { name: 'Artists', exact: true }).click();
-  await page.getByRole('link', { name: 'View Shop' }).first().click();
-  await page.getByRole('link', { name: 'View' }).first().click();
-  await page.getByRole('button', { name: 'Buy Now' }).click();
-  await page.getByRole('textbox', { name: 'Full Name' }).click();
-  await page.getByRole('textbox', { name: 'Full Name' }).fill('test customer');
-  await page.getByRole('textbox', { name: 'Address' }).click();
-  await page.getByRole('textbox', { name: 'Address' }).fill('2 Longwood Drive');
-  await page.getByRole('textbox', { name: 'Address' }).press('Tab');
-  await page.getByRole('textbox', { name: 'City' }).fill('Andover');
-  await page.getByRole('textbox', { name: 'City' }).press('Tab');
-  await page.getByRole('combobox', { name: 'State' }).click();
-  await page.getByText('Massachusetts').click();
-  await page.getByRole('textbox', { name: 'ZIP Code' }).click();
-  await page.getByRole('textbox', { name: 'ZIP Code' }).fill('01810');
-  await page.getByRole('button', { name: 'Faster UPSDAP · Ground ~1 day $' }).click();
-  await page.getByRole('button', { name: 'Proceed to Payment' }).click();
+  await loginAsTestCustomer(page);
+  await clearCart(page);
+  const orderId = await checkoutQaItem(page, SUCCESS_CARD);
 
-  const paymentFrame = page.frameLocator('iframe[title="Secure payment input frame"]');
-  await paymentFrame.getByRole('textbox', { name: 'Card number' }).pressSequentially('4242424242424242', { delay: 50 });
-  await paymentFrame.getByRole('textbox', { name: 'Expiration date' }).pressSequentially('1234', { delay: 50 });
-  await paymentFrame.getByRole('textbox', { name: 'Security code' }).pressSequentially('123', { delay: 50 });
-  await paymentFrame.getByRole('textbox', { name: 'ZIP code' }).pressSequentially('01810', { delay: 50 });
+  // try/finally so a failed assertion below still cancels+refunds the order —
+  // a genuinely-paid test order left uncleaned would otherwise permanently
+  // eat into the QA Test Shop's stock every time this test fails.
+  try {
+    await page.waitForURL(/order-confirmation/, { timeout: 25000 });
 
-  // Stripe's Payment Element does async validation after the last keystroke settles
-  // (postal code / card checks, risk signals) before it's actually ready to confirm.
-  // Clicking Complete Order immediately after typing can land in that gap: the click
-  // registers but nothing happens (no "Processing...", no confirm API call, no error) —
-  // seen repeatedly when this test ran back-to-back with no pause here.
-  await page.waitForTimeout(1000);
+    // Checked immediately on landing — before OrderConfirmationPage's own
+    // polling loop has had any chance to run — to catch a regression of the
+    // client-side status-forgery bug. Deliberately queried BEFORE waiting for
+    // the "Thank You" heading below: that heading only ever renders once the
+    // page's own polling has already observed a non-"pending" status, so
+    // asserting on it first would make this check trivially pass too late.
+    const { data: immediate } = await supabaseAdmin.from("orders").select("status").eq("id", orderId).maybeSingle();
+    expect(immediate?.status).toBe("pending");
 
-  await page.getByRole('button', { name: 'Complete Order' }).click();
-  await page.getByRole('button', { name: 'View My Orders' }).click();
+    // The page's own polling (and the real webhook behind it) should surface
+    // "paid" within its ~12s polling window.
+    await expect(page.getByRole("heading", { name: "Thank You for Your Order!" })).toBeVisible({ timeout: 15000 });
+
+    const { data: settled } = await supabaseAdmin.from("orders").select("status").eq("id", orderId).maybeSingle();
+    expect(settled?.status).toBe("paid");
+
+    const { data: tx } = await supabaseAdmin.from("transactions").select("status").eq("order_id", orderId).maybeSingle();
+    expect(tx?.status).toBe("completed");
+  } finally {
+    await cancelOrderAsCustomer(orderId, env, supabaseAnon);
+  }
 });
