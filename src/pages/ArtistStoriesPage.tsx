@@ -468,9 +468,8 @@ const ArtistStoriesPage = () => {
           {showForm && (
           <div className="lg:grid lg:grid-cols-5 lg:gap-8">
             <div className="lg:col-span-2 bg-white rounded-lg shadow-sm mb-8 lg:mb-0 border-l-4 border-[#4A90A4] flex flex-col">
-              {/* Independently scrollable on lg+ (paired with the same on the
-                  preview card) — once the sticky preview lags behind, hover
-                  over either box and scroll it to manually line them back up.
+              {/* Independently scrollable on lg+ — once the sticky preview lags
+                  behind, hover here and scroll to manually line it back up.
                   The cap lives here, not on the outer card, so it doesn't
                   shrink the grid row (and with it the preview's sticky
                   containing block). */}
@@ -680,17 +679,17 @@ const ArtistStoriesPage = () => {
 
             {/* Live Preview — reuses StoryContent, the exact component the real /stories/:slug
                 page renders, so this isn't an approximation. Sticky on lg+ so it stays in
-                view while the form (which can run long) scrolls beneath it. Capped height +
-                its own scroll (mirroring the editor card) lets the artist hover here and
-                scroll just this box to re-sync it with the editor once the sticky effect
-                releases and they drift apart. */}
+                view while the form (which can run long) scrolls beneath it. No independent
+                scroll here — only the editor card (left) scrolls internally, so there's just
+                one box to hover + scroll to manually re-sync once the sticky effect releases
+                and they drift apart. */}
             <div className="lg:col-span-3">
               <div className="lg:sticky lg:top-6">
                 <div className="mb-4">
                   <h2 className="text-lg font-semibold text-gray-800">Live Preview</h2>
                   <p className="text-sm text-gray-500">This is exactly how your story will appear</p>
                 </div>
-                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-hidden lg:max-h-[300vh] lg:overflow-y-auto lg:overscroll-contain">
+                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
                   {blocks.length === 0 ? (
                     <div className="py-16 text-center text-gray-500">
                       <p className="text-sm">Add content blocks above to see a live preview of your story here.</p>
