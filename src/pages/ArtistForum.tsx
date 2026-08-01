@@ -56,6 +56,8 @@ import {
   Heart,
   Target,
   BadgeCheck,
+  Search,
+  X,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
@@ -184,6 +186,7 @@ const ArtistForum = () => {
   // Only auto-collapse on the very first load — refetches after posting/replying/
   // editing shouldn't re-collapse posts the artist just interacted with.
   const hasAppliedInitialCollapse = useRef(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const toggleCollapse = (postId: string) => {
     setCollapsedPosts((prev) => {
@@ -195,6 +198,26 @@ const ArtistForum = () => {
 
   const collapseAll = () => setCollapsedPosts(new Set(posts.map((p) => p.id)));
   const expandAll = () => setCollapsedPosts(new Set());
+
+  // Matches title, content, author name, and reply content/author — a hit inside
+  // a reply still surfaces the parent post, since that's the only way to read it.
+  const matchesSearch = (post: ForumPost, query: string): boolean => {
+    const q = query.toLowerCase();
+    const hit = (text: string | null | undefined) => !!text && text.toLowerCase().includes(q);
+    if (hit(post.title) || hit(post.content) || hit(post.author?.full_name)) return true;
+    return (post.replies || []).some(
+      (r) => hit(r.content) || hit(r.author?.full_name)
+    );
+  };
+
+  const trimmedSearch = searchQuery.trim();
+  const filteredPosts = trimmedSearch
+    ? posts.filter((p) => matchesSearch(p, trimmedSearch))
+    : posts;
+  // While searching, ignore manual collapse state — a search result should be
+  // readable immediately, including whichever reply is the reason it matched.
+  const isEffectivelyCollapsed = (postId: string) =>
+    !trimmedSearch && collapsedPosts.has(postId);
 
   // Derive target language from browser preference
   // navigator.language returns e.g. "fr-FR", "de", "ja", "en-US"
@@ -709,7 +732,28 @@ const ArtistForum = () => {
 
           {/* Forum content */}
           <div className="flex-1 min-w-0 space-y-6">
-            {posts.length > 1 && (
+            {posts.length > 0 && (
+              <div className="relative">
+                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search discussions — titles, content, replies, or author…"
+                  className="pl-9 pr-9 bg-white"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    title="Clear search"
+                  >
+                    <X size={15} />
+                  </button>
+                )}
+              </div>
+            )}
+            {!trimmedSearch && posts.length > 1 && (
               <div className="flex items-center justify-end gap-3">
                 <button
                   type="button"
@@ -746,8 +790,25 @@ const ArtistForum = () => {
                   </Button>
                 </CardContent>
               </Card>
+            ) : filteredPosts.length === 0 ? (
+              <Card className="text-center py-12">
+                <CardContent>
+                  <Search className="mx-auto h-12 w-12 text-gray-300 mb-4" />
+                  <h3 className="text-xl font-semibold text-gray-700 mb-2">No matching discussions</h3>
+                  <p className="text-gray-500 mb-6">
+                    No titles, posts, replies, or authors match "{trimmedSearch}".
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="text-sm text-[#4A90A4] hover:underline"
+                  >
+                    Clear search
+                  </button>
+                </CardContent>
+              </Card>
             ) : (
-              posts.map((post) => (
+              filteredPosts.map((post) => (
                 <Card key={post.id} className="overflow-hidden">
                   <CardHeader className="bg-[#F3F8F9] pb-3">
                     <div className="flex justify-between items-start">
@@ -758,12 +819,12 @@ const ArtistForum = () => {
                           type="button"
                           onClick={() => toggleCollapse(post.id)}
                           className="mt-1 flex-shrink-0 text-gray-400 hover:text-[#4A90A4] transition-colors"
-                          title={collapsedPosts.has(post.id) ? "Expand post" : "Collapse post"}
+                          title={isEffectivelyCollapsed(post.id) ? "Expand post" : "Collapse post"}
                         >
                           <ChevronDown
                             size={16}
                             className={`transition-transform duration-200 ${
-                              collapsedPosts.has(post.id) ? "-rotate-90" : ""
+                              isEffectivelyCollapsed(post.id) ? "-rotate-90" : ""
                             }`}
                           />
                         </button>
@@ -830,7 +891,7 @@ const ArtistForum = () => {
                         <Clock className="h-3.5 w-3.5 mr-1" />
                         {formatDateTime(post.created_at)}
                       </div>
-                      {collapsedPosts.has(post.id) && post.replies && post.replies.length > 0 && (
+                      {isEffectivelyCollapsed(post.id) && post.replies && post.replies.length > 0 && (
                         <div className="flex items-center text-[#4A90A4]">
                           <MessageSquare className="h-3.5 w-3.5 mr-1" />
                           {post.replies.length} {post.replies.length === 1 ? "reply" : "replies"}
@@ -838,7 +899,7 @@ const ArtistForum = () => {
                       )}
                     </div>
                   </CardHeader>
-                  {!collapsedPosts.has(post.id) && (
+                  {!isEffectivelyCollapsed(post.id) && (
                   <>
                   <CardContent className="pt-4">
                     <div className="prose max-w-none">
