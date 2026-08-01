@@ -699,8 +699,14 @@ const ArtistProfilePage = () => {
                   behind, hover here and scroll to manually line it back up.
                   The cap lives here, not on the outer card, so it doesn't
                   shrink the grid row (and with it the preview's sticky
-                  containing block — that was collapsing the sticky slack). */}
-              <div className="p-8 space-y-8 lg:max-h-[300vh] lg:overflow-y-auto lg:overscroll-contain">
+                  containing block — that was collapsing the sticky slack).
+                  A fixed, generous pixel cap (not vh) — this box's natural
+                  height needs to keep growing with content past any realistic
+                  bio length, or it plateaus while the (now uncapped) preview
+                  keeps growing, which collapses the sticky slack to ~0. This
+                  is only a safety net for pathological content, not something
+                  that should engage for a normal-length bio. */}
+              <div className="p-8 space-y-8 lg:max-h-[10000px] lg:overflow-y-auto lg:overscroll-contain">
 
               {/* Bio Page Banner Image */}
               <div className="space-y-2">

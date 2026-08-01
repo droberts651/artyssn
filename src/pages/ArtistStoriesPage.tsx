@@ -472,8 +472,13 @@ const ArtistStoriesPage = () => {
                   behind, hover here and scroll to manually line it back up.
                   The cap lives here, not on the outer card, so it doesn't
                   shrink the grid row (and with it the preview's sticky
-                  containing block). */}
-              <div className="p-6 lg:max-h-[300vh] lg:overflow-y-auto lg:overscroll-contain">
+                  containing block). A fixed, generous pixel cap (not vh) —
+                  this box's natural height needs to keep growing with content
+                  past any realistic story length, or it plateaus while the
+                  (now uncapped) preview keeps growing, which collapses the
+                  sticky slack to ~0. Only a safety net for pathological
+                  content, not something that should engage normally. */}
+              <div className="p-6 lg:max-h-[10000px] lg:overflow-y-auto lg:overscroll-contain">
               <h2 className="text-lg font-semibold text-[#4A90A4] mb-6">
                 {editingId ? "Edit Story" : "Create New Story"}
               </h2>
