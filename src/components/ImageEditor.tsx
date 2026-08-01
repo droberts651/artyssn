@@ -481,10 +481,10 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
         <div className="flex gap-4 overflow-hidden flex-1 min-h-0">
 
           {/* LEFT: Controls */}
-          <div className="w-56 flex-shrink-0 flex flex-col gap-3 overflow-y-scroll pr-1">
+          <div className="w-56 flex-shrink-0 flex flex-col gap-3 overflow-y-scroll min-h-0 pr-1">
 
             {/* Group 1 — Tools */}
-            <div className="rounded-lg border border-gray-200 overflow-hidden">
+            <div className="rounded-lg border border-gray-200 overflow-hidden flex-shrink-0">
               <SectionLabel>Tools</SectionLabel>
               <div className="p-3 space-y-2 bg-white">
                 <Button
@@ -530,7 +530,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
             </div>
 
             {/* Group 2 — Adjustments */}
-            <div className="rounded-lg border border-gray-200 overflow-hidden">
+            <div className="rounded-lg border border-gray-200 overflow-hidden flex-shrink-0">
               <div className="flex items-center justify-between px-3 pt-2.5 pb-1.5 bg-gray-50 border-b border-gray-100">
                 <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-600">
                   Adjustments
@@ -589,7 +589,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
 
             {/* Group 3 — Background Fill (only when hasTransparency) */}
             {hasTransparency && (
-              <div className="rounded-lg border border-gray-200 overflow-hidden">
+              <div className="rounded-lg border border-gray-200 overflow-hidden flex-shrink-0">
                 <SectionLabel>Background Fill</SectionLabel>
                 <div className="p-3 bg-white">
                   <div className="flex items-center gap-2 flex-wrap">
