@@ -467,7 +467,14 @@ const ArtistStoriesPage = () => {
           {/* Create / Edit Form — side by side with a sticky live preview on lg+ */}
           {showForm && (
           <div className="lg:grid lg:grid-cols-5 lg:gap-8">
-            <div className="lg:col-span-2 bg-white rounded-lg shadow-sm p-6 mb-8 lg:mb-0 border-l-4 border-[#4A90A4]">
+            <div className="lg:col-span-2 bg-white rounded-lg shadow-sm mb-8 lg:mb-0 border-l-4 border-[#4A90A4] flex flex-col">
+              {/* Independently scrollable on lg+ (paired with the same on the
+                  preview card) — once the sticky preview lags behind, hover
+                  over either box and scroll it to manually line them back up.
+                  The cap lives here, not on the outer card, so it doesn't
+                  shrink the grid row (and with it the preview's sticky
+                  containing block). */}
+              <div className="p-6 lg:max-h-[300vh] lg:overflow-y-auto">
               <h2 className="text-lg font-semibold text-[#4A90A4] mb-6">
                 {editingId ? "Edit Story" : "Create New Story"}
               </h2>
@@ -611,38 +618,42 @@ const ArtistStoriesPage = () => {
                   </div>
                   <StoryBlockEditor blocks={blocks} onChange={setBlocks} />
                 </div>
+              </div>
+              </div>
 
-                {/* Publish toggle */}
-                <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                  <div>
-                    <p className="text-sm font-medium text-gray-800">
-                      {formData.is_published ? "Published" : "Draft"}
-                    </p>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      {formData.is_published
-                        ? "This story is visible on product pages"
-                        : "Save as draft — won't appear on product pages until published"}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setFormData((prev) => ({ ...prev, is_published: !prev.is_published }))
-                    }
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                      formData.is_published ? "bg-[#4A90A4]" : "bg-gray-200"
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                        formData.is_published ? "translate-x-6" : "translate-x-1"
-                      }`}
-                    />
-                  </button>
+              {/* Publish toggle — kept outside the scrollable region above so
+                  it (and the actions row, below) stay reachable without
+                  scrolling. */}
+              <div className="flex items-center justify-between p-4 mx-6 mt-4 bg-gray-50 rounded-lg">
+                <div>
+                  <p className="text-sm font-medium text-gray-800">
+                    {formData.is_published ? "Published" : "Draft"}
+                  </p>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    {formData.is_published
+                      ? "This story is visible on product pages"
+                      : "Save as draft — won't appear on product pages until published"}
+                  </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormData((prev) => ({ ...prev, is_published: !prev.is_published }))
+                  }
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                    formData.is_published ? "bg-[#4A90A4]" : "bg-gray-200"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                      formData.is_published ? "translate-x-6" : "translate-x-1"
+                    }`}
+                  />
+                </button>
+              </div>
 
-                {/* Actions */}
-                <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
+              {/* Actions */}
+              <div className="flex justify-end gap-3 px-6 pb-6 pt-4 mt-2 border-t border-gray-100">
   <Button variant="outline" onClick={handleCancel}>
     <X size={16} className="mr-2" /> Cancel
   </Button>
@@ -665,19 +676,21 @@ const ArtistStoriesPage = () => {
                     )}
                   </Button>
                 </div>
-              </div>
             </div>
 
             {/* Live Preview — reuses StoryContent, the exact component the real /stories/:slug
                 page renders, so this isn't an approximation. Sticky on lg+ so it stays in
-                view while the form (which can run long) scrolls beneath it. */}
+                view while the form (which can run long) scrolls beneath it. Capped height +
+                its own scroll (mirroring the editor card) lets the artist hover here and
+                scroll just this box to re-sync it with the editor once the sticky effect
+                releases and they drift apart. */}
             <div className="lg:col-span-3">
               <div className="lg:sticky lg:top-6">
                 <div className="mb-4">
                   <h2 className="text-lg font-semibold text-gray-800">Live Preview</h2>
                   <p className="text-sm text-gray-500">This is exactly how your story will appear</p>
                 </div>
-                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-hidden lg:max-h-[300vh] lg:overflow-y-auto">
                   {blocks.length === 0 ? (
                     <div className="py-16 text-center text-gray-500">
                       <p className="text-sm">Add content blocks above to see a live preview of your story here.</p>
