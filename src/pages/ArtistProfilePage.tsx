@@ -20,6 +20,7 @@ import { FaInstagram, FaPinterest, FaFacebook, FaTiktok, FaYoutube } from "react
 import StoryBlockEditor, { StoryBlock } from "@/components/StoryBlockEditor";
 import BannerEditor from "@/components/BannerEditor";
 import ImageEditor from "@/components/ImageEditor";
+import BioContent from "@/components/BioContent";
 
 // Artists only type their handle — the domain (and, for platforms that use one, the
 // leading @) is fixed and shown as a prefix in the input. Full URLs are still stored
@@ -456,7 +457,7 @@ const ArtistProfilePage = () => {
     <>
       <Navbar />
       <div className="min-h-screen bg-neutral-200 py-12">
-        <div className="container-custom max-w-3xl">
+        <div className={`container-custom ${activeTab === "bio" ? "max-w-7xl" : "max-w-3xl"}`}>
           <h1 className="text-3xl font-bold text-[#4A90A4] mb-2">My Profile</h1>
           <p className="text-gray-600 mb-6">{tabSubtitles[activeTab]}</p>
 
@@ -692,7 +693,8 @@ const ArtistProfilePage = () => {
           )}
 
           {activeTab === "bio" && (
-            <div className="bg-white rounded-lg shadow-sm p-8 space-y-8">
+          <div className="lg:grid lg:grid-cols-5 lg:gap-8">
+            <div className="lg:col-span-2 bg-white rounded-lg shadow-sm p-8 space-y-8 mb-8 lg:mb-0 border-l-4 border-[#4A90A4]">
 
               {/* Bio Page Banner Image */}
               <div className="space-y-2">
@@ -824,6 +826,30 @@ const ArtistProfilePage = () => {
                 </Button>
               </div>
             </div>
+
+            {/* Live Preview — reuses BioContent, the exact rendering ArtistBioPage
+                uses for the real /artists/:id page, so this isn't an approximation.
+                Sticky on lg+ so it stays in view while the form scrolls beneath it. */}
+            <div className="lg:col-span-3">
+              <div className="lg:sticky lg:top-6">
+                <div className="mb-4">
+                  <h2 className="text-lg font-semibold text-gray-800">Live Preview</h2>
+                  <p className="text-sm text-gray-500">This is exactly how your bio will appear</p>
+                </div>
+                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+                  {bioBlocks.length === 0 ? (
+                    <div className="py-16 text-center text-gray-500">
+                      <p className="text-sm">Add content blocks above to see a live preview of your bio here.</p>
+                    </div>
+                  ) : (
+                    <div className="px-4 md:px-8 py-10">
+                      <BioContent bioBlocks={bioBlocks} legacyBio={null} />
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
           )}
 
           {activeTab === "shipping" && (

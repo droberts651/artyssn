@@ -17,8 +17,8 @@ import { getErrorMessage } from "@/lib/errorUtils";
 import ProductFeedback, { FeedbackItem } from "@/components/ProductFeedback";
 import { FollowButton } from "@/components/FollowButton";
 import { ArrowLeft } from "lucide-react";
-import StoryBlockRenderer from "@/components/StoryBlockRenderer";
 import { StoryBlock } from "@/components/StoryBlockEditor";
+import BioContent from "@/components/BioContent";
 
 type ArtistProfile = {
   id: string;
@@ -426,24 +426,7 @@ const ArtistBioPage = () => {
         {/* ── Bio content — full width ── */}
         <section className="bg-white py-12">
           <div className="max-w-6xl mx-auto px-4 md:px-8">
-            {bioBlocks && bioBlocks.length > 0 ? (
-              <div>
-                {bioBlocks.map((block, i) => (
-                  <StoryBlockRenderer key={i} block={block} accentColor="#2E7D7A" />
-                ))}
-              </div>
-            ) : artist.bio ? (
-              <>
-                <blockquote className="border-l-4 pl-5 italic text-lg text-gray-600 leading-relaxed mb-6" style={{ borderColor: "#2E7D7A" }}>
-                  {artist.bio.split("\n")[0]}
-                </blockquote>
-                {artist.bio.split("\n").slice(1).filter(Boolean).map((para, i) => (
-                  <p key={i} className="text-gray-700 leading-relaxed mb-4">{para}</p>
-                ))}
-              </>
-            ) : (
-              <p className="text-gray-600 italic">This artist hasn't added a bio yet.</p>
-            )}
+            <BioContent bioBlocks={bioBlocks} legacyBio={artist.bio} />
           </div>
         </section>
 
