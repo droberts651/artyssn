@@ -694,11 +694,14 @@ const ArtistProfilePage = () => {
 
           {activeTab === "bio" && (
           <div className="lg:grid lg:grid-cols-5 lg:gap-8">
-            <div className="lg:col-span-2 bg-white rounded-lg shadow-sm mb-8 lg:mb-0 border-l-4 border-[#4A90A4] flex flex-col lg:max-h-[75vh]">
+            <div className="lg:col-span-2 bg-white rounded-lg shadow-sm mb-8 lg:mb-0 border-l-4 border-[#4A90A4] flex flex-col">
               {/* Independently scrollable on lg+ (paired with the same on the
                   preview card) — once the sticky preview lags behind, hover
-                  over either box and scroll it to manually line them back up. */}
-              <div className="p-8 space-y-8 lg:overflow-y-auto">
+                  over either box and scroll it to manually line them back up.
+                  The cap lives here, not on the outer card, so it doesn't
+                  shrink the grid row (and with it the preview's sticky
+                  containing block — that was collapsing the sticky slack). */}
+              <div className="p-8 space-y-8 lg:max-h-[300vh] lg:overflow-y-auto">
 
               {/* Bio Page Banner Image */}
               <div className="space-y-2">
@@ -845,7 +848,7 @@ const ArtistProfilePage = () => {
                   <h2 className="text-lg font-semibold text-gray-800">Live Preview</h2>
                   <p className="text-sm text-gray-500">This is exactly how your bio will appear</p>
                 </div>
-                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-hidden lg:max-h-[75vh] lg:overflow-y-auto">
+                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-hidden lg:max-h-[300vh] lg:overflow-y-auto">
                   {bioBlocks.length === 0 ? (
                     <div className="py-16 text-center text-gray-500">
                       <p className="text-sm">Add content blocks above to see a live preview of your bio here.</p>
