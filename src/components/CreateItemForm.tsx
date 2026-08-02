@@ -946,7 +946,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-semibold text-[#4A90A4] flex items-center gap-1.5">
-                  <Sparkles size={15} /> AI Listing Assistant
+                  <Sparkles size={15} /> Listing Assistant
                 </p>
                 <p className="text-xs text-[#4A90A4]/70 mt-0.5">Select up to {AI_SELECT_CAP} photos to analyze — tap the <strong>+</strong> on any uploaded photo. {aiSelectedIds.length} selected.</p>
               </div>
