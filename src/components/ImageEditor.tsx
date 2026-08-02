@@ -146,6 +146,15 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
   const [imgRenderedSize, setImgRenderedSize] = useState({ w: 0, h: 0 });
   const [containerSize,   setContainerSize]   = useState({ w: 0, h: 0 });
 
+  // The crop tool needs rotation baked into real pixels rather than applied as a
+  // CSS transform around it — react-image-crop measures drag position off the
+  // image element's own (unrotated) box, so a rotated ancestor makes the crop
+  // rectangle track the mouse incorrectly and render as a rotated parallelogram
+  // instead of an axis-aligned box. Baking rotation first means the crop tool
+  // always sees a plain, upright bitmap, same as at 0°.
+  const [cropSrc, setCropSrc] = useState("");
+  const cropSrcUrlRef = useRef<string | null>(null);
+
   const setters = { brightness: setBrightness, contrast: setContrast, saturation: setSaturation, temperature: setTemperature, vignette: setVignette, rotation: setRotation };
   const values  = { brightness, contrast, saturation, temperature, vignette, rotation };
 
@@ -185,6 +194,65 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
       setImgRenderedSize({ w: imgRef.current.width, h: imgRef.current.height });
     }
   }, []);
+
+  // Bake rotation into the bitmap the crop tool displays. Debounced so dragging
+  // the rotation slider doesn't re-render a full-resolution canvas every tick.
+  useEffect(() => {
+    if (repositionMode || !workingPreview) return;
+
+    if (rotation === 0) {
+      if (cropSrcUrlRef.current) { URL.revokeObjectURL(cropSrcUrlRef.current); cropSrcUrlRef.current = null; }
+      setCropSrc(workingPreview);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      const src = new window.Image();
+      src.crossOrigin = "anonymous";
+      src.onload = () => {
+        if (cancelled) return;
+        const w = src.naturalWidth, h = src.naturalHeight;
+        if (w === 0 || h === 0) return;
+        const rad  = (rotation * Math.PI) / 180;
+        const cosA = Math.abs(Math.cos(rad));
+        const sinA = Math.abs(Math.sin(rad));
+        const bboxW = Math.round(w * cosA + h * sinA);
+        const bboxH = Math.round(w * sinA + h * cosA);
+
+        const bboxCanvas = document.createElement("canvas");
+        bboxCanvas.width = bboxW;
+        bboxCanvas.height = bboxH;
+        const bctx = bboxCanvas.getContext("2d")!;
+        bctx.translate(bboxW / 2, bboxH / 2);
+        bctx.rotate(rad);
+        bctx.drawImage(src, -w / 2, -h / 2, w, h);
+
+        const inner  = rotatedRectWithMaxArea(w, h, rad);
+        const innerW = Math.floor(inner.width);
+        const innerH = Math.floor(inner.height);
+        const outCanvas = document.createElement("canvas");
+        outCanvas.width  = innerW;
+        outCanvas.height = innerH;
+        outCanvas.getContext("2d")!.drawImage(
+          bboxCanvas, (bboxW - innerW) / 2, (bboxH - innerH) / 2, innerW, innerH, 0, 0, innerW, innerH
+        );
+
+        outCanvas.toBlob((blob) => {
+          if (!blob || cancelled) return;
+          if (cropSrcUrlRef.current) URL.revokeObjectURL(cropSrcUrlRef.current);
+          const url = URL.createObjectURL(blob);
+          cropSrcUrlRef.current = url;
+          setCropSrc(url);
+        });
+      };
+      src.src = workingPreview;
+    }, 120);
+
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [rotation, workingPreview, repositionMode]);
+
+  useEffect(() => () => { if (cropSrcUrlRef.current) URL.revokeObjectURL(cropSrcUrlRef.current); }, []);
 
   const handleReset = () => {
     setBrightness(DEFAULT_BRIGHTNESS);
@@ -275,62 +343,92 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     const scaleX = img.naturalWidth / img.width;
     const scaleY = img.naturalHeight / img.height;
 
-    const hasCrop = completedCrop && completedCrop.width > 0 && completedCrop.height > 0;
-    const srcX = hasCrop ? completedCrop!.x * scaleX : 0;
-    const srcY = hasCrop ? completedCrop!.y * scaleY : 0;
-    const srcW = hasCrop ? completedCrop!.width * scaleX : img.naturalWidth;
-    const srcH = hasCrop ? completedCrop!.height * scaleY : img.naturalHeight;
+    if (repositionMode) {
+      // No crop tool in this mode — imgRef is still the original, unrotated
+      // source image, with the offset drag and rotation applied here together.
+      const srcW = img.naturalWidth;
+      const srcH = img.naturalHeight;
 
-    // Expand to the rotated bounding box so nothing gets clipped during rotation
-    const rad  = (rotation * Math.PI) / 180;
-    const cosA = Math.abs(Math.cos(rad));
-    const sinA = Math.abs(Math.sin(rad));
-    const bboxW = Math.round(srcW * cosA + srcH * sinA);
-    const bboxH = Math.round(srcW * sinA + srcH * cosA);
+      // Expand to the rotated bounding box so nothing gets clipped during rotation
+      const rad  = (rotation * Math.PI) / 180;
+      const cosA = Math.abs(Math.cos(rad));
+      const sinA = Math.abs(Math.sin(rad));
+      const bboxW = Math.round(srcW * cosA + srcH * sinA);
+      const bboxH = Math.round(srcW * sinA + srcH * cosA);
 
-    const naturalOffsetX = offsetX * scaleX;
-    const naturalOffsetY = offsetY * scaleY;
+      const naturalOffsetX = offsetX * scaleX;
+      const naturalOffsetY = offsetY * scaleY;
 
-    // For non-zero rotation: draw onto an intermediate bounding-box canvas first,
-    // then center-crop to the largest inscribed axis-aligned rectangle (eliminates
-    // the transparent/background corner gaps that would otherwise require a manual
-    // crop step after every small straightening adjustment).
-    // For rotation === 0: draw directly onto the output canvas — no behavior change.
-    const drawTarget = rotation !== 0 ? document.createElement("canvas") : canvas;
-    drawTarget.width  = bboxW;
-    drawTarget.height = bboxH;
-    const drawCtx = drawTarget === canvas ? ctx : drawTarget.getContext("2d")!;
+      // For non-zero rotation: draw onto an intermediate bounding-box canvas first,
+      // then center-crop to the largest inscribed axis-aligned rectangle (eliminates
+      // the transparent/background corner gaps that would otherwise require a manual
+      // crop step after every small straightening adjustment).
+      // For rotation === 0: draw directly onto the output canvas — no behavior change.
+      const drawTarget = rotation !== 0 ? document.createElement("canvas") : canvas;
+      drawTarget.width  = bboxW;
+      drawTarget.height = bboxH;
+      const drawCtx = drawTarget === canvas ? ctx : drawTarget.getContext("2d")!;
 
-    // Fill background first — no filter so colour adjustments don't tint it
-    if (hasTransparency && bgFill) {
-      drawCtx.filter = "none";
-      drawCtx.fillStyle = bgFill;
-      drawCtx.fillRect(0, 0, bboxW, bboxH);
-    } else if (hasTransparency && bgImageUrl && bgImgEl.current) {
-      drawCtx.filter = "none";
-      const bi = bgImgEl.current;
-      const scale = Math.max(bboxW / bi.naturalWidth, bboxH / bi.naturalHeight);
-      const bw = bi.naturalWidth * scale;
-      const bh = bi.naturalHeight * scale;
-      drawCtx.drawImage(bi, (bboxW - bw) / 2, (bboxH - bh) / 2, bw, bh);
-    }
+      // Fill background first — no filter so colour adjustments don't tint it
+      if (hasTransparency && bgFill) {
+        drawCtx.filter = "none";
+        drawCtx.fillStyle = bgFill;
+        drawCtx.fillRect(0, 0, bboxW, bboxH);
+      } else if (hasTransparency && bgImageUrl && bgImgEl.current) {
+        drawCtx.filter = "none";
+        const bi = bgImgEl.current;
+        const scale = Math.max(bboxW / bi.naturalWidth, bboxH / bi.naturalHeight);
+        const bw = bi.naturalWidth * scale;
+        const bh = bi.naturalHeight * scale;
+        drawCtx.drawImage(bi, (bboxW - bw) / 2, (bboxH - bh) / 2, bw, bh);
+      }
 
-    // Draw image with colour adjustments, offset, and rotation
-    drawCtx.save();
-    drawCtx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;
-    drawCtx.translate(bboxW / 2 + naturalOffsetX, bboxH / 2 + naturalOffsetY);
-    drawCtx.rotate(rad);
-    drawCtx.drawImage(img, srcX, srcY, srcW, srcH, -srcW / 2, -srcH / 2, srcW, srcH);
-    drawCtx.restore();
+      // Draw image with colour adjustments, offset, and rotation
+      drawCtx.save();
+      drawCtx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;
+      drawCtx.translate(bboxW / 2 + naturalOffsetX, bboxH / 2 + naturalOffsetY);
+      drawCtx.rotate(rad);
+      drawCtx.drawImage(img, 0, 0, srcW, srcH, -srcW / 2, -srcH / 2, srcW, srcH);
+      drawCtx.restore();
 
-    // Center-crop the intermediate canvas down to the gap-free inscribed rectangle
-    if (rotation !== 0) {
-      const inner = rotatedRectWithMaxArea(srcW, srcH, rad);
-      const innerW = Math.floor(inner.width);
-      const innerH = Math.floor(inner.height);
-      canvas.width  = innerW;
-      canvas.height = innerH;
-      ctx.drawImage(drawTarget, (bboxW - innerW) / 2, (bboxH - innerH) / 2, innerW, innerH, 0, 0, innerW, innerH);
+      // Center-crop the intermediate canvas down to the gap-free inscribed rectangle
+      if (rotation !== 0) {
+        const inner = rotatedRectWithMaxArea(srcW, srcH, rad);
+        const innerW = Math.floor(inner.width);
+        const innerH = Math.floor(inner.height);
+        canvas.width  = innerW;
+        canvas.height = innerH;
+        ctx.drawImage(drawTarget, (bboxW - innerW) / 2, (bboxH - innerH) / 2, innerW, innerH, 0, 0, innerW, innerH);
+      }
+    } else {
+      // Crop mode — rotation is already baked into imgRef's pixels (see the
+      // cropSrc effect above), so the crop rectangle from ReactCrop maps
+      // directly onto them. No further rotation needed here.
+      const hasCrop = completedCrop && completedCrop.width > 0 && completedCrop.height > 0;
+      const srcX = hasCrop ? completedCrop!.x * scaleX : 0;
+      const srcY = hasCrop ? completedCrop!.y * scaleY : 0;
+      const srcW = hasCrop ? completedCrop!.width * scaleX : img.naturalWidth;
+      const srcH = hasCrop ? completedCrop!.height * scaleY : img.naturalHeight;
+
+      canvas.width  = Math.round(srcW);
+      canvas.height = Math.round(srcH);
+
+      if (hasTransparency && bgFill) {
+        ctx.filter = "none";
+        ctx.fillStyle = bgFill;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      } else if (hasTransparency && bgImageUrl && bgImgEl.current) {
+        ctx.filter = "none";
+        const bi = bgImgEl.current;
+        const scale = Math.max(canvas.width / bi.naturalWidth, canvas.height / bi.naturalHeight);
+        const bw = bi.naturalWidth * scale;
+        const bh = bi.naturalHeight * scale;
+        ctx.drawImage(bi, (canvas.width - bw) / 2, (canvas.height - bh) / 2, bw, bh);
+      }
+
+      ctx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;
+      ctx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, canvas.width, canvas.height);
+      ctx.filter = "none";
     }
 
     // Temperature overlay (color compositing — same W3C spec as CSS mix-blend-mode: color)
@@ -745,8 +843,6 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                   style={{
                     position: "relative",
                     alignSelf: "center",
-                    transform: rotation !== 0 ? `rotate(${rotation}deg) scale(${previewScale})` : undefined,
-                    transformOrigin: "center center",
                   }}
                 >
                   <ReactCrop
@@ -757,7 +853,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                   >
                     <img
                       ref={imgRef}
-                      src={workingPreview}
+                      src={cropSrc || workingPreview}
                       alt="Edit"
                       crossOrigin="anonymous"
                       onLoad={onImageLoad}
