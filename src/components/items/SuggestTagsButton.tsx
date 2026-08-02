@@ -22,6 +22,7 @@ const SuggestTagsButton = ({ title, description, category, tags, onTagsChange }:
   const [isSuggesting, setIsSuggesting] = useState(false);
 
   const canSuggest = title.trim().length >= 3 && description.trim().length >= 10;
+  const hasExistingTags = tags.trim().length > 0;
 
   const handleSuggest = async () => {
     if (!canSuggest) return;
@@ -78,7 +79,7 @@ const SuggestTagsButton = ({ title, description, category, tags, onTagsChange }:
       {isSuggesting ? (
         <><Loader2 size={13} className="mr-1.5 animate-spin" /> Suggesting...</>
       ) : (
-        <><Sparkles size={13} className="mr-1.5" /> Suggest SEO Tags</>
+        <><Sparkles size={13} className="mr-1.5" /> {hasExistingTags ? "Suggest More Tags" : "Suggest SEO Tags"}</>
       )}
     </Button>
   );

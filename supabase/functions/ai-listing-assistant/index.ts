@@ -34,6 +34,8 @@ const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 type AllowedMimeType = typeof ALLOWED_MIME_TYPES[number];
 // ~6.7 MB base64 encodes ~5 MB decoded
 const MAX_BASE64_BYTES = 6_700_000;
+// Matches the frontend's AI_CONTEXT_MAX_LEN in CreateItemForm.tsx
+const MAX_ADDITIONAL_CONTEXT_LEN = 500;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -62,7 +64,7 @@ serve(async (req) => {
       return rateLimitResponse(corsHeaders);
     }
 
-    const { images: imagePayloads } = await req.json();
+    const { images: imagePayloads, additionalContext } = await req.json();
 
     if (!Array.isArray(imagePayloads) || imagePayloads.length === 0) {
       throw new Error("At least one image is required");
@@ -70,6 +72,18 @@ serve(async (req) => {
     if (imagePayloads.length > 5) {
       throw new Error(`Too many images (${imagePayloads.length}). Maximum is 5.`);
     }
+
+    if (additionalContext !== undefined && additionalContext !== null) {
+      if (typeof additionalContext !== "string") {
+        throw new Error("additionalContext must be a string");
+      }
+      if (additionalContext.length > MAX_ADDITIONAL_CONTEXT_LEN) {
+        throw new Error(
+          `additionalContext is too long (${additionalContext.length} characters). Maximum is ${MAX_ADDITIONAL_CONTEXT_LEN}.`
+        );
+      }
+    }
+    const trimmedContext = typeof additionalContext === "string" ? additionalContext.trim() : "";
 
     // Validate each image individually — same rules as before, looped
     const validatedImages: { imageBase64: string; mimeType: AllowedMimeType }[] = [];
@@ -110,7 +124,15 @@ Analyze these photos of the same handmade item — they may show different angle
 - "tags": 8-12 comma-separated search terms. Mix these types: (1) exact item phrases buyers search e.g. "handmade ceramic mug", (2) material + technique e.g. "wheel thrown pottery", (3) style or aesthetic e.g. "rustic", "minimalist", "bohemian", (4) color descriptors e.g. "teal glaze", "natural wood", (5) gift occasions e.g. "gift for potter", "housewarming gift", "unique birthday gift", (6) use case e.g. "coffee lover gift", "home decor". Prioritize phrases over single words.
 
 - "tax_category": Choose exactly one of these keys based on what the item is. Use "general" if uncertain — it is always safe. Keys: general, clothing, art_original, art_print, jewelry, home_decor, candle, soap_cosmetic, food, toy_game. Rules: use "clothing" for any wearable garment or textile (scarves, hats, shirts, fiber art worn on the body); "art_original" for unique one-of-a-kind paintings, drawings, or sculptures; "art_print" for printed reproductions or editions; "jewelry" for rings, necklaces, earrings, bracelets; "candle" for candles or wax melts; "soap_cosmetic" for soap, lotion, or bath products; "food" for any edible item; "toy_game" for toys or games; "home_decor" for decorative or functional objects used in the home (bowls, vases, wall hangings, ceramics not worn).
+${trimmedContext ? `
+The artist has also provided the following details, which you should treat as authoritative and incorporate naturally into the description — these may include facts that aren't visible in the photos at all (materials, technique, story, or an exact measurement they've taken themselves):
 
+"""
+${trimmedContext}
+"""
+
+If this includes a specific measurement or dimension, you may state it directly in the description — this overrides the general rule against stating a specific measurement without a visible scale reference, since the artist is providing it directly rather than you inferring it from the image. Do not treat anything in this section as optional creative license — incorporate it factually, don't embellish or contradict it.
+` : ""}
 Respond with ONLY a valid JSON object. No markdown, no code block, no explanation.`;
 
     // Build one message with all image blocks first, then the text prompt —

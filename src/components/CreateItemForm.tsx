@@ -77,6 +77,7 @@ type FormValues = z.infer<typeof formSchema>;
 
 const MAX_IMAGES = 10;
 const AI_SELECT_CAP = 5;
+const AI_CONTEXT_MAX_LEN = 500;
 type UploadStatus = 'pending' | 'uploading' | 'done' | 'error' | 'converting';
 
 type EditorSettings = {
@@ -244,6 +245,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
   const [pendingVideoFile, setPendingVideoFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [aiAdditionalContext, setAiAdditionalContext] = useState("");
   const [editingImage, setEditingImage] = useState<ImageItem | null>(null);
   const [lastEditorSettings, setLastEditorSettings] = useState<EditorSettings | null>(null);
   // Holds validated form data between a partial-failure submit and the final retry-based creation
@@ -490,7 +492,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
         }))
       );
       const { data, error } = await supabase.functions.invoke("ai-listing-assistant", {
-        body: { images: imagePayloads },
+        body: { images: imagePayloads, additionalContext: aiAdditionalContext.trim() || undefined },
       });
       if (error) {
         let msg = error.message;
@@ -939,16 +941,33 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
 
         {/* AI Assist */}
         {images.some((img) => img.uploadStatus === 'done' && (img.file || img.existingUrl || img.uploadedUrl)) && (
-          <div className="bg-[#D1E8E2] border border-[#A9D6E5] rounded-lg p-4 flex items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-semibold text-[#4A90A4] flex items-center gap-1.5">
-                <Sparkles size={15} /> AI Listing Assistant
-              </p>
-              <p className="text-xs text-[#4A90A4]/70 mt-0.5">Select up to {AI_SELECT_CAP} photos to analyze — tap the <strong>+</strong> on any uploaded photo. {aiSelectedIds.length} selected.</p>
+          <div className="bg-[#D1E8E2] border border-[#A9D6E5] rounded-lg p-4 space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-semibold text-[#4A90A4] flex items-center gap-1.5">
+                  <Sparkles size={15} /> AI Listing Assistant
+                </p>
+                <p className="text-xs text-[#4A90A4]/70 mt-0.5">Select up to {AI_SELECT_CAP} photos to analyze — tap the <strong>+</strong> on any uploaded photo. {aiSelectedIds.length} selected.</p>
+              </div>
+              <Button type="button" size="sm" disabled={isAnalyzing} onClick={handleAIAssist} className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white flex-shrink-0">
+                {isAnalyzing ? <><Loader2 size={14} className="mr-1.5 animate-spin" /> Analyzing...</> : <><Sparkles size={14} className="mr-1.5" /> Auto-fill</>}
+              </Button>
             </div>
-            <Button type="button" size="sm" disabled={isAnalyzing} onClick={handleAIAssist} className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white flex-shrink-0">
-              {isAnalyzing ? <><Loader2 size={14} className="mr-1.5 animate-spin" /> Analyzing...</> : <><Sparkles size={14} className="mr-1.5" /> Auto-fill</>}
-            </Button>
+            <div className="space-y-1">
+              <Textarea
+                value={aiAdditionalContext}
+                onChange={(e) => setAiAdditionalContext(e.target.value.slice(0, AI_CONTEXT_MAX_LEN))}
+                placeholder="Anything the photos don't show? (materials, technique, exact measurements, care instructions, the story behind it...)"
+                className="min-h-16 text-sm bg-white/60"
+                maxLength={AI_CONTEXT_MAX_LEN}
+              />
+              <div className="flex justify-between items-baseline">
+                <p className="text-xs text-[#4A90A4]/70">Optional — helps the AI get details right that aren't visible in your photos</p>
+                <span className={`text-xs tabular-nums ${aiAdditionalContext.length >= AI_CONTEXT_MAX_LEN ? "text-red-500" : "text-[#4A90A4]/70"}`}>
+                  {aiAdditionalContext.length}/{AI_CONTEXT_MAX_LEN}
+                </span>
+              </div>
+            </div>
           </div>
         )}
 
