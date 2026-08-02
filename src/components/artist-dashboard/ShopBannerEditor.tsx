@@ -31,6 +31,10 @@ type ShopBannerEditorProps = {
   shopBannerEditItem: { id: string; file: File; preview: string } | null;
   onCloseShopBannerEditItem: () => void;
   onShopBannerImageEditorApply: (updated: { id: string; file: File; preview: string }) => void | Promise<void>;
+  listingBannerSrc: string | null;
+  onSelectListingImage: (url: string) => void;
+  onListingBannerConfirm: (croppedFile: File) => void;
+  onListingBannerCancel: () => void;
 };
 
 const ShopBannerEditor = ({
@@ -59,6 +63,10 @@ const ShopBannerEditor = ({
   shopBannerEditItem,
   onCloseShopBannerEditItem,
   onShopBannerImageEditorApply,
+  listingBannerSrc,
+  onSelectListingImage,
+  onListingBannerConfirm,
+  onListingBannerCancel,
 }: ShopBannerEditorProps) => {
   return (
     <>
@@ -223,9 +231,9 @@ const ShopBannerEditor = ({
             .map((item) => (
             <button
               key={item.id}
-              onClick={() => setPendingBannerUrl(item.image_url)}
-              disabled={isSavingBanner}
-              title={item.title}
+              onClick={() => onSelectListingImage(item.image_url)}
+              disabled={isSavingBanner || isUploadingCustomBanner}
+              title={`Position "${item.title}" for the banner`}
               className={`relative aspect-square rounded-md overflow-hidden border-2 transition-all disabled:opacity-50 ${
                 (pendingBannerUrl ?? bannerImageUrl) === item.image_url
                   ? "border-[#4A90A4] scale-105"
@@ -275,6 +283,15 @@ const ShopBannerEditor = ({
           src={bannerEditorSrc}
           onConfirm={onCustomBannerConfirm}
           onCancel={onCustomBannerCancel}
+          viewHeight={102}
+          outputHeight={256}
+        />
+      )}
+      {listingBannerSrc && (
+        <BannerEditor
+          src={listingBannerSrc}
+          onConfirm={onListingBannerConfirm}
+          onCancel={onListingBannerCancel}
           viewHeight={102}
           outputHeight={256}
         />

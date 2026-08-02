@@ -94,6 +94,7 @@ const ArtistDashboard = () => {
   const [pendingBannerUrl, setPendingBannerUrl] = useState<string | null>(null);
   const [isSavingBanner, setIsSavingBanner] = useState(false);
   const [bannerEditorSrc, setBannerEditorSrc] = useState<string | null>(null);
+  const [listingBannerSrc, setListingBannerSrc] = useState<string | null>(null);
   const [shopBannerEditItem, setShopBannerEditItem] = useState<{ id: string; file: File; preview: string } | null>(null);
   const [isUploadingCustomBanner, setIsUploadingCustomBanner] = useState(false);
   const [convertingBannerHeic, setConvertingBannerHeic] = useState(false);
@@ -362,12 +363,14 @@ const ArtistDashboard = () => {
     setShopBannerEditItem({ id: `shop-banner-${Date.now()}`, file: croppedFile, preview });
   };
 
-  const handleShopBannerImageEditorApply = async (updated: { id: string; file: File; preview: string }) => {
-    setShopBannerEditItem(null);
+  // Shared by both the custom-upload flow (below) and listing-image positioning
+  // — either way, the positioned crop is a new derived image with no existing
+  // hosted URL, so it needs to land in the same custom-banners storage path.
+  const uploadCustomBanner = async (file: File) => {
     if (!user) return;
     setIsUploadingCustomBanner(true);
     try {
-      const compressed = await compressImage(updated.file, { maxWidth: 1600, quality: 0.85 });
+      const compressed = await compressImage(file, { maxWidth: 1600, quality: 0.85 });
       const ext = compressed.name.split(".").pop();
       const fileName = `${user.id}/banner-${Date.now()}.${ext}`;
       const { error } = await supabase.storage.from("artist-banners").upload(fileName, compressed, { upsert: true });
@@ -381,6 +384,18 @@ const ArtistDashboard = () => {
       setIsUploadingCustomBanner(false);
     }
   };
+
+  const handleShopBannerImageEditorApply = async (updated: { id: string; file: File; preview: string }) => {
+    setShopBannerEditItem(null);
+    await uploadCustomBanner(updated.file);
+  };
+
+  const handleListingBannerConfirm = async (croppedFile: File) => {
+    setListingBannerSrc(null);
+    await uploadCustomBanner(croppedFile);
+  };
+
+  const handleListingBannerCancel = () => setListingBannerSrc(null);
 
   const handleCustomBannerCancel = () => {
     if (bannerEditorSrc) URL.revokeObjectURL(bannerEditorSrc);
@@ -710,6 +725,10 @@ const ArtistDashboard = () => {
                 shopBannerEditItem={shopBannerEditItem}
                 onCloseShopBannerEditItem={() => setShopBannerEditItem(null)}
                 onShopBannerImageEditorApply={handleShopBannerImageEditorApply}
+                listingBannerSrc={listingBannerSrc}
+                onSelectListingImage={setListingBannerSrc}
+                onListingBannerConfirm={handleListingBannerConfirm}
+                onListingBannerCancel={handleListingBannerCancel}
               />
 
             </div>
