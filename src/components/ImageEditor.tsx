@@ -21,10 +21,20 @@ type EditorSettings = {
 
 type ImageItem = {
   id: string;
-  file: File;
+  // Absent for images restored from a draft or otherwise not yet backed by a
+  // local File — only preview/existingUrl is available for those until the
+  // artist actually edits them.
+  file?: File;
   preview: string;
   editorSettings?: EditorSettings;
 };
+
+// image.file is only present once a local File exists (freshly uploaded, or
+// already edited in this session) — fall back to deriving a name from the
+// URL so the dialog title and export filename never crash on a File-less
+// restored/existing image.
+const fileNameFor = (image: ImageItem) =>
+  image.file?.name || image.preview.split("/").pop()?.split("?")[0] || "image.jpg";
 
 interface ImageEditorProps {
   image: ImageItem | null;
@@ -353,7 +363,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     const format  = keepTransparent ? "image/png" : "image/jpeg";
     const quality = keepTransparent ? 1 : 0.92;
     const ext     = keepTransparent ? "png" : "jpg";
-    const name    = image.file.name.replace(/\.[^.]+$/, `.${ext}`);
+    const name    = fileNameFor(image).replace(/\.[^.]+$/, `.${ext}`);
 
     try {
       canvas.toBlob((blob) => {
@@ -473,9 +483,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
             <Palette size={16} className="text-[#4A90A4]" />
             Edit Photo
           </DialogTitle>
-          {image.file.name && (
-            <p className="text-xs text-gray-600 font-mono mt-0.5 truncate">{image.file.name}</p>
-          )}
+          <p className="text-xs text-gray-600 font-mono mt-0.5 truncate">{fileNameFor(image)}</p>
         </DialogHeader>
 
         <div className="flex gap-4 overflow-hidden flex-1 min-h-0">

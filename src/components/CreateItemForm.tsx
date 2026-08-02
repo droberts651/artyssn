@@ -84,6 +84,7 @@ type EditorSettings = {
   brightness: number;
   contrast: number;
   saturation: number;
+  temperature: number;
   vignette: number;
   rotation: number;
 };
@@ -1154,10 +1155,10 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
         )}
       </form>
       <ImageEditor
-        image={editingImage as any}
+        image={editingImage}
         open={!!editingImage}
         onClose={() => setEditingImage(null)}
-        onApply={handleEditApply as any}
+        onApply={handleEditApply}
         lastSettings={lastEditorSettings}
       />
     </Form>
