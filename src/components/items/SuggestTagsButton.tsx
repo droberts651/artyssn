@@ -20,12 +20,28 @@ type Props = {
 const SuggestTagsButton = ({ title, description, category, tags, onTagsChange }: Props) => {
   const { user } = useAuthStore();
   const [isSuggesting, setIsSuggesting] = useState(false);
+  // Title/description/category used by the last successful call — not tags,
+  // since those are the AI's output, not its input; re-checking them would
+  // just resurface a tag the artist deliberately just removed.
+  const [lastSuggestedInputs, setLastSuggestedInputs] = useState<{ title: string; description: string; category: string } | null>(null);
 
   const canSuggest = title.trim().length >= 3 && description.trim().length >= 10;
   const hasExistingTags = tags.trim().length > 0;
+  const inputsUnchanged =
+    !!lastSuggestedInputs &&
+    lastSuggestedInputs.title === title &&
+    lastSuggestedInputs.description === description &&
+    lastSuggestedInputs.category === category;
 
   const handleSuggest = async () => {
     if (!canSuggest) return;
+    if (inputsUnchanged) {
+      toast({
+        title: "No new listing details added",
+        description: "Edit the title or description, or add tags manually.",
+      });
+      return;
+    }
     setIsSuggesting(true);
     try {
       const { data, error } = await supabase.functions.invoke("ai-suggest-tags", {
@@ -40,6 +56,9 @@ const SuggestTagsButton = ({ title, description, category, tags, onTagsChange }:
         throw new Error(msg);
       }
       if (data?.error) throw new Error(data.error);
+
+      // Only remembered on success — a failed call shouldn't block a retry.
+      setLastSuggestedInputs({ title, description, category });
 
       const existing = tags.split(",").map((t) => t.trim()).filter(Boolean);
       const existingLower = new Set(existing.map((t) => t.toLowerCase()));
