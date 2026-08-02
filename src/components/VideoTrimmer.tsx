@@ -3,7 +3,7 @@ import { FFmpeg } from "@ffmpeg/ffmpeg";
 import { fetchFile, toBlobURL } from "@ffmpeg/util";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Loader2, Play, Square, VolumeX, Volume2 } from "lucide-react";
+import { Loader2, Play, Square, VolumeX, Volume2, GripVertical } from "lucide-react";
 
 // Duration enforcement is UI-only — there is no server-side counterpart.
 // Listing/story creation uploads directly to Supabase Storage from the browser with
@@ -42,7 +42,8 @@ export default function VideoTrimmer({ file, maxSeconds = DEFAULT_MAX_SECONDS, s
   const videoRef = useRef<HTMLVideoElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
   const ffmpegRef = useRef<FFmpeg | null>(null);
-  const dragging = useRef<"start" | "end" | null>(null);
+  const dragging = useRef<"start" | "end" | "move" | null>(null);
+  const moveOrigin = useRef<{ pointerT: number; startTime: number; endTime: number } | null>(null);
   const [objectUrl, setObjectUrl] = useState<string>("");
 
   // Create object URL for preview — must be state, not a ref: the <video> element
@@ -110,16 +111,30 @@ export default function VideoTrimmer({ file, maxSeconds = DEFAULT_MAX_SECONDS, s
       const next = Math.max(minAllowed, Math.min(t, endTime - 0.5));
       setStartTime(next);
       if (v) v.currentTime = next;
-    } else {
+    } else if (dragging.current === "end") {
       // Same hard stop, mirrored: end handle can't push startTime forward.
       const maxAllowed = Math.min(duration, startTime + maxSeconds);
       const next = Math.min(maxAllowed, Math.max(t, startTime + 0.5));
       setEndTime(next);
       if (v) v.currentTime = next;
+    } else if (dragging.current === "move") {
+      // Slide both handles together by the same delta, preserving selection
+      // width, clamped so neither end runs past the timeline bounds.
+      const origin = moveOrigin.current;
+      if (!origin) return;
+      const width = origin.endTime - origin.startTime;
+      const rawStart = origin.startTime + (t - origin.pointerT);
+      const nextStart = Math.max(0, Math.min(rawStart, duration - width));
+      setStartTime(nextStart);
+      setEndTime(nextStart + width);
+      if (v) v.currentTime = nextStart;
     }
   }, [duration, startTime, endTime, maxSeconds, percentFromEvent]);
 
-  const onPointerUp = useCallback(() => { dragging.current = null; }, []);
+  const onPointerUp = useCallback(() => {
+    dragging.current = null;
+    moveOrigin.current = null;
+  }, []);
 
   useEffect(() => {
     window.addEventListener("pointermove", onPointerMove);
@@ -197,7 +212,7 @@ export default function VideoTrimmer({ file, maxSeconds = DEFAULT_MAX_SECONDS, s
           </DialogTitle>
           <DialogDescription>
             {needsTrim
-              ? `Drag the handles to select a clip up to ${maxSeconds} seconds.${stripAudio ? " Audio is always removed." : ""}`
+              ? `Drag the handles to select a clip up to ${maxSeconds} seconds, or drag the middle to slide the whole selection.${stripAudio ? " Audio is always removed." : ""}`
               : stripAudio
                 ? "Audio will be removed before upload. You can also trim the clip if you'd like."
                 : "You can trim the clip and adjust the audio below if you'd like."}
@@ -238,7 +253,24 @@ export default function VideoTrimmer({ file, maxSeconds = DEFAULT_MAX_SECONDS, s
                 <div
                   className="absolute top-0 h-full bg-[#4A90A4]/30 border-y-2 border-[#4A90A4] pointer-events-none rounded"
                   style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                />
+                >
+                  {/* Move handle — grab the middle to slide start+end together */}
+                  <div
+                    className="absolute inset-y-0 left-1/2 -translate-x-1/2 flex items-center justify-center w-8 cursor-grab active:cursor-grabbing pointer-events-auto"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      dragging.current = "move";
+                      const rect = timelineRef.current?.getBoundingClientRect();
+                      const pointerT = rect ? Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * duration : startTime;
+                      moveOrigin.current = { pointerT, startTime, endTime };
+                      if (videoRef.current) { videoRef.current.pause(); setIsPlaying(false); }
+                    }}
+                  >
+                    <div className="w-5 h-7 bg-white/80 rounded shadow-sm flex items-center justify-center">
+                      <GripVertical size={14} className="text-[#4A90A4]" />
+                    </div>
+                  </div>
+                </div>
 
                 {/* Start handle */}
                 <div
