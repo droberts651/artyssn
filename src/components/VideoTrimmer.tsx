@@ -104,14 +104,17 @@ export default function VideoTrimmer({ file, maxSeconds = DEFAULT_MAX_SECONDS, s
     const v = videoRef.current;
 
     if (dragging.current === "start") {
-      const next = Math.max(0, Math.min(t, endTime - 0.5));
+      // Hard stop at endTime - maxSeconds so the start handle can't drag the
+      // end point along with it — the user must move the end handle instead.
+      const minAllowed = Math.max(0, endTime - maxSeconds);
+      const next = Math.max(minAllowed, Math.min(t, endTime - 0.5));
       setStartTime(next);
-      if (endTime - next > maxSeconds) setEndTime(next + maxSeconds);
       if (v) v.currentTime = next;
     } else {
-      const next = Math.min(duration, Math.max(t, startTime + 0.5));
+      // Same hard stop, mirrored: end handle can't push startTime forward.
+      const maxAllowed = Math.min(duration, startTime + maxSeconds);
+      const next = Math.min(maxAllowed, Math.max(t, startTime + 0.5));
       setEndTime(next);
-      if (next - startTime > maxSeconds) setStartTime(next - maxSeconds);
       if (v) v.currentTime = next;
     }
   }, [duration, startTime, endTime, maxSeconds, percentFromEvent]);
