@@ -261,8 +261,6 @@ export type PayoutRecord = {
   payoutEligibleAt: string | null;
   deliveredAt: string | null;
   updatedAt: string;
-  selfAttestedAt: string | null;
-  selfAttestedTracking: string | null;
 };
 
 export type OwnerEntry = {
@@ -671,8 +669,8 @@ export const useAdminData = () => {
     try {
       // Fetch transactions; try with stripe_fee_cents first (available once migration is applied),
       // fall back to without so the tab doesn't break during the migration window.
-      const TX_SELECT_FULL = `artist_payout, platform_fee, amount_total, stripe_fee_cents, created_at, orders ( id, status, payout_status, payout_eligible_at, total_amount, delivered_at, updated_at, self_attested_at, self_attested_tracking )`;
-      const TX_SELECT_FALLBACK = `artist_payout, platform_fee, amount_total, created_at, orders ( id, status, payout_status, payout_eligible_at, total_amount, delivered_at, updated_at, self_attested_at, self_attested_tracking )`;
+      const TX_SELECT_FULL = `artist_payout, platform_fee, amount_total, stripe_fee_cents, created_at, orders ( id, status, payout_status, payout_eligible_at, total_amount, delivered_at, updated_at )`;
+      const TX_SELECT_FALLBACK = `artist_payout, platform_fee, amount_total, created_at, orders ( id, status, payout_status, payout_eligible_at, total_amount, delivered_at, updated_at )`;
       let txAttempt = await supabase.from("transactions").select(TX_SELECT_FULL);
       if (txAttempt.error?.message?.includes("stripe_fee_cents")) {
         txAttempt = await supabase.from("transactions").select(TX_SELECT_FALLBACK);
@@ -711,8 +709,7 @@ export const useAdminData = () => {
       for (const tx of (txRes.data || []) as unknown as {
         artist_payout: number; platform_fee: number; amount_total: number; stripe_fee_cents: number | null; created_at: string;
         orders: { id: string; status: string; payout_status: string; payout_eligible_at: string | null;
-                  total_amount: number; delivered_at: string | null; updated_at: string;
-                  self_attested_at: string | null; self_attested_tracking: string | null } | null;
+                  total_amount: number; delivered_at: string | null; updated_at: string } | null;
       }[]) {
         const order = tx.orders;
         if (!order) continue;
@@ -755,8 +752,6 @@ export const useAdminData = () => {
             payoutEligibleAt: order.payout_eligible_at,
             deliveredAt: order.delivered_at,
             updatedAt: order.updated_at,
-            selfAttestedAt: order.self_attested_at,
-            selfAttestedTracking: order.self_attested_tracking,
           });
         }
       }

@@ -52,8 +52,6 @@ export type Order = {
   updated_at: string;
   payout_eligible_at: string | null;
   payout_status: string | null;
-  self_attested_at: string | null;
-  self_attested_tracking: string | null;
   quoted_carrier: string | null;
   quoted_service: string | null;
   quoted_cents: number | null;
@@ -111,7 +109,7 @@ export const useArtistOrders = (userId: string | undefined) => {
           .select("id, order_id, reason, status, customer_photo_url, is_full_refund, carrier_claim_needed, label_cost_cents, refund_amount_cents, artist_condition, artist_condition_photo_url, dispute_flagged")
           .in("order_id", orderIds),
         supabase.from("order_fulfillments")
-          .select("order_id, status, tracking_number, carrier, label_url, label_cost_cents, insurance_amount_cents, shipped_at, delivered_at, self_attested_at, self_attested_tracking, payout_status, payout_eligible_at, notes, quoted_carrier, quoted_service, quoted_cents, quoted_tier")
+          .select("order_id, status, tracking_number, carrier, label_url, label_cost_cents, insurance_amount_cents, shipped_at, delivered_at, payout_status, payout_eligible_at, notes, quoted_carrier, quoted_service, quoted_cents, quoted_tier")
           .eq("artist_id", userId)
           .in("order_id", orderIds),
       ]);
@@ -141,8 +139,6 @@ export const useArtistOrders = (userId: string | undefined) => {
           insurance_amount_cents: f?.insurance_amount_cents ?? order.insurance_amount_cents,
           shipped_at:            f?.shipped_at            ?? order.shipped_at,
           delivered_at:          f?.delivered_at          ?? order.delivered_at,
-          self_attested_at:      f?.self_attested_at      ?? order.self_attested_at,
-          self_attested_tracking: f?.self_attested_tracking ?? order.self_attested_tracking,
           payout_status:         f?.payout_status         ?? order.payout_status,
           payout_eligible_at:    f?.payout_eligible_at    ?? order.payout_eligible_at,
           notes:                 f?.notes                 ?? order.notes,

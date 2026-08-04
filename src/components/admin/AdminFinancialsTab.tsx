@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, AlertTriangle, Clock, TrendingUp, ArrowRightLeft, Download, Loader2 } from "lucide-react";
+import { AlertCircle, Clock, TrendingUp, ArrowRightLeft, Download, Loader2 } from "lucide-react";
 import JSZip from "jszip";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
@@ -1189,12 +1189,6 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
                   <tr key={p.orderId} className="hover:bg-gray-50 transition-colors">
                     <td className="px-4 py-2.5 font-mono text-xs text-gray-500">
                       {p.orderId.slice(0, 8)}…
-                      {p.selfAttestedAt && (
-                        <span className="inline-flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded-full border border-amber-400 text-amber-700 ml-1">
-                          <AlertTriangle size={10} />
-                          Self-attested · {p.selfAttestedTracking}
-                        </span>
-                      )}
                     </td>
                     <td className="px-4 py-2.5 text-gray-600 text-xs">{p.deliveredAt ? formatLongDate(p.deliveredAt) : "—"}</td>
                     <td className="px-4 py-2.5 font-medium text-gray-800">{fmt(p.totalAmount)}</td>
