@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useForm } from "react-hook-form";
+import { useForm, useFormState } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { X, Image, Film, Loader2, GripVertical, Sparkles, Pencil, Check, RotateCcw, Camera, Truck, Play, Square } from "lucide-react";
@@ -237,7 +237,7 @@ const SortableImage = ({
   );
 };
 
-const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, defaultTaxCategory }: { onSuccess?: (newItemId?: string) => void; initialValues?: InitialValues | null; onHasChanges?: (hasChanges: boolean) => void; saveTrigger?: number; defaultTaxCategory?: string }) => {
+const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, defaultTaxCategory }: { onSuccess?: (newItemId?: string) => void; initialValues?: InitialValues | null; onHasChanges?: (hasChanges: boolean) => void; defaultTaxCategory?: string }) => {
   const [images, setImages] = useState<ImageItem[]>([]);
   const [aiSelectedIds, setAiSelectedIds] = useState<string[]>([]);
   const [video, setVideo] = useState<VideoItem | null>(null);
@@ -251,7 +251,6 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
   const [lastEditorSettings, setLastEditorSettings] = useState<EditorSettings | null>(null);
   // Holds validated form data between a partial-failure submit and the final retry-based creation
   const pendingFormDataRef = useRef<FormValues | null>(null);
-  const submitButtonRef = useRef<HTMLButtonElement>(null);
   const { user } = useAuthStore();
   const { addLock, removeLock } = useUpdateGuardStore();
 
@@ -285,19 +284,19 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
     },
   });
 
-  // Notify parent of unsaved changes
-  useEffect(() => {
-    const subscription = form.watch(() => {
-      onHasChanges?.(form.formState.isDirty || images.length > 0);
-    });
-    return () => subscription.unsubscribe();
-  }, [form, images.length, onHasChanges]);
+  // form.formState.isDirty is a Proxy-tracked value that only updates for
+  // subscribers who read it during render — reading it inside a form.watch()
+  // callback (below) sees a stale snapshot. useFormState is the correct way
+  // to subscribe to it.
+  const { isDirty } = useFormState({ control: form.control });
 
-  // Fire form submission when parent increments the trigger
+  // Notify parent of unsaved changes. Re-run whenever isDirty or images.length
+  // change (not just on the next form.watch() event) so uploading a photo
+  // with no other field edited still registers as a change immediately,
+  // rather than waiting for some later keystroke to notice it.
   useEffect(() => {
-    if (!saveTrigger) return;
-    submitButtonRef.current?.click();
-  }, [saveTrigger]);
+    onHasChanges?.(isDirty || images.length > 0);
+  }, [isDirty, images.length, onHasChanges]);
 
   // Images already uploaded (or restored from a draft) — kept in array order so the
   // draft always reflects the current cover/gallery ordering, not upload-completion order.
@@ -818,7 +817,22 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
   return (
     <>
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 p-4 bg-slate-100 rounded-xl">
+      <form
+        // noValidate: route all validation through zod/react-hook-form instead of
+        // native HTML5 constraints (e.g. min="0.01" on price) — the two used to
+        // fail independently, and a native constraint failure blocks the submit
+        // event before React ever sees it, silently leaving the panel open with
+        // just a small native tooltip and no toast/FormMessage feedback.
+        noValidate
+        onSubmit={form.handleSubmit(onSubmit, () => {
+          toast({
+            title: "Can't create listing yet",
+            description: "Please fix the highlighted fields before saving.",
+            variant: "destructive",
+          });
+        })}
+        className="space-y-6 p-4 bg-slate-100 rounded-xl"
+      >
 
         {hasDraft && (
           <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 flex items-center justify-between gap-3">
@@ -1144,7 +1158,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
 
         <div className="flex justify-end gap-3 pt-3 border-t border-gray-100">
           <Button type="button" variant="outline" onClick={() => onSuccess?.()}>Cancel</Button>
-          <Button ref={submitButtonRef} type="submit" disabled={isSubmitting} className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white">
+          <Button type="submit" disabled={isSubmitting} className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white">
             {isSubmitting ? <><Loader2 size={16} className="mr-2 animate-spin" /> Creating...</> : "Create Listing"}
           </Button>
         </div>

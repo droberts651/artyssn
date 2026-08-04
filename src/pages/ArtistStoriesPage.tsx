@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback } from "react";
+﻿import { useState, useEffect, useCallback, useRef } from "react";
 import Navbar from "@/components/Navbar";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
@@ -6,6 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
@@ -14,6 +21,7 @@ import { getErrorMessage } from "@/lib/errorUtils";
 import { formatLongDate } from "@/lib/dateUtils";
 import StoryBlockEditor, { StoryBlock, TextBlock, StepBlock, QuoteBlock } from "@/components/StoryBlockEditor";
 import { useUndoableState } from "@/hooks/useUndoableState";
+import { useStoryDraft } from "@/hooks/useStoryDraft";
 import AIStoryAssistant from "@/components/AIStoryAssistant";
 import StoryPreview from "@/components/StoryPreview";
 import StoryContent from "@/components/StoryContent";
@@ -26,6 +34,7 @@ import {
   Trash2,
   X,
   Save,
+  FileEdit,
   ChevronDown,
   ChevronUp,
   Upload,
@@ -192,6 +201,18 @@ const ArtistStoriesPage = () => {
   const [previewingStory, setPreviewingStory] = useState<Story | null>(null);
   const [shopLogoUrl, setShopLogoUrl] = useState<string | null>(null);
   const [storeName, setStoreName] = useState<string | null>(null);
+  const { hasDraft, readDraft, saveDraft, clearDraft } = useStoryDraft(user?.id);
+  const [showDiscardDialog, setShowDiscardDialog] = useState(false);
+  // Snapshot of {formData, blocks, coverUrl} captured the moment the form opens
+  // (emptyForm/[]/null for a new story, or the real story's data when editing) —
+  // hasChanges compares the live state against this to know whether closing
+  // needs a confirmation, the same way CreateItemForm/EditItemForm use
+  // react-hook-form's isDirty against defaultValues.
+  const baselineRef = useRef<string>("");
+
+  const hasChanges = () =>
+    coverFile !== null ||
+    JSON.stringify({ formData, blocks, coverUrl: existingCoverUrl }) !== baselineRef.current;
 
   useEffect(() => {
     if (!user) return;
@@ -260,6 +281,18 @@ const ArtistStoriesPage = () => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [showForm, undoBlocks, redoBlocks]);
 
+  // Debounced draft autosave — new stories only. An existing story being
+  // edited already lives in the database; there's no "draft" state for it,
+  // and autosaving edit-in-progress changes would risk half-finished edits
+  // looking like they're already live.
+  useEffect(() => {
+    if (!showForm || editingId || !user) return;
+    const timer = setTimeout(() => {
+      saveDraft({ formData, blocks, coverUrl: existingCoverUrl });
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [formData, blocks, existingCoverUrl, showForm, editingId, user?.id]);
+
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
@@ -305,21 +338,50 @@ const ArtistStoriesPage = () => {
   };
 
   const handleEdit = (story: Story) => {
-    setEditingId(story.id);
-    setFormData({
+    const editFormData = {
       title: story.title,
       summary: story.summary || "",
       content: story.content,
       story_type: story.story_type,
       slug: story.slug || slugify(story.title),
       is_published: story.is_published,
-    });
+    };
+    setEditingId(story.id);
+    setFormData(editFormData);
     resetBlocks(story.blocks || []);
     setExistingCoverUrl(story.cover_image_url);
     setCoverFile(null);
     setCoverPreview(null);
     setShowForm(true);
+    baselineRef.current = JSON.stringify({ formData: editFormData, blocks: story.blocks || [], coverUrl: story.cover_image_url });
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const openNewStoryForm = () => {
+    setEditingId(null);
+    setFormData(emptyForm);
+    resetBlocks([]);
+    setCoverFile(null);
+    setCoverPreview(null);
+    setExistingCoverUrl(null);
+    baselineRef.current = JSON.stringify({ formData: emptyForm, blocks: [], coverUrl: null });
+    setShowForm(true);
+  };
+
+  const handleContinueDraft = () => {
+    const draft = readDraft();
+    if (!draft) return;
+    setEditingId(null);
+    setFormData(draft.formData);
+    resetBlocks(draft.blocks);
+    setExistingCoverUrl(draft.coverUrl);
+    setCoverFile(null);
+    setCoverPreview(null);
+    // Baseline = the restored content itself, not empty — closing again right
+    // away without further edits shouldn't re-prompt, since nothing beyond
+    // what's already saved in the draft would be lost.
+    baselineRef.current = JSON.stringify({ formData: draft.formData, blocks: draft.blocks, coverUrl: draft.coverUrl });
+    setShowForm(true);
   };
 
   const handleCancel = () => {
@@ -330,6 +392,14 @@ const ArtistStoriesPage = () => {
     setCoverFile(null);
     setCoverPreview(null);
     setExistingCoverUrl(null);
+  };
+
+  const handleCancelClick = () => {
+    if (hasChanges()) {
+      setShowDiscardDialog(true);
+    } else {
+      handleCancel();
+    }
   };
 
   const uploadCover = async (file: File): Promise<string> => {
@@ -389,6 +459,7 @@ const ArtistStoriesPage = () => {
           .insert({ ...payload, artist_id: user.id });
         if (error) throw error;
         toast({ title: "Story created!" });
+        clearDraft();
       }
 
       handleCancel();
@@ -457,12 +528,31 @@ const ArtistStoriesPage = () => {
             {!showForm && (
               <Button
                 className="mt-4 md:mt-0 bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
-                onClick={() => setShowForm(true)}
+                onClick={openNewStoryForm}
               >
                 <Plus size={16} className="mr-2" /> New Story
               </Button>
             )}
           </div>
+
+          {!showForm && hasDraft && (
+            <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 flex items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-2">
+                <FileEdit size={16} className="text-amber-600 flex-shrink-0" />
+                <p className="text-sm text-amber-800 font-medium">
+                  You have an unsaved story draft
+                </p>
+              </div>
+              <div className="flex items-center gap-3 flex-shrink-0">
+                <button type="button" onClick={handleContinueDraft} className="text-sm text-amber-700 font-medium hover:text-amber-900 underline">
+                  Continue draft →
+                </button>
+                <button type="button" onClick={clearDraft} className="text-xs text-amber-500 hover:text-amber-700">
+                  Discard
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Create / Edit Form — side by side with a sticky live preview on lg+ */}
           {showForm && (
@@ -658,7 +748,7 @@ const ArtistStoriesPage = () => {
 
               {/* Actions */}
               <div className="flex justify-end gap-3 px-6 pb-6 pt-4 mt-2 border-t border-gray-100">
-  <Button variant="outline" onClick={handleCancel}>
+  <Button variant="outline" onClick={handleCancelClick}>
     <X size={16} className="mr-2" /> Cancel
   </Button>
   <Button
@@ -861,6 +951,50 @@ const ArtistStoriesPage = () => {
     onCancel={handleCoverEditorCancel}
   />
 )}
+
+{/* Unsaved Changes Dialog */}
+<AlertDialog open={showDiscardDialog} onOpenChange={setShowDiscardDialog}>
+  <AlertDialogContent>
+    <AlertDialogTitle>Discard changes?</AlertDialogTitle>
+    <AlertDialogDescription>
+      You have unsaved changes. Are you sure you want to discard them?
+    </AlertDialogDescription>
+    <div className="flex justify-end gap-3">
+      <button
+        onClick={() => {
+          setShowDiscardDialog(false);
+          if (editingId) {
+            // No draft-autosave for an existing story — attempt a real save.
+            // handleSave already shows a toast and keeps the form open on
+            // validation failure, so there's no silent no-op here.
+            handleSave();
+          } else {
+            // The debounced autosave effect below cleans up its pending timer
+            // whenever showForm changes — including the moment this closes
+            // the form — so a save still mid-debounce would otherwise be
+            // cancelled before it ever writes. Flush synchronously instead of
+            // relying on that timer to have already fired.
+            saveDraft({ formData, blocks, coverUrl: existingCoverUrl });
+            handleCancel();
+          }
+        }}
+        className="px-4 py-2 text-sm font-medium border border-gray-300 rounded-md hover:bg-gray-50"
+      >
+        {editingId ? "Save Changes" : "Save Draft"}
+      </button>
+      <AlertDialogAction
+        onClick={() => {
+          setShowDiscardDialog(false);
+          if (!editingId) clearDraft();
+          handleCancel();
+        }}
+        className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
+      >
+        Discard Changes
+      </AlertDialogAction>
+    </div>
+  </AlertDialogContent>
+</AlertDialog>
 </>
 );
 };

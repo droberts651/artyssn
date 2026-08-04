@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useForm } from "react-hook-form";
+import { useForm, useFormState } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { X, Image, Film, Loader2, GripVertical, Pencil, Truck, Eye, Check, Play, Square } from "lucide-react";
@@ -213,6 +213,12 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
     },
   });
 
+  // form.formState.isDirty is a Proxy-tracked value that only updates for
+  // subscribers who read it during render — reading it inside useEffect/watch
+  // callbacks (below) sees a stale snapshot. useFormState is the correct way
+  // to subscribe to it.
+  const { isDirty } = useFormState({ control: form.control });
+
   // Capture baseline image IDs once loading finishes
   const initialImageIdsRef = useRef<Set<string> | null>(null);
   useEffect(() => {
@@ -230,8 +236,8 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
     const hasRemoved = [...initialImageIdsRef.current].some(
       id => !allImages.some(img => img.id === id)
     );
-    onHasChanges?.(form.formState.isDirty || hasNew || hasRemoved || videoChanged);
-  }, [allImages, isLoadingImages, onHasChanges, form.formState.isDirty, videoChanged]);
+    onHasChanges?.(isDirty || hasNew || hasRemoved || videoChanged);
+  }, [allImages, isLoadingImages, onHasChanges, isDirty, videoChanged]);
 
   // Notify parent when form fields change
   useEffect(() => {
@@ -240,10 +246,10 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
       const hasRemoved = initialImageIdsRef.current
         ? [...initialImageIdsRef.current].some(id => !allImages.some(img => img.id === id))
         : false;
-      onHasChanges?.(form.formState.isDirty || hasNew || hasRemoved || videoChanged);
+      onHasChanges?.(isDirty || hasNew || hasRemoved || videoChanged);
     });
     return () => subscription.unsubscribe();
-  }, [form, allImages, onHasChanges, videoChanged]);
+  }, [form, allImages, onHasChanges, videoChanged, isDirty]);
 
   // Fire form submission when parent increments the trigger
   useEffect(() => {
@@ -449,7 +455,24 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
   return (
     <>
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pb-6">
+      <form
+        // noValidate: route all validation through zod/react-hook-form instead of
+        // native HTML5 constraints (e.g. min="0.01" on price) — a native constraint
+        // failure blocks the submit event before React sees it, which is exactly
+        // what made the forced submit from "Save Changes" fail silently.
+        noValidate
+        onSubmit={form.handleSubmit(onSubmit, () => {
+          // Fires on a failed submit (including the forced one triggered by
+          // "Save Changes" in the unsaved-changes prompt) — without this the
+          // panel just silently stays open with no indication why.
+          toast({
+            title: "Can't save yet",
+            description: "Please fix the highlighted fields before saving.",
+            variant: "destructive",
+          });
+        })}
+        className="space-y-6 pb-6"
+      >
 
         {/* Images */}
         <div className="space-y-2">

@@ -72,7 +72,6 @@ const ArtistListings = () => {
   const [editHasChanges, setEditHasChanges] = useState(false);
   const [showDiscardDialog, setShowDiscardDialog] = useState(false);
   const [pendingSheetType, setPendingSheetType] = useState<"create" | "edit" | null>(null);
-  const [createSaveTrigger, setCreateSaveTrigger] = useState(0);
   const [editSaveTrigger, setEditSaveTrigger] = useState(0);
   const [hasDraft, setHasDraft] = useState(false);
   const [defaultTaxCategory, setDefaultTaxCategory] = useState("general");
@@ -433,7 +432,6 @@ const ArtistListings = () => {
                   }}
                   initialValues={duplicatingItem}
                   onHasChanges={setCreateHasChanges}
-                  saveTrigger={createSaveTrigger}
                 />
               </div>
             </SheetContent>
@@ -481,13 +479,24 @@ const ArtistListings = () => {
                 <button
                   onClick={() => {
                     setShowDiscardDialog(false);
-                    if (pendingSheetType === "create") setCreateSaveTrigger(t => t + 1);
-                    else if (pendingSheetType === "edit") setEditSaveTrigger(t => t + 1);
+                    if (pendingSheetType === "create") {
+                      // CreateItemForm already autosaves to localStorage via useItemDraft —
+                      // forcing a full listing submit here would fail validation on any
+                      // still-incomplete draft (missing price/description/etc.) and silently
+                      // leave the panel open with no visible feedback. Just close it instead;
+                      // the draft stays intact and resumable via the "Continue draft" banner.
+                      setCreateHasChanges(false);
+                      setCreateSheetOpen(false);
+                      setDuplicatingItem(null);
+                      setHasDraft(true);
+                    } else if (pendingSheetType === "edit") {
+                      setEditSaveTrigger(t => t + 1);
+                    }
                     setPendingSheetType(null);
                   }}
                   className="px-4 py-2 text-sm font-medium border border-gray-300 rounded-md hover:bg-gray-50"
                 >
-                  Save Changes
+                  {pendingSheetType === "create" ? "Save Draft" : "Save Changes"}
                 </button>
                 <AlertDialogAction
                   onClick={() => {
