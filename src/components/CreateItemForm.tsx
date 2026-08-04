@@ -997,14 +997,14 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
           <FormField control={form.control} name="price" render={({ field }) => (
             <FormItem>
               <FormLabel>Price ($)</FormLabel>
-              <FormControl><Input type="number" min="0.01" step="0.01" {...field} onFocus={(e) => e.target.select()} /></FormControl>
+              <FormControl><Input type="number" min="0.01" step="0.01" {...field} onFocus={(e) => e.target.select()} onWheel={(e) => e.currentTarget.blur()} /></FormControl>
               <FormMessage />
             </FormItem>
           )} />
           <FormField control={form.control} name="quantity" render={({ field }) => (
             <FormItem>
               <FormLabel>Quantity Available</FormLabel>
-              <FormControl><Input type="number" min="1" step="1" {...field} onFocus={(e) => e.target.select()} /></FormControl>
+              <FormControl><Input type="number" min="1" step="1" {...field} onFocus={(e) => e.target.select()} onWheel={(e) => e.currentTarget.blur()} /></FormControl>
               <FormMessage />
             </FormItem>
           )} />
@@ -1086,7 +1086,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
                 <FormField control={form.control} name="weightOz" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Weight (oz)</FormLabel>
-                    <FormControl><Input type="number" min="0.1" step="0.1" placeholder="8" {...field} onFocus={(e) => e.target.select()} /></FormControl>
+                    <FormControl><Input type="number" min="0.1" step="0.1" placeholder="8" {...field} onFocus={(e) => e.target.select()} onWheel={(e) => e.currentTarget.blur()} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )} />
@@ -1094,7 +1094,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, saveTrigger, d
                   <FormField key={name} control={form.control} name={name} render={({ field }) => (
                     <FormItem>
                       <FormLabel>{name === "lengthIn" ? "Length" : name === "widthIn" ? "Width" : "Height"}</FormLabel>
-                      <FormControl><Input type="number" min="0.1" step="0.1" placeholder={name === "lengthIn" ? "12" : name === "widthIn" ? "9" : "4"} {...field} onFocus={(e) => e.target.select()} /></FormControl>
+                      <FormControl><Input type="number" min="0.1" step="0.1" placeholder={name === "lengthIn" ? "12" : name === "widthIn" ? "9" : "4"} {...field} onFocus={(e) => e.target.select()} onWheel={(e) => e.currentTarget.blur()} /></FormControl>
                       <FormMessage />
                     </FormItem>
                   )} />
