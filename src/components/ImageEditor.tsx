@@ -126,6 +126,12 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
   const [temperature,  setTemperature]    = useState(DEFAULT_TEMPERATURE);
   const [vignette,     setVignette]       = useState(DEFAULT_VIGNETTE);
   const [rotation,     setRotation]       = useState(DEFAULT_ROTATION);
+  // Free-typed text for the rotation degree box — kept separate from `rotation`
+  // itself so a mid-edit state like "-" or "" doesn't get clobbered by the
+  // synced number on every keystroke; only committed to `rotation` once it
+  // parses. Synced back from `rotation` for the slider/±90°/reset/image-switch
+  // paths, and to snap the displayed text to the clamped value on blur.
+  const [rotationInput, setRotationInput] = useState(String(DEFAULT_ROTATION));
   const [isApplying, setIsApplying]       = useState(false);
   const [bgRemoving, setBgRemoving]       = useState(false);
   const [bgProgress, setBgProgress]       = useState("");
@@ -186,6 +192,20 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     return () => obs.disconnect();
   }, []);
 
+  // Keep the typed rotation box in sync whenever rotation changes from
+  // elsewhere (slider, ±90° buttons, Reset all, switching images).
+  useEffect(() => { setRotationInput(String(rotation)); }, [rotation]);
+
+  const handleRotationInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value;
+    setRotationInput(raw);
+    if (raw === "" || raw === "-") return; // mid-edit — don't commit yet
+    const n = Number(raw);
+    if (!Number.isNaN(n)) setRotation(Math.max(-180, Math.min(180, Math.round(n))));
+  };
+
+  const handleRotationInputBlur = () => setRotationInput(String(rotation));
+
   const onImageLoad = useCallback(() => {
     setCrop(undefined);
     setCompletedCrop(undefined);
@@ -195,8 +215,13 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     }
   }, []);
 
-  // Bake rotation into the bitmap the crop tool displays. Debounced so dragging
-  // the rotation slider doesn't re-render a full-resolution canvas every tick.
+  // Bake rotation into the bitmap the crop tool displays, auto-trimmed to the
+  // largest gap-free inscribed rectangle — combines "level the horizon" and
+  // "clean up the ragged rotated edges" into one live step instead of two,
+  // so straightening a crooked photo doesn't also require a separate manual
+  // crop afterward just to remove the corners. The crop tool still layers on
+  // top of this for any further, deliberate composition crop. Debounced so
+  // dragging the slider doesn't re-render a full-resolution canvas every tick.
   useEffect(() => {
     if (repositionMode || !workingPreview) return;
 
@@ -401,9 +426,10 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
         ctx.drawImage(drawTarget, (bboxW - innerW) / 2, (bboxH - innerH) / 2, innerW, innerH, 0, 0, innerW, innerH);
       }
     } else {
-      // Crop mode — rotation is already baked into imgRef's pixels (see the
-      // cropSrc effect above), so the crop rectangle from ReactCrop maps
-      // directly onto them. No further rotation needed here.
+      // Crop mode — rotation (and, if rotated, the gap-free inscribed-rect
+      // trim) is already baked into imgRef's pixels, see the cropSrc effect
+      // above — so the crop rectangle from ReactCrop maps directly onto
+      // them, and imgRef is already gap-free even when no crop is drawn.
       const hasCrop = completedCrop && completedCrop.width > 0 && completedCrop.height > 0;
       const srcX = hasCrop ? completedCrop!.x * scaleX : 0;
       const srcY = hasCrop ? completedCrop!.y * scaleY : 0;
@@ -674,9 +700,16 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                           >
                             <RotateCw size={13} />
                           </button>
-                          <span className="text-[11px] font-mono text-[#4A90A4] tabular-nums ml-1">
-                            {values[key] > 0 ? "+" : ""}{values[key]}°
-                          </span>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={rotationInput}
+                            onChange={handleRotationInputChange}
+                            onBlur={handleRotationInputBlur}
+                            onFocus={(e) => e.target.select()}
+                            className="w-9 text-[11px] font-mono text-[#4A90A4] tabular-nums text-right bg-transparent border border-transparent hover:border-gray-200 focus:border-[#4A90A4] rounded px-0.5 focus:outline-none ml-1"
+                          />
+                          <span className="text-[11px] font-mono text-[#4A90A4]">°</span>
                         </div>
                       ) : (
                         <span className="text-[11px] font-mono text-[#4A90A4] tabular-nums">
