@@ -845,6 +845,11 @@ const PayoutsGuide = () => (
       title="What's deducted before your payout"
       body="Your payout amount is the order total minus Artyssn's 15% platform fee minus your actual shipping label cost for your items. When you generate a label through Artyssn, we pay the carrier for it immediately so your customer's order can ship right away — the amount deducted from your payout is exactly that cost, with no markup added. Each artist ships independently, so only your own label costs are ever deducted from your payout — you're never charged for another artist's shipping. The Stripe processing fee on the customer's original payment is taken before the money reaches Artyssn's balance and is not passed on to you as a separate deduction."
     />
+
+    <TipItem
+      title="Why all shipping goes through EasyPost"
+      body="Artyssn does not profit from shipping. The amount deducted from your payout for a label is exactly what we pay the carrier — no markup. On top of that, shipping through Artyssn's EasyPost integration gets you real savings over buying postage yourself: commercial/API shipping rates are meaningfully cheaper than retail post office prices, commonly 15–60% off depending on carrier and service, with no volume minimums or contracts required. This is part of why all shipping goes through EasyPost rather than self-fulfillment."
+    />
   </div>
 );
 

@@ -17,7 +17,6 @@ import { useArtistOrders, Order, OrderItem, PENDING_STATUSES, READY_STATUSES } f
 import { useShippingWorkflow } from "@/hooks/useShippingWorkflow";
 import ShippingWorkflow from "@/components/orders/ShippingWorkflow";
 import ConditionReportForm, { CONDITION_OPTIONS } from "@/components/orders/ConditionReportForm";
-import SelfAttestationModal from "@/components/orders/SelfAttestationModal";
 
 const STATUS_CONFIG: Record<string, { label: string; icon: LucideIcon; badge: string }> = {
   pending:          { label: "Pending",          icon: Clock,        badge: "bg-transparent text-amber-700 border-amber-400" },
@@ -79,12 +78,11 @@ const FILTER_ICONS: Record<string, LucideIcon> = {
 
 const ArtistOrders = () => {
   const { user } = useAuthStore();
-  const { orders, isLoading, filteredOrders, counts, statusFilter, setStatusFilter, fetchOrders, handleSelfAttest, isUpdating } = useArtistOrders(user?.id);
+  const { orders, isLoading, filteredOrders, counts, statusFilter, setStatusFilter, fetchOrders } = useArtistOrders(user?.id);
   const shipping = useShippingWorkflow(user?.id, fetchOrders);
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [conditionReportOrderId, setConditionReportOrderId] = useState<string | null>(null);
-  const [selfAttestOrderId, setSelfAttestOrderId] = useState<string | null>(null);
   const [conditionChoice, setConditionChoice] = useState("good");
   const [conditionPhotoFile, setConditionPhotoFile] = useState<File | null>(null);
   const [isSubmittingConditionReport, setIsSubmittingConditionReport] = useState(false);
@@ -448,19 +446,6 @@ const ArtistOrders = () => {
                         {allItemsCancelled && PENDING_STATUSES.includes(order.status) && (
                           <p className="text-sm text-red-500">All items were cancelled by the customer — nothing to ship.</p>
                         )}
-                          {order.status === "shipped" && !order.tracking_number && (
-                            <div className="flex flex-col gap-1">
-                              <Button
-                                variant="outline" size="sm"
-                                className="border-amber-300 text-amber-700 hover:bg-amber-50 self-start"
-                                onClick={(e) => { e.stopPropagation(); setSelfAttestOrderId(order.id); }}
-                                disabled={isUpdating}
-                              >
-                                <CheckCircle size={14} className="mr-2" /> Confirm Delivery Manually
-                              </Button>
-                              <p className="text-xs text-gray-500">Only if shipped outside Artyssn. Platform labels confirm delivery automatically.</p>
-                            </div>
-                          )}
                           {order.status === "completed" && (
                             <div className="flex items-center gap-2 text-green-600">
                               <CheckCircle size={16} />
@@ -560,17 +545,6 @@ const ArtistOrders = () => {
         </div>
       </div>
       <Footer />
-      {selfAttestOrderId && (
-        <SelfAttestationModal
-          orderId={selfAttestOrderId}
-          onConfirm={async (id, tracking) => {
-            await handleSelfAttest(id, tracking);
-            setSelfAttestOrderId(null);
-          }}
-          onClose={() => setSelfAttestOrderId(null)}
-          isUpdating={isUpdating}
-        />
-      )}
     </>
   );
 };

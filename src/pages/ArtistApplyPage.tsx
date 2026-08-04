@@ -307,6 +307,11 @@ const ArtistApplyPage = () => {
                       on Artyssn are genuinely handmade by you.
                     </p>
 
+                    <p className="text-sm text-gray-600">
+                      Shipping on Artyssn goes exclusively through our integrated EasyPost labels —
+                      there's no self-ship option. By applying, you agree to fulfill every order this way.
+                    </p>
+
                     <label className="flex items-start gap-2 text-sm text-gray-700 cursor-pointer">
                       <Checkbox checked={confirmed} onCheckedChange={(v) => setConfirmed(!!v)} className="mt-0.5" />
                       I confirm my work is handmade by me

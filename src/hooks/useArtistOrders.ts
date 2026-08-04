@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
-import { isValidTrackingNumber } from "@/lib/trackingUtils";
 
 export type OrderItem = {
   id: string;
@@ -83,7 +82,6 @@ export const useArtistOrders = (userId: string | undefined) => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("all");
-  const [isUpdating, setIsUpdating] = useState(false);
 
   const fetchOrders = async () => {
     if (!userId) return;
@@ -167,50 +165,6 @@ export const useArtistOrders = (userId: string | undefined) => {
 
   useEffect(() => { fetchOrders(); }, [userId]);
 
-  const handleSelfAttest = async (orderId: string, trackingNumber: string) => {
-    if (!isValidTrackingNumber(trackingNumber)) {
-      toast({
-        title: "Invalid tracking number",
-        description: "Enter a valid USPS, UPS, or FedEx tracking number.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    const order = orders.find((o) => o.id === orderId);
-    if (!order?.shipped_at) {
-      toast({ title: "Cannot confirm — no ship date recorded", variant: "destructive" });
-      return;
-    }
-
-    const hoursSinceShipped = (Date.now() - new Date(order.shipped_at).getTime()) / (1000 * 60 * 60);
-    if (hoursSinceShipped < 24) {
-      toast({
-        title: "Too soon to confirm delivery",
-        description: "Manual delivery confirmation is available 24 hours after the order was marked shipped.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setIsUpdating(true);
-    try {
-      const { data, error: fnError } = await supabase.functions.invoke("self-attest-delivery", {
-        body: { order_id: orderId, tracking_number: trackingNumber },
-      });
-
-      if (fnError) throw fnError;
-      if (data?.error) throw new Error(data.error);
-
-      toast({ title: "Delivery confirmed — payout window started" });
-      fetchOrders();
-    } catch (err) {
-      toast({ title: "Failed to confirm delivery", description: getErrorMessage(err), variant: "destructive" });
-    } finally {
-      setIsUpdating(false);
-    }
-  };
-
   // An order is "effectively cancelled" for this artist if the whole order is
   // cancelled, OR if every one of the artist's own items has been individually
   // cancelled (partial cancel in a multi-artist order leaves order.status pending).
@@ -237,5 +191,5 @@ export const useArtistOrders = (userId: string | undefined) => {
     cancelled: orders.filter(isEffectivelyCancelled).length,
   };
 
-  return { orders, isLoading, filteredOrders, counts, statusFilter, setStatusFilter, fetchOrders, handleSelfAttest, isUpdating };
+  return { orders, isLoading, filteredOrders, counts, statusFilter, setStatusFilter, fetchOrders };
 };
