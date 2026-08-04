@@ -9,7 +9,7 @@
     "test:coverage": "vitest run --coverage",
     "dev": "vite",
     "gen-icons": "node scripts/gen-icons.mjs",
-    "build": "npm audit --audit-level=high --omit=dev && vite build",
+    "build": "node scripts/audit-gate.mjs && vite build",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "preview": "vite preview"
