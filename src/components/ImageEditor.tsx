@@ -160,6 +160,12 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
   // always sees a plain, upright bitmap, same as at 0°.
   const [cropSrc, setCropSrc] = useState("");
   const cropSrcUrlRef = useRef<string | null>(null);
+  // The rotation cropSrc's baked pixels actually reflect — lags behind
+  // `rotation` while a bake is in flight. Used to render an instant CSS-only
+  // preview during that gap (see the crop-mode render below) instead of
+  // waiting on the full rotate+trim+encode+reload cycle on every tick, which
+  // is what made dragging the slider feel laggy enough to over-rotate.
+  const [bakedRotation, setBakedRotation] = useState(DEFAULT_ROTATION);
 
   const setters = { brightness: setBrightness, contrast: setContrast, saturation: setSaturation, temperature: setTemperature, vignette: setVignette, rotation: setRotation };
   const values  = { brightness, contrast, saturation, temperature, vignette, rotation };
@@ -174,6 +180,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
       setOffsetX(0);
       setOffsetY(0);
       setRotation(DEFAULT_ROTATION);
+      setBakedRotation(DEFAULT_ROTATION);
       setRepositionMode(false);
     }
   }, [image?.id]);
@@ -228,6 +235,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     if (rotation === 0) {
       if (cropSrcUrlRef.current) { URL.revokeObjectURL(cropSrcUrlRef.current); cropSrcUrlRef.current = null; }
       setCropSrc(workingPreview);
+      setBakedRotation(0);
       return;
     }
 
@@ -269,10 +277,11 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
           const url = URL.createObjectURL(blob);
           cropSrcUrlRef.current = url;
           setCropSrc(url);
+          setBakedRotation(rotation);
         });
       };
       src.src = workingPreview;
-    }, 120);
+    }, 250);
 
     return () => { cancelled = true; clearTimeout(timer); };
   }, [rotation, workingPreview, repositionMode]);
@@ -575,6 +584,10 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     offsetX !== 0 || offsetY !== 0    ||
     (completedCrop && completedCrop.width > 0);
 
+  // True while a bake is in flight for the crop tool's current target angle —
+  // render an instant CSS-rotated preview instead of waiting on it (see below).
+  const isRotationPending = !repositionMode && rotation !== bakedRotation;
+
   // Scale the rotated preview to fill the actual container rather than just
   // the image's own layout box. At 0° no scaling is needed (previewScale=1).
   const _pRad  = (rotation * Math.PI) / 180;
@@ -871,6 +884,45 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                     userSelect: "none",
                   }}
                 />
+              ) : isRotationPending ? (
+                // A rotation change is queued but not yet baked — rather than wait on the
+                // full rotate+trim+encode+reload cycle (which made dragging the slider feel
+                // laggy enough to over-rotate), show an instant CSS-only rotation of the last
+                // baked bitmap. The crop tool itself sits this out (no ReactCrop mounted) so
+                // its selection box can't visually decouple from the image rotating under it;
+                // it reappears the moment the real bake catches up and cropSrc updates.
+                <div style={{ position: "relative", alignSelf: "center" }}>
+                  <img
+                    ref={imgRef}
+                    src={cropSrc || workingPreview}
+                    alt="Edit"
+                    crossOrigin="anonymous"
+                    onLoad={onImageLoad}
+                    style={{
+                      maxHeight: "min(676px, 75vh)",
+                      maxWidth: "100%",
+                      objectFit: "contain",
+                      filter: `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`,
+                      display: "block",
+                      transform: `rotate(${rotation - bakedRotation}deg)`,
+                    }}
+                  />
+                  {temperature !== 0 && (
+                    <div style={{
+                      position: "absolute", inset: 0, pointerEvents: "none",
+                      backgroundColor: temperature > 0
+                        ? `rgba(255, 140, 0, ${(temperature / 100) * 0.20})`
+                        : `rgba(40, 120, 255, ${(Math.abs(temperature) / 100) * 0.20})`,
+                      mixBlendMode: "color",
+                    }} />
+                  )}
+                  {vignette > 0 && (
+                    <div style={{
+                      position: "absolute", inset: 0, pointerEvents: "none",
+                      background: `radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,${(vignette / 100) * 0.75}) 100%)`,
+                    }} />
+                  )}
+                </div>
               ) : (
                 <div
                   style={{
