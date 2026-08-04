@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { captureException } from "../_shared/sentry.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
+import { peekRateLimit, recordRateLimitUsage, rateLimitResponse } from "../_shared/rateLimiter.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -60,7 +60,10 @@ serve(async (req) => {
     const { data: { user }, error: userError } = await supabaseClient.auth.getUser(token);
     if (userError || !user) throw new Error("Unauthorized");
 
-    if (!await checkRateLimit(supabaseAdmin, user.id, "ai-listing-assistant")) {
+    // Gate only — doesn't charge quota. Recorded below once Claude actually
+    // returns something usable, so a bad image/API hiccup/malformed response
+    // never costs the artist a retry.
+    if (!await peekRateLimit(supabaseAdmin, user.id, "ai-listing-assistant")) {
       return rateLimitResponse(corsHeaders);
     }
 
@@ -196,6 +199,8 @@ Respond with ONLY a valid JSON object. No markdown, no code block, no explanatio
     if (!VALID_TAX_KEYS.includes(parsed.tax_category)) {
       parsed.tax_category = "general";
     }
+
+    await recordRateLimitUsage(supabaseAdmin, user.id, "ai-listing-assistant");
 
     return new Response(JSON.stringify(parsed), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

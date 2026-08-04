@@ -75,6 +75,68 @@ export async function checkRateLimit(
   }
 }
 
+/**
+ * Read-only check — does NOT record a request. Use as an early gate before
+ * doing any real work, for endpoints that only want to charge quota once
+ * that work actually succeeds (see recordRateLimitUsage). Fails open on DB
+ * error, same as checkRateLimit.
+ */
+export async function peekRateLimit(
+  // deno-lint-ignore no-explicit-any
+  supabaseAdmin: any,
+  userId: string,
+  endpoint: string,
+): Promise<boolean> {
+  const config = RATE_LIMITS[endpoint];
+  if (!config) return true;
+
+  try {
+    const { data, error } = await supabaseAdmin.rpc("peek_rate_limit", {
+      p_identifier: userId,
+      p_endpoint: endpoint,
+      p_max_requests: config.maxRequests,
+      p_window_seconds: config.windowSeconds,
+    });
+
+    if (error) {
+      console.error(`[rate-limit] DB error (peek) for ${endpoint}:`, error.message);
+      return true; // Fail open
+    }
+
+    return data === true;
+  } catch (err) {
+    console.error(`[rate-limit] Unexpected error (peek) for ${endpoint}:`, err);
+    return true; // Fail open
+  }
+}
+
+/**
+ * Records a request against the quota without re-checking the limit. Pair
+ * with peekRateLimit: peek before doing the work, record only once it
+ * actually succeeds — so failed/rejected attempts never cost quota.
+ */
+export async function recordRateLimitUsage(
+  // deno-lint-ignore no-explicit-any
+  supabaseAdmin: any,
+  userId: string,
+  endpoint: string,
+): Promise<void> {
+  const config = RATE_LIMITS[endpoint];
+  if (!config) return;
+
+  try {
+    const { error } = await supabaseAdmin.rpc("record_rate_limit_usage", {
+      p_identifier: userId,
+      p_endpoint: endpoint,
+      p_window_seconds: config.windowSeconds,
+    });
+
+    if (error) console.error(`[rate-limit] DB error (record) for ${endpoint}:`, error.message);
+  } catch (err) {
+    console.error(`[rate-limit] Unexpected error (record) for ${endpoint}:`, err);
+  }
+}
+
 export function rateLimitResponse(corsHeaders: Record<string, string>): Response {
   return new Response(
     JSON.stringify({ error: "You've reached the limit for this action. Please try again in a little while." }),

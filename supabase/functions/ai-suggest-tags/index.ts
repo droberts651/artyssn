@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { captureException } from "../_shared/sentry.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
+import { peekRateLimit, recordRateLimitUsage, rateLimitResponse } from "../_shared/rateLimiter.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,7 +36,10 @@ serve(async (req) => {
     );
     if (userError || !user) throw new Error("Unauthorized");
 
-    if (!await checkRateLimit(supabaseAdmin, user.id, "ai-suggest-tags")) {
+    // Gate only — doesn't charge quota. Recorded below once Claude actually
+    // returns something usable, so a bad request/API hiccup/malformed
+    // response never costs the artist a retry.
+    if (!await peekRateLimit(supabaseAdmin, user.id, "ai-suggest-tags")) {
       return rateLimitResponse(corsHeaders);
     }
 
@@ -110,6 +113,8 @@ Respond with ONLY a valid JSON object in exactly this shape, no markdown, no cod
     if (typeof parsed.tags !== "string" || !parsed.tags.trim()) {
       throw new Error("AI did not return any tag suggestions — please try again");
     }
+
+    await recordRateLimitUsage(supabaseAdmin, user.id, "ai-suggest-tags");
 
     return new Response(JSON.stringify({ tags: parsed.tags }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
