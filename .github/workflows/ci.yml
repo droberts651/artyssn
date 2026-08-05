@@ -10,12 +10,26 @@ jobs:
   test-edge-functions:
     name: Edge function tests (Deno)
     runs-on: ubuntu-latest
+    env:
+      # Deterministic path so the cache step below and Deno itself agree on
+      # where downloaded dependencies live — without this, every run re-fetches
+      # everything from deno.land/esm.sh fresh, so any transient CDN hiccup
+      # (e.g. a 522 from esm.sh) fails the whole build with no fallback.
+      DENO_DIR: ${{ github.workspace }}/.deno_cache
     steps:
       - uses: actions/checkout@v5
 
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+
+      - name: Cache Deno dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.DENO_DIR }}
+          key: deno-${{ runner.os }}-${{ hashFiles('supabase/functions/deno.lock') }}
+          restore-keys: |
+            deno-${{ runner.os }}-
 
       - name: Run edge function tests
         run: deno task --config supabase/functions/deno.json test
