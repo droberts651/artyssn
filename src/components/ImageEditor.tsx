@@ -166,6 +166,31 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
   // waiting on the full rotate+trim+encode+reload cycle on every tick, which
   // is what made dragging the slider feel laggy enough to over-rotate.
   const [bakedRotation, setBakedRotation] = useState(DEFAULT_ROTATION);
+  // True intrinsic pixel size of the source photo — needed to compute the
+  // rotated bounding box / inscribed-rect geometry for the pan feature below,
+  // independent of the bake's own timing.
+  const [srcNaturalDims, setSrcNaturalDims] = useState({ w: 0, h: 0 });
+  // The full rotated bounding box, uncropped (gap corners included) — the
+  // pan feature's draggable background. Produced by the same bake as cropSrc.
+  const [bboxSrc, setBboxSrc] = useState("");
+  const bboxSrcUrlRef = useRef<string | null>(null);
+  // Auto-crop always centers on the rotated bounding box by default, which
+  // can cut off content the artist actually wanted at larger rotation angles.
+  // "Adjust Position" lets them drag the rotated image within that fixed
+  // auto-crop frame — same pattern as BannerEditor's hero-image positioning —
+  // to choose what survives the crop, instead of it always being dead-center.
+  const [panningCrop, setPanningCrop] = useState(false);
+  // How far the image is dragged from the default centered position, as a
+  // percentage of the crop frame's own width/height — 0/0 is centered (the
+  // original fixed-crop behavior), positive shifts the image right/down
+  // (revealing more of its left/top edge inside the frame). Kept as a delta
+  // rather than an absolute position so resetting on rotation change is just
+  // "back to 0", and clamping is symmetric (±panSlackPct, see render below).
+  const [cropPanLeftPct, setCropPanLeftPct] = useState(0);
+  const [cropPanTopPct,  setCropPanTopPct]  = useState(0);
+  const isPanDragging = useRef(false);
+  const panDragStart = useRef({ x: 0, y: 0, left: 0, top: 0, frameW: 1, frameH: 1 });
+  const panFrameRef = useRef<HTMLDivElement>(null);
 
   const setters = { brightness: setBrightness, contrast: setContrast, saturation: setSaturation, temperature: setTemperature, vignette: setVignette, rotation: setRotation };
   const values  = { brightness, contrast, saturation, temperature, vignette, rotation };
@@ -182,6 +207,9 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
       setRotation(DEFAULT_ROTATION);
       setBakedRotation(DEFAULT_ROTATION);
       setRepositionMode(false);
+      setPanningCrop(false);
+      setCropPanLeftPct(0);
+      setCropPanTopPct(0);
     }
   }, [image?.id]);
 
@@ -199,6 +227,18 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     return () => obs.disconnect();
   }, []);
 
+  // True intrinsic pixel size of the current source photo, decoupled from
+  // the rotation bake's own timing — the pan feature's frame/background
+  // sizing math needs this independent of whether a bake is in flight.
+  useEffect(() => {
+    if (!workingPreview) return;
+    let cancelled = false;
+    const img = new window.Image();
+    img.onload = () => { if (!cancelled) setSrcNaturalDims({ w: img.naturalWidth, h: img.naturalHeight }); };
+    img.src = workingPreview;
+    return () => { cancelled = true; };
+  }, [workingPreview]);
+
   // Keep the typed rotation box in sync whenever rotation changes from
   // elsewhere (slider, ±90° buttons, Reset all, switching images).
   useEffect(() => { setRotationInput(String(rotation)); }, [rotation]);
@@ -212,6 +252,15 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
   };
 
   const handleRotationInputBlur = () => setRotationInput(String(rotation));
+
+  // The pan frame's shape changes with rotation angle, so a pan chosen at one
+  // angle doesn't translate meaningfully to another — reset to centered
+  // whenever rotation changes while adjusting, or the moment adjusting starts.
+  useEffect(() => {
+    if (!panningCrop) return;
+    setCropPanLeftPct(0);
+    setCropPanTopPct(0);
+  }, [panningCrop, rotation]);
 
   const onImageLoad = useCallback(() => {
     setCrop(undefined);
@@ -234,7 +283,9 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
 
     if (rotation === 0) {
       if (cropSrcUrlRef.current) { URL.revokeObjectURL(cropSrcUrlRef.current); cropSrcUrlRef.current = null; }
+      if (bboxSrcUrlRef.current) { URL.revokeObjectURL(bboxSrcUrlRef.current); bboxSrcUrlRef.current = null; }
       setCropSrc(workingPreview);
+      setBboxSrc(workingPreview);
       setBakedRotation(0);
       return;
     }
@@ -261,14 +312,29 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
         bctx.rotate(rad);
         bctx.drawImage(src, -w / 2, -h / 2, w, h);
 
+        // Full rotated bbox (gap corners included) — the pan feature's
+        // draggable background, produced from the same bake.
+        bboxCanvas.toBlob((bboxBlob) => {
+          if (!bboxBlob || cancelled) return;
+          if (bboxSrcUrlRef.current) URL.revokeObjectURL(bboxSrcUrlRef.current);
+          const bboxUrl = URL.createObjectURL(bboxBlob);
+          bboxSrcUrlRef.current = bboxUrl;
+          setBboxSrc(bboxUrl);
+        });
+
         const inner  = rotatedRectWithMaxArea(w, h, rad);
         const innerW = Math.floor(inner.width);
         const innerH = Math.floor(inner.height);
+        // Default (0/0 pan) centers the crop window, same as before — the
+        // pan percentages shift it, clamped so it can never reach into the
+        // gap corners (mirrors the clamp in handlePanDragMove below).
+        const srcX = (bboxW - innerW) / 2 - (cropPanLeftPct / 100) * innerW;
+        const srcY = (bboxH - innerH) / 2 - (cropPanTopPct  / 100) * innerH;
         const outCanvas = document.createElement("canvas");
         outCanvas.width  = innerW;
         outCanvas.height = innerH;
         outCanvas.getContext("2d")!.drawImage(
-          bboxCanvas, (bboxW - innerW) / 2, (bboxH - innerH) / 2, innerW, innerH, 0, 0, innerW, innerH
+          bboxCanvas, srcX, srcY, innerW, innerH, 0, 0, innerW, innerH
         );
 
         outCanvas.toBlob((blob) => {
@@ -284,9 +350,12 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     }, 250);
 
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [rotation, workingPreview, repositionMode]);
+  }, [rotation, workingPreview, repositionMode, cropPanLeftPct, cropPanTopPct]);
 
-  useEffect(() => () => { if (cropSrcUrlRef.current) URL.revokeObjectURL(cropSrcUrlRef.current); }, []);
+  useEffect(() => () => {
+    if (cropSrcUrlRef.current) URL.revokeObjectURL(cropSrcUrlRef.current);
+    if (bboxSrcUrlRef.current) URL.revokeObjectURL(bboxSrcUrlRef.current);
+  }, []);
 
   const handleReset = () => {
     setBrightness(DEFAULT_BRIGHTNESS);
@@ -302,6 +371,9 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     setOffsetX(0);
     setOffsetY(0);
     setRepositionMode(false);
+    setPanningCrop(false);
+    setCropPanLeftPct(0);
+    setCropPanTopPct(0);
     if (image && workingPreview !== image.preview) {
       URL.revokeObjectURL(workingPreview);
       setWorkingPreview(image.preview);
@@ -364,6 +436,68 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     const t = e.touches[0];
     setOffsetX(dragStart.current.ox + (t.clientX - dragStart.current.x));
     setOffsetY(dragStart.current.oy + (t.clientY - dragStart.current.y));
+  };
+
+  // Rotated-bbox geometry for the pan feature, derived from the source
+  // photo's true pixel size and the current rotation — independent of the
+  // bake's own (debounced) timing, so dragging can compute limits immediately.
+  // widthPct/heightPct: the full rotated image's size as a % of the fixed
+  // auto-crop frame (frame = 100%). slackXPct/slackYPct: half the excess on
+  // each axis — the max the image can shift in either direction from center
+  // before the frame would start showing a gap corner.
+  const getPanGeometry = () => {
+    const { w, h } = srcNaturalDims;
+    if (w === 0 || h === 0 || rotation === 0) {
+      return { widthPct: 100, heightPct: 100, slackXPct: 0, slackYPct: 0 };
+    }
+    const rad = (rotation * Math.PI) / 180;
+    const cosA = Math.abs(Math.cos(rad));
+    const sinA = Math.abs(Math.sin(rad));
+    const bboxW = w * cosA + h * sinA;
+    const bboxH = w * sinA + h * cosA;
+    const inner = rotatedRectWithMaxArea(w, h, rad);
+    const widthPct  = inner.width  > 0 ? (bboxW / inner.width)  * 100 : 100;
+    const heightPct = inner.height > 0 ? (bboxH / inner.height) * 100 : 100;
+    return { widthPct, heightPct, slackXPct: (widthPct - 100) / 2, slackYPct: (heightPct - 100) / 2 };
+  };
+
+  const handlePanDragStart = (e: React.MouseEvent) => {
+    isPanDragging.current = true;
+    const rect = panFrameRef.current?.getBoundingClientRect();
+    panDragStart.current = {
+      x: e.clientX, y: e.clientY,
+      left: cropPanLeftPct, top: cropPanTopPct,
+      frameW: rect?.width || 1, frameH: rect?.height || 1,
+    };
+  };
+  const handlePanDragMove = (e: React.MouseEvent) => {
+    if (!isPanDragging.current) return;
+    const { slackXPct, slackYPct } = getPanGeometry();
+    const dxPct = ((e.clientX - panDragStart.current.x) / panDragStart.current.frameW) * 100;
+    const dyPct = ((e.clientY - panDragStart.current.y) / panDragStart.current.frameH) * 100;
+    setCropPanLeftPct(Math.max(-slackXPct, Math.min(slackXPct, panDragStart.current.left + dxPct)));
+    setCropPanTopPct(Math.max(-slackYPct, Math.min(slackYPct, panDragStart.current.top + dyPct)));
+  };
+  const handlePanDragEnd = () => { isPanDragging.current = false; };
+
+  const handlePanTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    isPanDragging.current = true;
+    const rect = panFrameRef.current?.getBoundingClientRect();
+    panDragStart.current = {
+      x: t.clientX, y: t.clientY,
+      left: cropPanLeftPct, top: cropPanTopPct,
+      frameW: rect?.width || 1, frameH: rect?.height || 1,
+    };
+  };
+  const handlePanTouchMove = (e: React.TouchEvent) => {
+    if (!isPanDragging.current) return;
+    const t = e.touches[0];
+    const { slackXPct, slackYPct } = getPanGeometry();
+    const dxPct = ((t.clientX - panDragStart.current.x) / panDragStart.current.frameW) * 100;
+    const dyPct = ((t.clientY - panDragStart.current.y) / panDragStart.current.frameH) * 100;
+    setCropPanLeftPct(Math.max(-slackXPct, Math.min(slackXPct, panDragStart.current.left + dxPct)));
+    setCropPanTopPct(Math.max(-slackYPct, Math.min(slackYPct, panDragStart.current.top + dyPct)));
   };
 
   const handleApply = () => {
@@ -536,6 +670,9 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     setOffsetX(0);
     setOffsetY(0);
     setRepositionMode(false);
+    setPanningCrop(false);
+    setCropPanLeftPct(0);
+    setCropPanTopPct(0);
     onClose();
   };
 
@@ -587,6 +724,21 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
   // True while a bake is in flight for the crop tool's current target angle —
   // render an instant CSS-rotated preview instead of waiting on it (see below).
   const isRotationPending = !repositionMode && rotation !== bakedRotation;
+
+  // Pan-frame sizing: the frame's own box is sized via aspect-ratio + the same
+  // maxHeight/maxWidth cap the settled crop preview uses, and the background
+  // image is sized/positioned via percentage-of-frame — so no pixel
+  // measurement is needed to render correctly at any panel width.
+  const panGeometry = panningCrop ? getPanGeometry() : { widthPct: 100, heightPct: 100, slackXPct: 0, slackYPct: 0 };
+  const panAspect = (() => {
+    const { w, h } = srcNaturalDims;
+    if (w === 0 || h === 0) return 1;
+    const rad = (rotation * Math.PI) / 180;
+    const inner = rotatedRectWithMaxArea(w, h, rad);
+    return inner.width > 0 && inner.height > 0 ? inner.width / inner.height : w / h;
+  })();
+  const panImgLeftPct = -(panGeometry.widthPct  - 100) / 2 + cropPanLeftPct;
+  const panImgTopPct  = -(panGeometry.heightPct - 100) / 2 + cropPanTopPct;
 
   // Scale the rotated preview to fill the actual container rather than just
   // the image's own layout box. At 0° no scaling is needed (previewScale=1).
@@ -665,9 +817,30 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                   </Button>
                 )}
 
+                {/* Auto-crop always centers on the rotated bounding box — this lets an
+                    artist shift what survives it, instead of it always being dead-center.
+                    Not offered alongside Reposition (hasTransparency) — that already covers
+                    the same drag-to-pan need for a background-removed subject. */}
+                {rotation !== 0 && !hasTransparency && (
+                  <Button
+                    type="button"
+                    variant={panningCrop ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setPanningCrop(!panningCrop)}
+                    className={`w-full justify-center ${panningCrop
+                      ? "flex items-center gap-1.5 bg-[#4A90A4] text-white hover:bg-[#62A8BC]"
+                      : "flex items-center gap-1.5 text-[#4A90A4] border-[#4A90A4] hover:bg-[#D1E8E2]"
+                    }`}
+                  >
+                    <Move size={13} /> {panningCrop ? "Done" : "Adjust Position"}
+                  </Button>
+                )}
+
                 <p className="text-[11px] text-gray-600 leading-snug">
                   {repositionMode
                     ? "Drag the image to reposition the subject within the frame."
+                    : panningCrop
+                    ? "Drag to choose what stays inside the auto-cropped frame."
                     : "Drag to select a crop area, or leave blank to keep the full image."
                   }
                 </p>
@@ -856,9 +1029,9 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                 : { background: "linear-gradient(135deg, #1e2a35 0%, #2c3e4c 100%)" }),
               boxShadow: "inset 0 2px 8px rgba(0,0,0,0.25)",
             }}
-            onMouseMove={repositionMode ? handleDragMove : undefined}
-            onMouseUp={repositionMode ? handleDragEnd : undefined}
-            onMouseLeave={repositionMode ? handleDragEnd : undefined}
+            onMouseMove={repositionMode ? handleDragMove : panningCrop ? handlePanDragMove : undefined}
+            onMouseUp={repositionMode ? handleDragEnd : panningCrop ? handlePanDragEnd : undefined}
+            onMouseLeave={repositionMode ? handleDragEnd : panningCrop ? handlePanDragEnd : undefined}
           >
             <div className="relative flex items-center justify-center w-full h-full">
               {repositionMode ? (
@@ -884,6 +1057,58 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
                     userSelect: "none",
                   }}
                 />
+              ) : panningCrop ? (
+                // Fixed-size auto-crop frame with the full rotated image (gap corners
+                // included) draggable underneath it — same pattern as BannerEditor's hero
+                // image positioning. Sized/positioned entirely via CSS percentage-of-frame,
+                // so no pixel measurement is needed except to interpret drag deltas.
+                <div
+                  ref={panFrameRef}
+                  className="relative overflow-hidden rounded"
+                  style={{
+                    maxHeight: "min(676px, 75vh)",
+                    maxWidth: "100%",
+                    width: `min(100%, calc(min(676px, 75vh) * ${panAspect}))`,
+                    aspectRatio: `${panAspect}`,
+                    cursor: "grab",
+                  }}
+                  onMouseDown={handlePanDragStart}
+                  onTouchStart={handlePanTouchStart}
+                  onTouchMove={handlePanTouchMove}
+                  onTouchEnd={handlePanDragEnd}
+                >
+                  <img
+                    src={bboxSrc || cropSrc || workingPreview}
+                    alt="Edit"
+                    crossOrigin="anonymous"
+                    draggable={false}
+                    style={{
+                      position: "absolute",
+                      left: `${panImgLeftPct}%`,
+                      top: `${panImgTopPct}%`,
+                      width: `${panGeometry.widthPct}%`,
+                      height: `${panGeometry.heightPct}%`,
+                      maxWidth: "none",
+                      filter: `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`,
+                      userSelect: "none",
+                    }}
+                  />
+                  {temperature !== 0 && (
+                    <div style={{
+                      position: "absolute", inset: 0, pointerEvents: "none",
+                      backgroundColor: temperature > 0
+                        ? `rgba(255, 140, 0, ${(temperature / 100) * 0.20})`
+                        : `rgba(40, 120, 255, ${(Math.abs(temperature) / 100) * 0.20})`,
+                      mixBlendMode: "color",
+                    }} />
+                  )}
+                  {vignette > 0 && (
+                    <div style={{
+                      position: "absolute", inset: 0, pointerEvents: "none",
+                      background: `radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,${(vignette / 100) * 0.75}) 100%)`,
+                    }} />
+                  )}
+                </div>
               ) : isRotationPending ? (
                 // A rotation change is queued but not yet baked — rather than wait on the
                 // full rotate+trim+encode+reload cycle (which made dragging the slider feel
@@ -1019,7 +1244,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
             Cancel
           </Button>
           <Button
-            type="button" size="sm" onClick={handleApply} disabled={isApplying}
+            type="button" size="sm" onClick={handleApply} disabled={isApplying || panningCrop}
             className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white h-8 min-w-[80px]"
           >
             {isApplying
