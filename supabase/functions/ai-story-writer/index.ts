@@ -135,7 +135,7 @@ Return ONLY a valid JSON object — no markdown, no code block, no explanation �
     try {
       parsed = JSON.parse(cleaned);
     } catch {
-      throw new Error("AI returned malformed content — please try again");
+      throw new Error("The assistant returned malformed content — please try again");
     }
 
     const validTypes = new Set(["text", "quote", "step"]);

@@ -42,7 +42,7 @@ const CONTEXT_PLACEHOLDERS: Record<string, string> = {
   process: "e.g. each piece starts as raw clay, thrown on the wheel, trimmed after drying, bisque fired at cone 06, then glaze fired at cone 6...",
   source: "e.g. black walnut from a storm-felled tree on my family's farm in Vermont, air-dried for 3 years before milling...",
   material: "e.g. only use undyed wool from small farms in Scotland, hand-combed and spun using a drop spindle...",
-  display: "e.g. works well as a centrepiece, best in natural light, pairs with dried botanicals, avoid direct sun to preserve colour...",
+  display: "e.g. works well as a centerpiece, best in natural light, pairs with dried botanicals, avoid direct sun to preserve color...",
   collection: "e.g. this series explores the textures of lichen found on granite outcrops near the coast, each piece is unique...",
 };
 
@@ -131,7 +131,7 @@ const AIStoryAssistant = ({ storyType, storyTitle, artistName, hasExistingBlocks
       >
         <div className="flex items-center gap-2">
           <Sparkles size={15} className="text-[#4A90A4]" />
-          <span className="text-sm font-medium text-[#4A90A4]">Write with AI</span>
+          <span className="text-sm font-medium text-[#4A90A4]">Write with the assistant</span>
           <span className="text-xs text-gray-500 hidden sm:inline">
             — describe your story, pick a tone, get a first draft
           </span>

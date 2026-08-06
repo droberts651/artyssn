@@ -217,10 +217,10 @@ const SortableImage = ({
           disabled={aiAtCap && aiSelectionIndex === null}
           title={
             aiSelectionIndex !== null
-              ? `Photo ${aiSelectionIndex + 1} in AI analysis — click to deselect`
+              ? `Photo ${aiSelectionIndex + 1} selected for the listing assistant — click to deselect`
               : aiAtCap
               ? `${AI_SELECT_CAP} photos already selected`
-              : "Include in AI analysis"
+              : "Include for the listing assistant"
           }
           className={`absolute bottom-1 left-1 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold leading-none transition-colors ${
             aiSelectionIndex !== null
@@ -507,9 +507,9 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, defaultTaxCate
       if (data.tax_category) form.setValue("taxCategory", data.tax_category, { shouldValidate: true });
       // ~2g CO2 per image — rough estimate, scales with image count
       if (user) supabase.from("ai_usage").insert({ artist_id: user.id, estimated_grams_co2: 2.0 * selectedImages.length }).then(() => {});
-      toast({ title: "Listing details filled in!", description: "AI suggestions applied — review and edit before posting." });
+      toast({ title: "Listing details filled in!", description: "Assistant suggestions applied — review and edit before posting." });
     } catch (err) {
-      toast({ title: "AI assist failed", description: getErrorMessage(err, "Could not analyze your image. Please fill in details manually."), variant: "destructive" });
+      toast({ title: "Listing assistant failed", description: getErrorMessage(err, "Could not analyze your image. Please fill in details manually."), variant: "destructive" });
     } finally {
       setIsAnalyzing(false);
     }
@@ -977,7 +977,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, defaultTaxCate
                 maxLength={AI_CONTEXT_MAX_LEN}
               />
               <div className="flex justify-between items-baseline">
-                <p className="text-xs text-[#4A90A4]/70">Optional — helps the AI get details right that aren't visible in your photos</p>
+                <p className="text-xs text-[#4A90A4]/70">Optional — helps the assistant get details right that aren't visible in your photos</p>
                 <span className={`text-xs tabular-nums ${aiAdditionalContext.length >= AI_CONTEXT_MAX_LEN ? "text-red-500" : "text-[#4A90A4]/70"}`}>
                   {aiAdditionalContext.length}/{AI_CONTEXT_MAX_LEN}
                 </span>

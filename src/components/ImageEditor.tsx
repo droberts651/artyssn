@@ -537,7 +537,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
       drawTarget.height = bboxH;
       const drawCtx = drawTarget === canvas ? ctx : drawTarget.getContext("2d")!;
 
-      // Fill background first — no filter so colour adjustments don't tint it
+      // Fill background first — no filter so color adjustments don't tint it
       if (hasTransparency && bgFill) {
         drawCtx.filter = "none";
         drawCtx.fillStyle = bgFill;
@@ -551,7 +551,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
         drawCtx.drawImage(bi, (bboxW - bw) / 2, (bboxH - bh) / 2, bw, bh);
       }
 
-      // Draw image with colour adjustments, offset, and rotation
+      // Draw image with color adjustments, offset, and rotation
       drawCtx.save();
       drawCtx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;
       drawCtx.translate(bboxW / 2 + naturalOffsetX, bboxH / 2 + naturalOffsetY);

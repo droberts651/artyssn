@@ -162,7 +162,7 @@ export async function compressImage(
 
 // ---------------------------------------------------------------------------
 // getImageUrl
-// Builds a Supabase Storage image transformation URL for optimised delivery
+// Builds a Supabase Storage image transformation URL for optimized delivery
 // (automatic WebP, resizing, quality control). Requires Supabase Pro plan.
 // On free tier the transformation endpoint returns a 402, so this function
 // returns the original URL unchanged until the project upgrades.

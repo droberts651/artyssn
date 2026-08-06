@@ -16,12 +16,12 @@ const TOOLS = [
   {
     icon: ShoppingBag,
     label: "Managing Listings",
-    description: "Create, edit, and organise your items. Photos, dimensions, free shipping, and more.",
+    description: "Create, edit, and organize your items. Photos, dimensions, free shipping, and more.",
     guide: "listings",
   },
   {
     icon: Sparkles,
-    label: "AI Listing Assistant",
+    label: "Listing Assistant",
     description: "Auto-fill your title, description, category, and tags from a single product photo.",
     guide: "ai-assistant",
   },

@@ -375,7 +375,7 @@ const PhotographyGuide = () => (
     />
     <TipItem
       title="Use the image editor before you publish"
-      body="Every listing image has an editor built in. You can crop and reframe, adjust brightness and contrast, add a vignette to draw focus to your work, remove the background with AI, and reorder your photos. No external software needed — it's all in the Add Listing form when you upload a photo."
+      body="Every listing image has an editor built in. You can crop and reframe, adjust brightness and contrast, correct the color temperature, add a vignette to draw focus to your work, remove the background with AI, and reorder your photos. No external software needed — it's all in the Add Listing form when you upload a photo."
     />
     <TipItem
       title="Show scale"
@@ -749,11 +749,11 @@ const ShippingGuide = () => (
 const SEOGuide = () => (
   <div className="space-y-4">
     <p className="text-base text-gray-500 mb-2">
-      SEO (Search Engine Optimization) helps customers find your items when they search Google or browse Artyssn. The AI listing assistant is built with these principles in mind — but understanding them helps you edit and improve what it generates.
+      SEO (Search Engine Optimization) helps customers find your items when they search Google or browse Artyssn. The listing assistant is built with these principles in mind — but understanding them helps you edit and improve what it generates.
     </p>
     <TipItem
       title="Think like a buyer, not a maker"
-      body='What would someone type to find your item? "Handmade ceramic mug" or "hand-thrown stoneware tumbler" are more searchable than creative names like "Morning Vessel No. 3". The AI leads titles with the most searchable phrase — keep that when you edit.'
+      body='What would someone type to find your item? "Handmade ceramic mug" or "hand-thrown stoneware tumbler" are more searchable than creative names like "Morning Vessel No. 3". The assistant leads titles with the most searchable phrase — keep that when you edit.'
     />
     <TipItem
       title="Your title is your most valuable real estate"
@@ -761,11 +761,11 @@ const SEOGuide = () => (
     />
     <TipItem
       title="Descriptions should be specific, not poetic"
-      body="Vague praise like 'beautiful' or 'stunning' doesn't help search rankings — specific details do. Material, technique, dimensions, color, and use case are exactly what buyers search for and what search engines reward. The AI puts the primary keyword in the first sentence by design."
+      body="Vague praise like 'beautiful' or 'stunning' doesn't help search rankings — specific details do. Material, technique, dimensions, color, and use case are exactly what buyers search for and what search engines reward. The assistant puts the primary keyword in the first sentence by design."
     />
     <TipItem
       title="Tags: use phrases, not just words"
-      body="'Handmade ceramic mug' outperforms 'ceramic' alone. The AI generates a mix of item phrases, material and technique terms, style descriptors, and gift occasion phrases — e.g. 'housewarming gift', 'pottery lover gift'. These gift searches drive a significant share of handmade marketplace traffic."
+      body="'Handmade ceramic mug' outperforms 'ceramic' alone. The assistant generates a mix of item phrases, material and technique terms, style descriptors, and gift occasion phrases — e.g. 'housewarming gift', 'pottery lover gift'. These gift searches drive a significant share of handmade marketplace traffic."
     />
     <TipItem
       title="Category matters"
@@ -881,16 +881,16 @@ const AIGuide = () => {
       <div className="space-y-4">
         <TipItem
           title="Listing assistant — built for search"
-          body="When you upload a photo, the AI generates a title, description, category, and tags. It's specifically trained to write for search — titles lead with the most searchable phrase (material + item type), descriptions open with the primary keyword and include specific details like dimensions and use case, and tags mix item phrases, techniques, style terms, and gift occasions. Everything is a starting point — review and edit before anything goes live."
+          body="When you upload a photo, the assistant generates a title, description, category, and tags. It's specifically trained to write for search — titles lead with the most searchable phrase (material + item type), descriptions open with the primary keyword and include specific details like dimensions and use case, and tags mix item phrases, techniques, style terms, and gift occasions. Everything is a starting point — review and edit before anything goes live."
         />
         <TipItem
           title="Why it produces better tags than most sellers write"
-          body="Gift and occasion searches — 'housewarming gift', 'pottery lover gift', 'unique birthday gift' — drive a significant share of handmade marketplace traffic. Most sellers don't think to include them. The AI does. Keep these tags even if they feel obvious."
+          body="Gift and occasion searches — 'housewarming gift', 'pottery lover gift', 'unique birthday gift' — drive a significant share of handmade marketplace traffic. Most sellers don't think to include them. The assistant does. Keep these tags even if they feel obvious."
         />
-        
+
         <TipItem
-          title="What AI doesn't do"
-          body="AI doesn't decide what gets listed, how items are priced, or who sees what. It has no role in the making of any product sold here. Every item on Artyssn was made by a real person."
+          title="What the assistant doesn't do"
+          body="The assistant doesn't decide what gets listed, how items are priced, or who sees what. It has no role in the making of any product sold here. Every item on Artyssn was made by a real person."
         />
       </div>
 
@@ -952,6 +952,10 @@ const EditingToolsGuide = () => (
       body="Adjust lighting and color with three sliders. These are the most impactful quick edits — a slightly brighter, higher-contrast photo looks more professional in search results and on your shop page."
     />
     <TipItem
+      title="Temperature"
+      body="Shift the color cast warmer (orange) or cooler (blue) with a single slider. Useful for correcting photos shot under yellow indoor lighting (push cooler) or flat overcast light (push warmer) so your item's true color reads accurately."
+    />
+    <TipItem
       title="Vignette"
       body="Adds a subtle darkening around the edges of the photo, which draws the eye toward the center — particularly effective for close-up detail shots."
     />
@@ -969,7 +973,7 @@ const EditingToolsGuide = () => (
     />
     <TipItem
       title="Copy settings across photos"
-      body="After editing your first photo in a listing, the editor remembers the adjustments you applied. When you open any subsequent image, a 'Copy settings from last photo' button appears at the top of the sliders — it copies brightness, contrast, saturation, vignette, and rotation from the previous edit. Crop and background removal are not copied since those are usually image-specific."
+      body="After editing your first photo in a listing, the editor remembers the adjustments you applied. When you open any subsequent image, a 'Copy settings from last photo' button appears at the top of the sliders — it copies brightness, contrast, saturation, temperature, vignette, and rotation from the previous edit. Crop and background removal are not copied since those are usually image-specific."
     />
 
     {/* Video Trimmer */}
@@ -1044,12 +1048,12 @@ const ListingGuide = () => (
       A well-filled listing sells. Here's what each field is for, plus shortcuts to save time as your shop grows.
     </p>
     <TipItem
-      title="AI listing assistant — choosing your best photos"
-      body="You can select up to 5 photos for the AI to analyze when generating your title, description, tags, and category. More isn't always better — pick photos that actually add information: a clear, well-lit main shot; a close-up showing texture, glaze, or craftsmanship detail; a different angle (back, interior, or side); and a scale reference next to a common object if size isn't obvious from the main shot. Skip duplicate angles, blurry photos, or heavily filtered images that shift the true color — the AI describes what it sees, so inaccurate photos lead to inaccurate copy you'll have to fix by hand."
+      title="Listing assistant — choosing your best photos"
+      body="You can select up to 5 photos for the assistant to analyze when generating your title, description, tags, and category. More isn't always better — pick photos that actually add information: a clear, well-lit main shot; a close-up showing texture, glaze, or craftsmanship detail; a different angle (back, interior, or side); and a scale reference next to a common object if size isn't obvious from the main shot. Skip duplicate angles, blurry photos, or heavily filtered images that shift the true color — the assistant describes what it sees, so inaccurate photos lead to inaccurate copy you'll have to fix by hand."
     />
     <TipItem
       title="Title — lead with what it is"
-      body="Put the most searchable phrase first: material and item type before anything else. 'Hand-thrown stoneware coffee mug — teal ombre glaze, 12 oz' outperforms 'Morning Vessel No. 3' in search. Aim for 60–80 characters. The AI listing assistant writes titles this way by default — if you use it, keep the structure when you edit."
+      body="Put the most searchable phrase first: material and item type before anything else. 'Hand-thrown stoneware coffee mug — teal ombre glaze, 12 oz' outperforms 'Morning Vessel No. 3' in search. Aim for 60–80 characters. The listing assistant writes titles this way by default — if you use it, keep the structure when you edit."
     />
     <TipItem
       title="Description — specific details over poetic language"
@@ -1057,15 +1061,15 @@ const ListingGuide = () => (
     />
     <TipItem
       title="Category — choose the most specific one available"
-      body="Category affects both how Artyssn surfaces your listing to browsing customers and how it ranks in filtered searches. If multiple categories apply, pick the one that most specifically describes what the item is, not what it's made of. A ceramic vase is 'Home Décor → Vessels', not just 'Ceramics & Pottery'. The AI assistant picks a category from your selected photos — accept it or override with the dropdown."
+      body="Category affects both how Artyssn surfaces your listing to browsing customers and how it ranks in filtered searches. If multiple categories apply, pick the one that most specifically describes what the item is, not what it's made of. A ceramic vase is 'Home Décor → Vessels', not just 'Ceramics & Pottery'. The assistant picks a category from your selected photos — accept it or override with the dropdown."
     />
     <TipItem
       title="Tags — think like a gift buyer"
-      body="Include the obvious phrases (item type, material, color) but don't skip gift and occasion searches — 'housewarming gift', 'pottery lover gift', 'unique birthday gift' drive significant traffic on handmade platforms. Most sellers forget these. Aim for 8–12 tags. The AI assistant generates a balanced mix automatically."
+      body="Include the obvious phrases (item type, material, color) but don't skip gift and occasion searches — 'housewarming gift', 'pottery lover gift', 'unique birthday gift' drive significant traffic on handmade platforms. Most sellers forget these. Aim for 8–12 tags. The assistant generates a balanced mix automatically."
     />
     <TipItem
       title="Tax category — what it means and why it matters"
-      body="Under US marketplace facilitator laws, Artyssn collects and remits sales tax on your behalf — you don't file or pay it yourself for orders through the platform. The tax category tells Artyssn what kind of product it is so the correct rate is applied. Some categories are tax-exempt in certain states: clothing is exempt in New York, Pennsylvania, Minnesota, and several others, which means a lower checkout total for buyers there. Getting the category right doesn't affect your payout — it only determines what your buyer pays. If you're unsure, 'General / Other' is always a safe default. The AI assistant will suggest a category based on your selected photos."
+      body="Under US marketplace facilitator laws, Artyssn collects and remits sales tax on your behalf — you don't file or pay it yourself for orders through the platform. The tax category tells Artyssn what kind of product it is so the correct rate is applied. Some categories are tax-exempt in certain states: clothing is exempt in New York, Pennsylvania, Minnesota, and several others, which means a lower checkout total for buyers there. Getting the category right doesn't affect your payout — it only determines what your buyer pays. If you're unsure, 'General / Other' is always a safe default. The assistant will suggest a category based on your selected photos."
     />
     <TipItem
       title="Price — don't forget the platform fee"
@@ -1108,6 +1112,7 @@ const ListingGuide = () => (
 // Main page
 const ArtistToolsPage = () => {
   const [openSection, setOpenSection] = useState<string | null>(null);
+  const [contentUsageOpen, setContentUsageOpen] = useState(false);
 
   // Auto-expand and scroll to a section when arriving via a hash link (e.g. /artist/tools#shipping)
   useEffect(() => {
@@ -1216,56 +1221,70 @@ const ArtistToolsPage = () => {
           </div>
 
           {/* Content use transparency */}
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 mb-6">
-            <div className="flex items-start gap-4 mb-4">
-              <div className="w-8 h-8 rounded-lg bg-[#EEF5F8] flex items-center justify-center flex-shrink-0">
-                <Eye size={15} className="text-[#4A90A4]" />
-              </div>
-              <div>
-                <h3 className="text-base font-semibold text-gray-800 mb-1">
-                  How your content is used on Artyssn
-                </h3>
-                <p className="text-sm text-gray-500 leading-relaxed">
-                  We believe you should know exactly how your work appears across the platform.
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-4 pl-12">
-              {[
-                {
-                  label: "Listing images",
-                  body: "Your listing photos appear in browse pages, search results, category pages, and the homepage. When your shop is published, a listing image may also appear on the login page as a clickable link that takes visitors directly to that product — helping new customers discover your work.",
-                },
-                {
-                  label: "Hero images",
-                  body: "Images from your listings, bio, or stories may be manually selected by Artyssn to feature as full-width hero images on the landing page. These images are chosen because they represent the quality and character of handmade work on Artyssn. A subtle photo credit linking to your shop appears on the hero when your image is featured.",
-                  action: { label: "Manage this preference →", path: "/artist/dashboard" },
-                },
-                {
-                  label: "Profile photo & bio",
-                  body: "Your profile photo and bio appear on your public artist page and may appear in featured artist sections on the homepage and browse pages.",
-                },
-                {
-                  label: "Stories",
-                  body: "Published stories appear on your bio page and story detail pages. Story cover images may appear in story browse surfaces and may be selected for platform hero use as described above.",
-                },
-                {
-                  label: "What we don't do",
-                  body: "Artyssn does not sell your content, share it with third-party advertisers, or use it for any purpose outside the Artyssn marketplace. You retain full ownership of everything you create.",
-                },
-              ].map(({ label, body, action }: { label: string; body: string; action?: { label: string; path: string } }) => (
-                <div key={label}>
-                  <p className="text-sm font-semibold text-gray-700 mb-0.5">{label}</p>
-                  <p className="text-sm text-gray-500 leading-relaxed">{body}</p>
-                  {action && (
-                    <Link to={action.path} className="text-xs text-[#4A90A4] hover:underline mt-1 inline-block">
-                      {action.label}
-                    </Link>
-                  )}
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden mb-6">
+            <button
+              className="w-full flex items-start justify-between gap-4 p-6 text-left hover:bg-gray-50 transition-colors"
+              onClick={() => setContentUsageOpen((v) => !v)}
+            >
+              <div className="flex items-start gap-4">
+                <div className="w-8 h-8 rounded-lg bg-[#EEF5F8] flex items-center justify-center flex-shrink-0">
+                  <Eye size={15} className="text-[#4A90A4]" />
                 </div>
-              ))}
-            </div>
+                <div>
+                  <h3 className="text-base font-semibold text-gray-800 mb-1">
+                    How your content is used on Artyssn
+                  </h3>
+                  <p className="text-sm text-gray-500 leading-relaxed">
+                    We believe you should know exactly how your work appears across the platform.
+                  </p>
+                </div>
+              </div>
+              <div className="flex-shrink-0 mt-1">
+                {contentUsageOpen ? (
+                  <ChevronUp size={18} className="text-gray-600" />
+                ) : (
+                  <ChevronDown size={18} className="text-gray-600" />
+                )}
+              </div>
+            </button>
+
+            {contentUsageOpen && (
+              <div className="px-6 pb-6 space-y-4 pl-12">
+                {[
+                  {
+                    label: "Listing images",
+                    body: "Your listing photos appear in browse pages, search results, category pages, and the homepage. When your shop is published, a listing image may also appear on the login page as a clickable link that takes visitors directly to that product — helping new customers discover your work.",
+                  },
+                  {
+                    label: "Hero images",
+                    body: "Images from your listings, bio, or stories may be manually selected by Artyssn to feature as full-width hero images on the landing page. These images are chosen because they represent the quality and character of handmade work on Artyssn. A subtle photo credit linking to your shop appears on the hero when your image is featured.",
+                    action: { label: "Manage this preference →", path: "/artist/dashboard" },
+                  },
+                  {
+                    label: "Profile photo & bio",
+                    body: "Your profile photo and bio appear on your public artist page and may appear in featured artist sections on the homepage and browse pages.",
+                  },
+                  {
+                    label: "Stories",
+                    body: "Published stories appear on your bio page and story detail pages. Story cover images may appear in story browse surfaces and may be selected for platform hero use as described above.",
+                  },
+                  {
+                    label: "What we don't do",
+                    body: "Artyssn does not sell your content, share it with third-party advertisers, or use it for any purpose outside the Artyssn marketplace. You retain full ownership of everything you create.",
+                  },
+                ].map(({ label, body, action }: { label: string; body: string; action?: { label: string; path: string } }) => (
+                  <div key={label}>
+                    <p className="text-sm font-semibold text-gray-700 mb-0.5">{label}</p>
+                    <p className="text-sm text-gray-500 leading-relaxed">{body}</p>
+                    {action && (
+                      <Link to={action.path} className="text-xs text-[#4A90A4] hover:underline mt-1 inline-block">
+                        {action.label}
+                      </Link>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Accordion sections */}

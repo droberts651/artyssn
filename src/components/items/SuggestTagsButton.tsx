@@ -66,7 +66,7 @@ const SuggestTagsButton = ({ title, description, category, tags, onTagsChange }:
       const newTags = suggested.filter((t) => !existingLower.has(t.toLowerCase()));
 
       if (newTags.length === 0) {
-        toast({ title: "No new tags to add", description: "AI's suggestions already match your existing tags." });
+        toast({ title: "No new tags to add", description: "The assistant's suggestions already match your existing tags." });
         return;
       }
 
