@@ -83,7 +83,7 @@ const Hero = () => {
                 Artyssn
               </h1>
 
-              <p className="text-fluid-small mb-8"></p>
+              <p className="text-fluid-small mb-8">Currently accepting artisan applications</p>
             </div>
           </Parallax>
         </div>
@@ -138,7 +138,7 @@ style={{ textShadow: '4px 6px 10px rgba(0, 0, 0, 0.75)' }}
   Artyssn
 </h1>
 
-            <p className="text-fluid-small mb-8"></p>
+            <p className="text-fluid-small mb-8">Currently accepting artisan applications</p>
           </div>
         </Parallax>
       </div>
