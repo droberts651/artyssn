@@ -145,7 +145,7 @@ style={{ textShadow: '4px 6px 10px rgba(0, 0, 0, 0.75)' }}
 
       {/* Applications callout — pinned to the bottom of the hero */}
       <p className="absolute bottom-6 right-6 md:right-12 z-20 text-fluid-small text-white">
-        Currently accepting artisan applications
+        Currently accepting new artisan applications
       </p>
 
       {/* Photo credit — only shown if attribution_name is set */}

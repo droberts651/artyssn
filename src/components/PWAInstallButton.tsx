@@ -55,7 +55,7 @@ export default function PWAInstallButton() {
           <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-50 bg-[#2C3E4C] text-white text-xs rounded-xl shadow-xl px-4 py-3 w-56 text-center">
             <p className="font-semibold mb-1">Install on iPhone</p>
             <p className="text-white/80 leading-relaxed">
-              Tap <Share2 size={11} className="inline mb-0.5" /> in Safari, then{" "}
+              Tap <Share2 size={11} className="inline mb-0.5" /> <span className="font-medium text-white">Share</span> in Safari, then{" "}
               <span className="font-medium text-white">"Add to Home Screen"</span>
             </p>
             <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-[#2C3E4C] rotate-45" />

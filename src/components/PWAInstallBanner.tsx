@@ -54,7 +54,7 @@ export default function PWAInstallBanner() {
         <p className="text-sm font-semibold leading-tight">Add Artyssn to your home screen</p>
         {ios ? (
           <p className="text-xs text-white/70 mt-0.5 leading-snug">
-            Tap <Share2 size={11} className="inline mb-0.5" /> then{" "}
+            Tap <Share2 size={11} className="inline mb-0.5" /> <span className="font-medium text-white">Share</span> then{" "}
             <span className="font-medium text-white">"Add to Home Screen"</span>
           </p>
         ) : (
