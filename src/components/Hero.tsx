@@ -144,7 +144,7 @@ style={{ textShadow: '4px 6px 10px rgba(0, 0, 0, 0.75)' }}
       </div>
 
       {/* Applications callout — pinned to the bottom of the hero */}
-      <p className="absolute bottom-6 left-6 md:left-12 z-20 text-fluid-small text-white">
+      <p className="absolute bottom-6 right-6 md:right-12 z-20 text-fluid-small text-white">
         Currently accepting artisan applications
       </p>
 
