@@ -7,6 +7,7 @@ import {
   BookOpen,
   Package,
   MessageCircle,
+  Users,
   BarChart2,
   PenTool,
   Coffee,
@@ -71,6 +72,11 @@ const ArtistSellPage = () => {
                   icon: MessageCircle,
                   title: "Direct messaging with buyers",
                   body: "Customers can reach you directly before and after a sale. Custom orders, questions about materials, care instructions — handled through the platform.",
+                },
+                {
+                  icon: Users,
+                  title: "An artist forum, not a support ticket queue",
+                  body: "Trade shipping tips, ask pricing questions, swap advice on materials and technique — a space where Artyssn sellers actually talk to each other, not just to us.",
                 },
                 {
                   icon: BarChart2,

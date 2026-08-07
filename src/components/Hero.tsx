@@ -82,11 +82,13 @@ const Hero = () => {
               >
                 Artyssn
               </h1>
-
-              <p className="text-fluid-small mb-8">Currently accepting artisan applications</p>
             </div>
           </Parallax>
         </div>
+
+        <p className="absolute bottom-6 left-6 md:left-12 z-20 text-fluid-small text-white">
+          Currently accepting artisan applications
+        </p>
       </section>
     );
   }
@@ -137,11 +139,14 @@ style={{ textShadow: '4px 6px 10px rgba(0, 0, 0, 0.75)' }}
 >
   Artyssn
 </h1>
-
-            <p className="text-fluid-small mb-8">Currently accepting artisan applications</p>
           </div>
         </Parallax>
       </div>
+
+      {/* Applications callout — pinned to the bottom of the hero */}
+      <p className="absolute bottom-6 left-6 md:left-12 z-20 text-fluid-small text-white">
+        Currently accepting artisan applications
+      </p>
 
       {/* Photo credit — only shown if attribution_name is set */}
       {images[currentIndex]?.attribution_name && (
