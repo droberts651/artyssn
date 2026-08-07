@@ -128,6 +128,7 @@ serve(async (req) => {
     (profiles ?? []).map((p: ArtistProfile) => [p.id, p])
   );
 
+  const siteUrl = Deno.env.get("SITE_URL") || "https://artyssn.com";
   let flaggedCount = 0;
 
   for (const fulfillment of overdueFulfillments) {
@@ -160,6 +161,7 @@ serve(async (req) => {
           price: i.item_price,
         })),
         shippingAddress,
+        siteUrl,
       }),
     });
 

@@ -12,6 +12,7 @@ export interface DeliveryEmailData {
   artistName: string;
   storeName: string | null;
   items: { name: string; quantity: number }[];
+  siteUrl: string;
 }
 
 export function customerDeliveryEmail(data: DeliveryEmailData): string {
@@ -51,12 +52,12 @@ export function customerDeliveryEmail(data: DeliveryEmailData): string {
       Reviews help independent artists grow their shops and guide other buyers.
       It only takes a moment.
     </p>
-    ${button("Leave a Review", "https://artyssn.com/orders")}
+    ${button("Leave a Review", `${data.siteUrl}/account/orders`)}
 
     ${divider()}
     <p style="margin:0;font-size:13px;color:#999999;text-align:center;">
       If anything isn't right with your order, you can open a return request from your
-      <a href="https://artyssn.com/orders" style="color:#4A90A4;">orders page</a>.
+      <a href="${data.siteUrl}/account/orders" style="color:#4A90A4;">orders page</a>.
     </p>
   `;
 

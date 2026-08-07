@@ -32,6 +32,7 @@ export interface CustomerOrderEmailData {
   shippingAddress: ShippingAddress;
   artistName: string;
   notes?: string;
+  siteUrl: string;
 }
 
 export function customerOrderConfirmationEmail(data: CustomerOrderEmailData): string {
@@ -78,7 +79,7 @@ export function customerOrderConfirmationEmail(data: CustomerOrderEmailData): st
     <p style="margin:0;font-size:14px;color:#2C3E4C;font-style:italic;">"${data.notes}"</p>` : ""}
 
     ${divider()}
-    ${button("View Your Order", "https://artyssn.com/orders")}
+    ${button("View Your Order", `${data.siteUrl}/account/orders`)}
   `;
 
   return baseTemplate(

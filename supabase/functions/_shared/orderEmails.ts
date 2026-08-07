@@ -25,6 +25,7 @@ export interface OrderEmailParams {
   shippingCents: number;
   totalCents: number;
   notes?: string;
+  siteUrl: string;
 }
 
 export async function sendOrderEmails(params: OrderEmailParams): Promise<void> {
@@ -41,6 +42,7 @@ export async function sendOrderEmails(params: OrderEmailParams): Promise<void> {
     shippingAddress: params.shippingAddress,
     artistName: params.artistName,
     notes: params.notes,
+    siteUrl: params.siteUrl,
   };
 
   const artistData: ArtistOrderEmailData = {
@@ -54,6 +56,7 @@ export async function sendOrderEmails(params: OrderEmailParams): Promise<void> {
     artistEarningsCents,
     shippingAddress: params.shippingAddress,
     notes: params.notes,
+    siteUrl: params.siteUrl,
   };
 
   await Promise.allSettled([

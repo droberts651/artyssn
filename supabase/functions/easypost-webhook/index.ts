@@ -169,6 +169,7 @@ serve(async (req) => {
         const customerName = (order.shipping_address as any)?.name || "there";
         const artistName = (artistProfile as any)?.full_name || "the artist";
         const storeName = artistAccount.store_name || null;
+        const siteUrl = Deno.env.get("SITE_URL") || "https://artyssn.com";
 
         const artistItems = (order.order_items as any[]).filter((i) => i.artist_id === artistId);
 
@@ -184,6 +185,7 @@ serve(async (req) => {
               name: i.item_title || "Item",
               quantity: i.quantity,
             })),
+            siteUrl,
           }),
         });
 

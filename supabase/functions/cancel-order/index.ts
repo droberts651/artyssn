@@ -2,6 +2,8 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { captureException } from "../_shared/sentry.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { sendEmail } from "../_shared/resend.ts";
+import { orderCancellationEmail } from "../_shared/orderCancellationEmail.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -9,6 +11,54 @@ const corsHeaders = {
 };
 
 const CANCELLABLE_STATUSES = ["pending", "paid", "processing"];
+
+// Best-effort cancellation email — never blocks or fails the cancellation
+// itself. Any error here (profile lookup, Resend call) is captured and
+// swallowed so the customer-facing response is unaffected.
+async function sendCancellationEmail(
+  // deno-lint-ignore no-explicit-any
+  supabaseAdmin: any,
+  params: {
+    orderId: string;
+    customerId: string;
+    customerEmail: string | undefined;
+    items: { name: string; quantity: number; price: number }[];
+    fullOrderCancelled: boolean;
+    refundIssued: boolean;
+    refundAmountCents: number;
+  },
+): Promise<void> {
+  try {
+    if (!params.customerEmail) return;
+
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("full_name")
+      .eq("id", params.customerId)
+      .single();
+
+    const customerName = profile?.full_name || "there";
+    const orderNumber = params.orderId.replace(/-/g, "").slice(0, 8).toUpperCase();
+
+    await sendEmail({
+      to: params.customerEmail,
+      subject: params.fullOrderCancelled
+        ? `Your order #${orderNumber} has been cancelled`
+        : `An item was cancelled from order #${orderNumber}`,
+      html: orderCancellationEmail({
+        orderId: params.orderId,
+        customerName,
+        items: params.items,
+        fullOrderCancelled: params.fullOrderCancelled,
+        refundIssued: params.refundIssued,
+        refundAmountCents: params.refundAmountCents,
+      }),
+    });
+  } catch (emailErr) {
+    await captureException(emailErr, { function: "cancel-order", context: "cancellation-email" });
+    console.error("Cancellation email failed:", emailErr);
+  }
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -58,7 +108,7 @@ serve(async (req) => {
     const [itemsRes, fulfillmentsRes] = await Promise.all([
       supabaseAdmin
         .from("order_items")
-        .select("id, product_id, quantity, item_price, cancelled_at, artist_id")
+        .select("id, product_id, quantity, item_price, item_title, cancelled_at, artist_id")
         .eq("order_id", order_id),
       supabaseAdmin
         .from("order_fulfillments")
@@ -89,6 +139,7 @@ serve(async (req) => {
       }
 
       const refundAmount = item.item_price * item.quantity; // already in cents
+      let itemRefundIssued = false;
 
       // Issue a partial Stripe refund if the PaymentIntent was captured
       if (order.stripe_payment_intent_id) {
@@ -98,11 +149,18 @@ serve(async (req) => {
             payment_intent: order.stripe_payment_intent_id,
             amount: refundAmount,
           });
+          itemRefundIssued = true;
         }
         // If PI not yet succeeded, we skip the refund — the item cost simply
         // won't be charged when the intent eventually processes (edge case for
         // orders still in "pending" before the webhook fires).
       }
+
+      const cancelledItemForEmail = [{
+        name: item.item_title || "Item",
+        quantity: item.quantity,
+        price: item.item_price,
+      }];
 
       // Mark this item as cancelled and restore its stock
       await Promise.all([
@@ -126,11 +184,32 @@ serve(async (req) => {
           supabaseAdmin.from("transactions").update({ status: "cancelled" }).eq("order_id", order_id),
           supabaseAdmin.from("order_fulfillments").update({ status: "cancelled" }).eq("order_id", order_id),
         ]);
+
+        sendCancellationEmail(supabaseAdmin, {
+          orderId: order_id,
+          customerId: user.id,
+          customerEmail: user.email,
+          items: cancelledItemForEmail,
+          fullOrderCancelled: true,
+          refundIssued: itemRefundIssued,
+          refundAmountCents: itemRefundIssued ? refundAmount : 0,
+        });
+
         return new Response(
           JSON.stringify({ success: true, order_cancelled: true }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }
         );
       }
+
+      sendCancellationEmail(supabaseAdmin, {
+        orderId: order_id,
+        customerId: user.id,
+        customerEmail: user.email,
+        items: cancelledItemForEmail,
+        fullOrderCancelled: false,
+        refundIssued: itemRefundIssued,
+        refundAmountCents: itemRefundIssued ? refundAmount : 0,
+      });
 
       return new Response(
         JSON.stringify({ success: true, order_cancelled: false }),
@@ -148,10 +227,15 @@ serve(async (req) => {
         throw new Error("Some items in this order have already shipped. Please cancel individual items that haven't shipped yet.");
       }
 
+      let orderRefundIssued = false;
+      let orderRefundAmountCents = 0;
+
       if (order.stripe_payment_intent_id) {
         const pi = await stripe.paymentIntents.retrieve(order.stripe_payment_intent_id);
         if (pi.status === "succeeded") {
-          await stripe.refunds.create({ payment_intent: order.stripe_payment_intent_id });
+          const refund = await stripe.refunds.create({ payment_intent: order.stripe_payment_intent_id });
+          orderRefundIssued = true;
+          orderRefundAmountCents = refund.amount;
         } else if (["requires_payment_method", "requires_confirmation", "requires_action", "processing"].includes(pi.status)) {
           await stripe.paymentIntents.cancel(order.stripe_payment_intent_id);
         }
@@ -171,6 +255,20 @@ serve(async (req) => {
         supabaseAdmin.from("transactions").update({ status: "cancelled" }).eq("order_id", order_id),
         supabaseAdmin.from("order_fulfillments").update({ status: "cancelled" }).eq("order_id", order_id),
       ]);
+
+      sendCancellationEmail(supabaseAdmin, {
+        orderId: order_id,
+        customerId: user.id,
+        customerEmail: user.email,
+        items: activeItems.map((i) => ({
+          name: i.item_title || "Item",
+          quantity: i.quantity,
+          price: i.item_price,
+        })),
+        fullOrderCancelled: true,
+        refundIssued: orderRefundIssued,
+        refundAmountCents: orderRefundAmountCents,
+      });
 
       return new Response(
         JSON.stringify({ success: true, order_cancelled: true }),

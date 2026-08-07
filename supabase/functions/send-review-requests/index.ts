@@ -20,6 +20,7 @@ serve(async (req) => {
     { auth: { persistSession: false } }
   );
 
+  const siteUrl = Deno.env.get("SITE_URL") || "https://artyssn.com";
   const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
 
   // Fetch eligible orders: delivered 3+ days ago, no review email sent yet
@@ -121,6 +122,7 @@ serve(async (req) => {
           itemName,
           artistId,
           orderId: order.id,
+          siteUrl,
         }),
       });
 

@@ -40,6 +40,7 @@ serve(async (req) => {
     }
 
     const artistName = artist.full_name || artist.username || "Artist";
+    const siteUrl = Deno.env.get("SITE_URL") || "https://artyssn.com";
 
     const emailPromises = follows.map(async ({ follower_id }: { follower_id: string }) => {
       const { data: { user } } = await supabase.auth.admin.getUserById(follower_id);
@@ -55,6 +56,7 @@ serve(async (req) => {
           itemTitle: item.title,
           itemPrice: item.price,
           itemImageUrl: item.image_url ?? null,
+          siteUrl,
         }),
       });
     });

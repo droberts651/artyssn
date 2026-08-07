@@ -13,6 +13,7 @@ export interface OverdueShipmentEmailData {
   artistName: string;
   items: OrderItem[];
   shippingAddress: ShippingAddress;
+  siteUrl: string;
 }
 
 export function overdueShipmentEmail(data: OverdueShipmentEmailData): string {
@@ -56,7 +57,7 @@ export function overdueShipmentEmail(data: OverdueShipmentEmailData): string {
     </p>
 
     ${divider()}
-    ${button("Go to Your Orders", "https://artyssn.com/artist/orders")}
+    ${button("Go to Your Orders", `${data.siteUrl}/artist/orders`)}
   `;
 
   return baseTemplate(

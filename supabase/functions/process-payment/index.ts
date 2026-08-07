@@ -330,6 +330,7 @@ export async function handler(req: Request): Promise<Response> {
     // Send order confirmation emails to customer and artist(s).
     // Promise.allSettled ensures a failed email never breaks the order.
     try {
+      const siteUrl = Deno.env.get("SITE_URL") || "https://artyssn.com";
       const artistIds = [...new Set(orderItems.map((oi) => oi.artist_id))];
 
       // profiles.username holds the auth email (set by the original signup
@@ -388,6 +389,7 @@ export async function handler(req: Request): Promise<Response> {
           shippingCents: shippingAmount,
           totalCents: grandTotal,
           notes: artistNotes?.[artistId] ?? undefined,
+          siteUrl,
         });
       });
 

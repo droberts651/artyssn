@@ -7,12 +7,13 @@ export interface NewListingEmailData {
   itemTitle: string;
   itemPrice: number;
   itemImageUrl: string | null;
+  siteUrl: string;
 }
 
 export function newListingEmail(data: NewListingEmailData): string {
   const formattedPrice = `$${data.itemPrice.toFixed(2)}`;
-  const itemUrl = `https://artyssn.com/product/${data.itemId}`;
-  const artistUrl = `https://artyssn.com/artists/${data.artistId}`;
+  const itemUrl = `${data.siteUrl}/product/${data.itemId}`;
+  const artistUrl = `${data.siteUrl}/artists/${data.artistId}`;
 
   const imageHtml = data.itemImageUrl
     ? `<a href="${itemUrl}" style="display:block;margin-bottom:24px;"><img src="${data.itemImageUrl}" alt="${data.itemTitle}" style="width:100%;max-width:400px;height:auto;border-radius:8px;display:block;margin:0 auto;" /></a>`

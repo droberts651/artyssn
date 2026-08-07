@@ -22,6 +22,7 @@ export interface ArtistOrderEmailData {
   artistEarningsCents: number;
   shippingAddress: ShippingAddress;
   notes?: string;
+  siteUrl: string;
 }
 
 function getShipByDate(): string {
@@ -99,7 +100,7 @@ export function artistNewOrderEmail(data: ArtistOrderEmailData): string {
     <p style="margin:0;font-size:14px;color:#2C3E4C;font-style:italic;">"${data.notes}"</p>` : ""}
 
     ${divider()}
-    ${button("Go to Your Orders", "https://artyssn.com/artist/orders")}
+    ${button("Go to Your Orders", `${data.siteUrl}/artist/orders`)}
   `;
 
   return baseTemplate(

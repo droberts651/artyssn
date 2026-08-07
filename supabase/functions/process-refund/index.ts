@@ -2,11 +2,48 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { captureException } from "../_shared/sentry.ts";
+import { sendEmail } from "../_shared/resend.ts";
+import { refundEmail } from "../_shared/refundEmail.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+
+// Best-effort refund email — never blocks or fails the refund itself. Any
+// error here (customer lookup, Resend call) is captured and swallowed so the
+// admin-facing response is unaffected.
+async function sendRefundEmail(
+  // deno-lint-ignore no-explicit-any
+  supabaseAdmin: any,
+  params: { orderId: string; customerId: string; refundAmountCents: number },
+): Promise<void> {
+  try {
+    const [{ data: { user: customerUser } }, { data: profile }] = await Promise.all([
+      supabaseAdmin.auth.admin.getUserById(params.customerId),
+      supabaseAdmin.from("profiles").select("full_name").eq("id", params.customerId).single(),
+    ]);
+
+    const customerEmail = customerUser?.email;
+    if (!customerEmail) return;
+
+    const customerName = profile?.full_name || "there";
+    const orderNumber = params.orderId.replace(/-/g, "").slice(0, 8).toUpperCase();
+
+    await sendEmail({
+      to: customerEmail,
+      subject: `Your refund for order #${orderNumber} has been issued`,
+      html: refundEmail({
+        orderId: params.orderId,
+        customerName,
+        refundAmountCents: params.refundAmountCents,
+      }),
+    });
+  } catch (emailErr) {
+    await captureException(emailErr, { function: "process-refund", context: "refund-email" });
+    console.error("Refund email failed:", emailErr);
+  }
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -43,7 +80,7 @@ serve(async (req) => {
 
     const { data: returnRecord, error: returnError } = await supabaseAdmin
       .from("return_requests")
-      .select("id, order_id, artist_id, status")
+      .select("id, order_id, artist_id, status, user_id")
       .eq("id", returnId)
       .single();
     if (returnError || !returnRecord) throw new Error("Return request not found");
@@ -108,6 +145,12 @@ serve(async (req) => {
         // Non-fatal — log and continue; the refund itself succeeded
       }
     }
+
+    sendRefundEmail(supabaseAdmin, {
+      orderId: returnRecord.order_id,
+      customerId: returnRecord.user_id,
+      refundAmountCents,
+    });
 
     return new Response(JSON.stringify({ success: true, refundId: refund.id }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

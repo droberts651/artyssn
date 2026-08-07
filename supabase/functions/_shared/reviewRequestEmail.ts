@@ -12,6 +12,7 @@ export function reviewRequestEmail(data: {
   itemName: string;
   artistId: string;
   orderId: string;
+  siteUrl: string;
 }): string {
   const shopName = data.storeName || data.artistName;
 
@@ -27,7 +28,7 @@ export function reviewRequestEmail(data: {
     <p style="margin:0 0 20px;font-size:14px;color:#666666;line-height:1.6;">
       It only takes a moment — click below to leave your review.
     </p>
-    ${button("Leave a Review", "https://artyssn.com/account/orders")}
+    ${button("Leave a Review", `${data.siteUrl}/account/orders`)}
     ${divider()}
     <p style="margin:0;font-size:12px;color:#999999;text-align:center;">
       You're receiving this because your order from ${shopName} was recently delivered.
