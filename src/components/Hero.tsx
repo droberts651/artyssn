@@ -87,7 +87,10 @@ const Hero = () => {
         </div>
 
         <p className="absolute bottom-6 left-6 md:left-12 z-20 text-fluid-small text-white">
-          Currently accepting artisan applications
+          Currently accepting{" "}
+          <Link to="/artist/sell" className="underline hover:text-white/80 transition-colors">
+            artisan applications
+          </Link>
         </p>
       </section>
     );
@@ -145,7 +148,10 @@ style={{ textShadow: '4px 6px 10px rgba(0, 0, 0, 0.75)' }}
 
       {/* Applications callout — pinned to the bottom of the hero */}
       <p className="absolute bottom-6 right-6 md:right-12 z-20 text-fluid-small text-white">
-        Currently accepting new artisan applications
+        Currently accepting new{" "}
+        <Link to="/artist/sell" className="underline hover:text-white/80 transition-colors">
+          artisan applications
+        </Link>
       </p>
 
       {/* Photo credit — only shown if attribution_name is set */}
