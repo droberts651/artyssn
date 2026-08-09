@@ -1,6 +1,8 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { captureException } from "../_shared/sentry.ts";
 import { sendEmail } from "../_shared/resend.ts";
+import { disputeAlertEmail } from "../_shared/disputeAlertEmail.ts";
+import { disputeArtistNoticeEmail } from "../_shared/disputeArtistNoticeEmail.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
@@ -128,6 +130,201 @@ serve(async (req) => {
       await captureException(err, { function: "stripe-webhook" });
       console.error(`Error processing ${event.type}:`, (err as Error).message);
       await alertAdmin(event.type, paymentIntent.id, null, err);
+    }
+
+    return new Response(JSON.stringify({ received: true }), { status: 200 });
+  }
+
+  // ── charge.dispute.created ───────────────────────────────────────────────
+  // Visibility-only: record the dispute and notify admin + artist(s). Never
+  // holds a payout or changes order status — any action on either is a manual
+  // admin decision made elsewhere (e.g. the admin dashboard).
+  if (event.type === "charge.dispute.created") {
+    const dispute = event.data.object as Stripe.Dispute;
+    const paymentIntentId = typeof dispute.payment_intent === "string"
+      ? dispute.payment_intent
+      : dispute.payment_intent?.id ?? null;
+    let orderId: string | null = null;
+
+    try {
+      // Idempotency guard — Stripe can redeliver the same event.
+      const { data: existing } = await supabase
+        .from("stripe_disputes")
+        .select("id")
+        .eq("dispute_id", dispute.id)
+        .maybeSingle();
+
+      if (existing) {
+        console.log(`Dispute ${dispute.id} already recorded — duplicate event, skipping`);
+        return new Response(JSON.stringify({ received: true }), { status: 200 });
+      }
+
+      // Resolve order_id the same way payment_intent.succeeded / payment_failed do.
+      if (paymentIntentId) {
+        const { data: order } = await supabase
+          .from("orders")
+          .select("id")
+          .eq("stripe_payment_intent_id", paymentIntentId)
+          .maybeSingle();
+        orderId = order?.id ?? null;
+      }
+
+      const evidenceDueBy = dispute.evidence_details?.due_by
+        ? new Date(dispute.evidence_details.due_by * 1000).toISOString()
+        : null;
+
+      const { error: insertError } = await supabase.from("stripe_disputes").insert({
+        dispute_id: dispute.id,
+        payment_intent_id: paymentIntentId ?? "",
+        order_id: orderId,
+        amount_cents: dispute.amount,
+        reason: dispute.reason,
+        status: "needs_response",
+        evidence_due_by: evidenceDueBy,
+      });
+      if (insertError) throw new Error(insertError.message);
+
+      const dashboardUrl = event.livemode
+        ? `https://dashboard.stripe.com/disputes/${dispute.id}`
+        : `https://dashboard.stripe.com/test/disputes/${dispute.id}`;
+
+      const adminEmail = Deno.env.get("ADMIN_NOTIFICATION_EMAIL");
+      if (adminEmail) {
+        await sendEmail({
+          to: adminEmail,
+          subject: `⚠️ New chargeback dispute — $${(dispute.amount / 100).toFixed(2)}`,
+          html: disputeAlertEmail({
+            disputeId: dispute.id,
+            orderId,
+            amountCents: dispute.amount,
+            reason: dispute.reason,
+            evidenceDueBy,
+            dashboardUrl,
+            status: "opened",
+          }),
+        });
+      } else {
+        console.error("ADMIN_NOTIFICATION_EMAIL is not set — skipping dispute admin alert email");
+      }
+
+      // Notify the artist(s) on this order — best-effort, never blocks the response.
+      if (orderId) {
+        try {
+          const siteUrl = Deno.env.get("SITE_URL") || "https://artyssn.com";
+          const { data: orderItems } = await supabase
+            .from("order_items")
+            .select("item_title, quantity, artist_id")
+            .eq("order_id", orderId);
+
+          const artistIds = [...new Set((orderItems ?? []).map((i: any) => i.artist_id).filter(Boolean))];
+
+          for (const artistId of artistIds) {
+            const [{ data: artistUserData }, { data: artistProfile }] = await Promise.all([
+              supabase.auth.admin.getUserById(artistId),
+              supabase.from("profiles").select("full_name").eq("id", artistId).single(),
+            ]);
+            const artistUser = artistUserData?.user;
+
+            if (!artistUser?.email) continue;
+
+            const artistItems = (orderItems ?? [])
+              .filter((i: any) => i.artist_id === artistId)
+              .map((i: any) => ({ name: i.item_title || "Item", quantity: i.quantity }));
+
+            await sendEmail({
+              to: artistUser.email,
+              subject: `A customer disputed order #${orderId.replace(/-/g, "").slice(0, 8).toUpperCase()}`,
+              html: disputeArtistNoticeEmail({
+                artistName: artistProfile?.full_name || "there",
+                orderId,
+                items: artistItems,
+                siteUrl,
+              }),
+              replyTo: "support@artyssn.com",
+            });
+          }
+        } catch (artistEmailErr) {
+          await captureException(artistEmailErr, { function: "stripe-webhook", context: "dispute-artist-notice" });
+          console.error("Dispute artist notice email failed:", artistEmailErr);
+        }
+      }
+
+      console.log(`Dispute ${dispute.id} recorded for order ${orderId ?? "unknown"}`);
+    } catch (err) {
+      await captureException(err, { function: "stripe-webhook" });
+      console.error("Error processing charge.dispute.created:", (err as Error).message);
+      await alertAdmin(event.type, paymentIntentId ?? "unknown", orderId, err);
+    }
+
+    return new Response(JSON.stringify({ received: true }), { status: 200 });
+  }
+
+  // ── charge.dispute.closed ────────────────────────────────────────────────
+  if (event.type === "charge.dispute.closed") {
+    const dispute = event.data.object as Stripe.Dispute;
+    const paymentIntentId = typeof dispute.payment_intent === "string"
+      ? dispute.payment_intent
+      : dispute.payment_intent?.id ?? null;
+
+    try {
+      const { data: existing } = await supabase
+        .from("stripe_disputes")
+        .select("id, order_id, resolved_at")
+        .eq("dispute_id", dispute.id)
+        .maybeSingle();
+
+      if (!existing) {
+        // We never saw charge.dispute.created for this one (e.g. the webhook
+        // was added after the dispute opened) — log and skip rather than
+        // guessing at data (amount, reason) we don't have for a fresh row.
+        console.log(`No stripe_disputes row found for closed dispute ${dispute.id} — skipping`);
+        return new Response(JSON.stringify({ received: true }), { status: 200 });
+      }
+
+      // Idempotency guard — already resolved, duplicate delivery.
+      if (existing.resolved_at) {
+        console.log(`Dispute ${dispute.id} already closed — duplicate event, skipping`);
+        return new Response(JSON.stringify({ received: true }), { status: 200 });
+      }
+
+      const outcome = dispute.status;
+      const resolvedAt = new Date().toISOString();
+
+      const { error: updateError } = await supabase
+        .from("stripe_disputes")
+        .update({ status: dispute.status, resolved_at: resolvedAt, outcome })
+        .eq("dispute_id", dispute.id);
+      if (updateError) throw new Error(updateError.message);
+
+      const dashboardUrl = event.livemode
+        ? `https://dashboard.stripe.com/disputes/${dispute.id}`
+        : `https://dashboard.stripe.com/test/disputes/${dispute.id}`;
+
+      const adminEmail = Deno.env.get("ADMIN_NOTIFICATION_EMAIL");
+      if (adminEmail) {
+        await sendEmail({
+          to: adminEmail,
+          subject: `Dispute closed — ${outcome} ($${(dispute.amount / 100).toFixed(2)})`,
+          html: disputeAlertEmail({
+            disputeId: dispute.id,
+            orderId: existing.order_id,
+            amountCents: dispute.amount,
+            reason: dispute.reason,
+            evidenceDueBy: null,
+            dashboardUrl,
+            status: "closed",
+            outcome,
+          }),
+        });
+      } else {
+        console.error("ADMIN_NOTIFICATION_EMAIL is not set — skipping dispute closed admin email");
+      }
+
+      console.log(`Dispute ${dispute.id} closed with outcome '${outcome}'`);
+    } catch (err) {
+      await captureException(err, { function: "stripe-webhook" });
+      console.error("Error processing charge.dispute.closed:", (err as Error).message);
+      await alertAdmin(event.type, paymentIntentId ?? "unknown", null, err);
     }
 
     return new Response(JSON.stringify({ received: true }), { status: 200 });

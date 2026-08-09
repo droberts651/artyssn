@@ -16,6 +16,7 @@ Deno.env.set("STRIPE_SECRET_KEY", "sk_test_xxx");
 Deno.env.set("STRIPE_WEBHOOK_SECRET", "whsec_test");
 Deno.env.set("SUPABASE_URL", "https://test.supabase.co");
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service");
+Deno.env.set("ADMIN_NOTIFICATION_EMAIL", "admin@test.com");
 
 // Importing the module runs serve(handler) at module level, capturing the handler.
 await import("../stripe-webhook/index.ts");
@@ -29,6 +30,23 @@ const ARTIST_ID = "cccccccc-cccc-cccc-cccc-cccccccccccc";
 const ITEM_ID = "dddddddd-dddd-dddd-dddd-dddddddddddd";
 const PI_ID = "pi_test_webhook123";
 const CONNECT_ACCT_ID = "acct_test456";
+const DISPUTE_ID = "dp_test_dispute123";
+
+// Helper to intercept Resend calls made via fetch during dispute tests.
+function mockResendFetch(): { calls: Array<{ to: string; subject: string }>; restore: () => void } {
+  const calls: Array<{ to: string; subject: string }> = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const urlStr = url instanceof Request ? url.url : url.toString();
+    if (urlStr.includes("resend.com")) {
+      const body = init?.body ? JSON.parse(init.body as string) : {};
+      calls.push({ to: body.to, subject: body.subject });
+      return new Response("{}", { status: 200 });
+    }
+    return originalFetch(url as any, init);
+  };
+  return { calls, restore: () => { globalThis.fetch = originalFetch; } };
+}
 
 function makeRequest(body: string, signature?: string): Request {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -249,6 +267,193 @@ Deno.test("stripe-webhook — unhandled event type returns 200 with no DB writes
   assertEquals(json.received, true);
   assertEquals(supabaseMock.updateLog.length, 0);
   assertEquals(supabaseMock.insertLog.length, 0);
+
+  stripeRecorder.reset();
+  supabaseMock.reset();
+});
+
+Deno.test("stripe-webhook — charge.dispute.created records dispute and emails admin + artist", async () => {
+  supabaseMock.reset();
+  const evidenceDueBy = Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60;
+  setWebhookEvent({
+    type: "charge.dispute.created",
+    livemode: false,
+    data: {
+      object: {
+        id: DISPUTE_ID,
+        payment_intent: PI_ID,
+        amount: 4500,
+        reason: "product_not_received",
+        evidence_details: { due_by: evidenceDueBy },
+      },
+    },
+  });
+
+  // DB call order inside the handler:
+  // 1. stripe_disputes.select (idempotency check) → null, not seen before
+  // 2. orders.select (resolve order_id from payment_intent, maybeSingle)
+  // 3. stripe_disputes.insert
+  // 4. order_items.select (find artist(s) on this order)
+  // 5. auth.admin.getUserById(artistId)
+  // 6. profiles.select (artist full_name)
+  supabaseMock.queue(null); // stripe_disputes select — not a duplicate
+  supabaseMock.queue({ id: ORDER_ID }); // orders select
+  supabaseMock.queue(null); // stripe_disputes insert
+  supabaseMock.queue([{ item_title: "Hand-thrown Mug", quantity: 1, artist_id: ARTIST_ID }]); // order_items select
+  supabaseMock.queue({ user: { email: "artist@example.com" } }); // auth.admin.getUserById
+  supabaseMock.queue({ full_name: "Jamie Artist" }); // profiles select
+
+  const { calls, restore } = mockResendFetch();
+  try {
+    const res = await handler(makeRequest("{}", "valid-sig"));
+    const json = await res.json();
+
+    assertEquals(res.status, 200);
+    assertEquals(json.received, true);
+
+    assertEquals(supabaseMock.insertLog.length, 1);
+    assertEquals(supabaseMock.insertLog[0].table, "stripe_disputes");
+    const inserted = supabaseMock.insertLog[0].data as any;
+    assertEquals(inserted.dispute_id, DISPUTE_ID);
+    assertEquals(inserted.order_id, ORDER_ID);
+    assertEquals(inserted.amount_cents, 4500);
+    assertEquals(inserted.reason, "product_not_received");
+    assertEquals(inserted.status, "needs_response");
+
+    // Admin alert + artist notice — both best-effort emails attempted.
+    assertEquals(calls.length, 2);
+    assertEquals(calls[0].to, "admin@test.com");
+    assertEquals(calls[1].to, "artist@example.com");
+  } finally {
+    restore();
+  }
+
+  stripeRecorder.reset();
+  supabaseMock.reset();
+});
+
+Deno.test("stripe-webhook — charge.dispute.created is idempotent (no double-insert, no double-email)", async () => {
+  supabaseMock.reset();
+  setWebhookEvent({
+    type: "charge.dispute.created",
+    livemode: false,
+    data: {
+      object: {
+        id: DISPUTE_ID,
+        payment_intent: PI_ID,
+        amount: 4500,
+        reason: "product_not_received",
+        evidence_details: { due_by: null },
+      },
+    },
+  });
+
+  supabaseMock.queue({ id: "existing-row-id" }); // stripe_disputes select — already recorded
+
+  const { calls, restore } = mockResendFetch();
+  try {
+    const res = await handler(makeRequest("{}", "valid-sig"));
+    assertEquals(res.status, 200);
+    assertEquals(supabaseMock.insertLog.length, 0);
+    assertEquals(calls.length, 0);
+  } finally {
+    restore();
+  }
+
+  stripeRecorder.reset();
+  supabaseMock.reset();
+});
+
+Deno.test("stripe-webhook — charge.dispute.closed updates the dispute row and emails admin the outcome", async () => {
+  supabaseMock.reset();
+  setWebhookEvent({
+    type: "charge.dispute.closed",
+    livemode: false,
+    data: {
+      object: {
+        id: DISPUTE_ID,
+        payment_intent: PI_ID,
+        amount: 4500,
+        reason: "product_not_received",
+        status: "won",
+      },
+    },
+  });
+
+  // DB call order: stripe_disputes.select (find existing row), stripe_disputes.update
+  supabaseMock.queue({ id: "existing-row-id", order_id: ORDER_ID, resolved_at: null });
+  supabaseMock.queue(null); // stripe_disputes update
+
+  const { calls, restore } = mockResendFetch();
+  try {
+    const res = await handler(makeRequest("{}", "valid-sig"));
+    assertEquals(res.status, 200);
+
+    assertEquals(supabaseMock.updateLog.length, 1);
+    assertEquals(supabaseMock.updateLog[0].table, "stripe_disputes");
+    const updated = supabaseMock.updateLog[0].data as any;
+    assertEquals(updated.status, "won");
+    assertEquals(updated.outcome, "won");
+    assertEquals(typeof updated.resolved_at, "string");
+
+    assertEquals(calls.length, 1);
+    assertEquals(calls[0].to, "admin@test.com");
+    assertStringIncludes(calls[0].subject, "won");
+  } finally {
+    restore();
+  }
+
+  stripeRecorder.reset();
+  supabaseMock.reset();
+});
+
+Deno.test("stripe-webhook — charge.dispute.closed is idempotent when already resolved", async () => {
+  supabaseMock.reset();
+  setWebhookEvent({
+    type: "charge.dispute.closed",
+    livemode: false,
+    data: {
+      object: { id: DISPUTE_ID, payment_intent: PI_ID, amount: 4500, reason: "product_not_received", status: "won" },
+    },
+  });
+
+  supabaseMock.queue({ id: "existing-row-id", order_id: ORDER_ID, resolved_at: "2026-01-01T00:00:00Z" });
+
+  const { calls, restore } = mockResendFetch();
+  try {
+    const res = await handler(makeRequest("{}", "valid-sig"));
+    assertEquals(res.status, 200);
+    assertEquals(supabaseMock.updateLog.length, 0);
+    assertEquals(calls.length, 0);
+  } finally {
+    restore();
+  }
+
+  stripeRecorder.reset();
+  supabaseMock.reset();
+});
+
+Deno.test("stripe-webhook — charge.dispute.closed with no matching row skips gracefully", async () => {
+  supabaseMock.reset();
+  setWebhookEvent({
+    type: "charge.dispute.closed",
+    livemode: false,
+    data: {
+      object: { id: DISPUTE_ID, payment_intent: PI_ID, amount: 4500, reason: "product_not_received", status: "lost" },
+    },
+  });
+
+  supabaseMock.queue(null); // stripe_disputes select — never saw the created event
+
+  const { calls, restore } = mockResendFetch();
+  try {
+    const res = await handler(makeRequest("{}", "valid-sig"));
+    assertEquals(res.status, 200);
+    assertEquals(supabaseMock.updateLog.length, 0);
+    assertEquals(calls.length, 0);
+  } finally {
+    restore();
+  }
 
   stripeRecorder.reset();
   supabaseMock.reset();

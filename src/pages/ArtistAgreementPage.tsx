@@ -126,7 +126,7 @@ const ArtistAgreementPage = () => {
           <div className="bg-white rounded-xl shadow-sm p-8 md:p-12 max-w-3xl mx-auto">
             <h1 className="text-3xl md:text-4xl font-bold text-[#4A90A4] mb-2">Artist Agreement & Seller Standards</h1>
             <div className="flex items-center gap-3 mb-8">
-              <p className="text-gray-500 text-sm">Last updated May 19, 2026</p>
+              <p className="text-gray-500 text-sm">Last updated August 9, 2026</p>
               {agreedAt && (
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
                   <CheckCircle size={12} />
@@ -374,6 +374,30 @@ const ArtistAgreementPage = () => {
                 <p className="text-sm mt-3">
                   Full details: <Link to="/returns-policy" className="text-[#4A90A4] underline">Returns & Exchanges Policy</Link>
                 </p>
+              </Section>
+
+              <Separator />
+
+              <Section title="Chargebacks">
+                <p className="text-sm leading-relaxed mb-3">
+                  A chargeback is different from a return: it's when a customer disputes a charge directly with their bank or card issuer, rather than through Artyssn's own returns process. Because Artyssn is the merchant of record for all sales, we are directly liable to Stripe and the card networks for chargebacks — this liability exists regardless of whether a payout has already been released to you.
+                </p>
+                <p className="text-sm leading-relaxed mb-3">
+                  If a chargeback occurs on an order involving your sale:
+                </p>
+                <div className="space-y-3">
+                  <div className="bg-white border border-gray-200 rounded-lg px-4 py-3 text-sm text-gray-600">
+                    We'll notify you and may ask for evidence (proof of shipment, tracking, delivery confirmation, or relevant communication with the buyer) to help contest the dispute.
+                  </div>
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 text-sm text-amber-800">
+                    <p className="leading-relaxed">
+                      If a chargeback is lost and Artyssn determines the loss resulted from your conduct — for example, the item was never shipped, or was materially not as described — Artyssn reserves the right to deduct the disputed amount from your current or future payouts. We'll notify you of the determination and the amount before any deduction is applied. This right is limited to the disputed amount itself and does not include additional penalties.
+                    </p>
+                  </div>
+                  <div className="bg-white border border-gray-200 rounded-lg px-4 py-3 text-sm text-gray-600">
+                    Any hold or adjustment to your payouts related to a chargeback is reviewed individually by our admin team — it is not automatic.
+                  </div>
+                </div>
               </Section>
 
               <Separator />

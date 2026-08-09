@@ -2,6 +2,9 @@
 // Current changes requiring re-agreement:
 //   v1 — original agreement
 //   v2 — added Content Use clause covering hero images and self-serve opt-out
+//   v3 — added Chargebacks section explaining Stripe dispute liability and
+//        Artyssn's right to deduct a lost-dispute amount from payouts when the
+//        loss is due to the artist's conduct
 //
 // When incrementing:
 //   1. Update CURRENT_TERMS_VERSION below
@@ -9,10 +12,11 @@
 //   3. Update the re-agreement banner copy in ArtistDashboard.tsx to summarise the change
 //   4. Consider sending an email to all artists notifying them of the update
 
-export const CURRENT_TERMS_VERSION = 2;
+export const CURRENT_TERMS_VERSION = 3;
 
 export const TERMS_CHANGE_SUMMARY: Record<number, string> = {
   2: "We've updated our Artist Agreement to clarify how your images may be used on the Artyssn platform, including on the homepage and login page. We've also added a self-serve toggle so you can control this at any time from your dashboard.",
+  3: "We've added a Chargebacks section explaining how Stripe disputes work, what happens if a customer disputes a charge with their bank, and the limited circumstances under which a lost dispute resulting from your conduct may be deducted from your payout.",
 };
 
 export type TermsChange = {
@@ -29,8 +33,15 @@ export const TERMS_CHANGES: Record<number, TermsChange[]> = {
       description: "We added a Content Use section explaining that your listing images, bio photos, and story images may appear on Artyssn discovery surfaces including the homepage and login page. These appearances always link back to your shop. You have a self-serve toggle in your dashboard to opt out of this at any time — no email required.",
     },
   ],
+  3: [
+    {
+      section: "Chargebacks (new section)",
+      type: "added",
+      description: "We added a Chargebacks section explaining that a chargeback (a dispute filed with a customer's bank, separate from Artyssn's own returns process) makes Artyssn directly liable to Stripe and the card networks. If a chargeback is lost and it's determined the loss resulted from your conduct — for example the item was never shipped, or was materially not as described — Artyssn may deduct the disputed amount from your current or future payouts, and will notify you before any deduction is applied. Any such hold or adjustment is reviewed individually by our admin team, not automatic.",
+    },
+  ],
   // Future versions go here:
-  // 3: [
+  // 4: [
   //   { section: "Fees", type: "modified", description: "..." },
   // ],
 };
