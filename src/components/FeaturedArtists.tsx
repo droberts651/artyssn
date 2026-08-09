@@ -91,7 +91,7 @@ const FeaturedArtists = () => {
       <div className="container-custom">
         <h2 className="section-title text-center !text-[#4A90A4] [filter:drop-shadow(0px_2px_8px_rgba(91,138,136,0.5))] [-webkit-text-stroke:0.5px_rgba(255,255,255,0.2)]">Meet Some of Our Artists</h2>
         <p className="text-center text-gray-300 max-w-2xl mx-auto mb-12">
-          Get to know the talented people behind our handcrafted items and support local creativity.
+          Get to know the talented people behind our handcrafted items and support independent artists.
         </p>
 
         {isLoading ? (
