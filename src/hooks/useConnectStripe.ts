@@ -4,6 +4,21 @@ import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 
+// supabase.functions.invoke() throws a generic "Edge Function returned a
+// non-2xx status code" on any failure response — the actual { error: "..." }
+// body the function sent back is only reachable via error.context. Without
+// this, every failure from these three actions shows that same vague message
+// no matter what actually went wrong server-side.
+async function resolveInvokeError(error: unknown): Promise<Error> {
+  try {
+    const body = await (error as { context?: { json?: () => Promise<{ error?: string }> } })?.context?.json?.();
+    if (typeof body?.error === "string") return new Error(body.error);
+  } catch {
+    // Body wasn't JSON or context is unavailable — fall through to the raw error.
+  }
+  return error instanceof Error ? error : new Error(String(error));
+}
+
 // Single source of truth for Stripe Connect status + the connect action
 // itself, shared by ArtistDashboard and ArtistFinancials so both read the
 // same payout_enabled/stripe_connect_id fields and invoke artist-onboarding
@@ -66,7 +81,7 @@ export const useConnectStripe = () => {
           url: window.location.origin,
         },
       });
-      if (error) throw error;
+      if (error) throw await resolveInvokeError(error);
       if (data?.error) throw new Error(data.error);
       if (data?.url) window.location.href = data.url;
     } catch (err) {
@@ -81,7 +96,7 @@ export const useConnectStripe = () => {
     setIsDisconnectingStripe(true);
     try {
       const { data, error } = await supabase.functions.invoke("disconnect-stripe", {});
-      if (error) throw error;
+      if (error) throw await resolveInvokeError(error);
       if (data?.error) throw new Error(data.error);
       setPayoutEnabled(false);
       toast({ title: "Stripe account disconnected" });
@@ -100,7 +115,7 @@ export const useConnectStripe = () => {
     setIsOpeningStripeDashboard(true);
     try {
       const { data, error } = await supabase.functions.invoke("stripe-dashboard-link", {});
-      if (error) throw error;
+      if (error) throw await resolveInvokeError(error);
       if (data?.error) throw new Error(data.error);
       if (data?.url) window.open(data.url, "_blank", "noopener,noreferrer");
     } catch (err) {
