@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -34,6 +34,7 @@ const ArtistAgreementPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [hasScrolledToBottom, setHasScrolledToBottom] = useState(false);
+  const questionsSectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -55,7 +56,12 @@ const ArtistAgreementPage = () => {
   useEffect(() => {
     if (!isReagreement) return;
     const check = () => {
-      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 100) {
+      // Triggers as soon as the "Questions about these standards?" section
+      // comes into view, rather than requiring a scroll all the way to the
+      // literal bottom of the page — that section is effectively the end of
+      // the substantive agreement content.
+      const el = questionsSectionRef.current;
+      if (el && el.getBoundingClientRect().top <= window.innerHeight) {
         setHasScrolledToBottom(true);
       }
     };
@@ -469,7 +475,7 @@ const ArtistAgreementPage = () => {
 
               <Separator />
 
-              <section className="bg-[#EEF5F8] rounded-xl p-6">
+              <section ref={questionsSectionRef} className="bg-[#EEF5F8] rounded-xl p-6">
                 <h2 className="text-xl font-semibold text-[#4A90A4] mb-2">Questions about these standards?</h2>
                 <p className="text-gray-600 mb-4 text-sm">
                   If something here is unclear or you want to check whether a specific item or practice is permitted, reach out before listing — not after.
