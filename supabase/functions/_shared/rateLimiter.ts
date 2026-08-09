@@ -18,6 +18,7 @@
 //   translate-post            20 / hour  (Google Translate quota, authenticated user)
 //   get-application-reply-context 30 / hour (keyed by IP, no auth — read-only token lookup)
 //   submit-application-reply  10 / hour  (keyed by IP, no auth — writes to the application row)
+//   stripe-dashboard-link     10 / hour  (occasional use — artist checking their own account)
 
 export type RateLimitConfig = { maxRequests: number; windowSeconds: number };
 
@@ -38,6 +39,7 @@ export const RATE_LIMITS: Record<string, RateLimitConfig> = {
   "translate-post":            { maxRequests: 20,  windowSeconds: 3600 },
   "get-application-reply-context": { maxRequests: 30, windowSeconds: 3600 }, // keyed by IP, no auth
   "submit-application-reply":  { maxRequests: 10,  windowSeconds: 3600 }, // keyed by IP, no auth
+  "stripe-dashboard-link":     { maxRequests: 10,  windowSeconds: 3600 }, // occasional use — artist checking their own account
 };
 
 /**

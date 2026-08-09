@@ -17,6 +17,7 @@ export const useConnectStripe = () => {
   const [isLoadingStatus, setIsLoadingStatus] = useState(true);
   const [isConnectingStripe, setIsConnectingStripe] = useState(false);
   const [isDisconnectingStripe, setIsDisconnectingStripe] = useState(false);
+  const [isOpeningStripeDashboard, setIsOpeningStripeDashboard] = useState(false);
 
   const fetchStatus = useCallback(async () => {
     if (!user) return;
@@ -91,5 +92,23 @@ export const useConnectStripe = () => {
     }
   };
 
-  return { payoutEnabled, isLoadingStatus, isConnectingStripe, isDisconnectingStripe, handleConnectStripe, handleDisconnectStripe, refetchStripeStatus: fetchStatus, syncStripeStatus };
+  // Generates a fresh, single-use link into the artist's own Stripe Express
+  // Dashboard and opens it in a new tab. Must be requested fresh every time —
+  // these links can't be cached or reused.
+  const handleOpenStripeDashboard = async () => {
+    if (!user) return;
+    setIsOpeningStripeDashboard(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("stripe-dashboard-link", {});
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      if (data?.url) window.open(data.url, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      toast({ title: "Couldn't open Stripe dashboard", description: getErrorMessage(err, "Please try again."), variant: "destructive" });
+    } finally {
+      setIsOpeningStripeDashboard(false);
+    }
+  };
+
+  return { payoutEnabled, isLoadingStatus, isConnectingStripe, isDisconnectingStripe, isOpeningStripeDashboard, handleConnectStripe, handleDisconnectStripe, handleOpenStripeDashboard, refetchStripeStatus: fetchStatus, syncStripeStatus };
 };

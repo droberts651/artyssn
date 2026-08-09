@@ -21,17 +21,31 @@ export interface PaymentIntentParams {
 export const stripeRecorder = {
   paymentIntentCalls: [] as PaymentIntentParams[],
   transferCalls: [] as TransferCall[],
+  createLoginLinkCalls: [] as string[],
   reset(): void {
     this.paymentIntentCalls.splice(0);
     this.transferCalls.splice(0);
+    this.createLoginLinkCalls.splice(0);
     _webhookEvent = null;
     _webhookError = null;
     _chargesResult = [];
     _balanceTxFee = null;
+    _loginLinkUrl = "https://connect.stripe.com/express/test_login_link";
+    _loginLinkError = null;
   },
 };
 
 let _transferError: Error | null = null;
+let _loginLinkUrl: string | null = "https://connect.stripe.com/express/test_login_link";
+let _loginLinkError: Error | null = null;
+
+export function setLoginLinkUrl(url: string | null): void {
+  _loginLinkUrl = url;
+}
+
+export function setLoginLinkError(e: Error | null): void {
+  _loginLinkError = e;
+}
 
 // ── Webhook / charges / balance-transaction configurators ─────────────────────
 // These are read by the Stripe class instances created per-request inside the
@@ -105,6 +119,14 @@ export default class Stripe {
   balanceTransactions = {
     retrieve: async (_id: string): Promise<{ fee: number | null }> => {
       return { fee: _balanceTxFee };
+    },
+  };
+
+  accounts = {
+    createLoginLink: async (accountId: string): Promise<{ url: string }> => {
+      stripeRecorder.createLoginLinkCalls.push(accountId);
+      if (_loginLinkError) throw _loginLinkError;
+      return { url: _loginLinkUrl ?? "https://connect.stripe.com/express/test_login_link" };
     },
   };
 

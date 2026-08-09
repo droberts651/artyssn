@@ -38,6 +38,7 @@ import OnboardingChecklist from "@/components/artist-dashboard/OnboardingCheckli
 import DashboardStatsRow from "@/components/artist-dashboard/DashboardStatsRow";
 import DashboardTodoList from "@/components/artist-dashboard/DashboardTodoList";
 import RecentListings from "@/components/artist-dashboard/RecentListings";
+import StripeConnectStatus from "@/components/artist-dashboard/StripeConnectStatus";
 
 export type Stats = {
   totalListings: number;
@@ -104,7 +105,7 @@ const ArtistDashboard = () => {
   const deletingWasLive = useRef<Map<string, boolean>>(new Map());
   const [bannerSort, setBannerSort] = useState<"date" | "category">("date");
   const [bannerCategory, setBannerCategory] = useState<string | null>(null);
-  const { payoutEnabled, isConnectingStripe, handleConnectStripe, refetchStripeStatus, syncStripeStatus } = useConnectStripe();
+  const { payoutEnabled, isConnectingStripe, isOpeningStripeDashboard, handleConnectStripe, handleOpenStripeDashboard, refetchStripeStatus, syncStripeStatus } = useConnectStripe();
   const [isShopPublished, setIsShopPublished] = useState(false);
   const [acceptsCustomOrders, setAcceptsCustomOrders] = useState(false);
   const [isTogglingCustomOrders, setIsTogglingCustomOrders] = useState(false);
@@ -678,6 +679,14 @@ const ArtistDashboard = () => {
                   : "Connect Stripe"}
               </Button>
             </div>
+          )}
+
+          {/* Stripe Connect Status — persistent, low-key confirmation once connected */}
+          {payoutEnabled && (
+            <StripeConnectStatus
+              isOpeningStripeDashboard={isOpeningStripeDashboard}
+              onOpenStripeDashboard={handleOpenStripeDashboard}
+            />
           )}
 
           {/* Stats Row */}
