@@ -27,7 +27,6 @@ import {
   BookOpen,
   ExternalLink,
   Leaf,
-  CreditCard,
   Pencil,
   Coffee,
   Settings,
@@ -653,31 +652,6 @@ const ArtistDashboard = () => {
                   {onBreak ? "End break" : "Take a break"}
                 </Button>
               </div>
-            </div>
-          )}
-
-          {/* Stripe Connect Banner */}
-          {!payoutEnabled && (
-            <div className="bg-amber-50 border border-amber-300 rounded-lg p-5 mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <CreditCard size={20} className="text-amber-600 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold text-amber-800">Connect your payment account</p>
-                  <p className="text-sm text-amber-700 mt-0.5">
-                    You need to connect a Stripe account before you can receive payouts from sales. This takes about 2 minutes.
-                  </p>
-                </div>
-              </div>
-              <Button
-                size="sm"
-                className="bg-amber-500 hover:bg-amber-600 text-white shrink-0"
-                onClick={handleConnectStripe}
-                disabled={isConnectingStripe}
-              >
-                {isConnectingStripe
-                  ? <><Loader2 size={14} className="animate-spin mr-1.5" /> Connecting…</>
-                  : "Connect Stripe"}
-              </Button>
             </div>
           )}
 
