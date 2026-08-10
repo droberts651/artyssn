@@ -16,7 +16,6 @@ Deno.env.set("STRIPE_SECRET_KEY", "sk_test_xxx");
 Deno.env.set("STRIPE_WEBHOOK_SECRET", "whsec_test");
 Deno.env.set("SUPABASE_URL", "https://test.supabase.co");
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service");
-Deno.env.set("ADMIN_NOTIFICATION_EMAIL", "admin@test.com");
 
 // Importing the module runs serve(handler) at module level, capturing the handler.
 await import("../stripe-webhook/index.ts");
@@ -293,12 +292,16 @@ Deno.test("stripe-webhook — charge.dispute.created records dispute and emails 
   // 1. stripe_disputes.select (idempotency check) → null, not seen before
   // 2. orders.select (resolve order_id from payment_intent, maybeSingle)
   // 3. stripe_disputes.insert
-  // 4. order_items.select (find artist(s) on this order)
-  // 5. auth.admin.getUserById(artistId)
-  // 6. profiles.select (artist full_name)
+  // 4. profiles.select (admin emails, role='admin')
+  // 5. admin_inbox.insert
+  // 6. order_items.select (find artist(s) on this order)
+  // 7. auth.admin.getUserById(artistId)
+  // 8. profiles.select (artist full_name)
   supabaseMock.queue(null); // stripe_disputes select — not a duplicate
   supabaseMock.queue({ id: ORDER_ID }); // orders select
   supabaseMock.queue(null); // stripe_disputes insert
+  supabaseMock.queue([{ username: "admin@test.com" }]); // profiles select (admins)
+  supabaseMock.queue(null); // admin_inbox insert
   supabaseMock.queue([{ item_title: "Hand-thrown Mug", quantity: 1, artist_id: ARTIST_ID }]); // order_items select
   supabaseMock.queue({ user: { email: "artist@example.com" } }); // auth.admin.getUserById
   supabaseMock.queue({ full_name: "Jamie Artist" }); // profiles select
@@ -311,7 +314,7 @@ Deno.test("stripe-webhook — charge.dispute.created records dispute and emails 
     assertEquals(res.status, 200);
     assertEquals(json.received, true);
 
-    assertEquals(supabaseMock.insertLog.length, 1);
+    assertEquals(supabaseMock.insertLog.length, 2);
     assertEquals(supabaseMock.insertLog[0].table, "stripe_disputes");
     const inserted = supabaseMock.insertLog[0].data as any;
     assertEquals(inserted.dispute_id, DISPUTE_ID);
@@ -319,6 +322,11 @@ Deno.test("stripe-webhook — charge.dispute.created records dispute and emails 
     assertEquals(inserted.amount_cents, 4500);
     assertEquals(inserted.reason, "product_not_received");
     assertEquals(inserted.status, "needs_response");
+
+    assertEquals(supabaseMock.insertLog[1].table, "admin_inbox");
+    const inboxRow = supabaseMock.insertLog[1].data as any;
+    assertEquals(inboxRow.type, "dispute");
+    assertStringIncludes(inboxRow.subject, "New chargeback dispute");
 
     // Admin alert + artist notice — both best-effort emails attempted.
     assertEquals(calls.length, 2);
@@ -380,9 +388,12 @@ Deno.test("stripe-webhook — charge.dispute.closed updates the dispute row and 
     },
   });
 
-  // DB call order: stripe_disputes.select (find existing row), stripe_disputes.update
+  // DB call order: stripe_disputes.select (find existing row), stripe_disputes.update,
+  // profiles.select (admin emails), admin_inbox.insert
   supabaseMock.queue({ id: "existing-row-id", order_id: ORDER_ID, resolved_at: null });
   supabaseMock.queue(null); // stripe_disputes update
+  supabaseMock.queue([{ username: "admin@test.com" }]); // profiles select (admins)
+  supabaseMock.queue(null); // admin_inbox insert
 
   const { calls, restore } = mockResendFetch();
   try {
@@ -395,6 +406,10 @@ Deno.test("stripe-webhook — charge.dispute.closed updates the dispute row and 
     assertEquals(updated.status, "won");
     assertEquals(updated.outcome, "won");
     assertEquals(typeof updated.resolved_at, "string");
+
+    assertEquals(supabaseMock.insertLog.length, 1);
+    assertEquals(supabaseMock.insertLog[0].table, "admin_inbox");
+    assertEquals((supabaseMock.insertLog[0].data as any).type, "dispute");
 
     assertEquals(calls.length, 1);
     assertEquals(calls[0].to, "admin@test.com");
