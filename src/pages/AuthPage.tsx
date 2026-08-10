@@ -28,10 +28,11 @@ type PanelItem = {
 const AuthPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, signup, signInWithGoogle, profile, mfaPending, verifyMfaChallenge, cancelMfaChallenge } = useAuthStore();
+  const { login, signup, signInWithGoogle, profile, mfaPending, verifyMfaChallenge, cancelMfaChallenge, resetMfaAndContinue } = useAuthStore();
   const [mfaCode, setMfaCode] = useState("");
   const [isVerifyingMfa, setIsVerifyingMfa] = useState(false);
   const [isCancelingMfa, setIsCancelingMfa] = useState(false);
+  const [isResettingMfa, setIsResettingMfa] = useState(false);
   const urlRole = new URLSearchParams(location.search).get("role");
   const hasValidInvite =
     urlRole === "artist" &&
@@ -156,6 +157,20 @@ const AuthPage = () => {
       setMfaCode("");
     } finally {
       setIsCancelingMfa(false);
+    }
+  };
+
+  const handleLostAuthenticator = async () => {
+    setIsResettingMfa(true);
+    try {
+      await resetMfaAndContinue();
+      // Success: resetMfaAndContinue() already sets user/session/profile and
+      // shows its own toast — the redirect effect above fires once `profile`
+      // comes through, same as a normal sign-in.
+    } catch (err) {
+      toast({ title: "Couldn't turn off two-factor authentication", description: getErrorMessage(err, "Please try again."), variant: "destructive" });
+    } finally {
+      setIsResettingMfa(false);
     }
   };
 
@@ -307,14 +322,24 @@ const AuthPage = () => {
                       {isVerifyingMfa ? <><Loader2 size={14} className="animate-spin mr-1.5" /> Verifying…</> : "Verify & Sign In"}
                     </Button>
 
-                    <button
-                      type="button"
-                      onClick={handleCancelMfa}
-                      disabled={isCancelingMfa}
-                      className="w-full text-center text-sm text-gray-500 hover:text-gray-700"
-                    >
-                      {isCancelingMfa ? "Signing out…" : "Not you? Sign in with a different account"}
-                    </button>
+                    <div className="flex flex-col items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleCancelMfa}
+                        disabled={isCancelingMfa || isResettingMfa}
+                        className="text-sm text-gray-500 hover:text-gray-700"
+                      >
+                        {isCancelingMfa ? "Signing out…" : "Not you? Sign in with a different account"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleLostAuthenticator}
+                        disabled={isResettingMfa || isCancelingMfa}
+                        className="text-sm text-gray-500 hover:text-gray-700 underline decoration-dotted"
+                      >
+                        {isResettingMfa ? "Turning off two-factor authentication…" : "Lost your authenticator?"}
+                      </button>
+                    </div>
                   </div>
                 ) : (
                 <>
