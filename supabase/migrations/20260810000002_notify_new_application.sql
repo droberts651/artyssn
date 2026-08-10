@@ -14,11 +14,11 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $$
+AS $func$
 DECLARE
   v_secret TEXT;
 BEGIN
-  SELECT split_part(split_part(command, $$'x-cron-secret', '$$, 2), $$'$$, 1)
+  SELECT split_part(split_part(command, $$'x-cron-secret','$$, 2), $$'$$, 1)
   INTO v_secret
   FROM cron.job
   WHERE jobname = 'evaluate-artist-performance-daily'
@@ -38,7 +38,7 @@ EXCEPTION WHEN others THEN
   RAISE NOTICE 'notify_new_artist_application failed (%): %', SQLSTATE, SQLERRM;
   RETURN NEW;
 END;
-$$;
+$func$;
 
 DROP TRIGGER IF EXISTS on_artist_application_created ON public.artist_applications;
 CREATE TRIGGER on_artist_application_created
