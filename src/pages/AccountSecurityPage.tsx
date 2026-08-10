@@ -181,7 +181,7 @@ const AccountSecurityPage = () => {
                   <div>
                     <p className="text-sm font-medium text-gray-700">What you'll need</p>
                     <p className="text-sm text-gray-500 mt-0.5 leading-relaxed">
-                      A free authenticator app on your phone — <strong>Google Authenticator</strong>, <strong>Authy</strong>, <strong>1Password</strong>, or <strong>Microsoft Authenticator</strong> all work. This is a separate app you install, not your phone number — Artyssn doesn't send codes by text message. The app generates a new 6-digit code every 30 seconds, works without an internet connection, and only takes a minute to set up.
+                      A free authenticator app on your phone — <strong>Google Authenticator</strong>, <strong>Microsoft Authenticator</strong>, and <strong>Authy</strong> are all free with no subscription required. (If you already pay for a password manager with a built-in authenticator, like 1Password, that works too.) This is a separate app you install, not your phone number — Artyssn doesn't send codes by text message. The app generates a new 6-digit code every 30 seconds, works without an internet connection, and only takes a minute to set up.
                     </p>
                   </div>
                 </div>
@@ -204,7 +204,7 @@ const AccountSecurityPage = () => {
 
                 <ol className="text-sm text-gray-600 space-y-4">
                   <li>
-                    <p className="mb-2"><strong>1.</strong> Scan this QR code with your authenticator app (Google Authenticator, Authy, 1Password, etc.)</p>
+                    <p className="mb-2"><strong>1.</strong> Scan this QR code with your authenticator app (Google Authenticator, Microsoft Authenticator, Authy, etc.)</p>
                     {qrCode && (
                       <div className="flex justify-center bg-gray-50 border border-gray-100 rounded-lg p-4">
                         <img src={qrCode} alt="Scan with your authenticator app" className="w-44 h-44" />
