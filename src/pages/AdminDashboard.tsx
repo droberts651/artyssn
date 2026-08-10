@@ -215,7 +215,7 @@ const AdminDashboard = () => {
             <AdminReviewsTab reviews={reviews} onDelete={deleteReview} />
           )}
           {tab === "feature-requests" && (
-            <AdminFeatureRequestsTab featureRequests={featureRequests} />
+            <AdminFeatureRequestsTab featureRequests={featureRequests} onRefresh={fetchAll} />
           )}
           {tab === "bug-reports" && (
             <AdminBugReportsTab feedbacks={feedbacks} onUpdateStatus={updateFeedbackStatus} />
