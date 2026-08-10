@@ -246,43 +246,58 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
   }
 }));
 
+// Split out from the onAuthStateChange callback below on purpose — see the
+// comment there. Anything that awaits a supabase.auth.* call must run here,
+// never directly inside that callback.
+async function handleAuthChange(event: string, session: Session | null): Promise<void> {
+  const prevUserId = useAuthStore.getState().user?.id;
+
+  // Gate on AAL before granting app-level "signed in" state. This runs for
+  // every event type — password sign-in, Google OAuth, page-load session
+  // restore, token refresh — so it's the single place this is enforced, not
+  // just the password-login form. A session that's only aal1 for an account
+  // with a verified TOTP factor must not proceed.
+  if (session?.user) {
+    const { needsChallenge, factorId } = await getMfaGateStatus();
+    if (needsChallenge) {
+      useAuthStore.setState({ mfaPending: true, mfaFactorId: factorId, user: null, session: null });
+      return;
+    }
+  }
+
+  useAuthStore.setState({ user: session?.user || null, session, mfaPending: false, mfaFactorId: null });
+
+  if (session?.user) {
+    // SIGNED_IN fires on every tab focus (supabase's _recoverAndRefresh re-notifies
+    // subscribers even without an actual refresh). Only do work when the user
+    // actually changed.
+    const userChanged = session.user.id !== prevUserId;
+    if (userChanged) {
+      useAuthStore.getState().fetchProfile().catch(console.error);
+      if (event === "SIGNED_IN" || event === "MFA_CHALLENGE_VERIFIED") {
+        useCartStore.getState().syncForUser(session.user.id);
+      }
+    }
+  } else if (event === "SIGNED_OUT") {
+    useCartStore.getState().syncForUser(null);
+  }
+}
+
 // Initialize auth state by subscribing to auth changes
 // Fix: Make sure initAuth returns the cleanup function directly, not a Promise
 export const initAuth = () => {
   const { data: { subscription } } = supabase.auth.onAuthStateChange(
-    async (event, session) => {
-      const prevUserId = useAuthStore.getState().user?.id;
-
-      // Gate on AAL before granting app-level "signed in" state. This runs
-      // for every event type — password sign-in, Google OAuth, page-load
-      // session restore, token refresh — so it's the single place this is
-      // enforced, not just the password-login form. A session that's only
-      // aal1 for an account with a verified TOTP factor must not proceed.
-      if (session?.user) {
-        const { needsChallenge, factorId } = await getMfaGateStatus();
-        if (needsChallenge) {
-          useAuthStore.setState({ mfaPending: true, mfaFactorId: factorId, user: null, session: null });
-          return;
-        }
-      }
-
-      useAuthStore.setState({ user: session?.user || null, session, mfaPending: false, mfaFactorId: null });
-
-      if (session?.user) {
-        // SIGNED_IN fires on every tab focus (supabase's _recoverAndRefresh re-notifies
-        // subscribers even without an actual refresh). The callback is awaited by supabase
-        // while it holds the auth navigator lock, so any supabase request here would
-        // deadlock for up to 5 seconds. Only do work when the user actually changed.
-        const userChanged = session.user.id !== prevUserId;
-        if (userChanged) {
-          useAuthStore.getState().fetchProfile().catch(console.error);
-          if (event === "SIGNED_IN" || event === "MFA_CHALLENGE_VERIFIED") {
-            useCartStore.getState().syncForUser(session.user.id);
-          }
-        }
-      } else if (event === "SIGNED_OUT") {
-        useCartStore.getState().syncForUser(null);
-      }
+    (event, session) => {
+      // Supabase dispatches this callback while holding an internal auth
+      // navigator lock (used to coordinate auth state across tabs) — awaiting
+      // any further supabase.auth.* call directly inside it can deadlock for
+      // up to 5 seconds, or hang outright. This bit us for real: the AAL
+      // check below used to run inline here, and it silently broke sign-in
+      // entirely (session would get dropped rather than granted or gated).
+      // The fix is Supabase's own documented workaround — defer the actual
+      // work with setTimeout(0) so it runs after this callback (and the
+      // lock) has returned.
+      setTimeout(() => { handleAuthChange(event, session).catch(console.error); }, 0);
     }
   );
 
