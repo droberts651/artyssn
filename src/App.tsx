@@ -55,6 +55,7 @@ const ArtistMessagesPage       = lazy(() => import("./pages/ArtistMessagesPage")
 const ArtistFeedbackPage       = lazy(() => import("./pages/ArtistFeedbackPage"));
 const ArtistAgreementPage      = lazy(() => import("./pages/ArtistAgreementPage"));
 const AccountWishlistPage      = lazy(() => import("./pages/AccountWishlistPage"));
+const AccountSecurityPage      = lazy(() => import("./pages/AccountSecurityPage"));
 const ArtistInvitePage         = lazy(() => import("./pages/ArtistInvitePage"));
 const ArtistApplyPage          = lazy(() => import("./pages/ArtistApplyPage"));
 const ArtistApplicationReplyPage = lazy(() => import("./pages/ArtistApplicationReplyPage"));
@@ -183,6 +184,11 @@ const App = () => {
               <Route path="/account/wishlist" element={
                 <ProtectedRoute allowedRoles={["customer", "artist", "admin"]}>
                   <AccountWishlistPage />
+                </ProtectedRoute>
+              } />
+              <Route path="/account/security" element={
+                <ProtectedRoute allowedRoles={["customer", "artist", "admin"]}>
+                  <AccountSecurityPage />
                 </ProtectedRoute>
               } />
               <Route path="/messages" element={

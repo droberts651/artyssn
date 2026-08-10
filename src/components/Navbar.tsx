@@ -1,4 +1,4 @@
-﻿import { Search, ShoppingCart, User, Menu, X, LayoutDashboard, Package, BarChart2, MessageSquare, MessageCircle, LogOut, LogIn, BookOpen, ShoppingBag, Wrench, ExternalLink, Flag, Heart } from "lucide-react";
+﻿import { Search, ShoppingCart, User, Menu, X, LayoutDashboard, Package, BarChart2, MessageSquare, MessageCircle, LogOut, LogIn, BookOpen, ShoppingBag, Wrench, ExternalLink, Flag, Heart, ShieldCheck } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
@@ -88,6 +88,9 @@ const Navbar = () => {
           <Link to="/artist/profile" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
             <User size={16} /> Edit Profile
           </Link>
+          <Link to="/account/security" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
+            <ShieldCheck size={16} /> Security
+          </Link>
           <Link to="/artist/messages" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
             <MessageCircle size={16} /> Messages
             {unreadCount > 0 && (
@@ -124,6 +127,9 @@ const Navbar = () => {
           <Link to="/admin/dashboard" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
             <LayoutDashboard size={16} /> Admin Dashboard
           </Link>
+          <Link to="/account/security" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
+            <ShieldCheck size={16} /> Security
+          </Link>
           <div className="border-t border-gray-100 mt-1 pt-1">
             <button onClick={handleLogout} className="flex items-center gap-2 px-3 py-2 text-sm text-red-500 hover:bg-red-50 rounded-md w-full text-left">
               <LogOut size={16} /> Logout
@@ -144,6 +150,9 @@ const Navbar = () => {
         </Link>
         <Link to="/account/wishlist" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
           <Heart size={16} /> My Saves
+        </Link>
+        <Link to="/account/security" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
+          <ShieldCheck size={16} /> Security
         </Link>
         <Link to="/messages" className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-md" onClick={() => setIsUserMenuOpen(false)}>
           <MessageCircle size={16} /> Messages
