@@ -6,7 +6,7 @@ import Footer from "@/components/Footer";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import {
   LayoutDashboard, ShoppingBag, Users, Star,
-  TrendingUp, Package, Flag, Lightbulb, RotateCcw, DollarSign, KeyRound, Image, MessageCircle, ClipboardList, MessageSquare, Activity,
+  TrendingUp, Package, Flag, Lightbulb, RotateCcw, DollarSign, KeyRound, Image, MessageCircle, ClipboardList, MessageSquare, Activity, ShieldCheck,
 } from "lucide-react";
 import { useAdminData, Tab, Stats, fmt } from "@/hooks/useAdminData";
 import AdminOverviewTab from "@/components/admin/AdminOverviewTab";
@@ -25,6 +25,7 @@ import AdminMessagesTab from "@/components/admin/AdminMessagesTab";
 import AdminApplicationsTab from "@/components/admin/AdminApplicationsTab";
 import AdminForumTab from "@/components/admin/AdminForumTab";
 import AdminTrafficTab from "@/components/admin/AdminTrafficTab";
+import AdminSecurityTab from "@/components/admin/AdminSecurityTab";
 
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "overview",         label: "Overview",         icon: LayoutDashboard },
@@ -43,6 +44,7 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "messages",         label: "Messages",         icon: MessageCircle },
   { id: "forum",            label: "Forum",            icon: MessageSquare },
   { id: "traffic",          label: "Traffic",          icon: Activity },
+  { id: "security",         label: "Security",         icon: ShieldCheck },
 ];
 
 type AlertLevel = "red" | "amber" | "blue";
@@ -255,6 +257,9 @@ const AdminDashboard = () => {
           )}
           {tab === "traffic" && (
             <AdminTrafficTab />
+          )}
+          {tab === "security" && (
+            <AdminSecurityTab />
           )}
 
         </div>

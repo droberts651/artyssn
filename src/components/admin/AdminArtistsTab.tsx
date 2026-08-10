@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { ExternalLink, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, X, Ban, Coffee, Percent, EyeOff, Eye, UserX, UserCheck, Trash2, History, ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { ExternalLink, ArrowUp, ArrowDown, ChevronsUpDown, AlertTriangle, X, Ban, Coffee, Percent, EyeOff, Eye, UserX, UserCheck, Trash2, History, ChevronDown, ChevronRight, Plus, ShieldOff } from "lucide-react";
 import { formatDate, formatRelativeTime } from "@/lib/dateUtils";
 import { Artist, ArtistSortField, PerformanceFlag, RevenueFilter, fmt } from "@/hooks/useAdminData";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { CURRENT_TERMS_VERSION } from "@/lib/termsVersion";
+import AdminMfaResetDialog from "@/components/admin/AdminMfaResetDialog";
 
 type Props = {
   artists: Artist[];
@@ -335,6 +336,33 @@ const AdminArtistsTab = ({
   const [purgeEdit, setPurgeEdit] = useState<{ artistId: string; confirmName: string; reason: string } | null>(null);
   const [purging, setPurging] = useState(false);
   const [historyEdit, setHistoryEdit] = useState<{ artistId: string; artistName: string } | null>(null);
+  const [mfaEnrolledIds, setMfaEnrolledIds] = useState<Set<string> | null>(null);
+  const [mfaResetEmail, setMfaResetEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (artists.length === 0) {
+      setMfaEnrolledIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const { data, error } = await supabase.functions.invoke("admin-artists-mfa-status", {
+          body: { userIds: artists.map((a) => a.id) },
+          headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : undefined,
+        });
+        if (cancelled) return;
+        if (error || data?.error) throw error || new Error(data.error);
+        setMfaEnrolledIds(new Set(data.enrolledIds as string[]));
+      } catch (err) {
+        console.error("Failed to load MFA status for artists:", err);
+        if (!cancelled) setMfaEnrolledIds(new Set());
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [artists.map((a) => a.id).join(",")]);
 
   const handleSaveFee = async (edit: FeeEdit) => {
     const percent = parseInt(edit.customFeePercent, 10);
@@ -822,6 +850,20 @@ const AdminArtistsTab = ({
                           </Tooltip>
                         </>
                       )}
+                      {mfaEnrolledIds?.has(artist.id) && artist.email && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <button
+                              type="button"
+                              onClick={() => setMfaResetEmail(artist.email)}
+                              className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-red-600"
+                            >
+                              <ShieldOff className="h-3 w-3" /> Reset 2FA
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-60">Removes this artist's two-factor authentication so they can log in with just their password. Use only after verifying their identity through another channel.</TooltipContent>
+                        </Tooltip>
+                      )}
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <button
@@ -995,6 +1037,25 @@ const AdminArtistsTab = ({
           artistId={historyEdit.artistId}
           artistName={historyEdit.artistName}
           onClose={() => setHistoryEdit(null)}
+        />
+      )}
+
+      {mfaResetEmail && (
+        <AdminMfaResetDialog
+          email={mfaResetEmail}
+          onClose={() => setMfaResetEmail(null)}
+          onSuccess={() => {
+            const resetArtist = artists.find((a) => a.email === mfaResetEmail);
+            if (resetArtist) {
+              setMfaEnrolledIds((prev) => {
+                if (!prev) return prev;
+                const next = new Set(prev);
+                next.delete(resetArtist.id);
+                return next;
+              });
+            }
+            onRefresh();
+          }}
         />
       )}
 

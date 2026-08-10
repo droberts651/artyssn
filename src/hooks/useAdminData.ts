@@ -5,7 +5,7 @@ import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { resolveArtistFeePercent } from "@/lib/currency";
 
-export type Tab = "overview" | "revenue" | "financials" | "orders" | "listings" | "artists" | "reviews" | "feature-requests" | "bug-reports" | "returns" | "applications" | "invite-codes" | "hero-images" | "messages" | "forum" | "traffic";
+export type Tab = "overview" | "revenue" | "financials" | "orders" | "listings" | "artists" | "reviews" | "feature-requests" | "bug-reports" | "returns" | "applications" | "invite-codes" | "hero-images" | "messages" | "forum" | "traffic" | "security";
 
 // PostgREST embeds a to-one relationship (like forum_posts.author_id -> profiles.id)
 // as a plain object, not a single-item array — despite other to-many-shaped embeds
@@ -43,6 +43,7 @@ export type PerformanceFlag = {
 export type Artist = {
   id: string;
   full_name: string | null;
+  email: string | null;
   created_at: string;
   store_name: string | null;
   item_count: number;
@@ -366,7 +367,7 @@ export const useAdminData = () => {
     try {
       const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes, flagsRes, pendingApplicationsRes, forumPostsRes, forumCountRes, forumFlagsRes, moderationLogRes, unansweredMessagesRes, platformFeeRes] = await Promise.all([
         supabase.from("orders").select("id, created_at, status, total_amount, user_id, tracking_number").order("created_at", { ascending: false }),
-        supabase.from("profiles").select("id, full_name, created_at, forum_banned, forum_ban_reason, terms_version, terms_reagreement_notified_at, artist_accounts(store_name, on_break, break_returns_at, custom_fee_percent, custom_fee_expires_at, admin_suspended, admin_suspended_reason, admin_suspended_at, account_deactivated_at, hero_opt_out)").eq("role", "artist").order("created_at", { ascending: false }),
+        supabase.from("profiles").select("id, full_name, username, created_at, forum_banned, forum_ban_reason, terms_version, terms_reagreement_notified_at, artist_accounts(store_name, on_break, break_returns_at, custom_fee_percent, custom_fee_expires_at, admin_suspended, admin_suspended_reason, admin_suspended_at, account_deactivated_at, hero_opt_out)").eq("role", "artist").order("created_at", { ascending: false }),
         supabase.from("product_reviews").select("id, created_at, rating, comment, reviewer_name, item_id, items(title)").order("created_at", { ascending: false }),
         supabase.from("items").select("id, title, price, category, created_at, image_url, artist_id").eq("status", "active").order("created_at", { ascending: false }),
         supabase.from("feedback_submissions").select("id, created_at, submitter_name, title, description, status, user_id").order("created_at", { ascending: false }),
@@ -454,7 +455,7 @@ export const useAdminData = () => {
       // artist_accounts.user_id has a UNIQUE constraint, so PostgREST embeds it
       // as a single object here, not an array.
       const enrichedArtists: Artist[] = ((artistsRes.data || []) as {
-        id: string; full_name: string | null; created_at: string;
+        id: string; full_name: string | null; username: string | null; created_at: string;
         forum_banned: boolean; forum_ban_reason: string | null;
         terms_version: number | null;
         terms_reagreement_notified_at: string | null;
@@ -466,7 +467,8 @@ export const useAdminData = () => {
           hero_opt_out: boolean | null;
         } | null;
       }[]).map((a) => ({
-        id: a.id, full_name: a.full_name, created_at: a.created_at,
+        // profiles.username holds the auth email (set by the original signup trigger).
+        id: a.id, full_name: a.full_name, email: a.username, created_at: a.created_at,
         store_name: a.artist_accounts?.store_name ?? null,
         item_count: countMap[a.id] || 0,
         revenue: revenueMap[a.id] ?? { weekly: 0, monthly: 0, ytd: 0, allTime: 0 },
