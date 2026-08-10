@@ -10,7 +10,11 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const SUPPORT_EMAIL = "support@artyssn.com";
+// This form is presented to users as going to support@artyssn.com (see
+// ShippingPolicyPage, FAQPage, etc.) — kept here as a "purpose" label so the
+// admin can tell why they received it, even though the actual send target
+// below is every admin profile's own email.
+const INTENDED_ADDRESS = "support@artyssn.com";
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -39,6 +43,7 @@ serve(async (req) => {
 
     const content = `
       <h2 style="margin:0 0 16px;font-size:22px;color:#1A4A5C;">New contact form message</h2>
+      ${metaRow("Sent to", INTENDED_ADDRESS)}
       ${metaRow("From", name)}
       ${metaRow("Email", email)}
       ${metaRow("Subject", subject)}
@@ -46,12 +51,37 @@ serve(async (req) => {
       <p style="margin:0;font-size:14px;color:#2C3E4C;white-space:pre-wrap;">${message}</p>
     `;
 
-    await sendEmail({
-      to: SUPPORT_EMAIL,
-      subject: `Contact form: ${subject}`,
-      html: baseTemplate(content, `New message from ${name}`),
-      replyTo: email,
-    });
+    const { data: admins } = await supabaseAdmin
+      .from("profiles")
+      .select("username")
+      .eq("role", "admin");
+    const adminEmails = (admins ?? [])
+      .map((a: { username: string | null }) => a.username)
+      .filter((e): e is string => !!e);
+
+    await Promise.allSettled(
+      adminEmails.map((to) =>
+        sendEmail({
+          to,
+          subject: `[Contact Form] ${subject}`,
+          html: baseTemplate(content, `New message from ${name}`),
+          replyTo: email,
+        })
+      ),
+    );
+
+    try {
+      await supabaseAdmin.from("admin_inbox").insert({
+        type: "contact_form",
+        subject,
+        from_name: name,
+        from_email: email,
+        body: message,
+        metadata: { intendedAddress: INTENDED_ADDRESS },
+      });
+    } catch (logErr) {
+      await captureException(logErr, { function: "send-contact-form", context: "admin_inbox insert" });
+    }
 
     return new Response(JSON.stringify({ success: true }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

@@ -188,23 +188,34 @@ serve(async (req) => {
         ? `https://dashboard.stripe.com/disputes/${dispute.id}`
         : `https://dashboard.stripe.com/test/disputes/${dispute.id}`;
 
-      const adminEmail = Deno.env.get("ADMIN_NOTIFICATION_EMAIL");
-      if (adminEmail) {
-        await sendEmail({
-          to: adminEmail,
-          subject: `⚠️ New chargeback dispute — $${(dispute.amount / 100).toFixed(2)}`,
-          html: disputeAlertEmail({
-            disputeId: dispute.id,
-            orderId,
-            amountCents: dispute.amount,
-            reason: dispute.reason,
-            evidenceDueBy,
-            dashboardUrl,
-            status: "opened",
-          }),
+      {
+        const disputeSubject = `⚠️ New chargeback dispute — $${(dispute.amount / 100).toFixed(2)}`;
+        const disputeHtml = disputeAlertEmail({
+          disputeId: dispute.id,
+          orderId,
+          amountCents: dispute.amount,
+          reason: dispute.reason,
+          evidenceDueBy,
+          dashboardUrl,
+          status: "opened",
         });
-      } else {
-        console.error("ADMIN_NOTIFICATION_EMAIL is not set — skipping dispute admin alert email");
+
+        const { data: admins } = await supabase.from("profiles").select("username").eq("role", "admin");
+        const adminEmails = (admins ?? [])
+          .map((a: { username: string | null }) => a.username)
+          .filter((e): e is string => !!e);
+        await Promise.allSettled(adminEmails.map((to) => sendEmail({ to, subject: disputeSubject, html: disputeHtml })));
+
+        try {
+          await supabase.from("admin_inbox").insert({
+            type: "dispute",
+            subject: disputeSubject,
+            body: `${dispute.reason} — $${(dispute.amount / 100).toFixed(2)}, order ${orderId ?? "unknown"}`,
+            metadata: { disputeId: dispute.id, orderId, amountCents: dispute.amount, status: "opened", evidenceDueBy, dashboardUrl },
+          });
+        } catch (logErr) {
+          await captureException(logErr, { function: "stripe-webhook", context: "admin_inbox insert (dispute opened)" });
+        }
       }
 
       // Notify the artist(s) on this order — best-effort, never blocks the response.
@@ -300,24 +311,35 @@ serve(async (req) => {
         ? `https://dashboard.stripe.com/disputes/${dispute.id}`
         : `https://dashboard.stripe.com/test/disputes/${dispute.id}`;
 
-      const adminEmail = Deno.env.get("ADMIN_NOTIFICATION_EMAIL");
-      if (adminEmail) {
-        await sendEmail({
-          to: adminEmail,
-          subject: `Dispute closed — ${outcome} ($${(dispute.amount / 100).toFixed(2)})`,
-          html: disputeAlertEmail({
-            disputeId: dispute.id,
-            orderId: existing.order_id,
-            amountCents: dispute.amount,
-            reason: dispute.reason,
-            evidenceDueBy: null,
-            dashboardUrl,
-            status: "closed",
-            outcome,
-          }),
+      {
+        const disputeSubject = `Dispute closed — ${outcome} ($${(dispute.amount / 100).toFixed(2)})`;
+        const disputeHtml = disputeAlertEmail({
+          disputeId: dispute.id,
+          orderId: existing.order_id,
+          amountCents: dispute.amount,
+          reason: dispute.reason,
+          evidenceDueBy: null,
+          dashboardUrl,
+          status: "closed",
+          outcome,
         });
-      } else {
-        console.error("ADMIN_NOTIFICATION_EMAIL is not set — skipping dispute closed admin email");
+
+        const { data: admins } = await supabase.from("profiles").select("username").eq("role", "admin");
+        const adminEmails = (admins ?? [])
+          .map((a: { username: string | null }) => a.username)
+          .filter((e): e is string => !!e);
+        await Promise.allSettled(adminEmails.map((to) => sendEmail({ to, subject: disputeSubject, html: disputeHtml })));
+
+        try {
+          await supabase.from("admin_inbox").insert({
+            type: "dispute",
+            subject: disputeSubject,
+            body: `${dispute.reason} — $${(dispute.amount / 100).toFixed(2)}, order ${existing.order_id ?? "unknown"}, outcome: ${outcome}`,
+            metadata: { disputeId: dispute.id, orderId: existing.order_id, amountCents: dispute.amount, status: "closed", outcome, dashboardUrl },
+          });
+        } catch (logErr) {
+          await captureException(logErr, { function: "stripe-webhook", context: "admin_inbox insert (dispute closed)" });
+        }
       }
 
       console.log(`Dispute ${dispute.id} closed with outcome '${outcome}'`);

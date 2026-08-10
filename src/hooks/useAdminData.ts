@@ -5,7 +5,7 @@ import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { resolveArtistFeePercent } from "@/lib/currency";
 
-export type Tab = "overview" | "revenue" | "financials" | "orders" | "listings" | "artists" | "reviews" | "feature-requests" | "bug-reports" | "returns" | "applications" | "invite-codes" | "hero-images" | "messages" | "forum" | "traffic" | "security";
+export type Tab = "overview" | "revenue" | "financials" | "orders" | "listings" | "artists" | "reviews" | "feature-requests" | "bug-reports" | "returns" | "applications" | "invite-codes" | "hero-images" | "messages" | "forum" | "traffic" | "security" | "inbox";
 
 // PostgREST embeds a to-one relationship (like forum_posts.author_id -> profiles.id)
 // as a plain object, not a single-item array — despite other to-many-shaped embeds
@@ -242,6 +242,7 @@ export type Stats = {
   unansweredMessagesOver24h: number;
   forumPostCount: number;
   forumFlagCount: number;
+  unreadInboxCount: number;
 };
 
 export const fmt = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -338,7 +339,7 @@ export const useAdminData = () => {
     totalRevenueCents: 0, platformRevenueCents: 0, orderCount: 0, artistCount: 0,
     listingCount: 0, reviewCount: 0, feedbackCount: 0, featureRequestCount: 0, returnCount: 0,
     pendingApplicationCount: 0, pendingOrderCount: 0, pendingReturnCount: 0, unansweredMessagesOver24h: 0,
-    forumPostCount: 0, forumFlagCount: 0,
+    forumPostCount: 0, forumFlagCount: 0, unreadInboxCount: 0,
   });
   const [orders, setOrders] = useState<Order[]>([]);
   const [artists, setArtists] = useState<Artist[]>([]);
@@ -365,7 +366,7 @@ export const useAdminData = () => {
   const fetchAll = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes, flagsRes, pendingApplicationsRes, forumPostsRes, forumCountRes, forumFlagsRes, moderationLogRes, unansweredMessagesRes, platformFeeRes] = await Promise.all([
+      const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes, flagsRes, pendingApplicationsRes, forumPostsRes, forumCountRes, forumFlagsRes, moderationLogRes, unansweredMessagesRes, platformFeeRes, unreadInboxRes] = await Promise.all([
         supabase.from("orders").select("id, created_at, status, total_amount, user_id, tracking_number").order("created_at", { ascending: false }),
         supabase.from("profiles").select("id, full_name, username, created_at, forum_banned, forum_ban_reason, terms_version, terms_reagreement_notified_at, artist_accounts(store_name, on_break, break_returns_at, custom_fee_percent, custom_fee_expires_at, admin_suspended, admin_suspended_reason, admin_suspended_at, account_deactivated_at, hero_opt_out)").eq("role", "artist").order("created_at", { ascending: false }),
         supabase.from("product_reviews").select("id, created_at, rating, comment, reviewer_name, item_id, items(title)").order("created_at", { ascending: false }),
@@ -382,6 +383,7 @@ export const useAdminData = () => {
         supabase.from("forum_moderation_log").select("id, action, target_user_id, target_user_name, target_post_preview, note, created_at, admin_id").order("created_at", { ascending: false }).limit(100),
         supabase.rpc("count_unanswered_conversations", { p_cutoff: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString() }),
         supabase.from("transactions").select("platform_fee, orders!inner(status)").neq("orders.status", "cancelled"),
+        supabase.from("admin_inbox").select("id", { count: "exact", head: true }).eq("is_read", false),
       ]);
 
       const rawOrders = (ordersRes.data || []) as Omit<Order, "customer_name">[];
@@ -632,6 +634,7 @@ export const useAdminData = () => {
         unansweredMessagesOver24h: (unansweredMessagesRes.data as number | null) ?? 0,
         forumPostCount: forumCountRes.count || 0,
         forumFlagCount: enrichedFlags.length,
+        unreadInboxCount: unreadInboxRes.count || 0,
       });
       setOrders(enrichedOrders);
       setArtists(enrichedArtists);

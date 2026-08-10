@@ -6,7 +6,7 @@ import Footer from "@/components/Footer";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import {
   LayoutDashboard, ShoppingBag, Users, Star,
-  TrendingUp, Package, Flag, Lightbulb, RotateCcw, DollarSign, KeyRound, Image, MessageCircle, ClipboardList, MessageSquare, Activity, ShieldCheck,
+  TrendingUp, Package, Flag, Lightbulb, RotateCcw, DollarSign, KeyRound, Image, MessageCircle, ClipboardList, MessageSquare, Activity, ShieldCheck, Inbox,
 } from "lucide-react";
 import { useAdminData, Tab, Stats, fmt } from "@/hooks/useAdminData";
 import AdminOverviewTab from "@/components/admin/AdminOverviewTab";
@@ -26,9 +26,11 @@ import AdminApplicationsTab from "@/components/admin/AdminApplicationsTab";
 import AdminForumTab from "@/components/admin/AdminForumTab";
 import AdminTrafficTab from "@/components/admin/AdminTrafficTab";
 import AdminSecurityTab from "@/components/admin/AdminSecurityTab";
+import AdminInboxTab from "@/components/admin/AdminInboxTab";
 
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "overview",         label: "Overview",         icon: LayoutDashboard },
+  { id: "inbox",            label: "Inbox",            icon: Inbox },
   { id: "revenue",          label: "Revenue",          icon: TrendingUp },
   { id: "financials",       label: "Financials",       icon: DollarSign },
   { id: "orders",           label: "Orders",           icon: ShoppingBag },
@@ -118,6 +120,9 @@ const AdminDashboard = () => {
       case "feature-requests":
         return stats.featureRequestCount > 0
           ? { count: stats.featureRequestCount, level: "blue" } : null;
+      case "inbox":
+        return stats.unreadInboxCount > 0
+          ? { count: stats.unreadInboxCount, level: "amber" } : null;
       default:
         return null;
     }
@@ -176,6 +181,9 @@ const AdminDashboard = () => {
 
           {tab === "overview" && (
             <AdminOverviewTab stats={stats} cards={buildOverviewCards(stats)} onNavigate={setTab} />
+          )}
+          {tab === "inbox" && (
+            <AdminInboxTab />
           )}
           {tab === "revenue" && (
             <AdminRevenueTab stats={stats} orders={orders} monthlyRevenue={monthlyRevenue} />
