@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ShieldCheck, ShieldOff, Loader2, Copy, X } from "lucide-react";
+import { ShieldCheck, ShieldOff, Loader2, Copy, X, Smartphone } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
@@ -154,25 +154,37 @@ const AccountSecurityPage = () => {
             )}
 
             {status === "unenrolled" && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0">
-                    <ShieldOff size={16} className="text-gray-500" />
+              <div>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0">
+                      <ShieldOff size={16} className="text-gray-500" />
+                    </div>
+                    <div>
+                      <p className="font-semibold text-gray-800">Two-factor authentication is not enabled</p>
+                      <p className="text-sm text-gray-500 mt-0.5">
+                        Add an extra layer of security by requiring a code from an authenticator app when you sign in.
+                      </p>
+                    </div>
                   </div>
+                  <Button
+                    onClick={handleStartEnrollment}
+                    disabled={isStarting}
+                    className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white shrink-0"
+                  >
+                    {isStarting ? <><Loader2 size={14} className="animate-spin mr-1.5" /> Starting…</> : "Enable 2FA"}
+                  </Button>
+                </div>
+
+                <div className="mt-5 pt-5 border-t border-gray-100 flex items-start gap-3">
+                  <Smartphone size={16} className="text-[#4A90A4] flex-shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-semibold text-gray-800">Two-factor authentication is not enabled</p>
-                    <p className="text-sm text-gray-500 mt-0.5">
-                      Add an extra layer of security by requiring a code from an authenticator app when you sign in.
+                    <p className="text-sm font-medium text-gray-700">What you'll need</p>
+                    <p className="text-sm text-gray-500 mt-0.5 leading-relaxed">
+                      A free authenticator app on your phone — <strong>Google Authenticator</strong>, <strong>Authy</strong>, <strong>1Password</strong>, or <strong>Microsoft Authenticator</strong> all work. This is a separate app you install, not your phone number — Artyssn doesn't send codes by text message. The app generates a new 6-digit code every 30 seconds, works without an internet connection, and only takes a minute to set up.
                     </p>
                   </div>
                 </div>
-                <Button
-                  onClick={handleStartEnrollment}
-                  disabled={isStarting}
-                  className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white shrink-0"
-                >
-                  {isStarting ? <><Loader2 size={14} className="animate-spin mr-1.5" /> Starting…</> : "Enable 2FA"}
-                </Button>
               </div>
             )}
 
