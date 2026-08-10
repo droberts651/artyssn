@@ -156,7 +156,14 @@ const ArtistApplyPage = () => {
               </div>
             ) : (
               <>
-                <h1 className="text-2xl font-bold text-craft-navy mb-8">Apply to Sell on Artyssn</h1>
+                <h1 className="text-2xl font-bold text-craft-navy mb-2">Apply to Sell on Artyssn</h1>
+
+                <p className="text-xs text-gray-400 mb-8">
+                  Already have an invite code?{" "}
+                  <Link to="/artist/invite" className="text-[#4A90A4] hover:underline">
+                    Enter it here →
+                  </Link>
+                </p>
 
                 <div className="flex items-center justify-between mb-8">
                   {STEPS.map(({ n, label }) => (
@@ -353,13 +360,6 @@ const ArtistApplyPage = () => {
                     </Button>
                   )}
                 </div>
-
-                <p className="text-xs text-gray-400 text-center mt-6">
-                  Already have an invite code?{" "}
-                  <Link to="/artist/invite" className="text-[#4A90A4] hover:underline">
-                    Enter it here →
-                  </Link>
-                </p>
               </>
             )}
           </div>
