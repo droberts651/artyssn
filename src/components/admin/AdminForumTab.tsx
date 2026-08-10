@@ -39,7 +39,7 @@ type RemoveAction = {
 const AdminForumTab = ({ posts, flags, moderationLog, onRefresh }: Props) => {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [banningId, setBanningId] = useState<string | null>(null);
-  const [view, setView] = useState<"all" | "flagged">("flagged"); // default to flagged so urgent items surface first
+  const [view, setView] = useState<"all" | "flagged">("all");
   const [logOpen, setLogOpen] = useState(false);
   const [historyView, setHistoryView] = useState<"activity" | "banned">("activity");
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
@@ -378,7 +378,7 @@ const AdminForumTab = ({ posts, flags, moderationLog, onRefresh }: Props) => {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex gap-2">
-          {([["flagged", `Flagged (${flaggedTopLevelIds.size})`], ["all", "All posts"]] as const).map(([value, label]) => (
+          {([["all", "All posts"], ["flagged", `Flagged (${flaggedTopLevelIds.size})`]] as const).map(([value, label]) => (
             <button
               key={value}
               type="button"
