@@ -55,12 +55,25 @@ serve(async (req) => {
     const { data: factorData } = await supabaseAdmin.auth.admin.mfa.listFactors({ userId: profile.id });
     const mfaEnrolled = (factorData?.factors ?? []).some((f) => f.status === "verified");
 
+    // Store name helps an admin visually confirm they have the right person
+    // before resetting 2FA — full names can collide, store names rarely do.
+    let storeName: string | null = null;
+    if (profile.role === "artist") {
+      const { data: acct } = await supabaseAdmin
+        .from("artist_accounts")
+        .select("store_name")
+        .eq("user_id", profile.id)
+        .maybeSingle();
+      storeName = acct?.store_name ?? null;
+    }
+
     return new Response(JSON.stringify({
       found: true,
       userId: profile.id,
       email: profile.username,
       fullName: profile.full_name,
       role: profile.role,
+      storeName,
       mfaEnrolled,
     }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
-import { ShieldOff, X } from "lucide-react";
+import { ShieldOff, Store, X } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 
+type Identity = { fullName: string | null; role: string; storeName: string | null };
+
 type LookupResult =
   | { status: "loading" }
   | { status: "not-found" }
-  | { status: "not-enrolled"; fullName: string | null }
-  | { status: "enrolled"; fullName: string | null }
+  | ({ status: "not-enrolled" } & Identity)
+  | ({ status: "enrolled" } & Identity)
   | { status: "error"; message: string };
 
 type Props = {
@@ -37,10 +39,9 @@ const AdminMfaResetDialog = ({ email, onClose, onSuccess }: Props) => {
         if (data?.error) throw new Error(data.error);
         if (!data?.found) {
           setLookup({ status: "not-found" });
-        } else if (!data.mfaEnrolled) {
-          setLookup({ status: "not-enrolled", fullName: data.fullName });
         } else {
-          setLookup({ status: "enrolled", fullName: data.fullName });
+          const identity: Identity = { fullName: data.fullName, role: data.role, storeName: data.storeName };
+          setLookup(data.mfaEnrolled ? { status: "enrolled", ...identity } : { status: "not-enrolled", ...identity });
         }
       } catch (err) {
         if (!cancelled) setLookup({ status: "error", message: getErrorMessage(err) });
@@ -97,6 +98,18 @@ const AdminMfaResetDialog = ({ email, onClose, onSuccess }: Props) => {
 
         {lookup.status === "not-found" && (
           <p className="text-sm text-gray-600 py-2">No account found for this email.</p>
+        )}
+
+        {(lookup.status === "not-enrolled" || lookup.status === "enrolled") && (
+          <div className="rounded-lg bg-gray-50 border border-gray-100 p-3">
+            <p className="text-sm font-medium text-gray-800">{lookup.fullName || "(no name on file)"}</p>
+            <p className="text-xs text-gray-500 capitalize mt-0.5">{lookup.role}</p>
+            {lookup.storeName && (
+              <p className="text-xs text-gray-600 flex items-center gap-1 mt-1">
+                <Store className="h-3 w-3 text-gray-400" /> {lookup.storeName}
+              </p>
+            )}
+          </div>
         )}
 
         {lookup.status === "not-enrolled" && (
