@@ -9,10 +9,13 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { ArrowRight, User, Lock, Mail } from "lucide-react";
+import { ArrowRight, User, Lock, Mail, ShieldCheck, Loader2 } from "lucide-react";
 import { FcGoogle } from "react-icons/fc";
 import { supabase } from "@/lib/supabaseClient";
 import { authQuotes } from "@/data/authQuotes";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { toast } from "@/hooks/use-toast";
+import { getErrorMessage } from "@/lib/errorUtils";
 
 type PanelItem = {
   id: string;
@@ -25,7 +28,10 @@ type PanelItem = {
 const AuthPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, signup, signInWithGoogle, profile } = useAuthStore();
+  const { login, signup, signInWithGoogle, profile, mfaPending, verifyMfaChallenge, cancelMfaChallenge } = useAuthStore();
+  const [mfaCode, setMfaCode] = useState("");
+  const [isVerifyingMfa, setIsVerifyingMfa] = useState(false);
+  const [isCancelingMfa, setIsCancelingMfa] = useState(false);
   const urlRole = new URLSearchParams(location.search).get("role");
   const hasValidInvite =
     urlRole === "artist" &&
@@ -124,6 +130,32 @@ const AuthPage = () => {
       await login(loginEmail, loginPassword);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleVerifyMfa = async () => {
+    if (mfaCode.length !== 6) return;
+    setIsVerifyingMfa(true);
+    try {
+      await verifyMfaChallenge(mfaCode);
+      // Success: the store's onAuthStateChange listener picks up the
+      // MFA_CHALLENGE_VERIFIED event and sets user/session/profile itself —
+      // the redirect effect above fires once `profile` comes through.
+    } catch (err) {
+      toast({ title: "That code didn't work", description: getErrorMessage(err, "Double-check the code and try again."), variant: "destructive" });
+      setMfaCode("");
+    } finally {
+      setIsVerifyingMfa(false);
+    }
+  };
+
+  const handleCancelMfa = async () => {
+    setIsCancelingMfa(true);
+    try {
+      await cancelMfaChallenge();
+      setMfaCode("");
+    } finally {
+      setIsCancelingMfa(false);
     }
   };
 
@@ -240,6 +272,52 @@ const AuthPage = () => {
 
               {/* Auth form side */}
               <div className="p-8 md:p-12">
+                {mfaPending ? (
+                  <div className="space-y-6">
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-[#EEF5F8] flex items-center justify-center flex-shrink-0">
+                        <ShieldCheck size={18} className="text-[#4A90A4]" />
+                      </div>
+                      <div>
+                        <h2 className="font-semibold text-gray-800">Enter your authentication code</h2>
+                        <p className="text-sm text-gray-500 mt-0.5">
+                          Your password checked out — now enter the 6-digit code from your authenticator app to finish signing in.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-center">
+                      <InputOTP maxLength={6} value={mfaCode} onChange={setMfaCode}>
+                        <InputOTPGroup>
+                          <InputOTPSlot index={0} />
+                          <InputOTPSlot index={1} />
+                          <InputOTPSlot index={2} />
+                          <InputOTPSlot index={3} />
+                          <InputOTPSlot index={4} />
+                          <InputOTPSlot index={5} />
+                        </InputOTPGroup>
+                      </InputOTP>
+                    </div>
+
+                    <Button
+                      onClick={handleVerifyMfa}
+                      disabled={mfaCode.length !== 6 || isVerifyingMfa}
+                      className="w-full bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
+                    >
+                      {isVerifyingMfa ? <><Loader2 size={14} className="animate-spin mr-1.5" /> Verifying…</> : "Verify & Sign In"}
+                    </Button>
+
+                    <button
+                      type="button"
+                      onClick={handleCancelMfa}
+                      disabled={isCancelingMfa}
+                      className="w-full text-center text-sm text-gray-500 hover:text-gray-700"
+                    >
+                      {isCancelingMfa ? "Signing out…" : "Not you? Sign in with a different account"}
+                    </button>
+                  </div>
+                ) : (
+                <>
                 {hasValidInvite && (
                   <p className="text-xs text-center text-gray-500 mb-4">
                     Need to create an account?{" "}
@@ -420,6 +498,8 @@ const AuthPage = () => {
                     </p>
                   </TabsContent>
                 </Tabs>
+                </>
+                )}
               </div>
             </div>
           </div>

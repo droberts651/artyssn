@@ -22,6 +22,13 @@ export type AuthState = {
   session: Session | null;
   isLoading: boolean;
   error: string | null;
+  // True once first-factor (password) auth succeeds for an account with a
+  // verified TOTP factor, until the second factor is also verified. While
+  // true, user/session/profile are deliberately withheld — see the
+  // onAuthStateChange listener in initAuth() for why this can't live solely
+  // in login() itself.
+  mfaPending: boolean;
+  mfaFactorId: string | null;
 };
 
 export type AuthActions = {
@@ -33,7 +40,25 @@ export type AuthActions = {
   isAdmin: () => boolean;
   isArtist: () => boolean;
   isCustomer: () => boolean;
+  verifyMfaChallenge: (code: string) => Promise<void>;
+  cancelMfaChallenge: () => Promise<void>;
 };
+
+// Local, no-network check (reads claims off the current session) for whether
+// the signed-in-at-aal1 user has a verified TOTP factor and therefore needs
+// to complete a second-factor challenge before being treated as fully
+// authenticated. Only hits the network (listFactors) in the rare case the
+// gate is actually needed, to fetch which factor to challenge.
+async function getMfaGateStatus(): Promise<{ needsChallenge: boolean; factorId: string | null }> {
+  const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (error || !data) return { needsChallenge: false, factorId: null };
+  if (data.currentLevel === "aal1" && data.nextLevel === "aal2") {
+    const { data: factors } = await supabase.auth.mfa.listFactors();
+    const verified = factors?.totp.find((f) => f.status === "verified");
+    return { needsChallenge: true, factorId: verified?.id ?? null };
+  }
+  return { needsChallenge: false, factorId: null };
+}
 
 function getAuthErrorMessage(error: unknown, context: "login" | "signup" | "logout" | "google"): string {
   const msg = error instanceof Error ? error.message : "";
@@ -63,20 +88,53 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
   session: null,
   isLoading: true,
   error: null,
+  mfaPending: false,
+  mfaFactorId: null,
 
   login: async (email: string, password: string) => {
     try {
       set({ error: null });
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
-      set({ user: data.user, session: data.session });
-      await get().fetchProfile();
-      toast({ title: "Login successful", description: "Welcome back!" });
+      // Deliberately not setting user/session/profile here even on success —
+      // the onAuthStateChange listener (which fires as part of the call
+      // above, before this line even runs) is the single source of truth for
+      // that, since it also has to handle the MFA gate for every other event
+      // type (page-load session restore, token refresh, Google OAuth). See
+      // that listener for what happens next: either full sign-in proceeds,
+      // or mfaPending flips on and this component's caller should render the
+      // second-factor challenge.
     } catch (error) {
       console.error("[Auth] Login error:", error);
       set({ error: error instanceof Error ? error.message : "An unexpected error occurred" });
       toast({ title: "Login failed", description: getAuthErrorMessage(error, "login"), variant: "destructive" });
     }
+  },
+
+  verifyMfaChallenge: async (code: string) => {
+    const factorId = get().mfaFactorId;
+    if (!factorId) throw new Error("No pending two-factor challenge");
+    const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId });
+    if (challengeError) throw challengeError;
+    const { error: verifyError } = await supabase.auth.mfa.verify({
+      factorId,
+      challengeId: challenge.id,
+      code,
+    });
+    if (verifyError) throw verifyError;
+    // The MFA_CHALLENGE_VERIFIED event from onAuthStateChange picks up from
+    // here — session is now aal2, so the listener's gate check passes and it
+    // sets user/session, fetches the profile, and syncs the cart itself,
+    // exactly like a normal sign-in.
+    toast({ title: "Login successful", description: "Welcome back!" });
+  },
+
+  cancelMfaChallenge: async () => {
+    // A real (aal1) session already exists at this point — signing out
+    // clears it so the user returns to a clean login form rather than being
+    // stuck mid-challenge for an account that isn't theirs.
+    await supabase.auth.signOut().catch(() => {});
+    set({ mfaPending: false, mfaFactorId: null, user: null, session: null });
   },
 
   signInWithGoogle: async () => {
@@ -129,7 +187,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
       set({ error: null });
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
-      set({ user: null, profile: null, session: null });
+      set({ user: null, profile: null, session: null, mfaPending: false, mfaFactorId: null });
       toast({ title: "Logout successful", description: "You have been logged out." });
     } catch (error) {
       console.error("[Auth] Logout error:", error);
@@ -194,7 +252,21 @@ export const initAuth = () => {
   const { data: { subscription } } = supabase.auth.onAuthStateChange(
     async (event, session) => {
       const prevUserId = useAuthStore.getState().user?.id;
-      useAuthStore.setState({ user: session?.user || null, session });
+
+      // Gate on AAL before granting app-level "signed in" state. This runs
+      // for every event type — password sign-in, Google OAuth, page-load
+      // session restore, token refresh — so it's the single place this is
+      // enforced, not just the password-login form. A session that's only
+      // aal1 for an account with a verified TOTP factor must not proceed.
+      if (session?.user) {
+        const { needsChallenge, factorId } = await getMfaGateStatus();
+        if (needsChallenge) {
+          useAuthStore.setState({ mfaPending: true, mfaFactorId: factorId, user: null, session: null });
+          return;
+        }
+      }
+
+      useAuthStore.setState({ user: session?.user || null, session, mfaPending: false, mfaFactorId: null });
 
       if (session?.user) {
         // SIGNED_IN fires on every tab focus (supabase's _recoverAndRefresh re-notifies
@@ -204,7 +276,7 @@ export const initAuth = () => {
         const userChanged = session.user.id !== prevUserId;
         if (userChanged) {
           useAuthStore.getState().fetchProfile().catch(console.error);
-          if (event === "SIGNED_IN") {
+          if (event === "SIGNED_IN" || event === "MFA_CHALLENGE_VERIFIED") {
             useCartStore.getState().syncForUser(session.user.id);
           }
         }
@@ -226,6 +298,17 @@ export const initAuth = () => {
         supabase.auth.getSession(),
         timeout,
       ]);
+
+      // Same AAL gate as the listener above — a persisted session from a
+      // browser closed mid-challenge must not silently grant access on reload.
+      const { needsChallenge, factorId } = session?.user
+        ? await getMfaGateStatus()
+        : { needsChallenge: false, factorId: null };
+
+      if (needsChallenge) {
+        useAuthStore.setState({ mfaPending: true, mfaFactorId: factorId, user: null, session: null, isLoading: false });
+        return;
+      }
 
       useAuthStore.setState({
         user: session?.user || null,
