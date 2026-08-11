@@ -1,5 +1,5 @@
 import { useState, Fragment } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, ArrowUp, ArrowDown, ChevronsUpDown } from "lucide-react";
 import { Stats, Order, STATUS_BADGE, fmt } from "@/hooks/useAdminData";
 import { formatDate } from "@/lib/dateUtils";
 
@@ -10,8 +10,27 @@ type Props = {
   orderArtistsMap: Record<string, { artistId: string; fullName: string | null; storeName: string | null }[]>;
 };
 
+type OrderSortField = "date" | "customer" | "shop" | "artist" | "total" | "status";
+const ORDER_SORT_COLS: { label: string; field: OrderSortField }[] = [
+  { label: "Date",     field: "date" },
+  { label: "Customer", field: "customer" },
+  { label: "Shop",     field: "shop" },
+  { label: "Artist",   field: "artist" },
+  { label: "Total",    field: "total" },
+  { label: "Status",   field: "status" },
+];
+
 const AdminRevenueTab = ({ stats, orders, monthlyRevenue, orderArtistsMap }: Props) => {
   const [expandedMonth, setExpandedMonth] = useState<string | null>(null);
+  const [orderSort, setOrderSort] = useState<{ field: OrderSortField; dir: "asc" | "desc" }>({ field: "date", dir: "desc" });
+
+  const toggleOrderSort = (field: OrderSortField) => {
+    setOrderSort((prev) =>
+      prev.field === field
+        ? { field, dir: prev.dir === "asc" ? "desc" : "asc" }
+        : { field, dir: field === "date" || field === "total" ? "desc" : "asc" }
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -78,14 +97,48 @@ const AdminRevenueTab = ({ stats, orders, monthlyRevenue, orderArtistsMap }: Pro
                             <table className="w-full text-xs bg-white rounded-lg border border-gray-100 overflow-hidden">
                               <thead className="bg-gray-50 border-b border-gray-100">
                                 <tr>
-                                  {["Date", "Customer", "Shop", "Artist", "Total", "Status"].map((h) => (
-                                    <th key={h} className="text-left px-3 py-2 font-medium text-gray-500 uppercase tracking-wider">{h}</th>
+                                  {ORDER_SORT_COLS.map(({ label, field }) => (
+                                    <th
+                                      key={field}
+                                      onClick={() => toggleOrderSort(field)}
+                                      className="text-left px-3 py-2 font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700 select-none"
+                                    >
+                                      <span className="inline-flex items-center gap-1">
+                                        {label}
+                                        {orderSort.field === field
+                                          ? orderSort.dir === "asc"
+                                            ? <ArrowUp className="h-2.5 w-2.5 text-[#4A90A4]" />
+                                            : <ArrowDown className="h-2.5 w-2.5 text-[#4A90A4]" />
+                                          : <ChevronsUpDown className="h-2.5 w-2.5 text-gray-300" />
+                                        }
+                                      </span>
+                                    </th>
                                   ))}
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-gray-50">
                                 {[...monthOrders]
-                                  .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+                                  .sort((a, b) => {
+                                    const sign = orderSort.dir === "asc" ? 1 : -1;
+                                    const sellersA = orderArtistsMap[a.id] || [];
+                                    const sellersB = orderArtistsMap[b.id] || [];
+                                    switch (orderSort.field) {
+                                      case "total":
+                                        return sign * (a.total_amount - b.total_amount);
+                                      case "customer":
+                                        return sign * (a.customer_name || "").localeCompare(b.customer_name || "");
+                                      case "shop":
+                                        return sign * (sellersA.map((s) => s.storeName).filter(Boolean).join(", "))
+                                          .localeCompare(sellersB.map((s) => s.storeName).filter(Boolean).join(", "));
+                                      case "artist":
+                                        return sign * (sellersA.map((s) => s.fullName).filter(Boolean).join(", "))
+                                          .localeCompare(sellersB.map((s) => s.fullName).filter(Boolean).join(", "));
+                                      case "status":
+                                        return sign * a.status.localeCompare(b.status);
+                                      default:
+                                        return sign * (new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+                                    }
+                                  })
                                   .map((order) => {
                                     const sellers = orderArtistsMap[order.id] || [];
                                     return (
