@@ -12,7 +12,7 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Plus, Package, PackagePlus, Search, Star, ChevronUp, ChevronDown, Copy, FileEdit, Eye, EyeOff, ExternalLink } from "lucide-react";
+import { Plus, Package, PackagePlus, Search, Star, ChevronUp, ChevronDown, Copy, FileEdit, Eye, EyeOff, ExternalLink, ArrowUpDown } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Input } from "@/components/ui/input";
 import CreateItemForm from "@/components/CreateItemForm";
@@ -49,6 +49,8 @@ type Item = {
   status: string;
   is_featured: boolean;
   featured_order: number | null;
+  view_count: number;
+  created_at: string;
   description?: string;
   free_shipping?: boolean;
   weight_oz?: number;
@@ -57,6 +59,16 @@ type Item = {
   height_in?: number;
   tags?: string;
   video_url?: string | null;
+};
+
+type SortOption = "newest" | "price_high" | "price_low" | "views" | "best_sellers";
+
+const SORT_LABELS: Record<SortOption, string> = {
+  newest: "Listing Date (Newest)",
+  price_high: "Price: High to Low",
+  price_low: "Price: Low to High",
+  views: "Most Viewed",
+  best_sellers: "Best Sellers",
 };
 
 const ArtistListings = () => {
@@ -75,6 +87,8 @@ const ArtistListings = () => {
   const [editSaveTrigger, setEditSaveTrigger] = useState(0);
   const [hasDraft, setHasDraft] = useState(false);
   const [defaultTaxCategory, setDefaultTaxCategory] = useState("general");
+  const [unitsSoldMap, setUnitsSoldMap] = useState<Record<string, number>>({});
+  const [sortBy, setSortBy] = useState<SortOption>("newest");
   const { user } = useAuthStore();
 
   useEffect(() => {
@@ -113,13 +127,23 @@ const ArtistListings = () => {
     try {
       const { data, error } = await supabase
         .from("items")
-        .select("id, title, price, image_url, category, quantity, status, is_featured, featured_order, description, free_shipping, weight_oz, length_in, width_in, height_in, tags, video_url")
+        .select("id, title, price, image_url, category, quantity, status, is_featured, featured_order, view_count, created_at, description, free_shipping, weight_oz, length_in, width_in, height_in, tags, video_url")
         .eq("artist_id", user.id)
         .eq("is_addon", false)
         .order("created_at", { ascending: false });
 
       if (error) throw new Error(error.message);
       setListings(data || []);
+
+      const { data: salesData } = await supabase
+        .from("sales")
+        .select("item_id, quantity")
+        .eq("artist_id", user.id);
+      const soldMap: Record<string, number> = {};
+      for (const sale of salesData || []) {
+        soldMap[sale.item_id] = (soldMap[sale.item_id] || 0) + sale.quantity;
+      }
+      setUnitsSoldMap(soldMap);
     } catch (err) {
       toast({
         title: "Failed to load listings",
@@ -309,6 +333,16 @@ const ArtistListings = () => {
     const matchesSearch = listing.title.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCategory = !selectedCategory || listing.category === selectedCategory;
     return matchesSearch && matchesCategory;
+  });
+
+  const sortedListings = [...filteredListings].sort((a, b) => {
+    switch (sortBy) {
+      case "price_high": return b.price - a.price;
+      case "price_low": return a.price - b.price;
+      case "views": return (b.view_count || 0) - (a.view_count || 0);
+      case "best_sellers": return (unitsSoldMap[b.id] || 0) - (unitsSoldMap[a.id] || 0);
+      default: return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    }
   });
 
   return (
@@ -618,6 +652,22 @@ const ArtistListings = () => {
                 </div>
               )}
 
+              {/* Sort control */}
+              {listings.length > 1 && (
+                <div className="flex items-center gap-2 mb-6">
+                  <ArrowUpDown size={14} className="text-gray-400" />
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as SortOption)}
+                    className="text-sm border border-gray-200 rounded-md px-2 py-1.5 bg-white text-gray-600 cursor-pointer hover:border-[#4A90A4] transition-colors"
+                  >
+                    {(Object.keys(SORT_LABELS) as SortOption[]).map((option) => (
+                      <option key={option} value={option}>{SORT_LABELS[option]}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               {/* All listings grid */}
               {filteredListings.length === 0 ? (
                 <div className="bg-white rounded-lg shadow-sm p-12 text-center">
@@ -636,7 +686,7 @@ const ArtistListings = () => {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {filteredListings.map((item) => (
+                  {sortedListings.map((item) => (
                     <div key={item.id} className={`bg-white rounded-lg shadow-sm overflow-hidden transition-all hover:shadow-md ${item.status === "inactive" ? "opacity-60" : ""}`}>
                       <div className="relative h-48 overflow-hidden">
                         <img
@@ -671,9 +721,17 @@ const ArtistListings = () => {
                       </div>
                       <div className="p-4">
                         <h3 className="text-lg font-semibold text-[#4A90A4] mb-1">{item.title}</h3>
-                        <div className="flex justify-between items-center mb-3">
+                        <div className="flex justify-between items-center mb-1">
                           <span className="font-medium">${item.price.toFixed(2)}</span>
                           <span className="text-sm text-gray-500">{item.quantity} in stock</span>
+                        </div>
+                        <div className="flex items-center gap-3 text-xs text-gray-500 mb-3">
+                          <span className="flex items-center gap-1">
+                            <Eye size={11} /> {item.view_count || 0} views
+                          </span>
+                          {(unitsSoldMap[item.id] || 0) > 0 && (
+                            <span>{unitsSoldMap[item.id]} sold</span>
+                          )}
                         </div>
                         <div className="flex items-center justify-between pt-3 border-t border-gray-100">
                           <Button variant="outline" size="sm" onClick={() => handleEdit(item)}>

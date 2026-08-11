@@ -198,6 +198,14 @@ const ProductDetailsPage = () => {
 
         setProduct(data as unknown as Product);
 
+        // Fire-and-forget view count bump — skip the editor's own preview
+        // link and the artist viewing their own listing, neither is a real view.
+        if (!isEditorPreview && user?.id !== data.artist_id) {
+          supabase.rpc("increment_item_view_count", { p_item_id: productId }).then(({ error }) => {
+            if (error) console.error("increment_item_view_count failed:", error);
+          });
+        }
+
         // Fetch images from item_images table
         const { data: imageData } = await supabase
           .from("item_images")
