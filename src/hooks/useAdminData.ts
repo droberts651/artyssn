@@ -409,11 +409,11 @@ export const useAdminData = () => {
       // order_items.artist_id has no direct FK to profiles for PostgREST to embed
       // through, since it points at auth.users, so this lookup is built by hand instead).
       const feeMap: Record<string, number> = {};
-      const artistNameMap: Record<string, { fullName: string | null; storeName: string | null }> = {};
+      const artistInfoMap: Record<string, { fullName: string | null; storeName: string | null }> = {};
       for (const a of (artistsRes.data || []) as { id: string; full_name: string | null; artist_accounts: { store_name: string | null; custom_fee_percent: number | null; custom_fee_expires_at: string | null }[] | null }[]) {
         const acct = Array.isArray(a.artist_accounts) ? a.artist_accounts[0] : (a.artist_accounts as { store_name: string | null; custom_fee_percent: number | null; custom_fee_expires_at: string | null } | null);
         feeMap[a.id] = resolveArtistFeePercent(acct?.custom_fee_percent, acct?.custom_fee_expires_at);
-        artistNameMap[a.id] = { fullName: a.full_name, storeName: acct?.store_name ?? null };
+        artistInfoMap[a.id] = { fullName: a.full_name, storeName: acct?.store_name ?? null };
       }
 
       const revenueMap: Record<string, RevenueBreakdown> = {};
@@ -445,8 +445,8 @@ export const useAdminData = () => {
         if (!orderArtistsMap[oi.order_id].some((a) => a.artistId === aid)) {
           orderArtistsMap[oi.order_id].push({
             artistId: aid,
-            fullName: artistNameMap[aid]?.fullName ?? null,
-            storeName: artistNameMap[aid]?.storeName ?? null,
+            fullName: artistInfoMap[aid]?.fullName ?? null,
+            storeName: artistInfoMap[aid]?.storeName ?? null,
           });
         }
       }
@@ -516,11 +516,11 @@ export const useAdminData = () => {
         reviewer_name: r.reviewer_name, item_id: r.item_id, item_title: r.items?.[0]?.title ?? null,
       }));
 
-      const artistNameMap = new Map(enrichedArtists.map((a) => [a.id, a.full_name]));
+      const listingArtistNameMap = new Map(enrichedArtists.map((a) => [a.id, a.full_name]));
       const enrichedListings: Listing[] = ((itemsRes.data || []) as {
         id: string; title: string; price: number; category: string | null;
         created_at: string; image_url: string | null; artist_id: string;
-      }[]).map((item) => ({ ...item, artist_name: artistNameMap.get(item.artist_id) ?? null }));
+      }[]).map((item) => ({ ...item, artist_name: listingArtistNameMap.get(item.artist_id) ?? null }));
 
       const rawFeatureReqs = (featureReqRes.data || []) as {
         id: string; title: string; content: string; created_at: string;
