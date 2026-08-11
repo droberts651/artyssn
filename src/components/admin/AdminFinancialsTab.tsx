@@ -65,6 +65,46 @@ const OwnerEntrySection = ({ title, entries, table, onRefresh, addLabel, emptyMe
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({ date: "", amount: "", description: "", notes: "" });
+  const [movingEntry, setMovingEntry] = useState<OwnerEntry | null>(null);
+  const [moveForm, setMoveForm] = useState({ category: "hosting", vendor: "" });
+  const [moving, setMoving] = useState(false);
+
+  const startMove = (entry: OwnerEntry) => {
+    setMovingEntry(entry);
+    setMoveForm({ category: "hosting", vendor: "" });
+    setEditingId(null);
+    setAdding(false);
+  };
+
+  const handleMoveToExpense = async () => {
+    if (!movingEntry || !moveForm.vendor.trim()) return;
+    setMoving(true);
+    try {
+      // Insert the expense first, delete the contribution only after that
+      // succeeds — if the delete fails, worst case it's briefly logged in
+      // both places (safe, visible, fixable), not silently lost entirely.
+      const { error: insertError } = await supabase.from("platform_expenses").insert({
+        date: movingEntry.date,
+        amount_cents: movingEntry.amountCents,
+        category: moveForm.category,
+        vendor: moveForm.vendor.trim(),
+        description: movingEntry.description,
+        notes: movingEntry.notes,
+      });
+      if (insertError) throw insertError;
+
+      const { error: deleteError } = await supabase.from(table).delete().eq("id", movingEntry.id);
+      if (deleteError) throw deleteError;
+
+      toast({ title: "Moved to expenses" });
+      setMovingEntry(null);
+      onRefresh();
+    } catch (err) {
+      toast({ title: "Failed to move entry", description: getErrorMessage(err), variant: "destructive" });
+    } finally {
+      setMoving(false);
+    }
+  };
 
   const resetForm = () => setForm({ date: new Date().toISOString().slice(0, 10), amount: "", description: "", notes: "" });
 
@@ -286,6 +326,17 @@ const OwnerEntrySection = ({ title, entries, table, onRefresh, addLabel, emptyMe
                   </td>
                   <td className="px-5 py-3 font-semibold text-gray-800 whitespace-nowrap">{fmt(entry.amountCents)}</td>
                   <td className="px-5 py-3 text-right whitespace-nowrap">
+                    {table === "owner_contributions" && (
+                      <button
+                        type="button"
+                        onClick={() => startMove(entry)}
+                        className="text-xs text-gray-600 hover:text-[#4A90A4] transition-colors px-1 mr-1"
+                        aria-label="Move to expenses"
+                        title="Move to Expenses"
+                      >
+                        ⇥
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => startEdit(entry)}
@@ -308,6 +359,65 @@ const OwnerEntrySection = ({ title, entries, table, onRefresh, addLabel, emptyMe
             )}
           </tbody>
         </table>
+      )}
+
+      {movingEntry && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
+            <div>
+              <h3 className="text-base font-semibold text-gray-800">Move to Expenses</h3>
+              <p className="text-xs text-gray-500 mt-0.5">
+                {movingEntry.description} · {fmt(movingEntry.amountCents)} · {movingEntry.date}
+              </p>
+            </div>
+
+            <p className="text-xs text-gray-600 leading-relaxed">
+              This removes the entry from Contributions and logs it as an expense with the same
+              date, amount, description, and notes. Expenses need a category and vendor, which
+              contributions don't track — fill those in below.
+            </p>
+
+            <div>
+              <label className="text-xs font-medium text-gray-600 block mb-1.5">Category</label>
+              <select
+                value={moveForm.category}
+                onChange={(e) => setMoveForm((p) => ({ ...p, category: e.target.value }))}
+                className="w-full text-sm border border-gray-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-1 focus:ring-[#4A90A4]"
+              >
+                {EXPENSE_CATEGORIES.map(({ value, label }) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-xs font-medium text-gray-600 block mb-1.5">Vendor</label>
+              <input
+                type="text"
+                placeholder="e.g. Supabase, Vercel, EasyPost"
+                value={moveForm.vendor}
+                onChange={(e) => setMoveForm((p) => ({ ...p, vendor: e.target.value }))}
+                className="w-full text-sm border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#4A90A4]"
+                autoFocus
+              />
+            </div>
+
+            <div className="flex gap-2 justify-end">
+              <button type="button" onClick={() => setMovingEntry(null)}
+                className="text-sm text-gray-500 px-4 py-2 border border-gray-200 rounded-lg">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={moving || !moveForm.vendor.trim()}
+                onClick={handleMoveToExpense}
+                className="text-sm bg-[#4A90A4] hover:bg-[#62A8BC] text-white px-4 py-2 rounded-lg disabled:opacity-50"
+              >
+                {moving ? "Moving…" : "Move to Expenses"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
@@ -357,6 +467,38 @@ const ExpenseSection = ({ expenses, onRefresh }: ExpenseSectionProps) => {
       setAdding(false);
       resetForm();
       onRefresh();
+    }
+  };
+
+  const [moving, setMoving] = useState<string | null>(null);
+
+  const handleMoveToContribution = async (exp: ExpenseEntry) => {
+    if (!confirm(`Move "${exp.description}" (${fmt(exp.amountCents)}) to Contributions?`)) return;
+    setMoving(exp.id);
+    try {
+      const catLabel = EXPENSE_CATEGORIES.find((c) => c.value === exp.category)?.label ?? exp.category;
+      // Contributions have no category/vendor columns — fold that context into
+      // notes rather than silently dropping it.
+      const movedNote = `Originally logged as an expense — ${exp.vendor}, ${catLabel}`;
+      const notes = exp.notes ? `${exp.notes} · ${movedNote}` : movedNote;
+
+      const { error: insertError } = await supabase.from("owner_contributions").insert({
+        date: exp.date,
+        amount_cents: exp.amountCents,
+        description: exp.description,
+        notes,
+      });
+      if (insertError) throw insertError;
+
+      const { error: deleteError } = await supabase.from("platform_expenses").delete().eq("id", exp.id);
+      if (deleteError) throw deleteError;
+
+      toast({ title: "Moved to contributions" });
+      onRefresh();
+    } catch (err) {
+      toast({ title: "Failed to move entry", description: getErrorMessage(err), variant: "destructive" });
+    } finally {
+      setMoving(null);
     }
   };
 
@@ -485,7 +627,17 @@ const ExpenseSection = ({ expenses, onRefresh }: ExpenseSectionProps) => {
                     {exp.notes && <span className="text-gray-600 text-xs ml-2">· {exp.notes}</span>}
                   </td>
                   <td className="px-5 py-3 font-semibold text-gray-800 whitespace-nowrap">{fmt(exp.amountCents)}</td>
-                  <td className="px-5 py-3 text-right">
+                  <td className="px-5 py-3 text-right whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => handleMoveToContribution(exp)}
+                      disabled={moving === exp.id}
+                      className="text-xs text-gray-600 hover:text-[#4A90A4] transition-colors px-1 mr-1 disabled:opacity-50"
+                      aria-label="Move to contributions"
+                      title="Move to Contributions"
+                    >
+                      ⇤
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleDelete(exp.id)}
