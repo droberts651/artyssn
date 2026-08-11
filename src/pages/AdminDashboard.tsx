@@ -85,7 +85,7 @@ const AdminDashboard = () => {
 
   const {
     isLoading, stats, orders, artists, reviews, feedbacks, listings, featureRequests, returns, forumPosts, forumFlags, moderationLog,
-    filteredOrders, sortedArtists, monthlyRevenue,
+    filteredOrders, sortedArtists, monthlyRevenue, orderArtistsMap,
     orderFilter, setOrderFilter,
     revenueFilter, setRevenueFilter,
     artistSort, toggleArtistSort,
@@ -186,7 +186,7 @@ const AdminDashboard = () => {
             <AdminInboxTab />
           )}
           {tab === "revenue" && (
-            <AdminRevenueTab stats={stats} orders={orders} monthlyRevenue={monthlyRevenue} />
+            <AdminRevenueTab stats={stats} orders={orders} monthlyRevenue={monthlyRevenue} orderArtistsMap={orderArtistsMap} />
           )}
           {tab === "financials" && (
             <AdminFinancialsTab

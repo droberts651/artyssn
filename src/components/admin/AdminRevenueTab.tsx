@@ -7,9 +7,10 @@ type Props = {
   stats: Stats;
   orders: Order[];
   monthlyRevenue: [string, number][];
+  orderArtistsMap: Record<string, { artistId: string; fullName: string | null; storeName: string | null }[]>;
 };
 
-const AdminRevenueTab = ({ stats, orders, monthlyRevenue }: Props) => {
+const AdminRevenueTab = ({ stats, orders, monthlyRevenue, orderArtistsMap }: Props) => {
   const [expandedMonth, setExpandedMonth] = useState<string | null>(null);
 
   return (
@@ -77,7 +78,7 @@ const AdminRevenueTab = ({ stats, orders, monthlyRevenue }: Props) => {
                             <table className="w-full text-xs bg-white rounded-lg border border-gray-100 overflow-hidden">
                               <thead className="bg-gray-50 border-b border-gray-100">
                                 <tr>
-                                  {["Date", "Customer", "Total", "Status"].map((h) => (
+                                  {["Date", "Customer", "Shop", "Artist", "Total", "Status"].map((h) => (
                                     <th key={h} className="text-left px-3 py-2 font-medium text-gray-500 uppercase tracking-wider">{h}</th>
                                   ))}
                                 </tr>
@@ -85,20 +86,29 @@ const AdminRevenueTab = ({ stats, orders, monthlyRevenue }: Props) => {
                               <tbody className="divide-y divide-gray-50">
                                 {[...monthOrders]
                                   .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-                                  .map((order) => (
-                                    <tr key={order.id} className="hover:bg-gray-50 transition-colors">
-                                      <td className="px-3 py-2 text-gray-600 whitespace-nowrap">{formatDate(order.created_at)}</td>
-                                      <td className="px-3 py-2 text-gray-800 font-medium">
-                                        {order.customer_name || <span className="text-gray-600 font-mono">{order.user_id.slice(0, 8)}…</span>}
-                                      </td>
-                                      <td className="px-3 py-2 text-gray-800 font-semibold">{fmt(order.total_amount)}</td>
-                                      <td className="px-3 py-2">
-                                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full font-medium border ${STATUS_BADGE[order.status] || STATUS_BADGE.pending}`}>
-                                          {order.status}
-                                        </span>
-                                      </td>
-                                    </tr>
-                                  ))}
+                                  .map((order) => {
+                                    const sellers = orderArtistsMap[order.id] || [];
+                                    return (
+                                      <tr key={order.id} className="hover:bg-gray-50 transition-colors">
+                                        <td className="px-3 py-2 text-gray-600 whitespace-nowrap">{formatDate(order.created_at)}</td>
+                                        <td className="px-3 py-2 text-gray-800 font-medium">
+                                          {order.customer_name || <span className="text-gray-600 font-mono">{order.user_id.slice(0, 8)}…</span>}
+                                        </td>
+                                        <td className="px-3 py-2 text-gray-600">
+                                          {sellers.map((s) => s.storeName).filter(Boolean).join(", ") || "—"}
+                                        </td>
+                                        <td className="px-3 py-2 text-gray-600">
+                                          {sellers.map((s) => s.fullName).filter(Boolean).join(", ") || "—"}
+                                        </td>
+                                        <td className="px-3 py-2 text-gray-800 font-semibold">{fmt(order.total_amount)}</td>
+                                        <td className="px-3 py-2">
+                                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full font-medium border ${STATUS_BADGE[order.status] || STATUS_BADGE.pending}`}>
+                                            {order.status}
+                                          </span>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
                               </tbody>
                             </table>
                           )}

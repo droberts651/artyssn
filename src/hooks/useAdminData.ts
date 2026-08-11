@@ -342,6 +342,7 @@ export const useAdminData = () => {
     forumPostCount: 0, forumFlagCount: 0, unreadInboxCount: 0,
   });
   const [orders, setOrders] = useState<Order[]>([]);
+  const [orderArtistsMap, setOrderArtistsMap] = useState<Record<string, { artistId: string; fullName: string | null; storeName: string | null }[]>>({});
   const [artists, setArtists] = useState<Artist[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [feedbacks, setFeedbacks] = useState<FeedbackSubmission[]>([]);
@@ -373,7 +374,7 @@ export const useAdminData = () => {
         supabase.from("items").select("id, title, price, category, created_at, image_url, artist_id").eq("status", "active").order("created_at", { ascending: false }),
         supabase.from("feedback_submissions").select("id, created_at, submitter_name, title, description, status, user_id").order("created_at", { ascending: false }),
         supabase.from("forum_posts").select("id, title, content, created_at, author_id, author:profiles(full_name)").eq("is_feature_request", true).order("created_at", { ascending: false }),
-        supabase.from("order_items").select("item_price, quantity, label_cost_cents, artist_id, items(artist_id), orders(created_at, status)"),
+        supabase.from("order_items").select("order_id, item_price, quantity, label_cost_cents, artist_id, items(artist_id), orders(created_at, status)"),
         supabase.from("return_requests").select("id, order_id, created_at, reason, status, is_full_refund, carrier_claim_needed, dispute_flagged, customer_photo_url, artist_condition, artist_condition_photo_url, label_cost_cents, refund_amount_cents, claimed_refund_amount_cents, stripe_refund_id, refunded_at, user_id").order("created_at", { ascending: false }),
         supabase.from("artist_performance_flags").select("id, artist_id, flag_type, metric_value, threshold_value, status, created_at, admin_notes").eq("status", "open").order("created_at", { ascending: false }),
         supabase.from("artist_applications").select("id", { count: "exact", head: true }).in("status", ["pending", "info_requested"]),
@@ -403,18 +404,24 @@ export const useAdminData = () => {
       const weekAgo  = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
       const monthAgo = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
       const yearStart = new Date(now.getFullYear(), 0, 1);
-      // Build fee map from already-fetched artist profiles (custom_fee_percent may be set for early adopters)
+      // Build fee + name maps from already-fetched artist profiles (custom_fee_percent
+      // may be set for early adopters; name/store used to label orders by shop below —
+      // order_items.artist_id has no direct FK to profiles for PostgREST to embed
+      // through, since it points at auth.users, so this lookup is built by hand instead).
       const feeMap: Record<string, number> = {};
-      for (const a of (artistsRes.data || []) as { id: string; artist_accounts: { custom_fee_percent: number | null; custom_fee_expires_at: string | null }[] | null }[]) {
-        const acct = Array.isArray(a.artist_accounts) ? a.artist_accounts[0] : (a.artist_accounts as { custom_fee_percent: number | null; custom_fee_expires_at: string | null } | null);
+      const artistNameMap: Record<string, { fullName: string | null; storeName: string | null }> = {};
+      for (const a of (artistsRes.data || []) as { id: string; full_name: string | null; artist_accounts: { store_name: string | null; custom_fee_percent: number | null; custom_fee_expires_at: string | null }[] | null }[]) {
+        const acct = Array.isArray(a.artist_accounts) ? a.artist_accounts[0] : (a.artist_accounts as { store_name: string | null; custom_fee_percent: number | null; custom_fee_expires_at: string | null } | null);
         feeMap[a.id] = resolveArtistFeePercent(acct?.custom_fee_percent, acct?.custom_fee_expires_at);
+        artistNameMap[a.id] = { fullName: a.full_name, storeName: acct?.store_name ?? null };
       }
 
       const revenueMap: Record<string, RevenueBreakdown> = {};
       const lastSaleMap: Record<string, string> = {};
+      const orderArtistsMap: Record<string, { artistId: string; fullName: string | null; storeName: string | null }[]> = {};
 
       for (const oi of (orderItemsRes.data || []) as {
-        item_price: number; quantity: number; label_cost_cents: number | null; artist_id: string | null;
+        order_id: string; item_price: number; quantity: number; label_cost_cents: number | null; artist_id: string | null;
         items: { artist_id: string }[] | null;
         orders: { created_at: string; status: string }[] | null;
       }[]) {
@@ -433,6 +440,15 @@ export const useAdminData = () => {
         if (d >= monthAgo)  revenueMap[aid].monthly += amt;
         if (d >= weekAgo)   revenueMap[aid].weekly  += amt;
         if (!lastSaleMap[aid] || order0.created_at > lastSaleMap[aid]) lastSaleMap[aid] = order0.created_at;
+
+        if (!orderArtistsMap[oi.order_id]) orderArtistsMap[oi.order_id] = [];
+        if (!orderArtistsMap[oi.order_id].some((a) => a.artistId === aid)) {
+          orderArtistsMap[oi.order_id].push({
+            artistId: aid,
+            fullName: artistNameMap[aid]?.fullName ?? null,
+            storeName: artistNameMap[aid]?.storeName ?? null,
+          });
+        }
       }
 
       const itemArtistMap = new Map<string, string>(
@@ -637,6 +653,7 @@ export const useAdminData = () => {
         unreadInboxCount: unreadInboxRes.count || 0,
       });
       setOrders(enrichedOrders);
+      setOrderArtistsMap(orderArtistsMap);
       setArtists(enrichedArtists);
       setReviews(enrichedReviews);
       setFeedbacks(enrichedFeedbacks);
@@ -1263,7 +1280,7 @@ export const useAdminData = () => {
 
   return {
     isLoading, stats, orders, artists, reviews, feedbacks, listings, featureRequests, returns, forumPosts, forumFlags, moderationLog,
-    filteredOrders, sortedArtists, monthlyRevenue,
+    filteredOrders, sortedArtists, monthlyRevenue, orderArtistsMap,
     orderFilter, setOrderFilter,
     revenueFilter, setRevenueFilter,
     artistSort, toggleArtistSort,
