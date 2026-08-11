@@ -157,7 +157,7 @@ export type MessagingStats = {
   unansweredOver24h: number;               // conversations with no artist reply > 24h old
   unansweredOver72h: number;               // conversations with no artist reply > 72h old
   byArtist: ArtistResponseSummary[];
-  recentConversations: ConversationRecord[];
+  conversations: ConversationRecord[];
 };
 
 export type ForumPostRecord = {
@@ -949,7 +949,7 @@ export const useAdminData = () => {
         unansweredOver24h,
         unansweredOver72h,
         byArtist: [...artistMap.values()].sort((a, b) => b.unansweredCount - a.unansweredCount),
-        recentConversations: records.slice(0, 50),
+        conversations: records,
       });
     } catch (err) {
       toast({ title: "Failed to load messaging data", description: getErrorMessage(err), variant: "destructive" });

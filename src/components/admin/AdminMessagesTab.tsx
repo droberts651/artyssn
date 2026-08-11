@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
-import { MessagingStats } from "@/hooks/useAdminData";
+import { useEffect, useState, Fragment } from "react";
+import { MessagingStats, ConversationRecord } from "@/hooks/useAdminData";
 import LoadingSpinner from "@/components/LoadingSpinner";
-import { MessageCircle, Clock, CheckCircle, AlertTriangle, Send } from "lucide-react";
+import { MessageCircle, Clock, CheckCircle, AlertTriangle, Send, ChevronDown, ChevronRight, ArrowUp, ArrowDown, ChevronsUpDown } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { formatMonthYear } from "@/lib/dateUtils";
 
 const fmtDuration = (mins: number | null): string => {
   if (mins === null) return "—";
@@ -24,14 +25,78 @@ type Props = {
   fetchMessaging: () => void;
 };
 
+// ── Artist Response Summary sort ────────────────────────────────────────────
+
+type ArtistSortField = "artist" | "conversations" | "responseRate" | "avgResponse" | "unanswered";
+const ARTIST_SORT_COLS: { label: string; field: ArtistSortField | null }[] = [
+  { label: "Artist",             field: "artist" },
+  { label: "Conversations",      field: "conversations" },
+  { label: "Response Rate",      field: "responseRate" },
+  { label: "Avg First Response", field: "avgResponse" },
+  { label: "Unanswered",         field: "unanswered" },
+  { label: "",                   field: null },
+];
+
+// ── Conversation detail sort ────────────────────────────────────────────────
+
+type ConvSortField = "artist" | "started" | "messages" | "firstResponse" | "status";
+const CONV_SORT_COLS: { label: string; field: ConvSortField }[] = [
+  { label: "Artist",         field: "artist" },
+  { label: "Started",        field: "started" },
+  { label: "Messages",       field: "messages" },
+  { label: "First Response", field: "firstResponse" },
+  { label: "Status",         field: "status" },
+];
+
+const sortHeader = <T extends string>(
+  label: string,
+  field: T,
+  sort: { field: T; dir: "asc" | "desc" },
+  onToggle: (field: T) => void,
+) => (
+  <th
+    onClick={() => onToggle(field)}
+    className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700 select-none"
+  >
+    <span className="inline-flex items-center gap-1">
+      {label}
+      {sort.field === field
+        ? sort.dir === "asc"
+          ? <ArrowUp className="h-3 w-3 text-[#4A90A4]" />
+          : <ArrowDown className="h-3 w-3 text-[#4A90A4]" />
+        : <ChevronsUpDown className="h-3 w-3 text-gray-300" />
+      }
+    </span>
+  </th>
+);
+
 const AdminMessagesTab = ({ stats, loading, fetchMessaging }: Props) => {
   const [contactTarget, setContactTarget] = useState<ContactTarget | null>(null);
   const [contactMessage, setContactMessage] = useState("");
   const [sending, setSending] = useState(false);
+  const [artistSort, setArtistSort] = useState<{ field: ArtistSortField; dir: "asc" | "desc" }>({ field: "unanswered", dir: "desc" });
+  const [expandedMonth, setExpandedMonth] = useState<string | null>(null);
+  const [convSort, setConvSort] = useState<{ field: ConvSortField; dir: "asc" | "desc" }>({ field: "started", dir: "desc" });
 
   useEffect(() => {
     if (!stats) fetchMessaging();
   }, []);
+
+  const toggleArtistSort = (field: ArtistSortField) => {
+    setArtistSort((prev) =>
+      prev.field === field
+        ? { field, dir: prev.dir === "asc" ? "desc" : "asc" }
+        : { field, dir: field === "artist" ? "asc" : "desc" }
+    );
+  };
+
+  const toggleConvSort = (field: ConvSortField) => {
+    setConvSort((prev) =>
+      prev.field === field
+        ? { field, dir: prev.dir === "asc" ? "desc" : "asc" }
+        : { field, dir: field === "artist" ? "asc" : "desc" }
+    );
+  };
 
   const handleSendMessage = async () => {
     if (!contactTarget || !contactMessage.trim()) return;
@@ -60,6 +125,34 @@ const AdminMessagesTab = ({ stats, loading, fetchMessaging }: Props) => {
       </div>
     );
   }
+
+  const sortedByArtist = [...stats.byArtist].sort((a, b) => {
+    const sign = artistSort.dir === "asc" ? 1 : -1;
+    switch (artistSort.field) {
+      case "artist":
+        return sign * (a.storeName || a.artistName || "").localeCompare(b.storeName || b.artistName || "");
+      case "conversations":
+        return sign * (a.conversationCount - b.conversationCount);
+      case "responseRate":
+        return sign * (a.responseRate - b.responseRate);
+      case "avgResponse":
+        return sign * ((a.avgResponseMinutes ?? -1) - (b.avgResponseMinutes ?? -1));
+      default:
+        return sign * (a.unansweredCount - b.unansweredCount);
+    }
+  });
+
+  // Group all conversations by month so the list isn't one giant scroll —
+  // same pattern as the Revenue tab's Monthly Breakdown.
+  const monthlyGroups = new Map<string, ConversationRecord[]>();
+  for (const conv of stats.conversations) {
+    const key = formatMonthYear(conv.createdAt);
+    if (!monthlyGroups.has(key)) monthlyGroups.set(key, []);
+    monthlyGroups.get(key)!.push(conv);
+  }
+  const monthlyConversations = [...monthlyGroups.entries()].sort(
+    (a, b) => new Date(b[0]).getTime() - new Date(a[0]).getTime()
+  );
 
   return (
   <div className="space-y-8">
@@ -120,21 +213,21 @@ const AdminMessagesTab = ({ stats, loading, fetchMessaging }: Props) => {
         <table className="w-full text-sm">
           <thead className="bg-gray-50 border-b border-gray-100">
             <tr>
-              {["Artist", "Conversations", "Response Rate", "Avg First Response", "Unanswered", ""].map((h) => (
-                <th key={h || "actions"} className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  {h}
-                </th>
-              ))}
+              {ARTIST_SORT_COLS.map(({ label, field }) =>
+                field
+                  ? <Fragment key={field}>{sortHeader(label, field, artistSort, toggleArtistSort)}</Fragment>
+                  : <th key="actions" className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider" />
+              )}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50">
-            {stats.byArtist.length === 0 ? (
+            {sortedByArtist.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-4 py-8 text-center text-gray-400 text-sm">
                   No messaging data yet
                 </td>
               </tr>
-            ) : stats.byArtist.map((artist) => (
+            ) : sortedByArtist.map((artist) => (
               <tr key={artist.artistId} className="hover:bg-gray-50 transition-colors">
                 <td className="px-4 py-3 font-medium text-gray-800">
                   {artist.storeName || artist.artistName || "Unknown Artist"}
@@ -188,80 +281,135 @@ const AdminMessagesTab = ({ stats, loading, fetchMessaging }: Props) => {
       </div>
     </div>
 
-    {/* Recent conversations list — metadata only */}
+    {/* Conversations by month */}
     <div>
-      <h3 className="text-sm font-semibold text-gray-700 mb-3">Recent Conversations</h3>
+      <h3 className="text-sm font-semibold text-gray-700 mb-3">Conversations by Month</h3>
       <p className="text-xs text-gray-400 mb-3">
-        Most recent 50 conversations — timestamps and response status only, no content.
+        Click a month to see individual conversations — timestamps and response status only, no content.
       </p>
       <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 border-b border-gray-100">
-            <tr>
-              {["Artist", "Started", "Messages", "First Response", "Status", ""].map((h) => (
-                <th key={h || "actions"} className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-50">
-            {stats.recentConversations.length === 0 ? (
+        {monthlyConversations.length === 0 ? (
+          <p className="text-center text-gray-400 py-12 text-sm">No conversations yet</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50 border-b border-gray-100">
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-gray-400 text-sm">
-                  No conversations yet
-                </td>
+                {["Month", "Conversations", "Answered", "Avg First Response"].map((h) => (
+                  <th key={h} className="text-left px-5 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">{h}</th>
+                ))}
               </tr>
-            ) : stats.recentConversations.map((conv) => {
-              const ageHours = (Date.now() - new Date(conv.createdAt).getTime()) / 3600000;
-              const isUrgent = !conv.hasArtistReply && ageHours > 24;
-              return (
-                <tr key={conv.id} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-4 py-3 font-medium text-gray-800">
-                    {conv.storeName || conv.artistName || "Unknown"}
-                  </td>
-                  <td className="px-4 py-3 text-gray-500 text-xs">
-                    {new Date(conv.createdAt).toLocaleDateString()}
-                  </td>
-                  <td className="px-4 py-3 text-gray-600">{conv.messageCount}</td>
-                  <td className="px-4 py-3 text-gray-600 font-mono text-xs">
-                    {fmtDuration(conv.firstResponseMinutes)}
-                  </td>
-                  <td className="px-4 py-3">
-                    {conv.hasArtistReply ? (
-                      <span className="text-xs text-emerald-600 flex items-center gap-1">
-                        <CheckCircle size={11} /> Replied
-                      </span>
-                    ) : isUrgent ? (
-                      <span className="text-xs text-red-600 flex items-center gap-1">
-                        <AlertTriangle size={11} /> No reply · {Math.round(ageHours)}h
-                      </span>
-                    ) : (
-                      <span className="text-xs text-amber-600">Awaiting reply</span>
+            </thead>
+            <tbody className="divide-y divide-gray-50">
+              {monthlyConversations.map(([month, convs]) => {
+                const isOpen = expandedMonth === month;
+                const answered = convs.filter((c) => c.hasArtistReply);
+                const times = answered.map((c) => c.firstResponseMinutes).filter((m): m is number => m !== null);
+                const avgMinutes = times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : null;
+
+                const sortedConvs = [...convs].sort((a, b) => {
+                  const sign = convSort.dir === "asc" ? 1 : -1;
+                  switch (convSort.field) {
+                    case "artist":
+                      return sign * (a.storeName || a.artistName || "").localeCompare(b.storeName || b.artistName || "");
+                    case "messages":
+                      return sign * (a.messageCount - b.messageCount);
+                    case "firstResponse":
+                      return sign * ((a.firstResponseMinutes ?? -1) - (b.firstResponseMinutes ?? -1));
+                    case "status":
+                      return sign * (Number(a.hasArtistReply) - Number(b.hasArtistReply));
+                    default:
+                      return sign * (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+                  }
+                });
+
+                return (
+                  <Fragment key={month}>
+                    <tr
+                      onClick={() => setExpandedMonth(isOpen ? null : month)}
+                      className="hover:bg-gray-50 transition-colors cursor-pointer"
+                    >
+                      <td className="px-5 py-3 font-medium text-gray-800">
+                        <span className="inline-flex items-center gap-1.5">
+                          {isOpen ? <ChevronDown className="h-3.5 w-3.5 text-gray-400" /> : <ChevronRight className="h-3.5 w-3.5 text-gray-400" />}
+                          {month}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3 text-gray-600">{convs.length}</td>
+                      <td className="px-5 py-3 text-gray-600">{answered.length} / {convs.length}</td>
+                      <td className="px-5 py-3 text-gray-600 font-mono text-xs">{fmtDuration(avgMinutes)}</td>
+                    </tr>
+                    {isOpen && (
+                      <tr>
+                        <td colSpan={4} className="bg-gray-50 px-5 py-4">
+                          <table className="w-full text-xs bg-white rounded-lg border border-gray-100 overflow-hidden">
+                            <thead className="bg-gray-50 border-b border-gray-100">
+                              <tr>
+                                {CONV_SORT_COLS.map(({ label, field }) => (
+                                  <Fragment key={field}>{sortHeader(label, field, convSort, toggleConvSort)}</Fragment>
+                                ))}
+                                <th className="text-left px-3 py-2 font-medium text-gray-500 uppercase tracking-wider" />
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-50">
+                              {sortedConvs.map((conv) => {
+                                const ageHours = (Date.now() - new Date(conv.createdAt).getTime()) / 3600000;
+                                const isUrgent = !conv.hasArtistReply && ageHours > 24;
+                                return (
+                                  <tr key={conv.id} className="hover:bg-gray-50 transition-colors">
+                                    <td className="px-3 py-2 font-medium text-gray-800">
+                                      {conv.storeName || conv.artistName || "Unknown"}
+                                    </td>
+                                    <td className="px-3 py-2 text-gray-500">
+                                      {new Date(conv.createdAt).toLocaleDateString()}
+                                    </td>
+                                    <td className="px-3 py-2 text-gray-600">{conv.messageCount}</td>
+                                    <td className="px-3 py-2 text-gray-600 font-mono">
+                                      {fmtDuration(conv.firstResponseMinutes)}
+                                    </td>
+                                    <td className="px-3 py-2">
+                                      {conv.hasArtistReply ? (
+                                        <span className="text-emerald-600 flex items-center gap-1">
+                                          <CheckCircle size={11} /> Replied
+                                        </span>
+                                      ) : isUrgent ? (
+                                        <span className="text-red-600 flex items-center gap-1">
+                                          <AlertTriangle size={11} /> No reply · {Math.round(ageHours)}h
+                                        </span>
+                                      ) : (
+                                        <span className="text-amber-600">Awaiting reply</span>
+                                      )}
+                                    </td>
+                                    <td className="px-3 py-2">
+                                      {isUrgent && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setContactTarget({
+                                              artistId: conv.artistId,
+                                              name: conv.storeName || conv.artistName || "this artist",
+                                            });
+                                            setContactMessage("");
+                                          }}
+                                          className="inline-flex items-center gap-1 text-[#4A90A4] hover:underline"
+                                        >
+                                          <Send size={11} /> Message
+                                        </button>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </td>
+                      </tr>
                     )}
-                  </td>
-                  <td className="px-4 py-3">
-                    {isUrgent && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setContactTarget({
-                            artistId: conv.artistId,
-                            name: conv.storeName || conv.artistName || "this artist",
-                          });
-                          setContactMessage("");
-                        }}
-                        className="inline-flex items-center gap-1 text-xs text-[#4A90A4] hover:underline"
-                      >
-                        <Send size={11} /> Message
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
       </div>
     </div>
 
