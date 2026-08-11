@@ -327,13 +327,22 @@ const ArtistDashboard = () => {
   const handleSetBanner = async (imageUrl: string | null) => {
     if (!user) return;
     setIsSavingBanner(true);
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("artist_accounts")
       .update({ banner_image_url: imageUrl })
-      .eq("user_id", user.id);
-    if (!error) {
+      .eq("user_id", user.id)
+      .select("user_id");
+    // A plain update() returns no error when zero rows match — check the
+    // returned rows too, or a missing artist_accounts row looks like success.
+    if (!error && data && data.length > 0) {
       setBannerImageUrl(imageUrl);
       setPendingBannerUrl(null);
+    } else {
+      toast({
+        title: "Failed to save banner",
+        description: error ? getErrorMessage(error) : "Your account record could not be found. Please contact support.",
+        variant: "destructive",
+      });
     }
     setIsSavingBanner(false);
   };
@@ -418,7 +427,16 @@ const ArtistDashboard = () => {
       setDeletingBannerUrls(prev => { const s = new Set(prev); s.delete(url); return s; });
       const fileName = url.split("/artist-banners/")[1];
       if (fileName) await supabase.storage.from("artist-banners").remove([fileName]);
-      if (wasLive) await supabase.from("artist_accounts").update({ banner_image_url: null }).eq("user_id", user.id);
+      if (wasLive) {
+        const { data, error } = await supabase
+          .from("artist_accounts")
+          .update({ banner_image_url: null })
+          .eq("user_id", user.id)
+          .select("user_id");
+        if (error || !data || data.length === 0) {
+          console.error("Failed to clear banner_image_url after delete:", error ?? "no matching artist_accounts row");
+        }
+      }
     }, 5000);
     deleteTimers.current.set(url, timer);
   };
@@ -453,13 +471,20 @@ const ArtistDashboard = () => {
     if (!user) return;
     const newValue = !isShopPublished;
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("artist_accounts")
       .update({ is_shop_published: newValue })
-      .eq("user_id", user.id);
+      .eq("user_id", user.id)
+      .select("user_id");
 
-    if (error) {
-      toast({ title: "Failed to update shop status", description: getErrorMessage(error), variant: "destructive" });
+    // update() reports no error when zero rows match — check the returned
+    // rows too, or a missing artist_accounts row looks like a success.
+    if (error || !data || data.length === 0) {
+      toast({
+        title: "Failed to update shop status",
+        description: error ? getErrorMessage(error) : "Your account record could not be found. Please contact support.",
+        variant: "destructive",
+      });
       return;
     }
 
@@ -488,13 +513,18 @@ const ArtistDashboard = () => {
       update.break_message = null;
     }
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("artist_accounts")
       .update(update)
-      .eq("user_id", user.id);
+      .eq("user_id", user.id)
+      .select("user_id");
 
-    if (error) {
-      toast({ title: "Failed to update break status", description: getErrorMessage(error), variant: "destructive" });
+    if (error || !data || data.length === 0) {
+      toast({
+        title: "Failed to update break status",
+        description: error ? getErrorMessage(error) : "Your account record could not be found. Please contact support.",
+        variant: "destructive",
+      });
       return;
     }
 
@@ -514,12 +544,17 @@ const ArtistDashboard = () => {
 
   const handleToggleHeroOptOut = async (optOut: boolean) => {
     if (!user) return;
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("artist_accounts")
       .update({ hero_opt_out: optOut })
-      .eq("user_id", user.id);
-    if (error) {
-      toast({ title: "Failed to update preference", description: getErrorMessage(error), variant: "destructive" });
+      .eq("user_id", user.id)
+      .select("user_id");
+    if (error || !data || data.length === 0) {
+      toast({
+        title: "Failed to update preference",
+        description: error ? getErrorMessage(error) : "Your account record could not be found. Please contact support.",
+        variant: "destructive",
+      });
       return;
     }
     setHeroOptOut(optOut);

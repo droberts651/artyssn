@@ -372,7 +372,7 @@ const AdminArtistsTab = ({
     }
     setSavingFee(true);
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("artist_accounts")
         .update({
           custom_fee_percent: percent,
@@ -380,8 +380,12 @@ const AdminArtistsTab = ({
             ? new Date(edit.customFeeExpiresAt).toISOString()
             : null,
         })
-        .eq("user_id", edit.artistId);
+        .eq("user_id", edit.artistId)
+        .select("user_id");
       if (error) throw error;
+      // update() reports no error when zero rows match — check the returned
+      // rows too, or a missing artist_accounts row looks like a success.
+      if (!data || data.length === 0) throw new Error("This artist's account record could not be found.");
       toast({ title: "Custom rate saved" });
       setFeeEdit(null);
       onRefresh();
@@ -394,12 +398,17 @@ const AdminArtistsTab = ({
 
   const handleClearFee = async (artistId: string) => {
     if (!confirm("Remove custom rate? This artist will revert to the standard 15% immediately.")) return;
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("artist_accounts")
       .update({ custom_fee_percent: null, custom_fee_expires_at: null })
-      .eq("user_id", artistId);
-    if (error) {
-      toast({ title: "Failed", description: getErrorMessage(error), variant: "destructive" });
+      .eq("user_id", artistId)
+      .select("user_id");
+    if (error || !data || data.length === 0) {
+      toast({
+        title: "Failed",
+        description: error ? getErrorMessage(error) : "This artist's account record could not be found.",
+        variant: "destructive",
+      });
     } else {
       toast({ title: "Custom rate removed — standard 15% now applies" });
       onRefresh();
@@ -415,7 +424,7 @@ const AdminArtistsTab = ({
     try {
       if (actionEdit.mode === "suspend") {
         const { data: { user } } = await supabase.auth.getUser();
-        const { error } = await supabase
+        const { data: updatedRows, error } = await supabase
           .from("artist_accounts")
           .update({
             admin_suspended: true,
@@ -424,8 +433,12 @@ const AdminArtistsTab = ({
             admin_suspended_at: new Date().toISOString(),
             admin_suspended_by: user?.id ?? null,
           })
-          .eq("user_id", actionEdit.artistId);
+          .eq("user_id", actionEdit.artistId)
+          .select("user_id");
         if (error) throw error;
+        // update() reports no error when zero rows match — check the returned
+        // rows too, or a missing artist_accounts row looks like a success.
+        if (!updatedRows || updatedRows.length === 0) throw new Error("This artist's account record could not be found.");
 
         const targetArtist = artists.find(a => a.id === actionEdit.artistId);
         await supabase.from("account_deletion_log").insert({
@@ -460,12 +473,17 @@ const AdminArtistsTab = ({
   const handleRestoreShop = async (artistId: string, name: string | null) => {
     if (!confirm(`Restore shop visibility for ${name || "this artist"}? They'll be able to publish again.`)) return;
     const { data: { user } } = await supabase.auth.getUser();
-    const { error } = await supabase
+    const { data: updatedRows, error } = await supabase
       .from("artist_accounts")
       .update({ admin_suspended: false, admin_suspended_reason: null, admin_suspended_at: null, admin_suspended_by: null })
-      .eq("user_id", artistId);
-    if (error) {
-      toast({ title: "Failed", description: getErrorMessage(error), variant: "destructive" });
+      .eq("user_id", artistId)
+      .select("user_id");
+    if (error || !updatedRows || updatedRows.length === 0) {
+      toast({
+        title: "Failed",
+        description: error ? getErrorMessage(error) : "This artist's account record could not be found.",
+        variant: "destructive",
+      });
     } else {
       await supabase.from("account_deletion_log").insert({
         action: "unsuspend",
@@ -518,12 +536,17 @@ const AdminArtistsTab = ({
   };
 
   const handleToggleHeroOptOut = async (artistId: string, optOut: boolean) => {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("artist_accounts")
       .update({ hero_opt_out: optOut })
-      .eq("user_id", artistId);
-    if (error) {
-      toast({ title: "Failed", description: getErrorMessage(error), variant: "destructive" });
+      .eq("user_id", artistId)
+      .select("user_id");
+    if (error || !data || data.length === 0) {
+      toast({
+        title: "Failed",
+        description: error ? getErrorMessage(error) : "This artist's account record could not be found.",
+        variant: "destructive",
+      });
     } else {
       toast({ title: optOut ? "Hero opt-out set" : "Hero opt-out removed" });
       onRefresh();
