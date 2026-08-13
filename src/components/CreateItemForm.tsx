@@ -829,9 +829,14 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, defaultTaxCate
 
   const handleEditApply = (updated: ImageItem) => {
     if (updated.editorSettings) setLastEditorSettings(updated.editorSettings);
-    setImages(prev => prev.map(img =>
-      img.id === updated.id ? { ...updated, uploadStatus: 'pending', uploadedUrl: undefined, existingUrl: undefined } : img
-    ));
+    setImages(prev => prev.map(img => {
+      if (img.id !== updated.id) return img;
+      // This slot's previous upload (if any) is about to be superseded by a
+      // freshly uploaded edited version — clean it up now rather than leaving
+      // it orphaned, same as removing an image outright.
+      if (img.uploadedUrl) deleteFromStorage(img.uploadedUrl);
+      return { ...updated, uploadStatus: 'pending', uploadedUrl: undefined, existingUrl: undefined };
+    }));
     setEditingImage(null);
     // Re-upload the edited version immediately — the file has changed since the
     // last upload (if any), so the previous uploadedUrl no longer matches it.
