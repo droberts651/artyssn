@@ -25,6 +25,7 @@ import { useAuthStore } from "@/lib/auth";
 import { useUpdateGuardStore } from "@/store/updateGuardStore";
 import { compressImage } from "@/lib/imageUtils";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { storagePathFromUrl } from "@/lib/storageUtils";
 import {
   DndContext,
   closestCenter,
@@ -388,6 +389,20 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
 
     setIsSubmitting(true);
     try {
+      // Snapshot what's actually in storage right now, before any writes below
+      // change it — queried fresh from the DB (not from local state, which may
+      // already reflect in-progress edits) so this reflects true pre-save state.
+      const { data: originalImageRows } = await supabase
+        .from("item_images")
+        .select("url")
+        .eq("item_id", item.id);
+      const originalImageUrls = new Set(
+        originalImageRows && originalImageRows.length > 0
+          ? originalImageRows.map((row) => row.url)
+          : [item.image_url]
+      );
+      const originalVideoUrl = item.video_url ?? null;
+
       const resolvedImages = await Promise.all(
         allImages.map(async (img) => {
           if (img.isNew && img.file) {
@@ -428,6 +443,25 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
         .eq("id", item.id);
 
       if (itemError) throw new Error(itemError.message);
+
+      // Now that the DB commit succeeded, clean up any storage files that
+      // were replaced/removed — never delete anything still referenced by
+      // the final saved state, even if its item_images row was deleted and
+      // reinserted (that's DB bookkeeping, not evidence the file changed).
+      // Best-effort: a failure here must not fail the save the artist just
+      // completed successfully.
+      const finalImageUrls = new Set(resolvedImages.map((img) => img.url));
+      const removedUrls = [...originalImageUrls].filter((url) => !finalImageUrls.has(url));
+      if (originalVideoUrl && originalVideoUrl !== finalVideoUrl) removedUrls.push(originalVideoUrl);
+      if (removedUrls.length > 0) {
+        const paths = removedUrls
+          .map((url) => storagePathFromUrl(url, "item-media"))
+          .filter((path): path is string => !!path);
+        if (paths.length > 0) {
+          const { error: removeError } = await supabase.storage.from("item-media").remove(paths);
+          if (removeError) console.error("Failed to delete orphaned storage files after item edit:", removeError.message, paths);
+        }
+      }
 
       await supabase.from("item_stories").delete().eq("item_id", item.id);
       if (attachedStoryIds.size > 0) {

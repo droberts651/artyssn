@@ -25,6 +25,7 @@ import { useAuthStore } from "@/lib/auth";
 import { useUpdateGuardStore } from "@/store/updateGuardStore";
 import { compressImage, convertHeicToJpeg } from "@/lib/imageUtils";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { storagePathFromUrl } from "@/lib/storageUtils";
 import {
   DndContext,
   closestCenter,
@@ -375,6 +376,18 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, defaultTaxCate
     if (error) throw new Error(`Upload failed: ${error.message}`);
     const { data } = supabase.storage.from("item-media").getPublicUrl(fileName);
     return data.publicUrl;
+  };
+
+  // Best-effort cleanup for a file this session already uploaded to Storage
+  // but is now being discarded (removed pre-submission, or replaced by an
+  // edit). Fire-and-forget: a failure here shouldn't block or fail the UI
+  // action that triggered it, just leaves a harmless orphan for later cleanup.
+  const deleteFromStorage = (url: string) => {
+    const path = storagePathFromUrl(url, "item-media");
+    if (!path) return;
+    supabase.storage.from("item-media").remove([path]).then(({ error }) => {
+      if (error) console.error(`Failed to delete removed file from storage: ${path}`, error.message);
+    });
   };
 
   // Uploads a single image as soon as it's added/edited, rather than waiting for
@@ -779,13 +792,24 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, defaultTaxCate
   const removeImage = (id: string) => {
     setImages(prev => {
       const img = prev.find(i => i.id === id);
-      if (img) URL.revokeObjectURL(img.preview);
+      if (img) {
+        URL.revokeObjectURL(img.preview);
+        // Only clean up files this session actually uploaded (uploadedUrl).
+        // existingUrl covers both a duplicated-from item's live images (which
+        // must never be touched) and draft-restored images — since those two
+        // cases aren't distinguishable here, existingUrl is left alone.
+        if (img.uploadedUrl) deleteFromStorage(img.uploadedUrl);
+      }
       return prev.filter(i => i.id !== id);
     });
   };
 
   const removeVideo = () => {
-    if (video) { URL.revokeObjectURL(video.preview); setVideo(null); }
+    if (video) {
+      URL.revokeObjectURL(video.preview);
+      if (video.uploadedUrl) deleteFromStorage(video.uploadedUrl);
+      setVideo(null);
+    }
   };
 
   // Minimal custom play/stop — native <video controls> has no way to hide just the
