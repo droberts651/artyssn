@@ -38,11 +38,11 @@ async function listAllFiles(supabaseAdmin: SupabaseAdmin, bucket: string, folder
 }
 
 // Removes every file under this artist's folder(s) in one bucket.
-// item-media splits into images/{artistId} and videos/{artistId} (the
-// "folder" prefix comes before the artist id, not after — see
-// CreateItemForm.tsx's uploadFile), so it takes a list of prefixes to check
-// rather than a single one; artist-banners passes just [artistId] since its
-// files sit directly at {artistId}/filename.
+// item-media splits into several folder-type/{artistId} prefixes (the type
+// prefix comes before the artist id, not after — see ITEM_MEDIA_FOLDER_TYPES
+// below), so it takes a list of prefixes to check rather than a single one;
+// artist-banners passes just [artistId] since its files sit directly at
+// {artistId}/filename.
 async function purgeArtistFiles(
   supabaseAdmin: SupabaseAdmin,
   bucket: string,
@@ -139,8 +139,19 @@ serve(async (req) => {
     // their folder(s) doesn't need per-item path mapping. Best-effort: a
     // storage failure here must not undo (or block reporting) the database
     // purge, which already succeeded and is the more consequential part.
+    // Every top-level folder-type prefix item-media is ever uploaded under —
+    // verified against each actual upload call site (CreateItemForm.tsx,
+    // EditItemForm.tsx, AddonItemForm.tsx: images/videos; ArtistStoriesPage.tsx:
+    // stories; StoryBlockEditor.tsx: story-images/story-videos). Missing one
+    // here means files silently orphaned again, same bug this fix exists for.
+    const ITEM_MEDIA_FOLDER_TYPES = ["images", "videos", "stories", "story-images", "story-videos"];
     const storageResults = await Promise.all([
-      purgeArtistFiles(supabaseAdmin, "item-media", [`images/${artistId}`, `videos/${artistId}`], artistId),
+      purgeArtistFiles(
+        supabaseAdmin,
+        "item-media",
+        ITEM_MEDIA_FOLDER_TYPES.map((folder) => `${folder}/${artistId}`),
+        artistId,
+      ),
       purgeArtistFiles(supabaseAdmin, "artist-banners", [artistId], artistId),
     ]);
     const storageSummary = storageResults
