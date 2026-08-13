@@ -181,8 +181,8 @@ export default function VideoTrimmer({ file, maxSeconds = DEFAULT_MAX_SECONDS, s
         ...audioArgs,
         "-vf", "scale=min(1920\\,iw):-2",  // cap at 1080p width, maintain ratio, never upscale
         "-c:v", "libx264",
-        "-preset", "ultrafast",
-        "-crf", "23",
+        "-preset", "veryfast",
+        "-crf", "26",
         "output.mp4",
       ]);
 
