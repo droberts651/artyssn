@@ -7,6 +7,73 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+// deno-lint-ignore no-explicit-any
+type SupabaseAdmin = any; // createClient()'s inferred type varies per call site enough that
+// a ReturnType<typeof createClient> alias doesn't structurally match it here.
+
+// Lists every file directly under folderPath, paginating in case a single
+// artist somehow has more than one page of uploads — list() doesn't warn you
+// if it silently truncated, so this keeps requesting pages until one comes
+// back short. Folder structure here is flat (verified against the actual
+// upload paths in CreateItemForm.tsx / EditItemForm.tsx / AddonItemForm.tsx /
+// ArtistDashboard.tsx — no per-item subfolder nesting), but pseudo-folder
+// entries (id === null) are skipped defensively anyway rather than assumed
+// away.
+async function listAllFiles(supabaseAdmin: SupabaseAdmin, bucket: string, folderPath: string): Promise<string[]> {
+  const paths: string[] = [];
+  const limit = 1000;
+  let offset = 0;
+  while (true) {
+    const { data, error } = await supabaseAdmin.storage.from(bucket).list(folderPath, { limit, offset });
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+    for (const entry of data) {
+      if (entry.id === null) continue; // pseudo-folder entry, not a real file
+      paths.push(`${folderPath}/${entry.name}`);
+    }
+    if (data.length < limit) break;
+    offset += limit;
+  }
+  return paths;
+}
+
+// Removes every file under this artist's folder(s) in one bucket.
+// item-media splits into images/{artistId} and videos/{artistId} (the
+// "folder" prefix comes before the artist id, not after — see
+// CreateItemForm.tsx's uploadFile), so it takes a list of prefixes to check
+// rather than a single one; artist-banners passes just [artistId] since its
+// files sit directly at {artistId}/filename.
+async function purgeArtistFiles(
+  supabaseAdmin: SupabaseAdmin,
+  bucket: string,
+  folderPaths: string[],
+  artistId: string,
+): Promise<{ bucket: string; removed: number; error: string | null }> {
+  try {
+    const allPaths: string[] = [];
+    for (const folderPath of folderPaths) {
+      allPaths.push(...(await listAllFiles(supabaseAdmin, bucket, folderPath)));
+    }
+    if (allPaths.length === 0) return { bucket, removed: 0, error: null };
+
+    // Chunk the remove() calls too — same "don't assume one call gets
+    // everything" caution as the listing side.
+    const chunkSize = 1000;
+    let removed = 0;
+    for (let i = 0; i < allPaths.length; i += chunkSize) {
+      const chunk = allPaths.slice(i, i + chunkSize);
+      const { data, error } = await supabaseAdmin.storage.from(bucket).remove(chunk);
+      if (error) throw error;
+      removed += data?.length ?? chunk.length;
+    }
+    return { bucket, removed, error: null };
+  } catch (err) {
+    await captureException(err, { function: "admin-purge-artist", context: `storage cleanup (${bucket})`, artistId });
+    const message = err instanceof Error ? err.message : "Unexpected error";
+    return { bucket, removed: 0, error: message };
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -67,6 +134,20 @@ serve(async (req) => {
     });
     if (purgeError) throw purgeError;
 
+    // Database rows are gone, but nothing above touches Supabase Storage —
+    // both buckets key every upload by this artist's own id, so clearing
+    // their folder(s) doesn't need per-item path mapping. Best-effort: a
+    // storage failure here must not undo (or block reporting) the database
+    // purge, which already succeeded and is the more consequential part.
+    const storageResults = await Promise.all([
+      purgeArtistFiles(supabaseAdmin, "item-media", [`images/${artistId}`, `videos/${artistId}`], artistId),
+      purgeArtistFiles(supabaseAdmin, "artist-banners", [artistId], artistId),
+    ]);
+    const storageSummary = storageResults
+      .map((r) => `${r.bucket}: ${r.removed} file${r.removed === 1 ? "" : "s"} removed`)
+      .join(", ");
+    const storageErrors = storageResults.filter((r) => r.error);
+
     // Log before deleting the auth row so the UUID is still a valid FK at insert
     // time. The ON DELETE SET NULL on the log table will null it out afterward,
     // but the snapshot fields (name, email) survive the hard delete.
@@ -88,7 +169,13 @@ serve(async (req) => {
     const { error: authDeleteError } = await supabaseAdmin.auth.admin.deleteUser(artistId);
     if (authDeleteError) throw authDeleteError;
 
-    return new Response(JSON.stringify({ success: true }), {
+    return new Response(JSON.stringify({
+      success: true,
+      storageCleanup: storageSummary,
+      storageCleanupWarning: storageErrors.length > 0
+        ? `Storage cleanup had errors — check the ${storageErrors.map((r) => r.bucket).join(" and ")} bucket(s) manually: ${storageErrors.map((r) => `${r.bucket}: ${r.error}`).join("; ")}`
+        : undefined,
+    }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err: unknown) {

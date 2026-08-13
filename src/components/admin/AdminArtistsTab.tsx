@@ -525,7 +525,11 @@ const AdminArtistsTab = ({
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      toast({ title: "Artist permanently deleted", description: "Their listings, orders, and account are gone." });
+      if (data?.storageCleanupWarning) {
+        toast({ title: "Artist deleted, but storage cleanup had errors", description: data.storageCleanupWarning, variant: "destructive" });
+      } else {
+        toast({ title: "Artist permanently deleted", description: "Their listings, orders, account, and uploaded files are gone." });
+      }
       setPurgeEdit(null);
       onRefresh();
     } catch (err) {
