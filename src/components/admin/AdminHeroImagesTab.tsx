@@ -225,7 +225,7 @@ const AdminHeroImagesTab = () => {
 
         const { error: uploadError } = await supabase.storage
           .from("hero-images")
-          .upload(filename, file, { contentType: file.type, upsert: false });
+          .upload(filename, file, { contentType: file.type, cacheControl: "31536000", upsert: false });
         if (uploadError) throw uploadError;
 
         const { data: { publicUrl } } = supabase.storage

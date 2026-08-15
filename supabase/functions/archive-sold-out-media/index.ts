@@ -79,6 +79,7 @@ async function recompressImage(
   const newPath = `images/${artistId}/${Date.now()}-${Math.random().toString(36).slice(2)}-archived.jpg`;
   const { error: uploadError } = await supabase.storage.from(BUCKET).upload(newPath, encoded, {
     contentType: "image/jpeg",
+    cacheControl: "31536000",
     upsert: false,
   });
   if (uploadError) {

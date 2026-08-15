@@ -86,7 +86,7 @@ const ArtistApplyPage = () => {
         const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
         const { error: uploadError } = await supabase.storage
           .from("application-photos")
-          .upload(filename, file, { contentType: file.type });
+          .upload(filename, file, { contentType: file.type, cacheControl: "31536000" });
         if (uploadError) throw uploadError;
         const { data: { publicUrl } } = supabase.storage
           .from("application-photos")

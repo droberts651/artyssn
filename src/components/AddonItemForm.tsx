@@ -92,7 +92,7 @@ const AddonItemForm = ({
       const compressed = await compressImage(file, { maxWidth: 1600 });
       const ext = compressed.name.split(".").pop();
       const fileName = `images/${user!.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-      const { error } = await supabase.storage.from("item-media").upload(fileName, compressed, { upsert: false });
+      const { error } = await supabase.storage.from("item-media").upload(fileName, compressed, { cacheControl: "31536000", upsert: false });
       if (error) throw new Error(error.message);
       const { data } = supabase.storage.from("item-media").getPublicUrl(fileName);
       setUploadedUrl(data.publicUrl);

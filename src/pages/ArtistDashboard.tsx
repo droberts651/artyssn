@@ -382,7 +382,7 @@ const ArtistDashboard = () => {
       const compressed = await compressImage(file, { maxWidth: 1600, quality: 0.85 });
       const ext = compressed.name.split(".").pop();
       const fileName = `${user.id}/banner-${Date.now()}.${ext}`;
-      const { error } = await supabase.storage.from("artist-banners").upload(fileName, compressed, { upsert: true });
+      const { error } = await supabase.storage.from("artist-banners").upload(fileName, compressed, { cacheControl: "31536000", upsert: true });
       if (error) throw error;
       const { data } = supabase.storage.from("artist-banners").getPublicUrl(fileName);
       setPendingBannerUrl(data.publicUrl);

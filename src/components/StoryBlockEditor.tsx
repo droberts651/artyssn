@@ -745,7 +745,7 @@ const StoryBlockEditor = ({
 
       const { error } = await supabase.storage
         .from("item-media")
-        .upload(fileName, file, { upsert: false });
+        .upload(fileName, file, { cacheControl: "31536000", upsert: false });
 
       if (error) throw new Error(error.message);
 

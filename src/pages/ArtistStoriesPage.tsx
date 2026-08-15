@@ -408,7 +408,7 @@ const ArtistStoriesPage = () => {
     const fileName = `stories/${user!.id}/${Date.now()}.${ext}`;
     const { error } = await supabase.storage
       .from("item-media")
-      .upload(fileName, file, { upsert: false });
+      .upload(fileName, file, { cacheControl: "31536000", upsert: false });
     if (error) throw new Error(`Cover upload failed: ${error.message}`);
     const { data } = supabase.storage.from("item-media").getPublicUrl(fileName);
     return data.publicUrl;

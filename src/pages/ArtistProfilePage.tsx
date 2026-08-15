@@ -336,7 +336,7 @@ const ArtistProfilePage = () => {
         const fileName = `${user.id}/bio-banner-${Date.now()}.${ext}`;
         const { error: bioBannerUploadError } = await supabase.storage
           .from("artist-banners")
-          .upload(fileName, compressed, { upsert: true });
+          .upload(fileName, compressed, { cacheControl: "31536000", upsert: true });
         if (bioBannerUploadError) throw new Error(`Bio banner upload failed: ${bioBannerUploadError.message}`);
         const { data: bioBannerData } = supabase.storage.from("artist-banners").getPublicUrl(fileName);
         bioBannerUrl = bioBannerData.publicUrl;
@@ -351,7 +351,7 @@ const ArtistProfilePage = () => {
         const fileName = `${user.id}/logo-${Date.now()}.${ext}`;
         const { error: logoUploadError } = await supabase.storage
           .from("artist-logos")
-          .upload(fileName, compressed, { upsert: true });
+          .upload(fileName, compressed, { cacheControl: "31536000", upsert: true });
         if (logoUploadError) throw new Error(`Logo upload failed: ${logoUploadError.message}`);
         const { data: logoData } = supabase.storage.from("artist-logos").getPublicUrl(fileName);
         logoUrl = logoData.publicUrl;

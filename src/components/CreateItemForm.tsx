@@ -372,7 +372,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, defaultTaxCate
     if (folder === "images") file = await compressImage(file, { maxWidth: 1600 });
     const ext = file.name.split(".").pop();
     const fileName = `${folder}/${user!.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-    const { error } = await supabase.storage.from("item-media").upload(fileName, file, { upsert: false });
+    const { error } = await supabase.storage.from("item-media").upload(fileName, file, { cacheControl: "31536000", upsert: false });
     if (error) throw new Error(`Upload failed: ${error.message}`);
     const { data } = supabase.storage.from("item-media").getPublicUrl(fileName);
     return data.publicUrl;
