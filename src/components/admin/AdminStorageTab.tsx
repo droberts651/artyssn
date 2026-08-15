@@ -25,6 +25,20 @@ const formatBytes = (bytes: number): string => {
   return `${i === 0 ? value : value.toFixed(2)} ${units[i]}`;
 };
 
+// Supabase Free plan's storage cap (per supabase.com/pricing) — this project
+// is on Free as of writing. Egress/bandwidth isn't shown alongside this:
+// Supabase's Management API has no endpoint that exposes usage/egress bytes
+// (checked against their full API spec), so unlike storage — which is
+// computed directly from this project's own storage.objects records — there's
+// no source of truth we can pull that number from automatically.
+const FREE_TIER_STORAGE_BYTES = 1 * 1024 * 1024 * 1024; // 1 GB
+
+const usageColor = (percent: number): string =>
+  percent >= 90 ? "text-red-600" : percent >= 70 ? "text-amber-600" : "text-gray-800";
+
+const usageBarColor = (percent: number): string =>
+  percent >= 90 ? "bg-red-500" : percent >= 70 ? "bg-amber-500" : "bg-[#4A90A4]";
+
 const AdminStorageTab = ({ artists }: { artists: Artist[] }) => {
   const [usage, setUsage] = useState<StorageUsage | null>(null);
   const [loading, setLoading] = useState(false);
@@ -55,6 +69,7 @@ const AdminStorageTab = ({ artists }: { artists: Artist[] }) => {
 
   const totalBytes = usage ? usage.buckets.reduce((sum, b) => sum + b.bytes, 0) : 0;
   const totalFiles = usage ? usage.buckets.reduce((sum, b) => sum + b.fileCount, 0) : 0;
+  const storagePercent = Math.min((totalBytes / FREE_TIER_STORAGE_BYTES) * 100, 100);
 
   return (
     <div className="space-y-6">
@@ -86,7 +101,6 @@ const AdminStorageTab = ({ artists }: { artists: Artist[] }) => {
         <>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {[
-              { label: "Total Storage", value: formatBytes(totalBytes), note: "across all buckets" },
               { label: "Total Files", value: totalFiles.toLocaleString(), note: "across all buckets" },
               { label: "Buckets", value: usage.buckets.length.toLocaleString(), note: "in use" },
             ].map(({ label, value, note }) => (
@@ -96,6 +110,25 @@ const AdminStorageTab = ({ artists }: { artists: Artist[] }) => {
                 <p className="text-xs text-gray-500 mt-0.5">{note}</p>
               </div>
             ))}
+            <div className="bg-white rounded-xl border border-gray-100 px-5 py-4 sm:col-span-1">
+              <p className="text-xs text-gray-600 mb-1">Total Storage</p>
+              <p className={`text-2xl font-bold ${usageColor(storagePercent)}`}>
+                {formatBytes(totalBytes)} <span className="text-sm font-normal text-gray-500">/ 1 GB</span>
+              </p>
+              <div className="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden mt-2">
+                <div
+                  className={`h-full rounded-full transition-all ${usageBarColor(storagePercent)}`}
+                  style={{ width: `${Math.max(storagePercent, storagePercent > 0 ? 2 : 0)}%` }}
+                />
+              </div>
+              <p className={`text-xs mt-1 ${usageColor(storagePercent)}`}>
+                {storagePercent.toFixed(1)}% of free tier limit
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-amber-50 border border-amber-100 text-amber-800 text-xs rounded-lg px-4 py-3">
+            Egress/bandwidth usage isn't shown here — Supabase's Management API doesn't expose a usage endpoint for it, so there's no way for this dashboard to compute it automatically (unlike storage, which is read directly from this project's own records). The free tier's egress cap is 5 GB egress + 5 GB cached egress/month; check the project's own Usage page in the Supabase dashboard for the current figure.
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
