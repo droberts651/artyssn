@@ -21,6 +21,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { compressImage, convertHeicToJpeg } from "@/lib/imageUtils";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { storagePathFromUrl } from "@/lib/storageUtils";
 import { toast } from "@/hooks/use-toast";
 import ImageEditor from "@/components/ImageEditor";
 import VideoTrimmer from "@/components/VideoTrimmer";
@@ -691,11 +692,40 @@ const StoryBlockEditor = ({
     onChange([...blocks, newBlock]);
   };
 
+  // Best-effort cleanup for a story media file that's being discarded — a
+  // block removed, a step's attached photo/video cleared, or an image/video
+  // block's file replaced by a new upload. Every story-media URL belongs to
+  // this artist's own upload for this specific block (stories aren't
+  // duplicated the way listings can be), so unlike CreateItemForm there's no
+  // "might belong to someone else's content" case to avoid here.
+  const deleteFromStorage = (url: string) => {
+    const path = storagePathFromUrl(url, "item-media");
+    if (!path) return;
+    supabase.storage.from("item-media").remove([path]).then(({ error }) => {
+      if (error) console.error(`Failed to delete removed story media from storage: ${path}`, error.message);
+    });
+  };
+
   const updateBlock = (updated: StoryBlock) => {
+    const previous = blocks.find((b) => b.id === updated.id);
+    // Catches a step block's imageUrl/videoUrl being cleared to null (the "X"
+    // button in StepBlockEditor) — that update comes straight through here.
+    if (previous?.type === "step" && updated.type === "step") {
+      if (previous.imageUrl && !updated.imageUrl) deleteFromStorage(previous.imageUrl);
+      if (previous.videoUrl && !updated.videoUrl) deleteFromStorage(previous.videoUrl);
+    }
     onChange(blocks.map((b) => (b.id === updated.id ? updated : b)));
   };
 
   const removeBlock = (id: string) => {
+    const block = blocks.find((b) => b.id === id);
+    if (block) {
+      if ((block.type === "image" || block.type === "video") && block.url) deleteFromStorage(block.url);
+      if (block.type === "step") {
+        if (block.imageUrl) deleteFromStorage(block.imageUrl);
+        if (block.videoUrl) deleteFromStorage(block.videoUrl);
+      }
+    }
     onChange(blocks.filter((b) => b.id !== id));
   };
 
@@ -727,10 +757,21 @@ const StoryBlockEditor = ({
         blocks.map((b) => {
           if (b.id !== blockId) return b;
           if (b.type === "step") {
-            return type === "video"
-              ? { ...b, videoUrl: data.publicUrl }
-              : { ...b, imageUrl: data.publicUrl };
+            // Steps only reach here with the relevant field still unset (the
+            // "attach" buttons that trigger an upload are replaced by the
+            // clear button once one is set), so there's normally nothing to
+            // clean up — checked anyway in case that ever changes.
+            if (type === "video") {
+              if (b.videoUrl) deleteFromStorage(b.videoUrl);
+              return { ...b, videoUrl: data.publicUrl };
+            }
+            if (b.imageUrl) deleteFromStorage(b.imageUrl);
+            return { ...b, imageUrl: data.publicUrl };
           }
+          // Standalone image/video blocks can be re-uploaded in place by
+          // clicking the thumbnail again — that replaces url without ever
+          // going through removeBlock, so the old file must be cleaned up here.
+          if (b.url) deleteFromStorage(b.url);
           return { ...b, url: data.publicUrl };
         })
       );
