@@ -34,3 +34,6 @@ coverage
 
 .vercel
 .env*
+
+# Regenerated fresh on every build from live Supabase data (scripts/generate-sitemap.mjs)
+public/sitemap.xml
