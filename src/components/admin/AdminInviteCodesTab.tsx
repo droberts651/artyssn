@@ -3,7 +3,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Copy, Trash2, Plus, RefreshCw } from "lucide-react";
+import { Copy, Trash2, Plus, RefreshCw, Pencil, Check, X } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
 type InviteCode = {
@@ -19,6 +19,16 @@ type InviteCode = {
 const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const generateCode = () =>
   Array.from({ length: 8 }, () => CHARS[Math.floor(Math.random() * CHARS.length)]).join("");
+
+// Converts a stored ISO timestamp into the local "YYYY-MM-DDTHH:mm" shape a
+// datetime-local input expects — using local-time getters so it round-trips
+// symmetrically with how the create form's own datetime-local value gets
+// sent straight through as-is.
+const toDatetimeLocalValue = (iso: string) => {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
 
 const getStatus = (c: InviteCode): "Active" | "Exhausted" | "Expired" => {
   if (c.use_count >= c.max_uses) return "Exhausted";
@@ -42,6 +52,10 @@ const AdminInviteCodesTab = () => {
   const [maxUses, setMaxUses] = useState(1);
   const [expiresAt, setExpiresAt] = useState("");
   const [newCode, setNewCode] = useState(generateCode);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editExpiresAt, setEditExpiresAt] = useState("");
+  const [savingId, setSavingId] = useState<string | null>(null);
 
   const fetchCodes = useCallback(async () => {
     setLoading(true);
@@ -87,6 +101,34 @@ const AdminInviteCodesTab = () => {
       return;
     }
     setCodes(prev => prev.filter(c => c.id !== id));
+  };
+
+  const startEditing = (c: InviteCode) => {
+    setEditingId(c.id);
+    setEditExpiresAt(c.expires_at ? toDatetimeLocalValue(c.expires_at) : "");
+  };
+
+  const cancelEditing = () => {
+    setEditingId(null);
+    setEditExpiresAt("");
+  };
+
+  const handleUpdateExpiry = async (id: string) => {
+    setSavingId(id);
+    const { error } = await supabase
+      .from("invite_codes")
+      .update({ expires_at: editExpiresAt || null })
+      .eq("id", id);
+    setSavingId(null);
+
+    if (error) {
+      toast({ title: "Failed to update expiration", description: error.message, variant: "destructive" });
+      return;
+    }
+
+    toast({ title: "Expiration updated" });
+    setEditingId(null);
+    fetchCodes();
   };
 
   const copyCode = (code: string) => {
@@ -228,10 +270,18 @@ const AdminInviteCodesTab = () => {
                       <td className="py-3 pr-4 text-gray-600">{c.label ?? <span className="text-gray-600">—</span>}</td>
                       <td className="py-3 pr-4 text-center text-gray-600">{c.use_count} / {c.max_uses}</td>
                       <td className="py-3 pr-4 text-gray-500 text-xs">
-                        {c.expires_at
-                          ? new Date(c.expires_at).toLocaleDateString()
-                          : <span className="text-gray-600">Never</span>
-                        }
+                        {editingId === c.id ? (
+                          <Input
+                            type="datetime-local"
+                            value={editExpiresAt}
+                            onChange={e => setEditExpiresAt(e.target.value)}
+                            className="h-7 text-xs w-48"
+                          />
+                        ) : c.expires_at ? (
+                          new Date(c.expires_at).toLocaleDateString()
+                        ) : (
+                          <span className="text-gray-600">Never</span>
+                        )}
                       </td>
                       <td className="py-3 pr-4 text-center">
                         <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_COLORS[status]}`}>
@@ -239,14 +289,47 @@ const AdminInviteCodesTab = () => {
                         </span>
                       </td>
                       <td className="py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(c.id)}
-                          className="text-gray-600 hover:text-red-500 transition-colors"
-                          title="Delete"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        {editingId === c.id ? (
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateExpiry(c.id)}
+                              disabled={savingId === c.id}
+                              className="text-green-600 hover:text-green-700 transition-colors disabled:opacity-50"
+                              title="Save"
+                            >
+                              <Check size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={cancelEditing}
+                              disabled={savingId === c.id}
+                              className="text-gray-600 hover:text-gray-700 transition-colors disabled:opacity-50"
+                              title="Cancel"
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => startEditing(c)}
+                              className="text-gray-600 hover:text-[#4A90A4] transition-colors"
+                              title="Edit expiration"
+                            >
+                              <Pencil size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(c.id)}
+                              className="text-gray-600 hover:text-red-500 transition-colors"
+                              title="Delete"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );
