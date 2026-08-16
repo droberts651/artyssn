@@ -42,6 +42,12 @@ const STATUS_COLORS: Record<string, string> = {
   Expired:   "bg-red-100 text-red-600",
 };
 
+// Default for the create form — matches the 30-day window approveApplication
+// gives auto-generated approval codes. Still editable/clearable per code
+// (clearing it means "never expires"), this is just a sensible starting point.
+const defaultExpiresAt = () =>
+  toDatetimeLocalValue(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString());
+
 const AdminInviteCodesTab = () => {
   const [codes, setCodes] = useState<InviteCode[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,7 +56,7 @@ const AdminInviteCodesTab = () => {
 
   const [label, setLabel] = useState("");
   const [maxUses, setMaxUses] = useState(1);
-  const [expiresAt, setExpiresAt] = useState("");
+  const [expiresAt, setExpiresAt] = useState(defaultExpiresAt);
   const [newCode, setNewCode] = useState(generateCode);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -88,7 +94,7 @@ const AdminInviteCodesTab = () => {
     toast({ title: "Invite code created" });
     setLabel("");
     setMaxUses(1);
-    setExpiresAt("");
+    setExpiresAt(defaultExpiresAt());
     setNewCode(generateCode());
     setShowForm(false);
     fetchCodes();
