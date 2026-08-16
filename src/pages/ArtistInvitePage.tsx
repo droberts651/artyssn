@@ -89,7 +89,13 @@ const ArtistInvitePage = () => {
           />
 
           {error && (
-            <p className="text-sm text-red-600 text-center">{error}</p>
+            <p className="text-sm text-red-600 text-center">
+              {error}{" "}
+              <a href="mailto:support@artyssn.com" className="underline hover:text-red-700">
+                Contact support for help
+              </a>
+              .
+            </p>
           )}
 
           <Button
