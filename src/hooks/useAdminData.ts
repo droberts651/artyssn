@@ -28,7 +28,7 @@ export type Order = {
 
 export type RevenueBreakdown = { weekly: number; monthly: number; ytd: number; allTime: number };
 export type RevenueFilter = "weekly" | "monthly" | "ytd" | "allTime";
-export type ArtistSortField = "name" | "revenue" | "listings" | "rating" | "lastSale" | "joined" | "flagged";
+export type ArtistSortField = "name" | "revenue" | "listings" | "rating" | "lastSale" | "joined" | "flagged" | "lastLogin";
 
 export type PerformanceFlag = {
   id: string;
@@ -64,6 +64,7 @@ export type Artist = {
   heroOptOut: boolean;
   termsVersion: number | null;
   termsReagreementNotifiedAt: string | null;
+  lastLoginAt: string | null;
 };
 
 export type Review = {
@@ -367,7 +368,7 @@ export const useAdminData = () => {
   const fetchAll = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes, flagsRes, pendingApplicationsRes, forumPostsRes, forumCountRes, forumFlagsRes, moderationLogRes, unansweredMessagesRes, platformFeeRes, unreadInboxRes] = await Promise.all([
+      const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes, flagsRes, pendingApplicationsRes, forumPostsRes, forumCountRes, forumFlagsRes, moderationLogRes, unansweredMessagesRes, platformFeeRes, unreadInboxRes, lastLoginsRes] = await Promise.all([
         supabase.from("orders").select("id, created_at, status, total_amount, user_id, tracking_number").order("created_at", { ascending: false }),
         supabase.from("profiles").select("id, full_name, username, created_at, forum_banned, forum_ban_reason, terms_version, terms_reagreement_notified_at, artist_accounts(store_name, on_break, break_returns_at, custom_fee_percent, custom_fee_expires_at, admin_suspended, admin_suspended_reason, admin_suspended_at, account_deactivated_at, hero_opt_out)").eq("role", "artist").order("created_at", { ascending: false }),
         supabase.from("product_reviews").select("id, created_at, rating, comment, reviewer_name, item_id, items(title)").order("created_at", { ascending: false }),
@@ -385,6 +386,7 @@ export const useAdminData = () => {
         supabase.rpc("count_unanswered_conversations", { p_cutoff: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString() }),
         supabase.from("transactions").select("platform_fee, orders!inner(status)").neq("orders.status", "cancelled"),
         supabase.from("admin_inbox").select("id", { count: "exact", head: true }).eq("is_read", false),
+        supabase.rpc("admin_artist_last_logins"),
       ]);
 
       const rawOrders = (ordersRes.data || []) as Omit<Order, "customer_name">[];
@@ -470,6 +472,11 @@ export const useAdminData = () => {
         flagsByArtist[aid].push(flag as unknown as PerformanceFlag);
       }
 
+      const lastLoginMap = new Map(
+        ((lastLoginsRes.data || []) as { id: string; last_sign_in_at: string | null }[])
+          .map((r) => [r.id, r.last_sign_in_at])
+      );
+
       // artist_accounts.user_id has a UNIQUE constraint, so PostgREST embeds it
       // as a single object here, not an array.
       const enrichedArtists: Artist[] = ((artistsRes.data || []) as {
@@ -506,6 +513,7 @@ export const useAdminData = () => {
         heroOptOut: a.artist_accounts?.hero_opt_out ?? false,
         termsVersion: a.terms_version ?? null,
         termsReagreementNotifiedAt: a.terms_reagreement_notified_at ?? null,
+        lastLoginAt: lastLoginMap.get(a.id) ?? null,
       }));
 
       const enrichedReviews: Review[] = ((reviewsRes.data || []) as {
@@ -1265,6 +1273,7 @@ export const useAdminData = () => {
     if (field === "lastSale") cmp = (a.lastSaleAt ?? "").localeCompare(b.lastSaleAt ?? "");
     if (field === "joined")   cmp = a.created_at.localeCompare(b.created_at);
     if (field === "flagged")  cmp = a.flags.length - b.flags.length;
+    if (field === "lastLogin") cmp = (a.lastLoginAt ?? "").localeCompare(b.lastLoginAt ?? "");
     return dir === "asc" ? cmp : -cmp;
   });
 

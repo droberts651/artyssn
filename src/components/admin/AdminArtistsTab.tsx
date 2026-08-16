@@ -119,6 +119,7 @@ const SORT_COLS: { label: string; field: ArtistSortField | null }[] = [
   { label: "Rating",    field: "rating" },
   { label: "Flags",     field: "flagged" },
   { label: "Last Sale", field: "lastSale" },
+  { label: "Last Active", field: "lastLogin" },
   { label: "Joined",    field: "joined" },
   { label: "",          field: null },
 ];
@@ -809,6 +810,9 @@ const AdminArtistsTab = ({
                   </td>
                   <td className="px-4 py-3 text-gray-500 whitespace-nowrap">
                     {artist.lastSaleAt ? formatDate(artist.lastSaleAt) : <span className="text-gray-500">—</span>}
+                  </td>
+                  <td className="px-4 py-3 text-gray-500 whitespace-nowrap">
+                    {artist.lastLoginAt ? formatRelativeTime(artist.lastLoginAt) : <span className="text-gray-500">Never</span>}
                   </td>
                   <td className="px-4 py-3 text-gray-500">{formatDate(artist.created_at)}</td>
                   <td className="px-4 py-3">
