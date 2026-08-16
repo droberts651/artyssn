@@ -20,6 +20,9 @@ verify_jwt = false
 [functions.notify-new-application]
 verify_jwt = false
 
+[functions.send-invite-code-reminders]
+verify_jwt = false
+
 # External webhook receivers: called by Stripe and EasyPost respectively.
 # These services don't send a Supabase JWT — they use their own signature
 # schemes (stripe-signature / HMAC). verify_jwt must be false or the gateway

@@ -94,7 +94,26 @@ select cron.schedule(
   $$
 );
 
--- To verify all four were created/updated:
+-- Invite code expiration reminders — emails the applicant when their
+-- application-approval invite code has REMINDER_WINDOW_DAYS (see the
+-- function's own constant) or less left before it expires, once per code.
+select cron.schedule(
+  'send-invite-code-reminders-daily',
+  '0 11 * * *',  -- 11 AM UTC every day
+  $$
+  select
+    net.http_post(
+      url     := 'https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-invite-code-reminders',
+      headers := jsonb_build_object(
+        'Content-Type',  'application/json',
+        'Authorization', 'Bearer YOUR_CRON_SECRET'
+      ),
+      body    := '{}'::jsonb
+    );
+  $$
+);
+
+-- To verify all were created/updated:
 -- select jobname, schedule from cron.job order by jobname;
 
 -- To remove one later:

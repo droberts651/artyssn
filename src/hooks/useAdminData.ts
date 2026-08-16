@@ -1007,7 +1007,7 @@ export const useAdminData = () => {
           code,
           label: `Approved: ${app.fullName}`,
           max_uses: 1,
-          expires_at: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
+          expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
         })
         .select("id")
         .single();
