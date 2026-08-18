@@ -21,6 +21,7 @@ import StoryBlockEditor, { StoryBlock } from "@/components/StoryBlockEditor";
 import BannerEditor from "@/components/BannerEditor";
 import ImageEditor from "@/components/ImageEditor";
 import BioContent from "@/components/BioContent";
+import ScaledPreview from "@/components/ScaledPreview";
 
 // Artists only type their handle — the domain (and, for platforms that use one, the
 // leading @) is fixed and shown as a prefix in the input. Full URLs are still stored
@@ -846,7 +847,17 @@ const ArtistProfilePage = () => {
                 Sticky on lg+ so it stays in view while the form scrolls beneath it.
                 No independent scroll here — only the editor card (left) scrolls
                 internally, so there's just one box to hover + scroll to manually
-                re-sync once the sticky effect releases and they drift apart. */}
+                re-sync once the sticky effect releases and they drift apart.
+
+                Wrapped in ScaledPreview: the real bio page renders BioContent at
+                up to max-w-6xl (1152px) with no internal column split, but this
+                side-by-side column is only ~750px — rendering the same component
+                at that narrower width isn't just "smaller", the percentage-based
+                block layouts (image/text side-by-side widthPct splits) reflow
+                text differently at different absolute widths, which is what was
+                making this look unbalanced compared to the real page. Rendering
+                at the real 1152px width and scaling the result down keeps the
+                exact same wrapping and proportions, just shown smaller. */}
             <div className="lg:col-span-3">
               <div className="lg:sticky lg:top-6">
                 <div className="mb-4">
@@ -859,9 +870,11 @@ const ArtistProfilePage = () => {
                       <p className="text-sm">Add content blocks above to see a live preview of your bio here.</p>
                     </div>
                   ) : (
-                    <div className="px-4 md:px-8 py-10">
-                      <BioContent bioBlocks={bioBlocks} legacyBio={null} />
-                    </div>
+                    <ScaledPreview referenceWidth={1152}>
+                      <div className="px-4 md:px-8 py-10">
+                        <BioContent bioBlocks={bioBlocks} legacyBio={null} />
+                      </div>
+                    </ScaledPreview>
                   )}
                 </div>
               </div>
