@@ -22,6 +22,7 @@ import BannerEditor from "@/components/BannerEditor";
 import ImageEditor from "@/components/ImageEditor";
 import BioContent from "@/components/BioContent";
 import ScaledPreview from "@/components/ScaledPreview";
+import { useViewportHeightCap } from "@/hooks/useViewportHeightCap";
 
 // Artists only type their handle — the domain (and, for platforms that use one, the
 // leading @) is fixed and shown as a prefix in the input. Full URLs are still stored
@@ -70,6 +71,11 @@ const ArtistProfilePage = () => {
   const [searchParams] = useSearchParams();
   const initialTab = (searchParams.get("tab") as "profile" | "bio" | "shipping") || "profile";
   const [activeTab, setActiveTab] = useState<"profile" | "bio" | "shipping">(initialTab);
+  // Bio tab, lg+ only: caps the form panel and preview panel each to fit the
+  // visible viewport height (measured live, not a guessed offset), so both
+  // scroll independently within their own box and the outer page never needs
+  // its own scroll — see the grid div below for where this gets attached.
+  const { ref: bioGridRef, maxHeight: bioPanelMaxHeight } = useViewportHeightCap();
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [bioBlocks, setBioBlocks] = useState<StoryBlock[]>([]);
@@ -694,20 +700,22 @@ const ArtistProfilePage = () => {
           )}
 
           {activeTab === "bio" && (
-          <div className="lg:grid lg:grid-cols-5 lg:gap-8">
-            <div className="lg:col-span-2 bg-white rounded-lg shadow-sm mb-8 lg:mb-0 border-l-4 border-[#4A90A4] flex flex-col">
-              {/* Independently scrollable on lg+ — once the sticky preview lags
-                  behind, hover here and scroll to manually line it back up.
-                  The cap lives here, not on the outer card, so it doesn't
-                  shrink the grid row (and with it the preview's sticky
-                  containing block — that was collapsing the sticky slack).
-                  A fixed, generous pixel cap (not vh) — this box's natural
-                  height needs to keep growing with content past any realistic
-                  bio length, or it plateaus while the (now uncapped) preview
-                  keeps growing, which collapses the sticky slack to ~0. This
-                  is only a safety net for pathological content, not something
-                  that should engage for a normal-length bio. */}
-              <div className="p-8 space-y-8 lg:max-h-[10000px] lg:overflow-y-auto lg:overscroll-contain">
+          <div ref={bioGridRef} className="lg:grid lg:grid-cols-5 lg:gap-8">
+            <div
+              className="lg:col-span-2 bg-white rounded-lg shadow-sm mb-8 lg:mb-0 border-l-4 border-[#4A90A4] flex flex-col"
+              style={bioPanelMaxHeight ? { maxHeight: bioPanelMaxHeight } : undefined}
+            >
+              {/* Capped to the visible viewport height on lg+ (via
+                  useViewportHeightCap on the grid above, applied to the
+                  outer card) so this scrolls independently right alongside
+                  the fields it contains, rather than the whole page needing
+                  to scroll — the Save footer below stays outside this
+                  scroll region (lg:flex-1 lg:min-h-0 lets it shrink to
+                  make room within the capped card instead of overflowing
+                  past it). Below lg, bioPanelMaxHeight is null and this
+                  falls back to normal page flow — no cap, no independent
+                  scroll. */}
+              <div className="p-8 space-y-8 lg:overflow-y-auto lg:overscroll-contain lg:flex-1 lg:min-h-0">
 
               {/* Bio Page Banner Image */}
               <div className="space-y-2">
@@ -844,10 +852,11 @@ const ArtistProfilePage = () => {
 
             {/* Live Preview — reuses BioContent, the exact rendering ArtistBioPage
                 uses for the real /artists/:id page, so this isn't an approximation.
-                Sticky on lg+ so it stays in view while the form scrolls beneath it.
-                No independent scroll here — only the editor card (left) scrolls
-                internally, so there's just one box to hover + scroll to manually
-                re-sync once the sticky effect releases and they drift apart.
+                Capped to the viewport height on lg+ (same bioPanelMaxHeight as
+                the form panel) and independently scrollable within its own box,
+                right alongside the form — not sticky anymore, since the whole
+                page no longer scrolls past it under normal use, so there's
+                nothing left to stick against.
 
                 Wrapped in ScaledPreview: the real bio page renders BioContent at
                 up to max-w-6xl (1152px) with no internal column split, but this
@@ -859,18 +868,17 @@ const ArtistProfilePage = () => {
                 at the real 1152px width and scaling the result down keeps the
                 exact same wrapping and proportions, just shown smaller. */}
             <div className="lg:col-span-3">
-              <div className="lg:sticky lg:top-6">
-                <div className="mb-4">
+              <div className="lg:flex lg:flex-col" style={bioPanelMaxHeight ? { maxHeight: bioPanelMaxHeight } : undefined}>
+                <div className="mb-4 lg:flex-shrink-0">
                   <h2 className="text-lg font-semibold text-gray-800">Live Preview</h2>
                   <p className="text-sm text-gray-500">This is exactly how your bio will appear</p>
                 </div>
                 {/* overflow-x-hidden (not overflow-hidden) so rounded corners still
-                    clip horizontally, but lg:max-h + lg:overflow-y-auto gives this
-                    the same safety-net cap the form panel (left) already has — an
-                    extremely long bio scrolls within its own box instead of
-                    growing unbounded, which also preserves the sticky wrapper's
-                    usable scroll range the same way it does on that side. */}
-                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-hidden lg:max-h-[10000px] lg:overflow-y-auto">
+                    clip horizontally; lg:flex-1 lg:min-h-0 lets this shrink to fill
+                    whatever's left within the capped column above (after the
+                    heading) instead of overflowing past it, scrolling internally
+                    via lg:overflow-y-auto once content exceeds that. */}
+                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-hidden lg:flex-1 lg:min-h-0 lg:overflow-y-auto">
                   {bioBlocks.length === 0 ? (
                     <div className="py-16 text-center text-gray-500">
                       <p className="text-sm">Add content blocks above to see a live preview of your bio here.</p>
