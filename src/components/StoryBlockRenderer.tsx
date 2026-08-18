@@ -38,7 +38,7 @@ const StoryBlockRenderer = ({ block, accentColor = "#4A90A4" }: Props) => {
         >
           <CroppedImage />
           {b.caption && (
-            <figcaption className="text-[1.75rem] text-gray-600 text-center mt-2 italic">{b.caption}</figcaption>
+            <figcaption className="text-[18px] text-gray-600 text-center mt-2 italic">{b.caption}</figcaption>
           )}
         </figure>
       );
@@ -54,7 +54,7 @@ const StoryBlockRenderer = ({ block, accentColor = "#4A90A4" }: Props) => {
           >
             <CroppedImage />
             {b.caption && (
-              <figcaption className="text-2xl text-gray-500 text-center mt-1.5 italic">{b.caption}</figcaption>
+              <figcaption className="text-[18px] text-gray-500 text-center mt-1.5 italic">{b.caption}</figcaption>
             )}
           </figure>
           {b.sideText && (
@@ -76,7 +76,7 @@ const StoryBlockRenderer = ({ block, accentColor = "#4A90A4" }: Props) => {
           >
             <CroppedImage />
             {b.caption && (
-              <figcaption className="text-2xl text-gray-500 text-center mt-1.5 italic">{b.caption}</figcaption>
+              <figcaption className="text-[18px] text-gray-500 text-center mt-1.5 italic">{b.caption}</figcaption>
             )}
           </figure>
           {b.sideText && (
@@ -93,7 +93,7 @@ const StoryBlockRenderer = ({ block, accentColor = "#4A90A4" }: Props) => {
       <figure className="my-6">
         <CroppedImage />
         {b.caption && (
-          <figcaption className="text-[1.75rem] text-gray-600 text-center mt-2 italic">{b.caption}</figcaption>
+          <figcaption className="text-[18px] text-gray-600 text-center mt-2 italic">{b.caption}</figcaption>
         )}
       </figure>
     );
