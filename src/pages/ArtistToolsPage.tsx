@@ -876,7 +876,7 @@ const AIGuide = () => {
         <div>
           <p className="text-sm font-medium text-green-800">Carbon offsets for AI use</p>
           <p className="text-xs text-green-700 mt-1 leading-relaxed">
-            AI inference has a real energy footprint. Every time the listing assistant generates a title, description, or tags, Artyssn purchases verified carbon offsets to account for the emissions behind that request — not just at the end of the year, but as an ongoing commitment tied to actual usage across the platform. It's not a perfect solution, but it's one we take seriously while working toward lower-impact alternatives.
+            AI use has a real energy footprint. So every time the listing assistant generates a title, description, or tags, Artyssn tracks it and purchases carbon offsets to account for the emissions used on the platform. It's not a perfect solution, but it's one we take seriously while working toward lower-impact alternatives.
           </p>
         </div>
       </div>
