@@ -315,6 +315,25 @@ const ApplyToItemsModal = ({ story, userId, onClose }: ApplyToItemsModalProps) =
 
   const filteredItems = items.filter((i) => i.title.toLowerCase().includes(searchQuery.toLowerCase()));
 
+  // Act on whatever's currently visible under the search filter, not the
+  // full item list — so filtering to e.g. "maple" and hitting Select all
+  // only selects the matching items, leaving everything else as it was.
+  const selectAllFiltered = () => {
+    setChecked((prev) => {
+      const next = new Set(prev);
+      for (const item of filteredItems) next.add(item.id);
+      return next;
+    });
+  };
+
+  const deselectAllFiltered = () => {
+    setChecked((prev) => {
+      const next = new Set(prev);
+      for (const item of filteredItems) next.delete(item.id);
+      return next;
+    });
+  };
+
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg flex flex-col max-h-[85dvh] overflow-hidden">
@@ -352,6 +371,21 @@ const ApplyToItemsModal = ({ story, userId, onClose }: ApplyToItemsModalProps) =
               {filteredItems.length === 0 ? (
                 <p className="text-sm text-gray-500 text-center py-6">No items match your search.</p>
               ) : (
+                <>
+                  <div className="flex items-center justify-between px-1 mb-1.5">
+                    <span className="text-xs text-gray-500">
+                      {filteredItems.length} item{filteredItems.length === 1 ? "" : "s"}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button type="button" onClick={selectAllFiltered} className="text-xs text-[#4A90A4] hover:underline">
+                        Select all
+                      </button>
+                      <span className="text-gray-300">·</span>
+                      <button type="button" onClick={deselectAllFiltered} className="text-xs text-[#4A90A4] hover:underline">
+                        Deselect all
+                      </button>
+                    </div>
+                  </div>
                 <div className="space-y-1">
                   {filteredItems.map((item) => (
                     <label
@@ -371,6 +405,7 @@ const ApplyToItemsModal = ({ story, userId, onClose }: ApplyToItemsModalProps) =
                     </label>
                   ))}
                 </div>
+                </>
               )}
             </>
           )}
