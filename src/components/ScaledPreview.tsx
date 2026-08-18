@@ -41,12 +41,12 @@ const ScaledPreview = ({ referenceWidth, children }: { referenceWidth: number; c
   return (
     // Fixed to the scaled-down height so the transform (which doesn't affect
     // normal layout flow) doesn't leave dead whitespace below equal to the
-    // untransformed height. overflowY: auto (not hidden) is a safety net,
-    // not the normal case — a +2px rounding buffer means the computed
-    // height should match almost exactly and no scrollbar shows, but if a
-    // measurement ever lags behind a content change, this scrolls instead
-    // of silently clipping content with no way to reach it.
-    <div ref={outerRef} style={{ height: naturalHeight * scale + 2, overflowY: "auto" }}>
+    // untransformed height. overflow: hidden, not auto — this shouldn't be
+    // its own independently-scrollable region nested inside the (also
+    // scrollable) preview panel; that read as two competing scrollbars. A
+    // small rounding buffer (+4px) keeps the odds of ever actually clipping
+    // anything low without needing a visible scrollbar as a fallback.
+    <div ref={outerRef} style={{ height: naturalHeight * scale + 4, overflow: "hidden" }}>
       <div
         ref={innerRef}
         style={{ width: referenceWidth, transform: `scale(${scale})`, transformOrigin: "top left" }}

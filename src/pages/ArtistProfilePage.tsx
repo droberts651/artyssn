@@ -696,14 +696,14 @@ const ArtistProfilePage = () => {
           {activeTab === "bio" && (
           <div className="lg:grid lg:grid-cols-5 lg:gap-8">
             <div className="lg:col-span-2 bg-white rounded-lg shadow-sm mb-8 lg:mb-0 border-l-4 border-[#4A90A4] flex flex-col">
-              {/* Genuinely scrollable on lg+, right alongside the fields it
-                  contains — a real cap (70vh), not the old ~never-engages
-                  10000px one, so scrolling the form doesn't require reaching
-                  all the way over to the browser's own scrollbar past the
-                  preview panel. The page's own scrollbar is still there for
-                  scrolling everything together (e.g. past the header); this
-                  is specifically for scrolling just the form in place. */}
-              <div className="p-8 space-y-8 lg:max-h-[70vh] lg:overflow-y-auto lg:overscroll-contain">
+              {/* Not meant to visually cap anything — both panels should grow
+                  tall enough to show all their content, the page's own
+                  scrollbar handles the rest. overflow-y-auto stays (at a
+                  generous cap that shouldn't engage for a normal-length
+                  bio) purely so this can be scrolled in place to manually
+                  re-sync with the preview if the sticky preview's own
+                  scroll position drifts out of alignment with it. */}
+              <div className="p-8 space-y-8 lg:max-h-[10000px] lg:overflow-y-auto lg:overscroll-contain">
 
               {/* Bio Page Banner Image */}
               <div className="space-y-2">
@@ -861,11 +861,11 @@ const ArtistProfilePage = () => {
                   <p className="text-sm text-gray-500">This is exactly how your bio will appear</p>
                 </div>
                 {/* overflow-x-hidden (not overflow-hidden) so rounded corners still
-                    clip horizontally; lg:max-h-[70vh] + lg:overflow-y-auto matches
-                    the form panel's own real cap so both sides get a genuine,
-                    close-by scrollbar at the same comfortable height instead of
-                    only the page's own scrollbar working. */}
-                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-hidden lg:max-h-[70vh] lg:overflow-y-auto">
+                    clip horizontally — vertically this should grow to fit
+                    everything (ScaledPreview below already sizes itself
+                    exactly to its own scaled content), matching the form
+                    panel's "generous cap that shouldn't engage" treatment. */}
+                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-hidden lg:max-h-[10000px] lg:overflow-y-auto">
                   {bioBlocks.length === 0 ? (
                     <div className="py-16 text-center text-gray-500">
                       <p className="text-sm">Add content blocks above to see a live preview of your bio here.</p>
