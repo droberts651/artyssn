@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,6 +14,14 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
@@ -48,6 +57,8 @@ import {
   MoreHorizontal,
   Undo2,
   Redo2,
+  Tag,
+  Search,
   type LucideIcon,
 } from "lucide-react";
 
@@ -94,6 +105,12 @@ const emptyForm = {
   is_published: false,
 };
 
+type ArtistItem = {
+  id: string;
+  title: string;
+  image_url: string | null;
+};
+
 interface StoryCardProps {
   story: Story;
   expandedId: string | null;
@@ -102,9 +119,10 @@ interface StoryCardProps {
   onDelete: (id: string) => void;
   onTogglePublish: (story: Story) => void;
   onPreview: (story: Story) => void;
+  onApplyToItems: (story: Story) => void;
 }
 
-const StoryCard = ({ story, expandedId, onToggleExpand, onEdit, onDelete, onTogglePublish, onPreview }: StoryCardProps) => {
+const StoryCard = ({ story, expandedId, onToggleExpand, onEdit, onDelete, onTogglePublish, onPreview, onApplyToItems }: StoryCardProps) => {
   const type = getType(story.story_type);
   const TypeIcon = type.icon;
   const isExpanded = expandedId === story.id;
@@ -160,6 +178,9 @@ const StoryCard = ({ story, expandedId, onToggleExpand, onEdit, onDelete, onTogg
               <button onClick={() => onTogglePublish(story)} className="p-1 rounded text-gray-600 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title={story.is_published ? "Unpublish" : "Publish"}>
                 {story.is_published ? <EyeOff size={13} /> : <Eye size={13} />}
               </button>
+              <button onClick={() => onApplyToItems(story)} className="p-1 rounded text-gray-600 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title="Apply to items">
+                <Tag size={13} />
+              </button>
               <button onClick={() => onEdit(story)} className="p-1 rounded text-gray-600 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title="Edit">
                 <Pencil size={13} />
               </button>
@@ -171,6 +192,202 @@ const StoryCard = ({ story, expandedId, onToggleExpand, onEdit, onDelete, onTogg
         </div>
       )}
     </div>
+  );
+};
+
+// Lets an artist attach/detach one story across many of their items at once,
+// from the story's own card — an alternate, additive path to the same
+// item_stories relationship CreateItemForm/EditItemForm already manage
+// per-item. Pre-checks whatever's already attached so this doubles as a
+// "where is this story currently used" view, and unchecking removes it.
+interface ApplyToItemsModalProps {
+  story: Story;
+  userId: string;
+  onClose: () => void;
+}
+
+const ApplyToItemsModal = ({ story, userId, onClose }: ApplyToItemsModalProps) => {
+  const [items, setItems] = useState<ArtistItem[]>([]);
+  const [initiallyAttached, setInitiallyAttached] = useState<Set<string>>(new Set());
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      setIsLoading(true);
+      try {
+        const [itemsRes, attachedRes] = await Promise.all([
+          supabase.from("items").select("id, title, image_url").eq("artist_id", userId).order("created_at", { ascending: false }),
+          supabase.from("item_stories").select("item_id").eq("story_id", story.id),
+        ]);
+        if (itemsRes.error) throw itemsRes.error;
+        if (attachedRes.error) throw attachedRes.error;
+        if (cancelled) return;
+
+        setItems(itemsRes.data || []);
+        const attachedIds = new Set((attachedRes.data || []).map((r) => r.item_id as string));
+        setInitiallyAttached(attachedIds);
+        setChecked(new Set(attachedIds));
+      } catch (err) {
+        if (!cancelled) {
+          toast({ title: "Failed to load items", description: getErrorMessage(err), variant: "destructive" });
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+    load();
+    return () => { cancelled = true; };
+  }, [story.id, userId]);
+
+  const toggleItem = (itemId: string) => {
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (next.has(itemId)) next.delete(itemId); else next.add(itemId);
+      return next;
+    });
+  };
+
+  const hasChanges = () => {
+    if (checked.size !== initiallyAttached.size) return true;
+    for (const id of checked) if (!initiallyAttached.has(id)) return true;
+    return false;
+  };
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      const toAdd = [...checked].filter((id) => !initiallyAttached.has(id));
+      const toRemove = [...initiallyAttached].filter((id) => !checked.has(id));
+
+      // Removed first — a plain delete of exactly the rows that changed,
+      // nothing to compute.
+      if (toRemove.length > 0) {
+        const { error } = await supabase
+          .from("item_stories")
+          .delete()
+          .eq("story_id", story.id)
+          .in("item_id", toRemove);
+        if (error) throw error;
+      }
+
+      // Newly attached — each item's display_order must append after
+      // whatever stories it already has, not assume 0, so this never
+      // collides with or reorders any OTHER story already on that item.
+      // One batched fetch of existing item_stories rows for just these
+      // items, counted client-side, instead of a query per item.
+      if (toAdd.length > 0) {
+        const { data: existingRows, error: countError } = await supabase
+          .from("item_stories")
+          .select("item_id")
+          .in("item_id", toAdd);
+        if (countError) throw countError;
+
+        const existingCounts = new Map<string, number>();
+        for (const row of existingRows || []) {
+          existingCounts.set(row.item_id, (existingCounts.get(row.item_id) ?? 0) + 1);
+        }
+
+        const rows = toAdd.map((itemId) => ({
+          item_id: itemId,
+          story_id: story.id,
+          display_order: existingCounts.get(itemId) ?? 0,
+        }));
+        const { error: insertError } = await supabase.from("item_stories").insert(rows);
+        if (insertError) throw insertError;
+      }
+
+      const parts: string[] = [];
+      if (toAdd.length > 0) parts.push(`Applied to ${toAdd.length} item${toAdd.length === 1 ? "" : "s"}`);
+      if (toRemove.length > 0) parts.push(`removed from ${toRemove.length} item${toRemove.length === 1 ? "" : "s"}`);
+      toast({ title: parts.join(", ") || "No changes made" });
+
+      onClose();
+    } catch (err) {
+      toast({ title: "Failed to update items", description: getErrorMessage(err), variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const filteredItems = items.filter((i) => i.title.toLowerCase().includes(searchQuery.toLowerCase()));
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-lg flex flex-col max-h-[85dvh] overflow-hidden">
+        <DialogHeader className="pb-3 border-b border-gray-100">
+          <DialogTitle className="text-base font-semibold text-gray-800 truncate">
+            Apply "{story.title}" to items
+          </DialogTitle>
+          <DialogDescription className="text-xs text-gray-500">
+            Select which listings should show this story. Uncheck an item to remove it.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex-1 overflow-y-auto py-2">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-10">
+              <Loader2 size={20} className="animate-spin text-gray-400" />
+            </div>
+          ) : items.length === 0 ? (
+            <div className="text-center py-10 px-4">
+              <p className="text-sm text-gray-500">You don't have any listings yet.</p>
+              <p className="text-xs text-gray-600 mt-1">Create an item first, then come back to attach this story.</p>
+            </div>
+          ) : (
+            <>
+              <div className="relative mb-2">
+                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search your items..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-8 pr-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#4A90A4] focus:border-[#4A90A4] bg-white"
+                />
+              </div>
+              {filteredItems.length === 0 ? (
+                <p className="text-sm text-gray-500 text-center py-6">No items match your search.</p>
+              ) : (
+                <div className="space-y-1">
+                  {filteredItems.map((item) => (
+                    <label
+                      key={item.id}
+                      className="flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-gray-50 cursor-pointer"
+                    >
+                      <Checkbox
+                        checked={checked.has(item.id)}
+                        onCheckedChange={() => toggleItem(item.id)}
+                      />
+                      <img
+                        src={item.image_url || ""}
+                        alt=""
+                        className="w-10 h-10 rounded object-cover flex-shrink-0 bg-gray-100"
+                      />
+                      <span className="text-sm text-gray-800 truncate">{item.title}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        <DialogFooter className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
+          <Button variant="outline" onClick={onClose} disabled={isSaving}>Cancel</Button>
+          <Button
+            onClick={handleSave}
+            disabled={isSaving || isLoading || !hasChanges()}
+            className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
+          >
+            {isSaving ? <><Loader2 size={14} className="mr-2 animate-spin" /> Saving...</> : "Save"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 };
 
@@ -199,6 +416,7 @@ const ArtistStoriesPage = () => {
   const [coverEditorSrc, setCoverEditorSrc] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [previewingStory, setPreviewingStory] = useState<Story | null>(null);
+  const [applyingStory, setApplyingStory] = useState<Story | null>(null);
   const [shopLogoUrl, setShopLogoUrl] = useState<string | null>(null);
   const [storeName, setStoreName] = useState<string | null>(null);
   const { hasDraft, readDraft, saveDraft, clearDraft } = useStoryDraft(user?.id);
@@ -899,6 +1117,7 @@ const ArtistStoriesPage = () => {
                           onDelete={handleDelete}
                           onTogglePublish={handleTogglePublish}
                           onPreview={(s) => setPreviewingStory(s)}
+                          onApplyToItems={(s) => setApplyingStory(s)}
                         />
                       ))}
                     </div>
@@ -942,6 +1161,13 @@ const ArtistStoriesPage = () => {
     avatarUrl={profile?.avatar_url}
     shopLogoUrl={shopLogoUrl}
     onClose={() => setPreviewingStory(null)}
+  />
+)}
+{applyingStory && user && (
+  <ApplyToItemsModal
+    story={applyingStory}
+    userId={user.id}
+    onClose={() => setApplyingStory(null)}
   />
 )}
 {coverEditorSrc && (
