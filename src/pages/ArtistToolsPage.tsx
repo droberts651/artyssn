@@ -854,24 +854,6 @@ const PayoutsGuide = () => (
 );
 
 const AIGuide = () => {
-  const { user } = useAuthStore();
-  const [usageCount, setUsageCount] = useState<number | null>(null);
-  const [totalGrams, setTotalGrams] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (!user) return;
-    supabase
-      .from("ai_usage")
-      .select("estimated_grams_co2")
-      .eq("artist_id", user.id)
-      .then(({ data }) => {
-        if (data) {
-          setUsageCount(data.length);
-          setTotalGrams(data.reduce((sum, r) => sum + Number(r.estimated_grams_co2), 0));
-        }
-      });
-  }, [user]);
-
   return (
     <div className="space-y-5">
       <p className="text-base text-gray-500">
@@ -889,28 +871,12 @@ const AIGuide = () => {
         />
       </div>
 
-      {usageCount !== null && (
-        <div className="bg-white border border-gray-200 rounded-lg p-4">
-          <p className="text-sm font-medium text-gray-700 mb-3">Your AI usage</p>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="text-center">
-              <p className="text-2xl font-bold text-[#4A90A4]">{usageCount}</p>
-              <p className="text-xs text-gray-500 mt-0.5">AI assists used</p>
-            </div>
-            <div className="text-center">
-              <p className="text-2xl font-bold text-[#4A90A4]">{totalGrams?.toFixed(1)}g</p>
-              <p className="text-xs text-gray-500 mt-0.5">estimated COâ‚‚</p>
-            </div>
-          </div>
-        </div>
-      )}
-
       <div className="bg-[#F1F8E9] border border-green-200 rounded-lg p-4 flex gap-3">
         <Leaf size={18} className="text-green-700 flex-shrink-0 mt-0.5" />
         <div>
           <p className="text-sm font-medium text-green-800">Carbon offsets for AI use</p>
           <p className="text-xs text-green-700 mt-1 leading-relaxed">
-            AI inference has a real energy footprint. Artyssn purchases verified carbon offsets to account for the emissions connected to AI features on the platform. It's not a perfect solution, but it's a commitment we take seriously while working toward lower-impact alternatives.
+            AI inference has a real energy footprint. Every time the listing assistant generates a title, description, or tags, Artyssn purchases verified carbon offsets to account for the emissions behind that request — not just at the end of the year, but as an ongoing commitment tied to actual usage across the platform. It's not a perfect solution, but it's one we take seriously while working toward lower-impact alternatives.
           </p>
         </div>
       </div>
