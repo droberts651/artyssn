@@ -23,6 +23,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { compressImage, convertHeicToJpeg } from "@/lib/imageUtils";
@@ -204,9 +205,13 @@ interface ApplyToItemsModalProps {
   story: Story;
   userId: string;
   onClose: () => void;
+  // Called after a "Publish now" toast action succeeds, so the parent's
+  // story list (is_published badge, etc.) doesn't go stale behind this
+  // modal's own local state.
+  onPublished: () => void;
 }
 
-const ApplyToItemsModal = ({ story, userId, onClose }: ApplyToItemsModalProps) => {
+const ApplyToItemsModal = ({ story, userId, onClose, onPublished }: ApplyToItemsModalProps) => {
   const [items, setItems] = useState<ArtistItem[]>([]);
   const [initiallyAttached, setInitiallyAttached] = useState<Set<string>>(new Set());
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -305,12 +310,38 @@ const ApplyToItemsModal = ({ story, userId, onClose }: ApplyToItemsModalProps) =
       if (toRemove.length > 0) parts.push(`removed from ${toRemove.length} item${toRemove.length === 1 ? "" : "s"}`);
       toast({ title: parts.join(", ") || "No changes made" });
 
+      // Attaching an unpublished story doesn't fail — it's a perfectly valid
+      // way to line items up ahead of publishing — but it's easy to miss that
+      // nothing will actually show on those item pages yet, so flag it here
+      // rather than let it be a silent surprise.
+      if (toAdd.length > 0 && !story.is_published) {
+        toast({
+          title: "This story is still a draft",
+          description: "It won't appear on any item's page until you publish it.",
+          action: (
+            <ToastAction altText="Publish now" onClick={handlePublishNow}>
+              Publish now
+            </ToastAction>
+          ),
+        });
+      }
+
       onClose();
     } catch (err) {
       toast({ title: "Failed to update items", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handlePublishNow = async () => {
+    const { error } = await supabase.from("artist_stories").update({ is_published: true }).eq("id", story.id);
+    if (error) {
+      toast({ title: "Failed to publish", description: getErrorMessage(error), variant: "destructive" });
+      return;
+    }
+    toast({ title: "Story published!", description: "It's now visible on the items it's attached to." });
+    onPublished();
   };
 
   const filteredItems = items.filter((i) => i.title.toLowerCase().includes(searchQuery.toLowerCase()));
@@ -1203,6 +1234,7 @@ const ArtistStoriesPage = () => {
     story={applyingStory}
     userId={user.id}
     onClose={() => setApplyingStory(null)}
+    onPublished={fetchStories}
   />
 )}
 {coverEditorSrc && (
