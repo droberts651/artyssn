@@ -696,14 +696,12 @@ const ArtistProfilePage = () => {
           {activeTab === "bio" && (
           <div className="lg:grid lg:grid-cols-5 lg:gap-8">
             <div className="lg:col-span-2 bg-white rounded-lg shadow-sm mb-8 lg:mb-0 border-l-4 border-[#4A90A4] flex flex-col">
-              {/* Not meant to visually cap anything — both panels should grow
-                  tall enough to show all their content, the page's own
-                  scrollbar handles the rest. overflow-y-auto stays (at a
-                  generous cap that shouldn't engage for a normal-length
-                  bio) purely so this can be scrolled in place to manually
-                  re-sync with the preview if the sticky preview's own
-                  scroll position drifts out of alignment with it. */}
-              <div className="p-8 space-y-8 lg:max-h-[10000px] lg:overflow-y-auto lg:overscroll-contain">
+              {/* Genuinely scrollable on lg+, right alongside the fields it
+                  contains — matches the preview panel's own real cap
+                  (70vh) so both sides get one functioning scrollbar each,
+                  positioned at their own edge rather than only the page's
+                  far-right scrollbar working. */}
+              <div className="p-8 space-y-8 lg:max-h-[70vh] lg:overflow-y-auto lg:overscroll-contain">
 
               {/* Bio Page Banner Image */}
               <div className="space-y-2">
@@ -861,11 +859,11 @@ const ArtistProfilePage = () => {
                   <p className="text-sm text-gray-500">This is exactly how your bio will appear</p>
                 </div>
                 {/* overflow-x-hidden (not overflow-hidden) so rounded corners still
-                    clip horizontally — vertically this should grow to fit
-                    everything (ScaledPreview below already sizes itself
-                    exactly to its own scaled content), matching the form
-                    panel's "generous cap that shouldn't engage" treatment. */}
-                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-hidden lg:max-h-[10000px] lg:overflow-y-auto">
+                    clip horizontally; lg:max-h-[70vh] + lg:overflow-y-auto is
+                    this panel's one real scrollbar — ScaledPreview's own inner
+                    wrapper is overflow:hidden (not auto) specifically so it
+                    doesn't add a second, nested one here. */}
+                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-hidden lg:max-h-[70vh] lg:overflow-y-auto">
                   {bioBlocks.length === 0 ? (
                     <div className="py-16 text-center text-gray-500">
                       <p className="text-sm">Add content blocks above to see a live preview of your bio here.</p>
