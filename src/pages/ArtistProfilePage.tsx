@@ -864,7 +864,13 @@ const ArtistProfilePage = () => {
                   <h2 className="text-lg font-semibold text-gray-800">Live Preview</h2>
                   <p className="text-sm text-gray-500">This is exactly how your bio will appear</p>
                 </div>
-                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+                {/* overflow-x-hidden (not overflow-hidden) so rounded corners still
+                    clip horizontally, but lg:max-h + lg:overflow-y-auto gives this
+                    the same safety-net cap the form panel (left) already has — an
+                    extremely long bio scrolls within its own box instead of
+                    growing unbounded, which also preserves the sticky wrapper's
+                    usable scroll range the same way it does on that side. */}
+                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-hidden lg:max-h-[10000px] lg:overflow-y-auto">
                   {bioBlocks.length === 0 ? (
                     <div className="py-16 text-center text-gray-500">
                       <p className="text-sm">Add content blocks above to see a live preview of your bio here.</p>
