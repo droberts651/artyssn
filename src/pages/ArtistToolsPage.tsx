@@ -1021,6 +1021,10 @@ const StoryCreatorGuide = () => (
       title="Drafts vs. published"
       body="New stories start as drafts, visible only to you. Toggle Published when it's ready — only published stories appear on your bio page and on any listing they're attached to. You can attach a draft story to a listing ahead of time; it just won't show to buyers until you publish it."
     />
+    <TipItem
+      title="Apply a story to multiple listings at once"
+      body="Click the tag icon on any story card to open 'Apply to items' — a checklist of all your listings, pre-checked wherever the story's already attached. Search to narrow it down (e.g. everything made from the same batch of maple), check off the ones this story applies to, and save. Uncheck an already-attached listing to remove the story from it instead — nothing else you don't touch is affected. If the story's still a draft, you'll get a reminder with a one-click Publish option once you save."
+    />
 
     <SectionHeader icon={Film} label="Adding video to a story" />
     <TipItem
@@ -1101,6 +1105,10 @@ const ListingGuide = () => (
     <TipItem
       title="Attach stories to your listings"
       body="In the listing form, scroll to 'Attach Stories' to connect published stories from your Story Library. You can filter by story type and search by title — useful once your library grows. Stories appear as an accordion section on your product page, giving buyers the context that photos alone can't provide. Only published stories are shown to customers; drafts are visible to you in the selector but won't appear on the product page."
+    />
+    <TipItem
+      title="Applying one story to several listings at once"
+      body="Attaching stories one listing at a time works fine for a single item, but if the same story applies to several — say, a source story for a whole batch of maple bowls — it's faster from the other direction: go to Story Library, click the tag icon on that story, and check off every listing it applies to in one pass. See the Story Creator guide for details."
     />
     <TipItem
       title="Draft auto-save"
