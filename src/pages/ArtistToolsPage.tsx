@@ -887,11 +887,6 @@ const AIGuide = () => {
           title="Why it produces better tags than most sellers write"
           body="Gift and occasion searches — 'housewarming gift', 'pottery lover gift', 'unique birthday gift' — drive a significant share of handmade marketplace traffic. Most sellers don't think to include them. The assistant does. Keep these tags even if they feel obvious."
         />
-
-        <TipItem
-          title="What the assistant doesn't do"
-          body="The assistant doesn't decide what gets listed, how items are priced, or who sees what. It has no role in the making of any product sold here. Every item on Artyssn was made by a real person."
-        />
       </div>
 
       {usageCount !== null && (
