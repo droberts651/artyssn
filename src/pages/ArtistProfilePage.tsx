@@ -702,14 +702,15 @@ const ArtistProfilePage = () => {
           {activeTab === "bio" && (
           <div className="lg:grid lg:grid-cols-5 lg:gap-8">
             <div className="lg:col-span-2 bg-white rounded-lg shadow-sm mb-8 lg:mb-0 border-l-4 border-[#4A90A4] flex flex-col">
-              {/* Genuinely scrollable on lg+, right alongside the fields it
-                  contains. Capped to bioPanelMatchedHeight (whichever of
-                  this and the preview panel is naturally shorter) rather
-                  than a flat vh value — if this is the shorter one, it
-                  just shows in full; if it's the taller one (the usual
-                  case: labels + help text add height the preview doesn't
-                  have), it gets a real scrollbar for manually scrolling
-                  it to line specific fields up with the preview. */}
+              {/* The only scrollable panel on this tab — the user's cursor
+                  lives here while editing, so this is the one that needs
+                  its own scrollbar, not the preview. Capped to
+                  bioPanelMatchedHeight (effectively the preview's natural
+                  height, via useMatchedHeight's min() of the two — the
+                  preview is normally the shorter one, having no labels or
+                  help text) so this scrolls right alongside the fields it
+                  contains, to manually line a given field up with its
+                  corresponding preview content below. */}
               <div
                 ref={formPanelRef}
                 className="p-8 space-y-8 lg:overflow-y-auto lg:overscroll-contain"
@@ -871,16 +872,17 @@ const ArtistProfilePage = () => {
                   <h2 className="text-lg font-semibold text-gray-800">Live Preview</h2>
                   <p className="text-sm text-gray-500">This is exactly how your bio will appear</p>
                 </div>
-                {/* overflow-x-hidden (not overflow-hidden) so rounded corners still
-                    clip horizontally. Capped to the same bioPanelMatchedHeight
-                    as the form panel (whichever of the two is naturally
-                    shorter) — this panel's one real scrollbar; ScaledPreview's
-                    own inner wrapper is overflow:hidden (not auto)
-                    specifically so it doesn't add a second, nested one here. */}
+                {/* No cap, no scroll of its own — always shows its full natural
+                    height. previewPanelRef stays attached purely so
+                    useMatchedHeight can measure it; that measurement feeds
+                    the form panel's cap (below), not this one. The user's
+                    cursor lives in the form while editing, so that's the
+                    one panel that actually needs its own scrollbar — this
+                    one doesn't. overflow-x-hidden (not overflow-hidden) so
+                    rounded corners still clip horizontally. */}
                 <div
                   ref={previewPanelRef}
-                  className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-hidden lg:overflow-y-auto"
-                  style={bioPanelMatchedHeight ? { maxHeight: bioPanelMatchedHeight } : undefined}
+                  className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-hidden"
                 >
                   {bioBlocks.length === 0 ? (
                     <div className="py-16 text-center text-gray-500">
