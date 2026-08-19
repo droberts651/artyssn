@@ -36,6 +36,7 @@ import AIStoryAssistant from "@/components/AIStoryAssistant";
 import StoryPreview from "@/components/StoryPreview";
 import StoryContent from "@/components/StoryContent";
 import ScaledPreview from "@/components/ScaledPreview";
+import { useMatchedHeight } from "@/hooks/useMatchedHeight";
 import BannerEditor from "@/components/BannerEditor";
 import {
   Plus,
@@ -488,6 +489,7 @@ const ArtistStoriesPage = () => {
   const [storeName, setStoreName] = useState<string | null>(null);
   const { hasDraft, readDraft, saveDraft, clearDraft } = useStoryDraft(user?.id);
   const [showDiscardDialog, setShowDiscardDialog] = useState(false);
+  const { refA: formPanelRef, refB: previewPanelRef, matchedHeight: storyPanelMatchedHeight } = useMatchedHeight();
   // Snapshot of {formData, blocks, coverUrl} captured the moment the form opens
   // (emptyForm/[]/null for a new story, or the real story's data when editing) —
   // hasChanges compares the live state against this to know whether closing
@@ -843,17 +845,20 @@ const ArtistStoriesPage = () => {
           {showForm && (
           <div className="lg:grid lg:grid-cols-5 lg:gap-8">
             <div className="lg:col-span-2 bg-white rounded-lg shadow-sm mb-8 lg:mb-0 border-l-4 border-[#4A90A4] flex flex-col">
-              {/* Independently scrollable on lg+ — once the sticky preview lags
-                  behind, hover here and scroll to manually line it back up.
-                  The cap lives here, not on the outer card, so it doesn't
-                  shrink the grid row (and with it the preview's sticky
-                  containing block). A fixed, generous pixel cap (not vh) —
-                  this box's natural height needs to keep growing with content
-                  past any realistic story length, or it plateaus while the
-                  (now uncapped) preview keeps growing, which collapses the
-                  sticky slack to ~0. Only a safety net for pathological
-                  content, not something that should engage normally. */}
-              <div className="p-6 lg:max-h-[10000px] lg:overflow-y-auto lg:overscroll-contain">
+              {/* Independently scrollable on lg+, capped to the preview's
+                  natural height (via useMatchedHeight) so this is where the
+                  real scrollbar lives — the preview stays uncapped/unscrolled
+                  at its full natural height. The scrollbar's job isn't to
+                  reveal hidden content, it's to let the artist manually
+                  re-align this panel with the preview as they drift apart
+                  while editing (this panel is a different width and carries
+                  labels/help text the preview doesn't). Same pattern as the
+                  bio editor. */}
+              <div
+                ref={formPanelRef}
+                className="p-6 lg:overflow-y-auto lg:overscroll-contain"
+                style={storyPanelMatchedHeight ? { maxHeight: storyPanelMatchedHeight } : undefined}
+              >
               <h2 className="text-lg font-semibold text-[#4A90A4] mb-6">
                 {editingId ? "Edit Story" : "Create New Story"}
               </h2>
@@ -1059,17 +1064,17 @@ const ArtistStoriesPage = () => {
 
             {/* Live Preview — reuses StoryContent, the exact component the real /stories/:slug
                 page renders, so this isn't an approximation. Sticky on lg+ so it stays in
-                view while the form (which can run long) scrolls beneath it. No independent
-                scroll here — only the editor card (left) scrolls internally, so there's just
-                one box to hover + scroll to manually re-sync once the sticky effect releases
-                and they drift apart. */}
+                view while the form (which can run long) scrolls beneath it. Always shows its
+                full natural height — no cap, no scroll of its own — only the editor card
+                (left) scrolls internally. Still measured via previewPanelRef so
+                useMatchedHeight can cap the editor to this panel's natural height. */}
             <div className="lg:col-span-3">
               <div className="lg:sticky lg:top-6">
                 <div className="mb-4">
                   <h2 className="text-lg font-semibold text-gray-800">Live Preview</h2>
                   <p className="text-sm text-gray-500">This is exactly how your story will appear</p>
                 </div>
-                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+                <div ref={previewPanelRef} className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
                   {blocks.length === 0 ? (
                     <div className="py-16 text-center text-gray-500">
                       <p className="text-sm">Add content blocks above to see a live preview of your story here.</p>
