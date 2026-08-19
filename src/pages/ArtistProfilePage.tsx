@@ -22,6 +22,7 @@ import BannerEditor from "@/components/BannerEditor";
 import ImageEditor from "@/components/ImageEditor";
 import BioContent from "@/components/BioContent";
 import ScaledPreview from "@/components/ScaledPreview";
+import { useMatchedHeight } from "@/hooks/useMatchedHeight";
 
 // Artists only type their handle — the domain (and, for platforms that use one, the
 // leading @) is fixed and shown as a prefix in the input. Full URLs are still stored
@@ -70,6 +71,11 @@ const ArtistProfilePage = () => {
   const [searchParams] = useSearchParams();
   const initialTab = (searchParams.get("tab") as "profile" | "bio" | "shipping") || "profile";
   const [activeTab, setActiveTab] = useState<"profile" | "bio" | "shipping">(initialTab);
+  // Bio tab, lg+ only: caps both the form panel and preview panel to
+  // whichever of the two is naturally shorter, so that one shows in full
+  // (no cropping) while the taller one gets a real scrollbar — see the two
+  // refs below for where these attach.
+  const { refA: formPanelRef, refB: previewPanelRef, matchedHeight: bioPanelMatchedHeight } = useMatchedHeight();
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [bioBlocks, setBioBlocks] = useState<StoryBlock[]>([]);
@@ -697,11 +703,18 @@ const ArtistProfilePage = () => {
           <div className="lg:grid lg:grid-cols-5 lg:gap-8">
             <div className="lg:col-span-2 bg-white rounded-lg shadow-sm mb-8 lg:mb-0 border-l-4 border-[#4A90A4] flex flex-col">
               {/* Genuinely scrollable on lg+, right alongside the fields it
-                  contains — matches the preview panel's own real cap
-                  (70vh) so both sides get one functioning scrollbar each,
-                  positioned at their own edge rather than only the page's
-                  far-right scrollbar working. */}
-              <div className="p-8 space-y-8 lg:max-h-[70vh] lg:overflow-y-auto lg:overscroll-contain">
+                  contains. Capped to bioPanelMatchedHeight (whichever of
+                  this and the preview panel is naturally shorter) rather
+                  than a flat vh value — if this is the shorter one, it
+                  just shows in full; if it's the taller one (the usual
+                  case: labels + help text add height the preview doesn't
+                  have), it gets a real scrollbar for manually scrolling
+                  it to line specific fields up with the preview. */}
+              <div
+                ref={formPanelRef}
+                className="p-8 space-y-8 lg:overflow-y-auto lg:overscroll-contain"
+                style={bioPanelMatchedHeight ? { maxHeight: bioPanelMatchedHeight } : undefined}
+              >
 
               {/* Bio Page Banner Image */}
               <div className="space-y-2">
@@ -859,11 +872,16 @@ const ArtistProfilePage = () => {
                   <p className="text-sm text-gray-500">This is exactly how your bio will appear</p>
                 </div>
                 {/* overflow-x-hidden (not overflow-hidden) so rounded corners still
-                    clip horizontally; lg:max-h-[70vh] + lg:overflow-y-auto is
-                    this panel's one real scrollbar — ScaledPreview's own inner
-                    wrapper is overflow:hidden (not auto) specifically so it
-                    doesn't add a second, nested one here. */}
-                <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-hidden lg:max-h-[70vh] lg:overflow-y-auto">
+                    clip horizontally. Capped to the same bioPanelMatchedHeight
+                    as the form panel (whichever of the two is naturally
+                    shorter) — this panel's one real scrollbar; ScaledPreview's
+                    own inner wrapper is overflow:hidden (not auto)
+                    specifically so it doesn't add a second, nested one here. */}
+                <div
+                  ref={previewPanelRef}
+                  className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-hidden lg:overflow-y-auto"
+                  style={bioPanelMatchedHeight ? { maxHeight: bioPanelMatchedHeight } : undefined}
+                >
                   {bioBlocks.length === 0 ? (
                     <div className="py-16 text-center text-gray-500">
                       <p className="text-sm">Add content blocks above to see a live preview of your bio here.</p>
