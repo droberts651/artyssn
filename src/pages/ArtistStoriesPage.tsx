@@ -35,6 +35,7 @@ import { useStoryDraft } from "@/hooks/useStoryDraft";
 import AIStoryAssistant from "@/components/AIStoryAssistant";
 import StoryPreview from "@/components/StoryPreview";
 import StoryContent from "@/components/StoryContent";
+import ScaledPreview from "@/components/ScaledPreview";
 import BannerEditor from "@/components/BannerEditor";
 import {
   Plus,
@@ -1074,21 +1075,29 @@ const ArtistStoriesPage = () => {
                       <p className="text-sm">Add content blocks above to see a live preview of your story here.</p>
                     </div>
                   ) : (
-                    <StoryContent
-                      title={formData.title}
-                      summary={formData.summary}
-                      content={formData.content}
-                      storyType={formData.story_type}
-                      coverImageUrl={coverPreview || existingCoverUrl}
-                      blocks={blocks}
-                      artistId={user?.id ?? null}
-                      artistName={profile?.full_name || "Artist"}
-                      storeName={storeName}
-                      avatarUrl={profile?.avatar_url ?? null}
-                      shopLogoUrl={shopLogoUrl}
-                      relatedItems={[]}
-                      onBack={() => {}}
-                    />
+                    // Rendered at the real story page's reference width (its
+                    // widest section is max-w-6xl, 1152px) and scaled down to
+                    // fit this narrower column — otherwise the exact same
+                    // component reflows text differently at column width than
+                    // it would on the real page, throwing off the image/text
+                    // balance. Same fix as the bio editor's preview.
+                    <ScaledPreview referenceWidth={1152}>
+                      <StoryContent
+                        title={formData.title}
+                        summary={formData.summary}
+                        content={formData.content}
+                        storyType={formData.story_type}
+                        coverImageUrl={coverPreview || existingCoverUrl}
+                        blocks={blocks}
+                        artistId={user?.id ?? null}
+                        artistName={profile?.full_name || "Artist"}
+                        storeName={storeName}
+                        avatarUrl={profile?.avatar_url ?? null}
+                        shopLogoUrl={shopLogoUrl}
+                        relatedItems={[]}
+                        onBack={() => {}}
+                      />
+                    </ScaledPreview>
                   )}
                 </div>
               </div>
