@@ -2,8 +2,14 @@
 import Footer from "@/components/Footer";
 import { Link } from "react-router-dom";
 import { Heart, Leaf, Users } from "lucide-react";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
 const AboutUsPage = () => {
+  useDocumentMeta({
+    title: "About Us | Artyssn",
+    canonical: "https://artyssn.com/about-us",
+  });
+
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />

@@ -8,6 +8,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import { useAddonPrompt } from "@/hooks/useAddonPrompt";
 import StoryContent, { RelatedItem } from "@/components/StoryContent";
 import { StoryBlock } from "@/components/StoryBlockEditor";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
 type Story = {
   id: string;
@@ -35,6 +36,12 @@ const StoryPage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const { promptAddToCart, AddonPromptDialog } = useAddonPrompt();
+
+  useDocumentMeta({
+    title: story ? `${story.title} | Artyssn` : undefined,
+    description: story?.summary?.slice(0, 160),
+    canonical: slug ? `https://artyssn.com/stories/${slug}` : undefined,
+  });
 
   useEffect(() => {
     const fetchStory = async () => {

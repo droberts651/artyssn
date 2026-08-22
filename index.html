@@ -15,6 +15,13 @@
     <!-- SEO -->
     <meta name="description" content="Artyssn is a marketplace for handcrafted goods made by independent artists. Discover one-of-a-kind ceramics, textiles, jewelry, and more." />
     <meta name="robots" content="index, follow" />
+    <!-- Site-wide fallback: declares the canonical (www/non-www, trailing-slash)
+         URL variant for every route. Routes that need their own canonical
+         (product pages, artist pages, stories, categories, static pages)
+         override this at runtime via the useDocumentMeta hook — see
+         src/hooks/useDocumentMeta.ts. This tag is what's left for anything
+         that hook doesn't touch (and what a non-JS crawler sees first). -->
+    <link rel="canonical" href="https://artyssn.com/" />
 
     <!-- Open Graph (for link previews) -->
     <meta property="og:title" content="Artyssn — Handcrafted Goods from Independent Artists" />

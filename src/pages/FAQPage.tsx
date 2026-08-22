@@ -2,6 +2,7 @@
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Separator } from "@/components/ui/separator";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
 const faqs = [
   {
@@ -47,6 +48,11 @@ const faqs = [
 ];
 
 const FAQPage = () => {
+  useDocumentMeta({
+    title: "FAQ | Artyssn",
+    canonical: "https://artyssn.com/faq",
+  });
+
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />

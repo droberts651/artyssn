@@ -5,9 +5,12 @@ import { Button } from "@/components/ui/button";
 import { ShieldAlert, Home, User } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
 const UnauthorizedPage = () => {
   const { profile } = useAuthStore();
+
+  useDocumentMeta({ title: "Access Denied | Artyssn", robots: "noindex, nofollow" });
 
   return (
     <>

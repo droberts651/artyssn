@@ -1,8 +1,14 @@
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Separator } from "@/components/ui/separator";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
 const ShippingPolicyPage = () => {
+  useDocumentMeta({
+    title: "Shipping Policy | Artyssn",
+    canonical: "https://artyssn.com/shipping-policy",
+  });
+
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />

@@ -1,8 +1,13 @@
 ﻿import { useLocation } from "react-router-dom";
 import { useEffect } from "react";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
 const NotFound = () => {
   const location = useLocation();
+
+  // A 404 always serves the SPA shell with a 200 status, so nothing here
+  // tells a crawler this isn't real content except this tag.
+  useDocumentMeta({ title: "Page Not Found | Artyssn", robots: "noindex, nofollow" });
 
   useEffect(() => {
     console.error(

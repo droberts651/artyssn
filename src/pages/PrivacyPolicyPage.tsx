@@ -2,8 +2,14 @@
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Separator } from "@/components/ui/separator";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
 const PrivacyPolicyPage = () => {
+  useDocumentMeta({
+    title: "Privacy Policy | Artyssn",
+    canonical: "https://artyssn.com/privacy-policy",
+  });
+
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />

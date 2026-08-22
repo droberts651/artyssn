@@ -25,6 +25,7 @@ import FeedbackForm from "@/components/FeedbackForm";
 import { WishlistButton } from "@/components/WishlistButton";
 import { getStoryType } from "@/lib/storyTypes";
 import { AddonItemSummary } from "@/lib/itemFormConstants";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
 type Product = {
   id: string;
@@ -127,6 +128,15 @@ const ProductDetailsPage = () => {
   const isEditorPreview = searchParams.get("preview") === "1";
   const { addItem } = useCartStore();
   const { user } = useAuthStore();
+
+  // Canonical is known as soon as the param resolves; title/description
+  // only once the item finishes loading — the hook falls back to the
+  // site-wide defaults for whichever isn't ready yet.
+  useDocumentMeta({
+    title: product ? `${product.title} | Artyssn` : undefined,
+    description: product?.description?.slice(0, 160),
+    canonical: productId ? `https://artyssn.com/product/${productId}` : undefined,
+  });
 
   const [product, setProduct] = useState<Product | null>(null);
   const [images, setImages] = useState<ProductImage[]>([]);

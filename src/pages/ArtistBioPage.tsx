@@ -19,6 +19,7 @@ import { FollowButton } from "@/components/FollowButton";
 import { ArrowLeft } from "lucide-react";
 import { StoryBlock } from "@/components/StoryBlockEditor";
 import BioContent from "@/components/BioContent";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
 type ArtistProfile = {
   id: string;
@@ -48,6 +49,13 @@ const ArtistBioPage = () => {
   const [inquiryOpen, setInquiryOpen] = useState(false);
   const [inquiryForm, setInquiryForm] = useState({ description: "", dimensions: "", timeline: "", budget: "" });
   const [isSubmittingInquiry, setIsSubmittingInquiry] = useState(false);
+
+  const artistDisplayName = artist?.artist_accounts?.store_name || artist?.full_name;
+  useDocumentMeta({
+    title: artistDisplayName ? `${artistDisplayName} | Artyssn` : undefined,
+    description: artist?.bio?.slice(0, 160),
+    canonical: id ? `https://artyssn.com/artists/${id}` : undefined,
+  });
 
   const handleMessageArtist = () => {
     if (!user) {

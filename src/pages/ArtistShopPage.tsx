@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAddonPrompt } from "@/hooks/useAddonPrompt";
 import { useAuthStore } from "@/lib/auth";
 import { WishlistButton } from "@/components/WishlistButton";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
 type ArtistProfile = {
   id: string;
@@ -130,6 +131,12 @@ const ArtistShopPage = () => {
   const [reviewStats, setReviewStats] = useState<{ avg: number; count: number } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+
+  const shopDisplayName = artist?.artist_accounts?.store_name || artist?.full_name;
+  useDocumentMeta({
+    title: shopDisplayName ? `${shopDisplayName}'s Shop | Artyssn` : undefined,
+    canonical: id ? `https://artyssn.com/artists/${id}/shop` : undefined,
+  });
 
   useEffect(() => {
     if (!id) return;

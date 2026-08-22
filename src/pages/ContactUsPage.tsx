@@ -11,8 +11,14 @@ import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { FunctionsHttpError } from "@supabase/supabase-js";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
 const ContactUsPage = () => {
+  useDocumentMeta({
+    title: "Contact Us | Artyssn",
+    canonical: "https://artyssn.com/contact-us",
+  });
+
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {

@@ -5,6 +5,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/components/ui/use-toast";
 import { CURRENT_TERMS_VERSION } from "@/lib/termsVersion";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -16,6 +17,13 @@ const ProtectedRoute = ({ children, allowedRoles = [] }: ProtectedRouteProps) =>
   const location = useLocation();
   const hasShownAuthToast = useRef(false);
   const hasShownRoleToast = useRef(false);
+
+  // Every route this component gates requires a login, so none of them
+  // belong in search results — a crawler can never reach the real content
+  // anyway, it would only ever index the login redirect. One override here
+  // covers every protected route (cart, checkout, dashboards, account
+  // pages, admin, ...) without needing it repeated per page.
+  useDocumentMeta({ robots: "noindex, nofollow" });
 
   const unauthenticated = !isLoading && !user;
   const unauthorized = !isLoading && !!user && allowedRoles.length > 0 && !!profile && !allowedRoles.includes(profile.role);

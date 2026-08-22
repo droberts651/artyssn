@@ -3,8 +3,14 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Separator } from "@/components/ui/separator";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
 const ReturnsExchangesPage = () => {
+  useDocumentMeta({
+    title: "Returns & Exchanges | Artyssn",
+    canonical: "https://artyssn.com/returns-policy",
+  });
+
   return (
     <>
       <Navbar />

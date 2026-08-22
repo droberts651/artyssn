@@ -15,6 +15,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { filterToPublishedShops } from "@/lib/shopVisibility";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
 // ── Top-level category definitions ──────────────────────────────────────────
 // subcategories must match the values artists pick in CreateItemForm exactly
@@ -209,6 +210,17 @@ const CategoryPage = () => {
   // Detail view state
   const [items, setItems] = useState<Product[]>([]);
   const [activeCategory, setActiveCategory] = useState<TopLevelCategory | null>(null);
+
+  // Only the detail view (a specific category slug) gets its own canonical —
+  // the bare /categories index keeps the site-wide default.
+  useDocumentMeta(
+    categoryName
+      ? {
+          title: `${activeCategory?.label ?? categoryName} | Artyssn`,
+          canonical: `https://artyssn.com/categories/${categoryName}`,
+        }
+      : {}
+  );
 
   useEffect(() => {
     if (categoryName) {
