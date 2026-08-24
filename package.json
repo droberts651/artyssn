@@ -9,6 +9,7 @@
     "test:coverage": "vitest run --coverage",
     "dev": "vite",
     "gen-icons": "node scripts/gen-icons.mjs",
+    "og-image:generate": "node scripts/generate-og-image.mjs",
     "sitemap:generate": "node scripts/generate-sitemap.mjs",
     "build": "node scripts/audit-gate.mjs && node scripts/generate-sitemap.mjs && vite build",
     "build:dev": "vite build --mode development",
