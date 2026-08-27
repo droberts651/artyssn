@@ -1,0 +1,15 @@
+-- The "profiles are publicly readable" RLS policy (qual: true, roles: public)
+-- has always declared that anonymous visitors should be able to read
+-- profiles, but the anon role was never actually GRANTed SELECT on the
+-- table — RLS policies only restrict access, they don't grant it, so
+-- without this the base privilege check fails before RLS is ever
+-- evaluated. Anonymous requests to profiles have been hitting a hard
+-- "permission denied for table profiles" (42501) as a result — e.g. every
+-- logged-out visitor (and Googlebot) hitting ArtistBioPage, which queries
+-- profiles directly and treats that error as "artist not found".
+--
+-- This grant is purely additive and matches the already-existing publicly-
+-- readable policy's stated intent — it does not loosen what RLS exposes,
+-- it just lets that policy actually take effect for anon the same way it
+-- already does for authenticated (which already has SELECT on profiles).
+grant select on public.profiles to anon;
