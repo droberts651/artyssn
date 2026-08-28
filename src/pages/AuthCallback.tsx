@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/components/ui/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { applyPendingArtistInvite } from "@/lib/artistInvite";
 
 const AuthCallback = () => {
   const navigate = useNavigate();
@@ -42,13 +43,42 @@ const AuthCallback = () => {
               .single();
               
             if (profile) {
-              toast({
-                title: "Login Successful",
-                description: `Welcome back!`,
-              });
-              
+              // Redeem any pending artist invite before showing the user
+              // anything else — Google sign-in always creates/keeps a plain
+              // customer profile (there's no way to carry a role through the
+              // OAuth round trip the way the manual signup form does), so
+              // this is the only place that conversion can happen for this
+              // path. See src/lib/artistInvite.ts.
+              let effectiveRole = profile.role;
+              const inviteResult = await applyPendingArtistInvite(profile.role);
+
+              if (inviteResult.applied) {
+                effectiveRole = "artist";
+                await fetchProfile(); // refresh the store's cached profile to match
+                toast({
+                  title: "Welcome to Artyssn!",
+                  description: "Your artist invite has been applied — let's finish setting up your shop.",
+                });
+              } else if (inviteResult.attempted) {
+                // Upgrade was attempted but failed — the invite code is
+                // untouched (safe to retry) and the person stays a
+                // customer. Say so explicitly rather than silently
+                // dropping them into the customer experience with no
+                // explanation.
+                toast({
+                  title: "We couldn't apply your artist invite",
+                  description: inviteResult.error,
+                  variant: "destructive",
+                });
+              } else {
+                toast({
+                  title: "Login Successful",
+                  description: `Welcome back!`,
+                });
+              }
+
               // Redirect based on user role
-              switch(profile.role) {
+              switch(effectiveRole) {
                 case 'admin':
                   navigate("/admin/dashboard");
                   break;

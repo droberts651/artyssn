@@ -9,6 +9,7 @@ import { useAuthStore } from "@/lib/auth";
 import { formatDate } from "@/lib/dateUtils";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { upgradeProfileToArtist } from "@/lib/artistInvite";
 import { AlertCircle, CheckCircle, XCircle, Loader2, Sparkles } from "lucide-react";
 import { CURRENT_TERMS_VERSION, TERMS_CHANGES } from "@/lib/termsVersion";
 
@@ -95,13 +96,10 @@ const ArtistAgreementPage = () => {
       if (isCustomer) {
         // Role conversion goes through a server-side RPC that re-validates the invite
         // code before writing, so the check can't be bypassed from the browser console.
+        // Shared with AuthCallback's Google-sign-in invite handling — see
+        // src/lib/artistInvite.ts.
         const inviteCode = sessionStorage.getItem("artyssn_invite_code")!;
-        const { error: convertError } = await supabase.rpc("convert_to_artist", {
-          invite_code_input: inviteCode,
-        });
-        if (convertError) throw convertError;
-        sessionStorage.removeItem("artyssn_invite_code");
-        sessionStorage.removeItem("artyssn_invite_id");
+        await upgradeProfileToArtist(inviteCode);
       }
 
       // Record agreement timestamp — not privilege-sensitive, safe as a direct update.

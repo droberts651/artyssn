@@ -523,6 +523,26 @@ const AuthPage = () => {
                     </p>
                   </TabsContent>
                 </Tabs>
+
+                <div className="relative my-6">
+                  <div className="absolute inset-0 flex items-center">
+                    <span className="w-full border-t border-gray-200" />
+                  </div>
+                  <div className="relative flex justify-center text-xs uppercase">
+                    <span className="bg-white px-2 text-gray-400">Or continue with</span>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleGoogleSignIn}
+                  disabled={isSubmitting}
+                  className="w-full border-gray-300 text-gray-700 hover:bg-gray-50"
+                >
+                  <FcGoogle size={18} className="mr-2" />
+                  Sign in with Google
+                </Button>
                 </>
                 )}
               </div>

@@ -50,6 +50,7 @@ export default defineConfig(() => ({
         "src/lib/errorUtils.ts",
         "src/lib/dateUtils.ts",
         "src/lib/shopVisibility.ts",
+        "src/lib/artistInvite.ts",
       ],
     },
   },
