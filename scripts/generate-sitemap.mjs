@@ -46,6 +46,7 @@ const STATIC_ROUTES = [
   { path: "/shipping-policy", priority: "0.3" },
   { path: "/privacy-policy", priority: "0.3" },
   { path: "/returns-policy", priority: "0.3" },
+  { path: "/terms-of-service", priority: "0.3" },
 ];
 
 const xmlEscape = (s) =>

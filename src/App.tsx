@@ -36,6 +36,7 @@ const ArtistResourceGuidePage  = lazy(() => import("./pages/ArtistResourceGuideP
 const ArtistProfilePage        = lazy(() => import("./pages/ArtistProfilePage"));
 const ContactUsPage            = lazy(() => import("./pages/ContactUsPage"));
 const ReturnsExchangesPage     = lazy(() => import("./pages/ReturnsExchangesPage"));
+const TermsOfServicePage       = lazy(() => import("./pages/TermsOfServicePage"));
 const ProductDetailsPage       = lazy(() => import("./pages/ProductDetailsPage"));
 const CartPage                 = lazy(() => import("./pages/CartPage"));
 const CheckoutPage             = lazy(() => import("./pages/CheckoutPage"));
@@ -143,6 +144,7 @@ const App = () => {
               } />
               <Route path="/contact-us" element={<ContactUsPage />} />
               <Route path="/returns-policy" element={<ReturnsExchangesPage />} />
+              <Route path="/terms-of-service" element={<TermsOfServicePage />} />
               <Route path="/artist/agreement" element={
                 <ProtectedRoute allowedRoles={["artist", "admin", "customer"]}>
                   <ArtistAgreementPage />
