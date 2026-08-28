@@ -17,6 +17,11 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 
+// Backend (Supabase provider config, OAuth credentials, AuthCallback.tsx's
+// invite-code handling) is fully built and stays in place — this only hides
+// the UI entry point. Flip to true to re-enable the button below.
+const GOOGLE_AUTH_ENABLED = false; // Re-enable once custom domain / branding decision is finalized — see Aug 2026 discussion
+
 type PanelItem = {
   id: string;
   image_url: string;
@@ -524,25 +529,29 @@ const AuthPage = () => {
                   </TabsContent>
                 </Tabs>
 
-                <div className="relative my-6">
-                  <div className="absolute inset-0 flex items-center">
-                    <span className="w-full border-t border-gray-200" />
-                  </div>
-                  <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-white px-2 text-gray-400">Or continue with</span>
-                  </div>
-                </div>
+                {GOOGLE_AUTH_ENABLED && (
+                  <>
+                    <div className="relative my-6">
+                      <div className="absolute inset-0 flex items-center">
+                        <span className="w-full border-t border-gray-200" />
+                      </div>
+                      <div className="relative flex justify-center text-xs uppercase">
+                        <span className="bg-white px-2 text-gray-400">Or continue with</span>
+                      </div>
+                    </div>
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleGoogleSignIn}
-                  disabled={isSubmitting}
-                  className="w-full border-gray-300 text-gray-700 hover:bg-gray-50"
-                >
-                  <FcGoogle size={18} className="mr-2" />
-                  Sign in with Google
-                </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleGoogleSignIn}
+                      disabled={isSubmitting}
+                      className="w-full border-gray-300 text-gray-700 hover:bg-gray-50"
+                    >
+                      <FcGoogle size={18} className="mr-2" />
+                      Sign in with Google
+                    </Button>
+                  </>
+                )}
                 </>
                 )}
               </div>
