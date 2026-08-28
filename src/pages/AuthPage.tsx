@@ -16,6 +16,7 @@ import { authQuotes } from "@/data/authQuotes";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { filterToPublishedShops } from "@/lib/shopVisibility";
 
 // Backend (Supabase provider config, OAuth credentials, AuthCallback.tsx's
 // invite-code handling) is fully built and stays in place — this only hides
@@ -69,7 +70,13 @@ const AuthPage = () => {
           .not("image_url", "is", null)
           .limit(50);
         if (cancelled) return;
-        const eligible = (data || []).filter((item: any) => {
+        // Same public-shop gate used everywhere else an artist's items are shown to
+        // someone who isn't them (ArtistsPage, browse/category pages, ...) — items.artist_id
+        // has no FK to artist_accounts, so publish/break status isn't something the query
+        // above can filter on directly.
+        const published = await filterToPublishedShops((data || []) as any[]);
+        if (cancelled) return;
+        const eligible = published.filter((item: any) => {
           const acct = item.profiles?.artist_accounts;
           const heroOptOut = Array.isArray(acct) ? acct[0]?.hero_opt_out : acct?.hero_opt_out;
           return heroOptOut !== true;
