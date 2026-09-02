@@ -8,9 +8,15 @@
 //
 // When incrementing:
 //   1. Update CURRENT_TERMS_VERSION below
-//   2. Add a comment describing what changed and why re-agreement is needed
-//   3. Update the re-agreement banner copy in ArtistDashboard.tsx to summarise the change
-//   4. Consider sending an email to all artists notifying them of the update
+//   2. Add a migration bumping public.current_terms_version()'s hardcoded
+//      return value to match — record_terms_agreement() reads from that
+//      function server-side, deliberately not from a client-supplied
+//      version number (see 20260901000005), so this constant and the DB
+//      function have to be bumped together or artists silently keep
+//      re-agreeing to the old version.
+//   3. Add a comment describing what changed and why re-agreement is needed
+//   4. Update the re-agreement banner copy in ArtistDashboard.tsx to summarise the change
+//   5. Consider sending an email to all artists notifying them of the update
 
 export const CURRENT_TERMS_VERSION = 3;
 

@@ -106,11 +106,12 @@ const ArtistAgreementPage = () => {
       // Record agreement via RPC, not a direct update — terms_agreed_at is
       // stamped server-side (now()) rather than trusting a client-supplied
       // value, which is also why authenticated no longer has UPDATE on that
-      // column directly. Clears the re-agreement notice clock so it restarts
-      // cleanly on the next version bump.
-      const { error } = await supabase.rpc("record_terms_agreement", {
-        new_terms_version: CURRENT_TERMS_VERSION,
-      });
+      // column directly. terms_version is likewise read server-side from
+      // current_terms_version() rather than passed in — the RPC used to take
+      // it as a parameter, which let a raw call record agreement to an old
+      // version and dodge the re-agreement banner. Clears the re-agreement
+      // notice clock so it restarts cleanly on the next version bump.
+      const { error } = await supabase.rpc("record_terms_agreement");
       if (error) throw error;
 
       setAgreedAt(now);
