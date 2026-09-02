@@ -42,7 +42,7 @@ export type AuthActions = {
   isCustomer: () => boolean;
   verifyMfaChallenge: (code: string) => Promise<void>;
   cancelMfaChallenge: () => Promise<void>;
-  resetMfaAndContinue: () => Promise<void>;
+  requestMfaReset: () => Promise<void>;
 };
 
 // Local, no-network check (reads claims off the current session) for whether
@@ -139,22 +139,22 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
   },
 
   // Self-service recovery for "I have the right password but lost my
-  // authenticator." Reaching this screen already proves password knowledge,
-  // which is the same bar every other self-service account action is held
-  // to — this isn't a lesser check, just a different one than the TOTP code.
+  // authenticator." Reaching this screen already proves password knowledge —
+  // but that's exactly what an attacker who obtained the password also has,
+  // so password knowledge alone is deliberately NOT enough to remove MFA
+  // outright any more. This only requests a single-use, 15-minute link sent
+  // to the account's own registered email — see self-service-mfa-reset (the
+  // request step) and confirm-mfa-reset (the step that actually removes the
+  // factor, once that link is clicked). A password-only attacker without
+  // inbox access can call this endlessly and it accomplishes nothing alone.
   //
-  // This has to go through an edge function rather than calling
-  // supabase.auth.mfa.unenroll() directly — Supabase's Auth API rejects
-  // unenrolling a *verified* factor from an aal1-only session with
-  // "insufficient_aal", specifically to prevent this exact client-side
-  // bypass. The removal has to happen server-side via the Admin API, gated
-  // by this same aal1 JWT (see self-service-mfa-reset for the actual check).
-  resetMfaAndContinue: async () => {
-    const factorId = get().mfaFactorId;
-    if (!factorId) throw new Error("No pending two-factor challenge");
-
+  // Doesn't complete sign-in — the session stays mfaPending until the user
+  // either finishes the email flow (then logs back in with no MFA prompt) or
+  // enters their code normally. Callers should show a "check your email"
+  // state rather than treating this like verifyMfaChallenge.
+  requestMfaReset: async () => {
     const { data, error } = await supabase.functions.invoke("self-service-mfa-reset", {
-      body: { factorId },
+      body: {},
     });
     if (error) {
       const body = await (error as { context?: { json?: () => Promise<{ error?: string }> } })?.context?.json?.().catch(() => null);
@@ -162,20 +162,9 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
     }
     if (data?.error) throw new Error(data.error);
 
-    // The factor was removed server-side — this client's cached JWT still
-    // has the old (pre-removal) claims baked in, so a plain getSession()
-    // would still show nextLevel: aal2 and re-trigger the gate. Force a
-    // refresh to get a JWT that actually reflects the change.
-    const { data: { session } } = await supabase.auth.refreshSession();
-    set({ mfaPending: false, mfaFactorId: null, user: session?.user ?? null, session });
-    if (session?.user) {
-      await get().fetchProfile();
-      useCartStore.getState().syncForUser(session.user.id);
-    }
-
     toast({
-      title: "Two-factor authentication turned off",
-      description: "You can set it up again anytime from Account → Security.",
+      title: "Check your email",
+      description: "We sent a link to confirm turning off two-factor authentication. It's valid for 15 minutes.",
     });
   },
 

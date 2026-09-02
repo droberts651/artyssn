@@ -34,11 +34,12 @@ type PanelItem = {
 const AuthPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, signup, signInWithGoogle, profile, mfaPending, verifyMfaChallenge, cancelMfaChallenge, resetMfaAndContinue } = useAuthStore();
+  const { login, signup, signInWithGoogle, profile, mfaPending, verifyMfaChallenge, cancelMfaChallenge, requestMfaReset } = useAuthStore();
   const [mfaCode, setMfaCode] = useState("");
   const [isVerifyingMfa, setIsVerifyingMfa] = useState(false);
   const [isCancelingMfa, setIsCancelingMfa] = useState(false);
   const [isResettingMfa, setIsResettingMfa] = useState(false);
+  const [mfaResetRequested, setMfaResetRequested] = useState(false);
   const urlRole = new URLSearchParams(location.search).get("role");
   const hasValidInvite =
     urlRole === "artist" &&
@@ -175,12 +176,14 @@ const AuthPage = () => {
   const handleLostAuthenticator = async () => {
     setIsResettingMfa(true);
     try {
-      await resetMfaAndContinue();
-      // Success: resetMfaAndContinue() already sets user/session/profile and
-      // shows its own toast — the redirect effect above fires once `profile`
-      // comes through, same as a normal sign-in.
+      await requestMfaReset();
+      // Doesn't complete sign-in — only emails a confirmation link. Swap to a
+      // "check your email" state rather than treating this like a successful
+      // login; the user still needs to click that link, then come back and
+      // sign in again (with no MFA prompt, since the factor will be gone).
+      setMfaResetRequested(true);
     } catch (err) {
-      toast({ title: "Couldn't turn off two-factor authentication", description: getErrorMessage(err, "Please try again."), variant: "destructive" });
+      toast({ title: "Couldn't request two-factor reset", description: getErrorMessage(err, "Please try again."), variant: "destructive" });
     } finally {
       setIsResettingMfa(false);
     }
@@ -300,6 +303,39 @@ const AuthPage = () => {
               {/* Auth form side */}
               <div className="p-8 md:p-12">
                 {mfaPending ? (
+                  mfaResetRequested ? (
+                  <div className="space-y-6">
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-[#EEF5F8] flex items-center justify-center flex-shrink-0">
+                        <ShieldCheck size={18} className="text-[#4A90A4]" />
+                      </div>
+                      <div>
+                        <h2 className="font-semibold text-gray-800">Check your email</h2>
+                        <p className="text-sm text-gray-500 mt-0.5">
+                          We sent a link to confirm turning off two-factor authentication. It's valid for 15 minutes — click it, then come back and sign in again.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setMfaResetRequested(false)}
+                        className="text-sm text-gray-500 hover:text-gray-700 underline decoration-dotted"
+                      >
+                        Found your authenticator? Enter your code instead
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCancelMfa}
+                        disabled={isCancelingMfa}
+                        className="text-sm text-gray-500 hover:text-gray-700"
+                      >
+                        {isCancelingMfa ? "Signing out…" : "Not you? Sign in with a different account"}
+                      </button>
+                    </div>
+                  </div>
+                  ) : (
                   <div className="space-y-6">
                     <div className="flex items-start gap-3">
                       <div className="w-10 h-10 rounded-lg bg-[#EEF5F8] flex items-center justify-center flex-shrink-0">
@@ -349,10 +385,11 @@ const AuthPage = () => {
                         disabled={isResettingMfa || isCancelingMfa}
                         className="text-sm text-gray-500 hover:text-gray-700 underline decoration-dotted"
                       >
-                        {isResettingMfa ? "Turning off two-factor authentication…" : "Lost your authenticator?"}
+                        {isResettingMfa ? "Sending confirmation email…" : "Lost your authenticator?"}
                       </button>
                     </div>
                   </div>
+                  )
                 ) : (
                 <>
                 {hasValidInvite && (

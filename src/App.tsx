@@ -37,6 +37,7 @@ const ArtistProfilePage        = lazy(() => import("./pages/ArtistProfilePage"))
 const ContactUsPage            = lazy(() => import("./pages/ContactUsPage"));
 const ReturnsExchangesPage     = lazy(() => import("./pages/ReturnsExchangesPage"));
 const TermsOfServicePage       = lazy(() => import("./pages/TermsOfServicePage"));
+const MfaResetConfirmPage      = lazy(() => import("./pages/MfaResetConfirmPage"));
 const ProductDetailsPage       = lazy(() => import("./pages/ProductDetailsPage"));
 const CartPage                 = lazy(() => import("./pages/CartPage"));
 const CheckoutPage             = lazy(() => import("./pages/CheckoutPage"));
@@ -109,6 +110,9 @@ const App = () => {
               <Route path="/auth" element={<AuthPage />} />
               <Route path="/stories/:slug" element={<StoryPage />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
+              {/* No ProtectedRoute — reached from an emailed link with no active
+                  session; the token in the URL is the proof, not a login. */}
+              <Route path="/account/mfa-reset" element={<MfaResetConfirmPage />} />
               <Route path="/artist/login" element={<ArtistLogin />} />
               <Route path="/artist/invite" element={<ArtistInvitePage />} />
               <Route path="/artist/apply" element={<ArtistApplyPage />} />

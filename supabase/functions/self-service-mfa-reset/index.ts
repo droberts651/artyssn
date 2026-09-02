@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { captureException } from "../_shared/sentry.ts";
 import { sendEmail } from "../_shared/resend.ts";
-import { mfaResetAlertEmail } from "../_shared/mfaResetAlertEmail.ts";
+import { mfaResetConfirmEmail } from "../_shared/mfaResetConfirmEmail.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -9,18 +9,29 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+const RESET_TOKEN_TTL_MINUTES = 15;
+
+async function hashToken(raw: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 // Self-service "lost your authenticator" reset, called from the login-time
-// MFA challenge screen (see resetMfaAndContinue in src/lib/auth.ts).
+// MFA challenge screen (see requestMfaReset in src/lib/auth.ts).
 //
-// This has to be an edge function rather than a direct client-side
-// supabase.auth.mfa.unenroll() call: Supabase's Auth API hard-rejects
-// unenrolling a *verified* factor from a session that's only aal1
-// ("insufficient_aal — AAL2 required to unenroll verified factor"), which is
-// exactly the client-side bypass this restriction exists to prevent. The
-// service-role Admin API isn't subject to that check, so the removal has to
-// happen here, server-side — gated by the caller's own aal1 JWT, which is
-// the same bar every other self-service action in the app is held to
-// (reaching this screen already required their correct password).
+// This is the REQUEST step only — it does not remove the factor. It used to:
+// a bare aal1 (password-only) session was sufficient to delete a verified
+// TOTP factor outright, with no further proof. That's exactly the threat
+// MFA exists to guard against — anyone who obtained the password (phished,
+// reused, leaked) could strip MFA in one call, using the same "insufficient
+// aal" bypass Supabase's client-side unenroll() deliberately blocks (see the
+// old version of this file / confirm-mfa-reset for that detail).
+//
+// Now: this only emails a single-use, 15-minute link to the account's own
+// registered address (never client-supplied) — confirm-mfa-reset is what
+// actually removes the factor, and only once that link is clicked. A
+// password-only attacker without inbox access can request this endlessly
+// and it accomplishes nothing on its own.
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -45,42 +56,45 @@ serve(async (req) => {
     const { data: { user }, error: userError } = await supabaseClient.auth.getUser(token);
     if (userError || !user) throw new Error("Unauthorized");
 
-    const { factorId } = await req.json();
-    if (!factorId) throw new Error("factorId is required");
-
-    // userId always comes from the verified JWT, never from the request body
-    // — even if factorId were spoofed, deleteFactor requires both id AND
-    // userId to match, so this can only ever remove the caller's own factor.
-    const { error: deleteError } = await supabaseAdmin.auth.admin.mfa.deleteFactor({
-      id: factorId,
+    // Looked up server-side rather than trusted from the request body — the
+    // caller only ever needs to prove it's their own account (via the JWT
+    // above), never which factor specifically.
+    const { data: factorsData, error: factorsError } = await supabaseAdmin.auth.admin.mfa.listFactors({
       userId: user.id,
     });
-    if (deleteError) throw deleteError;
+    if (factorsError) throw factorsError;
+    const verifiedFactor = factorsData?.factors?.find((f) => f.status === "verified");
+    if (!verifiedFactor) throw new Error("No verified two-factor method found on this account");
 
-    // Best-effort notification — the reset itself already succeeded above,
-    // so an email failure must never be surfaced as if the reset failed.
+    const rawToken = crypto.randomUUID() + crypto.randomUUID();
+    const tokenHash = await hashToken(rawToken);
+    const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MINUTES * 60 * 1000).toISOString();
+
+    const { error: insertError } = await supabaseAdmin.from("mfa_reset_requests").insert({
+      user_id: user.id,
+      factor_id: verifiedFactor.id,
+      token_hash: tokenHash,
+      expires_at: expiresAt,
+    });
+    if (insertError) throw insertError;
+
     if (user.email) {
-      try {
-        const { data: profile } = await supabaseAdmin
-          .from("profiles")
-          .select("full_name")
-          .eq("id", user.id)
-          .single();
+      const { data: profile } = await supabaseAdmin
+        .from("profiles")
+        .select("full_name")
+        .eq("id", user.id)
+        .single();
 
-        const siteUrl = Deno.env.get("SITE_URL") || "https://artyssn.com";
+      const siteUrl = Deno.env.get("SITE_URL") || "https://artyssn.com";
 
-        await sendEmail({
-          to: user.email,
-          subject: "Two-factor authentication was turned off on your account",
-          html: mfaResetAlertEmail({
-            customerName: profile?.full_name || "there",
-            siteUrl,
-          }),
-        });
-      } catch (emailErr) {
-        await captureException(emailErr, { function: "self-service-mfa-reset", context: "notification-email" });
-        console.error("Failed to send MFA reset notification email:", emailErr);
-      }
+      await sendEmail({
+        to: user.email,
+        subject: "Confirm turning off two-factor authentication",
+        html: mfaResetConfirmEmail({
+          customerName: profile?.full_name || "there",
+          confirmUrl: `${siteUrl}/account/mfa-reset?token=${rawToken}`,
+        }),
+      });
     }
 
     return new Response(
