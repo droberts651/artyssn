@@ -370,7 +370,11 @@ export const useAdminData = () => {
     try {
       const [ordersRes, artistsRes, reviewsRes, itemsRes, feedbackRes, featureReqRes, orderItemsRes, returnsRes, flagsRes, pendingApplicationsRes, forumPostsRes, forumCountRes, forumFlagsRes, moderationLogRes, unansweredMessagesRes, platformFeeRes, unreadInboxRes, lastLoginsRes] = await Promise.all([
         supabase.from("orders").select("id, created_at, status, total_amount, user_id, tracking_number").order("created_at", { ascending: false }),
-        supabase.from("profiles").select("id, full_name, username, created_at, forum_banned, forum_ban_reason, terms_version, terms_reagreement_notified_at, artist_accounts(store_name, on_break, break_returns_at, custom_fee_percent, custom_fee_expires_at, admin_suspended, admin_suspended_reason, admin_suspended_at, account_deactivated_at, hero_opt_out)").eq("role", "artist").order("created_at", { ascending: false }),
+        // Goes through a SECURITY DEFINER RPC (admin_profiles_directory), not a
+        // direct table read — it returns username/forum_ban*/terms_* columns
+        // that authenticated's own profiles grant no longer covers for anyone
+        // but the row's owner. See 20260901000001.
+        supabase.rpc("admin_profiles_directory"),
         supabase.from("product_reviews").select("id, created_at, rating, comment, reviewer_name, item_id, items(title)").order("created_at", { ascending: false }),
         supabase.from("items").select("id, title, price, category, created_at, image_url, artist_id").eq("status", "active").order("created_at", { ascending: false }),
         supabase.from("feedback_submissions").select("id, created_at, submitter_name, title, description, status, user_id").order("created_at", { ascending: false }),
@@ -412,10 +416,9 @@ export const useAdminData = () => {
       // through, since it points at auth.users, so this lookup is built by hand instead).
       const feeMap: Record<string, number> = {};
       const artistInfoMap: Record<string, { fullName: string | null; storeName: string | null }> = {};
-      for (const a of (artistsRes.data || []) as { id: string; full_name: string | null; artist_accounts: { store_name: string | null; custom_fee_percent: number | null; custom_fee_expires_at: string | null }[] | null }[]) {
-        const acct = Array.isArray(a.artist_accounts) ? a.artist_accounts[0] : (a.artist_accounts as { store_name: string | null; custom_fee_percent: number | null; custom_fee_expires_at: string | null } | null);
-        feeMap[a.id] = resolveArtistFeePercent(acct?.custom_fee_percent, acct?.custom_fee_expires_at);
-        artistInfoMap[a.id] = { fullName: a.full_name, storeName: acct?.store_name ?? null };
+      for (const a of (artistsRes.data || []) as { id: string; full_name: string | null; store_name: string | null; custom_fee_percent: number | null; custom_fee_expires_at: string | null }[]) {
+        feeMap[a.id] = resolveArtistFeePercent(a.custom_fee_percent, a.custom_fee_expires_at);
+        artistInfoMap[a.id] = { fullName: a.full_name, storeName: a.store_name ?? null };
       }
 
       const revenueMap: Record<string, RevenueBreakdown> = {};
@@ -477,24 +480,23 @@ export const useAdminData = () => {
           .map((r) => [r.id, r.last_sign_in_at])
       );
 
-      // artist_accounts.user_id has a UNIQUE constraint, so PostgREST embeds it
-      // as a single object here, not an array.
+      // admin_profiles_directory() already flattens the artist_accounts join
+      // server-side (a RETURNS TABLE RPC can't express PostgREST's nested-object
+      // embedding the way a direct .select() could) — no ?.artist_accounts
+      // unwrapping needed here any more.
       const enrichedArtists: Artist[] = ((artistsRes.data || []) as {
-        id: string; full_name: string | null; username: string | null; created_at: string;
+        id: string; full_name: string | null; email: string | null; created_at: string;
         forum_banned: boolean; forum_ban_reason: string | null;
         terms_version: number | null;
         terms_reagreement_notified_at: string | null;
-        artist_accounts: {
-          store_name: string | null; on_break: boolean; break_returns_at: string | null;
-          custom_fee_percent: number | null; custom_fee_expires_at: string | null;
-          admin_suspended: boolean; admin_suspended_reason: string | null; admin_suspended_at: string | null;
-          account_deactivated_at: string | null;
-          hero_opt_out: boolean | null;
-        } | null;
+        store_name: string | null; on_break: boolean; break_returns_at: string | null;
+        custom_fee_percent: number | null; custom_fee_expires_at: string | null;
+        admin_suspended: boolean; admin_suspended_reason: string | null; admin_suspended_at: string | null;
+        account_deactivated_at: string | null;
+        hero_opt_out: boolean | null;
       }[]).map((a) => ({
-        // profiles.username holds the auth email (set by the original signup trigger).
-        id: a.id, full_name: a.full_name, email: a.username, created_at: a.created_at,
-        store_name: a.artist_accounts?.store_name ?? null,
+        id: a.id, full_name: a.full_name, email: a.email, created_at: a.created_at,
+        store_name: a.store_name ?? null,
         item_count: countMap[a.id] || 0,
         revenue: revenueMap[a.id] ?? { weekly: 0, monthly: 0, ytd: 0, allTime: 0 },
         rating: ratingAccum[a.id] ? ratingAccum[a.id].sum / ratingAccum[a.id].count : null,
@@ -502,15 +504,15 @@ export const useAdminData = () => {
         flags: flagsByArtist[a.id] ?? [],
         forumBanned: a.forum_banned ?? false,
         forumBanReason: a.forum_ban_reason ?? null,
-        onBreak: a.artist_accounts?.on_break ?? false,
-        breakReturnsAt: a.artist_accounts?.break_returns_at ?? null,
-        customFeePercent: a.artist_accounts?.custom_fee_percent ?? null,
-        customFeeExpiresAt: a.artist_accounts?.custom_fee_expires_at ?? null,
-        adminSuspended: a.artist_accounts?.admin_suspended ?? false,
-        adminSuspendedReason: a.artist_accounts?.admin_suspended_reason ?? null,
-        adminSuspendedAt: a.artist_accounts?.admin_suspended_at ?? null,
-        accountDeactivatedAt: a.artist_accounts?.account_deactivated_at ?? null,
-        heroOptOut: a.artist_accounts?.hero_opt_out ?? false,
+        onBreak: a.on_break ?? false,
+        breakReturnsAt: a.break_returns_at ?? null,
+        customFeePercent: a.custom_fee_percent ?? null,
+        customFeeExpiresAt: a.custom_fee_expires_at ?? null,
+        adminSuspended: a.admin_suspended ?? false,
+        adminSuspendedReason: a.admin_suspended_reason ?? null,
+        adminSuspendedAt: a.admin_suspended_at ?? null,
+        accountDeactivatedAt: a.account_deactivated_at ?? null,
+        heroOptOut: a.hero_opt_out ?? false,
         termsVersion: a.terms_version ?? null,
         termsReagreementNotifiedAt: a.terms_reagreement_notified_at ?? null,
         lastLoginAt: lastLoginMap.get(a.id) ?? null,
