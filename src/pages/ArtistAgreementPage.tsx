@@ -79,8 +79,7 @@ const ArtistAgreementPage = () => {
     // same gate as the signup flow, but applied here to this second conversion path.
     if (isCustomer) {
       const inviteCode = sessionStorage.getItem("artyssn_invite_code");
-      const inviteId   = sessionStorage.getItem("artyssn_invite_id");
-      if (!inviteCode || !inviteId) {
+      if (!inviteCode) {
         toast({
           title: "Artist invite required",
           description: "You'll need an invite code to set up a shop. Redirecting you to enter one.",

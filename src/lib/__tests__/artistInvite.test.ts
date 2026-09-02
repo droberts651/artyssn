@@ -19,9 +19,8 @@ import {
   applyPendingArtistInvite,
 } from "../artistInvite";
 
-const setPendingInvite = (code: string, id = "invite-id-1") => {
+const setPendingInvite = (code: string) => {
   sessionStorage.setItem("artyssn_invite_code", code);
-  sessionStorage.setItem("artyssn_invite_id", id);
 };
 
 describe("artistInvite", () => {
@@ -40,11 +39,10 @@ describe("artistInvite", () => {
       expect(getPendingInviteCode()).toBeNull();
     });
 
-    it("clears both the code and the id", () => {
+    it("clears the code", () => {
       setPendingInvite("WELCOME2026");
       clearPendingInvite();
       expect(sessionStorage.getItem("artyssn_invite_code")).toBeNull();
-      expect(sessionStorage.getItem("artyssn_invite_id")).toBeNull();
     });
   });
 

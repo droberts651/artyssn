@@ -25,31 +25,24 @@ const ArtistInvitePage = () => {
     setChecking(true);
     setError(null);
 
-    const { data, error: dbError } = await supabase
-      .from("invite_codes")
-      .select("id, use_count, max_uses, expires_at")
-      .eq("code", code.trim().toUpperCase())
-      .single();
+    // A function call, not a direct table read — invite_codes has no public
+    // SELECT policy any more (it used to let anyone list every code, including
+    // which ones were still unused). This only ever answers true/false for
+    // the one code entered, and doesn't distinguish "wrong code" from
+    // "expired" from "already used" in what it tells the client, so someone
+    // probing codes can't learn anything from the difference either.
+    const { data: isValid, error: dbError } = await supabase.rpc("validate_invite_code", {
+      p_code: code.trim().toUpperCase(),
+    });
 
     setChecking(false);
 
-    if (dbError || !data) {
+    if (dbError || !isValid) {
       setError("That invite code isn't valid. Check the code and try again.");
       return;
     }
 
-    if (data.use_count >= data.max_uses) {
-      setError("This invite code has already been used.");
-      return;
-    }
-
-    if (data.expires_at && new Date(data.expires_at) < new Date()) {
-      setError("This invite code has expired.");
-      return;
-    }
-
     sessionStorage.setItem("artyssn_invite_code", code.trim().toUpperCase());
-    sessionStorage.setItem("artyssn_invite_id", data.id);
 
     const then = new URLSearchParams(window.location.search).get("then");
     if (then === "agreement") {

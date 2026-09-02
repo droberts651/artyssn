@@ -2,15 +2,18 @@ import { supabase } from "@/lib/supabaseClient";
 import { getErrorMessage } from "@/lib/errorUtils";
 
 const INVITE_CODE_KEY = "artyssn_invite_code";
-const INVITE_ID_KEY = "artyssn_invite_id";
 
-// Set by ArtistInvitePage after it validates a code against the DB.
+// Set by ArtistInvitePage after it validates a code against the DB. There's
+// no separate cached id any more — invite_codes has no public SELECT policy
+// (a real id, once exposed, is all increment_invite_use used to need to
+// grief a code — see 20260902000002), so the only thing any client ever
+// gets to hold onto is the code string itself. convert_to_artist takes just
+// that and re-validates everything server-side.
 export const getPendingInviteCode = (): string | null =>
   sessionStorage.getItem(INVITE_CODE_KEY);
 
 export const clearPendingInvite = (): void => {
   sessionStorage.removeItem(INVITE_CODE_KEY);
-  sessionStorage.removeItem(INVITE_ID_KEY);
 };
 
 // Upgrades the CURRENTLY AUTHENTICATED user's profile from customer to

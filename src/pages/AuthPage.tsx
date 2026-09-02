@@ -17,6 +17,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { filterToPublishedShops } from "@/lib/shopVisibility";
+import { getPendingInviteCode, upgradeProfileToArtist } from "@/lib/artistInvite";
 
 // Backend (Supabase provider config, OAuth credentials, AuthCallback.tsx's
 // invite-code handling) is fully built and stays in place — this only hides
@@ -34,7 +35,7 @@ type PanelItem = {
 const AuthPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, signup, signInWithGoogle, profile, mfaPending, verifyMfaChallenge, cancelMfaChallenge, requestMfaReset } = useAuthStore();
+  const { login, signup, signInWithGoogle, profile, mfaPending, verifyMfaChallenge, cancelMfaChallenge, requestMfaReset, fetchProfile } = useAuthStore();
   const [mfaCode, setMfaCode] = useState("");
   const [isVerifyingMfa, setIsVerifyingMfa] = useState(false);
   const [isCancelingMfa, setIsCancelingMfa] = useState(false);
@@ -43,8 +44,7 @@ const AuthPage = () => {
   const urlRole = new URLSearchParams(location.search).get("role");
   const hasValidInvite =
     urlRole === "artist" &&
-    !!sessionStorage.getItem("artyssn_invite_code") &&
-    !!sessionStorage.getItem("artyssn_invite_id");
+    !!sessionStorage.getItem("artyssn_invite_code");
   const [activeTab, setActiveTab] = useState<string>("login");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [panelItem, setPanelItem] = useState<PanelItem | null>(null);
@@ -192,25 +192,35 @@ const AuthPage = () => {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (role === "artist") {
-      const inviteCode = sessionStorage.getItem("artyssn_invite_code");
-      const inviteId = sessionStorage.getItem("artyssn_invite_id");
-      if (!inviteCode || !inviteId) {
-        navigate("/artist/invite");
-        return;
-      }
+    if (role === "artist" && !getPendingInviteCode()) {
+      navigate("/artist/invite");
+      return;
     }
 
     setIsSubmitting(true);
     try {
+      // The role passed here is no longer trusted server-side (handle_new_user
+      // always creates a customer, regardless of what's in signup metadata —
+      // that metadata used to be exactly how a raw signUp() call could get a
+      // fully-functional artist account with no invite code at all). Every
+      // signup becomes a customer first; the block below is the only real
+      // path to becoming an artist, same server-validated RPC used everywhere
+      // else this can happen (ArtistAgreementPage, Google OAuth).
       await signup(signupEmail, signupPassword, role, fullName);
 
       if (role === "artist" && useAuthStore.getState().user) {
-        const inviteId = sessionStorage.getItem("artyssn_invite_id");
-        if (inviteId) {
-          await supabase.rpc("increment_invite_use", { invite_id: inviteId });
-          sessionStorage.removeItem("artyssn_invite_code");
-          sessionStorage.removeItem("artyssn_invite_id");
+        const inviteCode = getPendingInviteCode();
+        if (inviteCode) {
+          try {
+            await upgradeProfileToArtist(inviteCode);
+            await fetchProfile();
+          } catch (err) {
+            toast({
+              title: "Account created, but we couldn't apply your artist invite",
+              description: getErrorMessage(err, "You're signed in as a customer for now — retry from your invite link, or contact support."),
+              variant: "destructive",
+            });
+          }
         }
       }
     } finally {
