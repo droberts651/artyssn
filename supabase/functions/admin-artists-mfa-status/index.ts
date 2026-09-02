@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { captureException } from "../_shared/sentry.ts";
+import { decodeAal } from "../_shared/decodeAal.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -34,6 +35,12 @@ serve(async (req) => {
       .eq("id", user.id)
       .single();
     if (adminProfile?.role !== "admin") throw new Error("Admin access required");
+
+    // Password-only (aal1) isn't enough here even for a real admin — that's
+    // exactly the threat MFA exists to cover. See _shared/decodeAal.ts.
+    if (decodeAal(token) !== "aal2") {
+      throw new Error("This action requires two-factor authentication. Please sign in again with your authenticator code.");
+    }
 
     const { userIds } = await req.json();
     if (!Array.isArray(userIds) || userIds.length === 0) throw new Error("Missing userIds");
