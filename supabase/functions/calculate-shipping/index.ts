@@ -2,13 +2,17 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { captureException } from "../_shared/sentry.ts";
 import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { DEFAULT_SHIPPING_CENTS } from "../_shared/currency.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const FALLBACK_SHIPPING_CENTS = 700; // $7.00 per artist group when EasyPost unavailable
+// $7.00 per artist group when EasyPost/ship-from-address is unavailable.
+// Shared with process-payment's verification (via shipping_quotes) so the
+// two never drift.
+const FALLBACK_SHIPPING_CENTS = DEFAULT_SHIPPING_CENTS;
 
 // ── Tier collapsing ───────────────────────────────────────────────────────────
 //
@@ -264,6 +268,35 @@ export async function handler(req: Request): Promise<Response> {
         shippingGroups.push({
           artistId,
           tiers: [{ tier: "standard", carrier: "fallback", service: "Standard", rate_id: "", shipment_id: "", cents: FALLBACK_SHIPPING_CENTS, delivery_days: null }],
+        });
+      }
+    }
+
+    // Persist every quoted tier so process-payment can verify the customer's
+    // selection against a server-computed cost instead of trusting the
+    // request body. Free-shipping groups (tiers: []) need no row — process-
+    // payment never requires a quote for an artist whose items are all
+    // free_shipping. Best-effort: a failed insert here surfaces later as a
+    // clear "quote expired" error at checkout rather than a silent bypass.
+    const quoteRows = shippingGroups.flatMap((g) =>
+      g.tiers.map((t) => ({
+        user_id: user.id,
+        artist_id: g.artistId,
+        tier: t.tier,
+        carrier: t.carrier,
+        service: t.service,
+        rate_id: t.rate_id,
+        shipment_id: t.shipment_id,
+        cents: t.cents,
+        delivery_days: t.delivery_days,
+      }))
+    );
+    if (quoteRows.length > 0) {
+      const { error: quoteInsertError } = await supabaseAdmin.from("shipping_quotes").insert(quoteRows);
+      if (quoteInsertError) {
+        console.error("Failed to persist shipping quotes:", quoteInsertError.message);
+        await captureException(new Error(`shipping_quotes insert failed: ${quoteInsertError.message}`), {
+          function: "calculate-shipping",
         });
       }
     }

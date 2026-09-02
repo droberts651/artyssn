@@ -34,10 +34,41 @@ const dbItem = {
   free_shipping: false,
 };
 
+// The flat-rate ("fallback") tier shape calculate-shipping returns when
+// EasyPost/ship-from-address isn't available — no real rate_id/shipment_id.
+// `cents` here is deliberately a FORGED value (1¢): process-payment must
+// never use it — the real amount comes only from the matching shipping_quotes
+// row below. Every happy-path test below is therefore implicitly a regression
+// test for that.
+const FALLBACK_TIER = {
+  artistId: ARTIST_ID,
+  tier: "standard" as const,
+  carrier: "fallback",
+  service: "Standard",
+  rate_id: "",
+  shipment_id: "",
+  cents: 1,
+  delivery_days: null,
+};
+
+// The server-persisted quote row calculate-shipping would have written for
+// FALLBACK_TIER. This — not the client's `cents` — is what process-payment
+// actually charges.
+const FALLBACK_QUOTE_ROW = {
+  artist_id: ARTIST_ID,
+  tier: "standard",
+  carrier: "fallback",
+  service: "Standard",
+  rate_id: "",
+  shipment_id: "",
+  cents: 700,
+  delivery_days: null,
+};
+
 const standardBody = {
   items: [{ id: ITEM_ID, quantity: 1 }],
   shippingInfo,
-  shippingCents: 700,
+  selectedTiers: [FALLBACK_TIER],
 };
 
 function makeRequest(body: Record<string, unknown>, token = "valid-token"): Request {
@@ -52,7 +83,8 @@ function makeRequest(body: Record<string, unknown>, token = "valid-token"): Requ
 }
 
 // Queue the full happy-path responses for a single-item order (quantity=1,
-// price=$25, shippingCents=700). Stripe and post-order calls are included.
+// price=$25, verified shipping=700 via FALLBACK_QUOTE_ROW). Stripe and
+// post-order calls are included.
 function queueHappyPath(): void {
   supabaseMock.queue({ user: { id: USER_ID, email: shippingInfo.email } }); // auth.getUser
   supabaseMock.queue(true);                                                   // check_rate_limit RPC
@@ -60,12 +92,14 @@ function queueHappyPath(): void {
   supabaseMock.queue([{ item_id: ITEM_ID, quantity: 1 }]);                   // cart_reservations
   supabaseMock.queue(true);                                                   // decrement_item_stock
   supabaseMock.queue(null);                                                   // cart_reservations delete
+  supabaseMock.queue([FALLBACK_QUOTE_ROW]);                                   // shipping_quotes select
   // stripe.paymentIntents.create fires here (recorder, no queue entry)
   supabaseMock.queue({                                                        // orders insert
     id: ORDER_ID,
     shipping_address: JSON.stringify(shippingInfo),
   });
   supabaseMock.queue(null);                                                   // order_fulfillments insert (per-artist rows)
+  supabaseMock.queue(null);                                                   // order_fulfillments update (verified quoted shipping fields)
   supabaseMock.queue([]);                                                     // artist_accounts fetch (no custom rate → platform default)
   supabaseMock.queue(null);                                                   // transactions insert
   supabaseMock.queue(null);                                                   // order_items insert
@@ -114,7 +148,8 @@ Deno.test("rejects when reservation is missing or expired", async () => {
 
 Deno.test("calculates order total from DB price, ignoring any client-supplied price", async () => {
   reset();
-  // DB says $25.00 → 2500 cents. shippingCents = 700. grandTotal must be 3200.
+  // DB says $25.00 → 2500 cents. Verified shipping = 700 (from the quote row,
+  // not the client's forged cents:1). grandTotal must be 3200.
   queueHappyPath();
 
   const res = await handler(makeRequest(standardBody));
@@ -128,7 +163,7 @@ Deno.test("calculates order total from DB price, ignoring any client-supplied pr
   assertEquals(stripeRecorder.paymentIntentCalls[0].amount, 2500 + 700); // 3200
 });
 
-Deno.test("rejects shippingCents=0 when item does not offer free shipping", async () => {
+Deno.test("rejects an order with no shipping selection when an item isn't free-shipping", async () => {
   reset();
   supabaseMock.queue({ user: { id: USER_ID, email: shippingInfo.email } });
   supabaseMock.queue(true);
@@ -136,17 +171,104 @@ Deno.test("rejects shippingCents=0 when item does not offer free shipping", asyn
   supabaseMock.queue([{ item_id: ITEM_ID, quantity: 1 }]);   // valid reservation
   supabaseMock.queue(true);                                   // decrement succeeds
   supabaseMock.queue(null);                                   // reservations deleted
+  // No shipping_quotes queue entry — the handler must reject before querying it
+  // (selectedByArtist has no entry for ARTIST_ID at all).
 
-  const res = await handler(makeRequest({ ...standardBody, shippingCents: 0 }));
+  const res = await handler(makeRequest({
+    items: [{ id: ITEM_ID, quantity: 1 }],
+    shippingInfo,
+    // No selectedTiers — this is the exact shape of the original exploit
+    // (a bare shippingCents with nothing binding it to a real quote).
+  }));
   const json = await res.json();
 
   assertEquals(res.status, 400);
-  assertEquals(
-    json.error,
-    "Shipping cost cannot be zero — not all items in this order offer free shipping.",
-  );
+  assertStringIncludes(json.error, "Missing shipping selection");
   // Stripe must NOT have been charged — the error fires before paymentIntents.create
   assertEquals(stripeRecorder.paymentIntentCalls.length, 0);
+});
+
+Deno.test("rejects an order whose selectedTiers doesn't match any live shipping_quotes row", async () => {
+  reset();
+  supabaseMock.queue({ user: { id: USER_ID, email: shippingInfo.email } });
+  supabaseMock.queue(true);
+  supabaseMock.queue([{ ...dbItem, free_shipping: false }]);
+  supabaseMock.queue([{ item_id: ITEM_ID, quantity: 1 }]);
+  supabaseMock.queue(true);
+  supabaseMock.queue(null);
+  supabaseMock.queue([]); // shipping_quotes select → nothing matches (expired or fabricated)
+
+  const res = await handler(makeRequest({
+    items: [{ id: ITEM_ID, quantity: 1 }],
+    shippingInfo,
+    selectedTiers: [{
+      artistId: ARTIST_ID,
+      tier: "standard",
+      carrier: "USPS",
+      service: "Priority",
+      rate_id: "rate_fabricated",
+      shipment_id: "shpmt_fabricated",
+      cents: 1,
+      delivery_days: null,
+    }],
+  }));
+  const json = await res.json();
+
+  assertEquals(res.status, 400);
+  assertStringIncludes(json.error, "shipping quote has expired");
+  assertEquals(stripeRecorder.paymentIntentCalls.length, 0);
+});
+
+Deno.test("ignores a forged selectedTiers.cents and charges the amount from the verified shipping_quotes row", async () => {
+  reset();
+  supabaseMock.queue({ user: { id: USER_ID, email: shippingInfo.email } });
+  supabaseMock.queue(true);
+  supabaseMock.queue([dbItem]); // $25, not free-shipping
+  supabaseMock.queue([{ item_id: ITEM_ID, quantity: 1 }]);
+  supabaseMock.queue(true);
+  supabaseMock.queue(null);
+  supabaseMock.queue([{ // shipping_quotes select — the real, server-computed rate: $12.00
+    artist_id: ARTIST_ID,
+    tier: "faster",
+    carrier: "USPS",
+    service: "Priority",
+    rate_id: "rate_priority_xyz",
+    shipment_id: "shpmt_abc123",
+    cents: 1200,
+    delivery_days: 2,
+  }]);
+  supabaseMock.queue({ id: ORDER_ID, shipping_address: JSON.stringify(shippingInfo) }); // orders insert
+  supabaseMock.queue(null); // order_fulfillments insert
+  supabaseMock.queue(null); // order_fulfillments update (verified fields)
+  supabaseMock.queue([]);   // artist_accounts
+  supabaseMock.queue(null); // transactions insert
+  supabaseMock.queue(null); // order_items insert
+  supabaseMock.queue([{ id: ARTIST_ID, full_name: "Alice", username: "alice@example.com" }]); // profiles
+
+  const res = await handler(makeRequest({
+    items: [{ id: ITEM_ID, quantity: 1 }],
+    shippingInfo,
+    selectedTiers: [{
+      artistId: ARTIST_ID,
+      tier: "faster",
+      carrier: "USPS",
+      service: "Priority",
+      rate_id: "rate_priority_xyz",
+      shipment_id: "shpmt_abc123",
+      cents: 1, // forged — a direct API call trying to pay 1¢ for a $12 label
+      delivery_days: 2,
+    }],
+  }));
+  const json = await res.json();
+
+  assertEquals(res.status, 200);
+  assertEquals(typeof json.clientSecret, "string");
+  // 2500 (item) + 1200 (real quote) — never 2500 + 1
+  assertEquals(stripeRecorder.paymentIntentCalls[0].amount, 3700);
+
+  const fulfillmentUpdate = supabaseMock.updateLog.find((u) => u.table === "order_fulfillments");
+  const data = fulfillmentUpdate?.data as Record<string, unknown> | undefined;
+  assertEquals(data?.quoted_cents, 1200);
 });
 
 Deno.test("rolls back earlier decrements when a later decrement fails", async () => {
@@ -171,7 +293,7 @@ Deno.test("rolls back earlier decrements when a later decrement fails", async ()
       { id: ITEM2_ID, quantity: 1 },
     ],
     shippingInfo,
-    shippingCents: 700,
+    selectedTiers: [FALLBACK_TIER],
   };
   const res = await handler(makeRequest(body));
   const json = await res.json();
@@ -196,8 +318,10 @@ Deno.test("applies a custom, non-expired fee rate to the transaction record", as
   supabaseMock.queue([{ item_id: ITEM_ID, quantity: 1 }]);                   // reservation
   supabaseMock.queue(true);                                                   // decrement stock
   supabaseMock.queue(null);                                                   // reservations delete
+  supabaseMock.queue([FALLBACK_QUOTE_ROW]);                                   // shipping_quotes select
   supabaseMock.queue({ id: ORDER_ID, shipping_address: JSON.stringify(shippingInfo) }); // orders insert
   supabaseMock.queue(null);                                                   // order_fulfillments insert (per-artist rows)
+  supabaseMock.queue(null);                                                   // order_fulfillments update (verified quoted fields)
   supabaseMock.queue([{ user_id: ARTIST_ID, custom_fee_percent: 10, custom_fee_expires_at: null }]); // artist_accounts — 10% rate, no expiry
   supabaseMock.queue(null);                                                   // transactions insert
   supabaseMock.queue(null);                                                   // order_items insert
@@ -214,51 +338,59 @@ Deno.test("applies a custom, non-expired fee rate to the transaction record", as
   assertEquals(tx.artist_payout, 2250);
 });
 
-Deno.test("persists selectedTiers to order_fulfillments when provided", async () => {
+Deno.test("persists the verified (not client-forged) shipping quote to order_fulfillments", async () => {
   reset();
 
-  // Queue the full happy path, then add one update call for the selectedTiers row.
+  // Queue the full happy path, then add one update call for the verified row.
   queueHappyPath();
-  supabaseMock.queue(null); // order_fulfillments update (quoted fields)
 
-  const selectedTiers = [
-    {
-      artistId: ARTIST_ID,
-      tier: "faster",
-      carrier: "USPS",
-      service: "Priority",
-      rate_id: "rate_priority_xyz",
-      shipment_id: "shpmt_abc123",
-      cents: 1200,
-      delivery_days: 2,
-    },
-  ];
-
-  const res = await handler(makeRequest({ ...standardBody, selectedTiers }));
+  const res = await handler(makeRequest(standardBody));
   assertEquals(res.status, 200);
 
-  // Verify the update was recorded with the right quoted fields
+  // Verify the update was recorded with the server-verified quoted fields —
+  // not FALLBACK_TIER's forged cents:1.
   const fulfillmentUpdate = supabaseMock.updateLog.find(
     (u) => u.table === "order_fulfillments",
   );
   const data = fulfillmentUpdate?.data as Record<string, unknown> | undefined;
-  assertEquals(data?.quoted_tier, "faster");
-  assertEquals(data?.quoted_carrier, "USPS");
-  assertEquals(data?.quoted_service, "Priority");
-  assertEquals(data?.quoted_rate_id, "rate_priority_xyz");
-  assertEquals(data?.quoted_shipment_id, "shpmt_abc123");
-  assertEquals(data?.quoted_cents, 1200);
+  assertEquals(data?.quoted_tier, "standard");
+  assertEquals(data?.quoted_carrier, "fallback");
+  assertEquals(data?.quoted_service, "Standard");
+  assertEquals(data?.quoted_rate_id, "");
+  assertEquals(data?.quoted_shipment_id, "");
+  assertEquals(data?.quoted_cents, 700);
 });
 
-Deno.test("selectedTiers omitted — no order_fulfillments update is performed", async () => {
+Deno.test("all items free-shipping — no shipping_quotes lookup and no order_fulfillments quote update", async () => {
   reset();
-  queueHappyPath();
+  const freeItem = { ...dbItem, free_shipping: true };
 
-  // No selectedTiers → the update block must NOT run, so no extra queue entry needed
-  const res = await handler(makeRequest(standardBody));
+  supabaseMock.queue({ user: { id: USER_ID, email: shippingInfo.email } }); // auth
+  supabaseMock.queue(true);                                                   // rate limit
+  supabaseMock.queue([freeItem]);                                             // items
+  supabaseMock.queue([{ item_id: ITEM_ID, quantity: 1 }]);                   // reservation
+  supabaseMock.queue(true);                                                   // decrement
+  supabaseMock.queue(null);                                                   // reservations delete
+  // No shipping_quotes queue entry — artistsNeedingShipping is empty, so the
+  // handler must never query it.
+  supabaseMock.queue({ id: ORDER_ID, shipping_address: JSON.stringify(shippingInfo) }); // orders insert
+  supabaseMock.queue(null);                                                   // order_fulfillments insert
+  // No order_fulfillments update queue entry either — nothing to persist.
+  supabaseMock.queue([]);                                                     // artist_accounts
+  supabaseMock.queue(null);                                                   // transactions insert
+  supabaseMock.queue(null);                                                   // order_items insert
+  supabaseMock.queue([{ id: ARTIST_ID, full_name: "Alice", username: "alice@example.com" }]); // profiles
+
+  const res = await handler(makeRequest({
+    items: [{ id: ITEM_ID, quantity: 1 }],
+    shippingInfo,
+    // No selectedTiers needed — nothing requires a quote.
+  }));
+  const json = await res.json();
+
   assertEquals(res.status, 200);
+  assertEquals(stripeRecorder.paymentIntentCalls[0].amount, 2500); // no shipping added
 
-  // updateLog must have no order_fulfillments entries
   const fulfillmentUpdate = supabaseMock.updateLog.find(
     (u) => u.table === "order_fulfillments",
   );
@@ -273,8 +405,10 @@ Deno.test("reverts to the standard 15% rate once the artist's custom rate has ex
   supabaseMock.queue([{ item_id: ITEM_ID, quantity: 1 }]);
   supabaseMock.queue(true);
   supabaseMock.queue(null);
+  supabaseMock.queue([FALLBACK_QUOTE_ROW]); // shipping_quotes select
   supabaseMock.queue({ id: ORDER_ID, shipping_address: JSON.stringify(shippingInfo) });
   supabaseMock.queue(null); // order_fulfillments insert (per-artist rows)
+  supabaseMock.queue(null); // order_fulfillments update (verified quoted fields)
   supabaseMock.queue([{ user_id: ARTIST_ID, custom_fee_percent: 10, custom_fee_expires_at: "2020-01-01T00:00:00Z" }]); // expired
   supabaseMock.queue(null);
   supabaseMock.queue(null);

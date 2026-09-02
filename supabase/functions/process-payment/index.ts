@@ -4,7 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { z } from "https://esm.sh/zod@3.22.4";
 import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
 import { sendOrderEmails } from "../_shared/orderEmails.ts";
-import { priceToCents, platformFeeCents, artistPayoutCents, resolveShippingCents, resolveArtistFeePercent, PLATFORM_FEE_PERCENT } from "../_shared/currency.ts";
+import { priceToCents, platformFeeCents, artistPayoutCents, resolveArtistFeePercent, PLATFORM_FEE_PERCENT } from "../_shared/currency.ts";
 import { captureException } from "../_shared/sentry.ts";
 
 const SelectedTierSchema = z.object({
@@ -34,6 +34,10 @@ const PaymentRequestSchema = z.object({
     zipCode: z.string().regex(/^\d{5}(-\d{4})?$/),
   }),
   artistNotes: z.record(z.string().max(500)).optional().nullable(),
+  // Display-only — kept for schema compatibility with older clients, but the
+  // actual charge is never computed from this field. See the shipping_quotes
+  // lookup below: every non-free-shipping artist group must resolve to a real
+  // quote row that calculate-shipping persisted server-side.
   shippingCents: z.number().int().min(0).max(10000).optional(),
   selectedTiers: z.array(SelectedTierSchema).optional().nullable(),
 });
@@ -84,7 +88,7 @@ export async function handler(req: Request): Promise<Response> {
         { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
       );
     }
-    const { items, shippingInfo, artistNotes, shippingCents, selectedTiers } = parseResult.data;
+    const { items, shippingInfo, artistNotes, selectedTiers } = parseResult.data;
 
     // ✅ FIXED: query "items" table instead of "products"
     const itemIds = items.map((item) => item.id);
@@ -166,21 +170,64 @@ export async function handler(req: Request): Promise<Response> {
       });
     }
 
-    // If the client claims free shipping (shippingCents === 0), verify server-side that
-    // every item in the order actually has free_shipping = true. This prevents a direct
-    // API call from skipping shipping charges on paid items.
-    if (shippingCents === 0) {
-      const nonFreeItem = items.find((cartItem) => {
-        const dbItem = dbItems.find((p) => p.id === cartItem.id);
-        return dbItem && !dbItem.free_shipping;
-      });
-      if (nonFreeItem) {
-        throw new Error("Shipping cost cannot be zero — not all items in this order offer free shipping.");
-      }
+    // Determine which artists in this order actually require paid shipping.
+    // dbItems is already scoped to this cart's item ids, so this is exhaustive.
+    const artistsNeedingShipping = new Set(
+      dbItems.filter((d) => !d.free_shipping).map((d) => d.artist_id)
+    );
+
+    // Shipping cost is never taken from the request body. calculate-shipping
+    // persists every real quote it hands back (including the flat-rate
+    // fallback used when EasyPost/ship-from-address isn't available) to
+    // shipping_quotes as it computes them; here we require the client's
+    // selection to match one of those rows and use the DB's cents/carrier/
+    // service, not whatever the client claims. This closes a bug where a
+    // client could submit shippingCents: 1 (or a forged selectedTiers.cents)
+    // and have the artist silently absorb the real shipping cost at
+    // buy-shipping-label time.
+    const selectedByArtist = new Map((selectedTiers ?? []).map((t) => [t.artistId, t]));
+    let quoteRows: Array<{
+      artist_id: string; tier: string; carrier: string; service: string;
+      rate_id: string; shipment_id: string; cents: number; delivery_days: number | null;
+    }> = [];
+
+    if (artistsNeedingShipping.size > 0) {
+      const { data: rows, error: quoteError } = await supabaseAdmin
+        .from("shipping_quotes")
+        .select("artist_id, tier, carrier, service, rate_id, shipment_id, cents, delivery_days")
+        .eq("user_id", user.id)
+        .gt("expires_at", now)
+        .in("artist_id", Array.from(artistsNeedingShipping));
+
+      if (quoteError) throw new Error(`Failed to verify shipping cost: ${quoteError.message}`);
+      quoteRows = rows ?? [];
     }
 
-    // Use client-provided shipping (validated by calculate-shipping function); fallback to $7.00
-    const shippingAmount = resolveShippingCents(shippingCents);
+    const verifiedShippingByArtist = new Map<string, {
+      tier: string; carrier: string; service: string;
+      rate_id: string; shipment_id: string; cents: number; delivery_days: number | null;
+    }>();
+
+    for (const artistId of artistsNeedingShipping) {
+      const selection = selectedByArtist.get(artistId);
+      if (!selection) {
+        throw new Error("Missing shipping selection for this order. Please return to checkout and try again.");
+      }
+      const match = quoteRows.find(
+        (q) =>
+          q.artist_id === artistId &&
+          q.rate_id === selection.rate_id &&
+          q.shipment_id === selection.shipment_id &&
+          q.tier === selection.tier
+      );
+      if (!match) {
+        throw new Error("Your shipping quote has expired. Please return to checkout and try again.");
+      }
+      verifiedShippingByArtist.set(artistId, match);
+    }
+
+    const shippingAmount = Array.from(verifiedShippingByArtist.values())
+      .reduce((sum, q) => sum + q.cents, 0);
     const grandTotal = totalAmount + shippingAmount;
 
     // Create Stripe payment intent — if this fails, roll back all decremented
@@ -240,23 +287,23 @@ export async function handler(req: Request): Promise<Response> {
       await supabaseAdmin.from("order_fulfillments").insert(fulfillmentRows);
     }
 
-    // Persist the customer's chosen shipping tier so Stage C (buy-shipping-label)
-    // can enforce carrier/service at label-purchase time. One update per artist group.
-    if (selectedTiers && selectedTiers.length > 0) {
-      for (const t of selectedTiers) {
-        await supabaseAdmin
-          .from("order_fulfillments")
-          .update({
-            quoted_shipment_id: t.shipment_id,
-            quoted_rate_id: t.rate_id,
-            quoted_carrier: t.carrier,
-            quoted_service: t.service,
-            quoted_cents: t.cents,
-            quoted_tier: t.tier,
-          })
-          .eq("order_id", order.id)
-          .eq("artist_id", t.artistId);
-      }
+    // Persist the *verified* shipping quote so Stage C (buy-shipping-label) can
+    // enforce carrier/service/rate at label-purchase time. Sourced from
+    // verifiedShippingByArtist (shipping_quotes), never from the raw client
+    // selectedTiers payload — see the verification block above.
+    for (const [artistId, q] of verifiedShippingByArtist) {
+      await supabaseAdmin
+        .from("order_fulfillments")
+        .update({
+          quoted_shipment_id: q.shipment_id,
+          quoted_rate_id: q.rate_id,
+          quoted_carrier: q.carrier,
+          quoted_service: q.service,
+          quoted_cents: q.cents,
+          quoted_tier: q.tier,
+        })
+        .eq("order_id", order.id)
+        .eq("artist_id", artistId);
     }
 
     // Resolve each artist's effective platform fee rate (custom rate if set and not expired).

@@ -185,6 +185,7 @@ Deno.test("calculate-shipping — OPTIONS preflight returns 200", async () => {
 Deno.test("calculate-shipping — returns 3 tiers from EasyPost + backward-compat shippingCents", async () => {
   supabaseMock.reset();
   queueHandlerHappyPath();
+  supabaseMock.queue(null); // shipping_quotes insert (one bulk insert for all 3 tiers)
   const restoreFetch = mockFetch(easypostShipment);
 
   try {
@@ -210,12 +211,38 @@ Deno.test("calculate-shipping — returns 3 tiers from EasyPost + backward-compa
   }
 });
 
+Deno.test("calculate-shipping — persists one shipping_quotes row per returned tier", async () => {
+  supabaseMock.reset();
+  queueHandlerHappyPath();
+  supabaseMock.queue(null); // shipping_quotes insert
+  const restoreFetch = mockFetch(easypostShipment);
+
+  try {
+    const res = await handler(makeRequest(standardBody));
+    assertEquals(res.status, 200);
+
+    const quoteInsert = supabaseMock.insertLog.find((i) => i.table === "shipping_quotes");
+    const rows = quoteInsert?.data as Array<Record<string, unknown>> | undefined;
+    assertEquals(rows?.length, 3); // standard + faster + express
+
+    const std = rows!.find((r) => r.tier === "standard")!;
+    assertEquals(std.user_id, USER_ID);
+    assertEquals(std.artist_id, ARTIST_ID);
+    assertEquals(std.rate_id, "rate_parcel");
+    assertEquals(std.cents, 550);
+  } finally {
+    restoreFetch();
+    supabaseMock.reset();
+  }
+});
+
 Deno.test("calculate-shipping — falls back when artist has no ship_from_address", async () => {
   supabaseMock.reset();
   supabaseMock.queue({ user: { id: USER_ID } });
   supabaseMock.queue(true);
   supabaseMock.queue([dbItem]);
   supabaseMock.queue(null); // no artist_accounts row
+  supabaseMock.queue(null); // shipping_quotes insert (fallback tier)
 
   const res = await handler(makeRequest(standardBody));
   const json = await res.json();
@@ -234,6 +261,7 @@ Deno.test("calculate-shipping — falls back when artist has no ship_from_addres
 Deno.test("calculate-shipping — falls back when EasyPost returns non-200", async () => {
   supabaseMock.reset();
   queueHandlerHappyPath();
+  supabaseMock.queue(null); // shipping_quotes insert (fallback tier)
   const restoreFetch = mockFetch({ error: "invalid address" }, 422);
 
   try {
