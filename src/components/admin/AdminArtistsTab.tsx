@@ -560,10 +560,14 @@ const AdminArtistsTab = ({
 
   const handleUnbanForum = async (artistId: string, name: string | null) => {
     if (!confirm(`Restore forum access for ${name || "this artist"}?`)) return;
-    const { error } = await supabase
-      .from("profiles")
-      .update({ forum_banned: false, forum_ban_reason: null, forum_banned_by: null, forum_banned_at: null })
-      .eq("id", artistId);
+    // Admin-only RPC, not a direct update — authenticated no longer has UPDATE
+    // on the forum_ban* columns for anyone but their own row (which admins
+    // banning someone else's row obviously isn't).
+    const { error } = await supabase.rpc("admin_set_forum_ban", {
+      target_user_id: artistId,
+      banned: false,
+      reason: null,
+    });
     if (error) {
       toast({ title: "Failed", description: getErrorMessage(error), variant: "destructive" });
     } else {

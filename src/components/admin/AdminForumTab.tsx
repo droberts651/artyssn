@@ -180,22 +180,14 @@ const AdminForumTab = ({ posts, flags, moderationLog, onRefresh }: Props) => {
     if (!pendingBan) return;
     setBanningId(pendingBan.authorId);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const update: Record<string, unknown> = { forum_banned: pendingBan.ban };
-      if (pendingBan.ban) {
-        update.forum_ban_reason = banNote.trim() || null;
-        update.forum_banned_by = session?.user.id;
-        update.forum_banned_at = new Date().toISOString();
-      } else {
-        update.forum_ban_reason = null;
-        update.forum_banned_by = null;
-        update.forum_banned_at = null;
-      }
-
-      const { error } = await supabase
-        .from("profiles")
-        .update(update)
-        .eq("id", pendingBan.authorId);
+      // Admin-only RPC, not a direct update — same reasoning as
+      // AdminArtistsTab's unban action. forum_banned_by/forum_banned_at are
+      // stamped server-side from auth.uid()/now() by the RPC itself now.
+      const { error } = await supabase.rpc("admin_set_forum_ban", {
+        target_user_id: pendingBan.authorId,
+        banned: pendingBan.ban,
+        reason: pendingBan.ban ? (banNote.trim() || null) : null,
+      });
       if (error) throw error;
 
       await logModerationAction({

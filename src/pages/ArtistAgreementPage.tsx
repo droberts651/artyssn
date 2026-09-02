@@ -103,12 +103,14 @@ const ArtistAgreementPage = () => {
         await upgradeProfileToArtist(inviteCode);
       }
 
-      // Record agreement timestamp — not privilege-sensitive, safe as a direct update.
-      // Clear the re-agreement notice clock so it restarts cleanly on the next version bump.
-      const { error } = await supabase
-        .from("profiles")
-        .update({ terms_agreed_at: now, terms_version: CURRENT_TERMS_VERSION, terms_reagreement_notified_at: null })
-        .eq("id", user.id);
+      // Record agreement via RPC, not a direct update — terms_agreed_at is
+      // stamped server-side (now()) rather than trusting a client-supplied
+      // value, which is also why authenticated no longer has UPDATE on that
+      // column directly. Clears the re-agreement notice clock so it restarts
+      // cleanly on the next version bump.
+      const { error } = await supabase.rpc("record_terms_agreement", {
+        new_terms_version: CURRENT_TERMS_VERSION,
+      });
       if (error) throw error;
 
       setAgreedAt(now);
