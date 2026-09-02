@@ -1,0 +1,18 @@
+-- Found by actually running the check-grants guardrail against live state:
+-- anon has held a bare UPDATE grant on every column of profiles — including
+-- username, forum_banned, terms_agreed_at, etc. — since before this whole
+-- effort started (part of the original default-privilege baseline, same as
+-- every other table in the project). Verified it's inert in practice: RLS's
+-- "users can update own profile" policy (auth.uid() = id) blocks it
+-- unconditionally, since an anon request's auth.uid() is always null and
+-- can never equal a real row's id. A PATCH attempt returns 204 with
+-- Prefer: return=minimal (PostgREST's quirk of reporting success even when
+-- RLS silently matches zero rows), but return=representation shows the
+-- real 401, and an independent re-fetch confirmed nothing changed.
+--
+-- Inert today, but only because of one specific RLS policy staying exactly
+-- as it is — not because the grant itself is scoped. anon has no legitimate
+-- write path to profiles at all (nothing in the app ever writes to profiles
+-- as an unauthenticated request), so revoke UPDATE outright rather than
+-- picking columns.
+revoke update on public.profiles from anon;
