@@ -181,7 +181,29 @@ const AccountSecurityPage = () => {
                   <div>
                     <p className="text-sm font-medium text-gray-700">What you'll need</p>
                     <p className="text-sm text-gray-500 mt-0.5 leading-relaxed">
-                      A free authenticator app on your phone — <strong>Google Authenticator</strong>, <strong>Microsoft Authenticator</strong>, and <strong>Authy</strong> are all free with no subscription required. (If you already pay for a password manager with a built-in authenticator, like 1Password, that works too.) This is a separate app you install, not your phone number — Artyssn doesn't send codes by text message. The app generates a new 6-digit code every 30 seconds, works without an internet connection, and only takes a minute to set up.
+                      A free authenticator app on your phone. This is a separate app you install, not your phone number — Artyssn doesn't send codes by text message, unlike a lot of other sites. The app generates a new 6-digit code every 30 seconds, works without an internet connection, and only takes a minute to set up.
+                    </p>
+                    <p className="text-sm text-gray-500 mt-2">
+                      Don't have one yet? Any of these are free, with no subscription required:
+                    </p>
+                    <ul className="text-sm text-gray-500 mt-1.5 space-y-1">
+                      <li>
+                        <a href="https://support.google.com/accounts/answer/1066447" target="_blank" rel="noopener noreferrer" className="text-[#4A90A4] hover:underline font-medium">Google Authenticator</a>
+                        {" "}— the simplest option
+                      </li>
+                      <li>
+                        <a href="https://www.microsoft.com/en-us/security/mobile-authenticator-app" target="_blank" rel="noopener noreferrer" className="text-[#4A90A4] hover:underline font-medium">Microsoft Authenticator</a>
+                      </li>
+                      <li>
+                        <a href="https://authy.com/download/" target="_blank" rel="noopener noreferrer" className="text-[#4A90A4] hover:underline font-medium">Authy</a>
+                        {" "}— lets you use the same codes on more than one device
+                      </li>
+                    </ul>
+                    <p className="text-sm text-gray-500 mt-2">
+                      Already use a password manager with a built-in authenticator, like 1Password or Bitwarden? That works too — no need to install anything new.
+                    </p>
+                    <p className="text-sm text-gray-500 mt-2">
+                      Worried about losing access to your phone? You won't be locked out — the sign-in screen has a "Lost your authenticator?" option that emails a confirmation link to your account's address, so you can always get back in.
                     </p>
                   </div>
                 </div>
@@ -204,7 +226,12 @@ const AccountSecurityPage = () => {
 
                 <ol className="text-sm text-gray-600 space-y-4">
                   <li>
-                    <p className="mb-2"><strong>1.</strong> Scan this QR code with your authenticator app (Google Authenticator, Microsoft Authenticator, Authy, etc.)</p>
+                    <p className="mb-1">
+                      <strong>1.</strong> Open your authenticator app. Look for a <strong>"+"</strong> or <strong>"Add account"</strong> button — it's usually in a corner of the screen — and choose <strong>"Scan a QR code"</strong>.
+                    </p>
+                    <p className="mb-2 text-gray-500">
+                      First time opening the app? It may ask permission to use your camera — that's normal, it needs it to scan the code below.
+                    </p>
                     {qrCode && (
                       <div className="flex justify-center bg-gray-50 border border-gray-100 rounded-lg p-4">
                         <img src={qrCode} alt="Scan with your authenticator app" className="w-44 h-44" />
@@ -212,7 +239,7 @@ const AccountSecurityPage = () => {
                     )}
                   </li>
                   <li>
-                    <p className="mb-1.5"><strong>Can't scan it?</strong> Enter this code manually instead:</p>
+                    <p className="mb-1.5"><strong>Can't scan it?</strong> Most apps also have a "Enter a setup key" or "Enter code manually" option — use this code instead:</p>
                     <div className="flex items-center gap-2">
                       <code className="flex-1 bg-gray-50 border border-gray-100 rounded-md px-3 py-2 text-xs font-mono text-gray-700 break-all">
                         {secret}
@@ -223,7 +250,10 @@ const AccountSecurityPage = () => {
                     </div>
                   </li>
                   <li>
-                    <p className="mb-2"><strong>2.</strong> Enter the 6-digit code your app generates:</p>
+                    <p className="mb-1">
+                      <strong>2.</strong> Once scanned, the app adds an entry named "Artyssn" showing a 6-digit number that changes every 30 seconds. Type whatever it currently shows below:
+                    </p>
+                    <p className="mb-2 text-gray-500">This confirms setup worked — you won't need to do this scan again.</p>
                     <InputOTP maxLength={6} value={code} onChange={setCode}>
                       <InputOTPGroup>
                         <InputOTPSlot index={0} />
