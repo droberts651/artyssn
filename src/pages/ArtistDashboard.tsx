@@ -137,10 +137,11 @@ const ArtistDashboard = () => {
         setBreakMessage(accountData?.break_message ?? "");
         setHeroOptOut(accountData?.hero_opt_out ?? false);
 
+        // get_own_profile() rather than a direct table read — keeps every
+        // own-row profile read going through the same path, consistent
+        // whether or not the specific column happens to also be public.
         const { data: profileData } = await supabase
-          .from("profiles")
-          .select("accepts_custom_orders")
-          .eq("id", user.id)
+          .rpc("get_own_profile")
           .single();
         setAcceptsCustomOrders(profileData?.accepts_custom_orders ?? false);
 

@@ -119,11 +119,10 @@ const ArtistProfilePage = () => {
       if (!user) return;
       setIsLoading(true);
       try {
-        // Fetch profile
+        // Fetch profile — get_own_profile() (auth.uid()-scoped) rather than a
+        // direct table read, consistent with every other own-row profile read.
         const { data: profileData, error: profileError } = await supabase
-          .from("profiles")
-          .select("full_name, bio, bio_blocks, location, avatar_url, accepts_custom_orders, is_bio_published")
-          .eq("id", user.id)
+          .rpc("get_own_profile")
           .single();
 
         if (profileError) throw profileError;

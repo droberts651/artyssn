@@ -243,10 +243,12 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
     if (!user) return;
 
     try {
+      // get_own_profile() is a SECURITY DEFINER RPC scoped to auth.uid() —
+      // returns the full row for the caller's own profile only. Needed here
+      // specifically for forum_banned/terms_version, which authenticated no
+      // longer has table-level SELECT on for anyone but the row's owner.
       const { data, error } = await supabase
-        .from('profiles')
-        .select('id, full_name, avatar_url, role, is_bio_published, forum_banned, terms_version')
-        .eq('id', user.id)
+        .rpc('get_own_profile')
         .single();
 
       if (error) {

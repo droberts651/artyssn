@@ -39,10 +39,11 @@ const ArtistAgreementPage = () => {
 
   useEffect(() => {
     if (!user) return;
+    // get_own_profile() is scoped to auth.uid() server-side — needed here for
+    // terms_agreed_at, which authenticated no longer has table-level SELECT on
+    // for anyone but the row's owner.
     supabase
-      .from("profiles")
-      .select("terms_agreed_at, terms_version, role")
-      .eq("id", user.id)
+      .rpc("get_own_profile")
       .single()
       .then(({ data }) => {
         if (data?.terms_agreed_at) setAgreedAt(data.terms_agreed_at);

@@ -36,10 +36,10 @@ const AuthCallback = () => {
           
           // Redirect based on profile role
           if (session.user) {
+            // get_own_profile() is scoped to auth.uid() server-side — safe here
+            // since the OAuth session is already established by this point.
             const { data: profile } = await supabase
-              .from('profiles')
-              .select('role')
-              .eq('id', session.user.id)
+              .rpc('get_own_profile')
               .single();
               
             if (profile) {
