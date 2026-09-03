@@ -1,4 +1,5 @@
 import { baseTemplate, button, divider, sectionHeading, metaRow } from "./emailBase.ts";
+import { escapeHtml } from "./escapeHtml.ts";
 
 export interface PerformanceFlagEmailData {
   artistName: string;
@@ -36,6 +37,8 @@ const THRESHOLD_LABELS: Record<string, (t: number) => string> = {
 };
 
 export function performanceFlagEmail(data: PerformanceFlagEmailData): string {
+  // The artist's own display name — reaches an admin's inbox, so escape it.
+  const artistName = escapeHtml(data.artistName);
   const flagRows = data.flags
     .map((f) => {
       const meta = FLAG_LABELS[f.type];
@@ -57,7 +60,7 @@ export function performanceFlagEmail(data: PerformanceFlagEmailData): string {
       Performance flag${data.flags.length > 1 ? "s" : ""} opened
     </p>
     <p style="margin:0 0 24px;font-size:14px;color:#444;">
-      The automated daily performance check flagged <strong>${data.artistName}</strong>
+      The automated daily performance check flagged <strong>${artistName}</strong>
       for the following threshold${data.flags.length > 1 ? "s" : ""}:
     </p>
 
@@ -82,6 +85,6 @@ export function performanceFlagEmail(data: PerformanceFlagEmailData): string {
 
   return baseTemplate(
     content,
-    `Performance flag opened for ${data.artistName} — ${data.flags.length} issue${data.flags.length > 1 ? "s" : ""} to review`
+    `Performance flag opened for ${artistName} — ${data.flags.length} issue${data.flags.length > 1 ? "s" : ""} to review`
   );
 }

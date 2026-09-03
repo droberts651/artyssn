@@ -7,6 +7,7 @@ import {
   itemRow,
   totalRow,
 } from "./emailBase.ts";
+import { escapeHtml } from "./escapeHtml.ts";
 
 export interface OrderItem {
   name: string;
@@ -38,10 +39,11 @@ export interface CustomerOrderEmailData {
 export function customerOrderConfirmationEmail(data: CustomerOrderEmailData): string {
   const orderNumber = data.orderId.replace(/-/g, "").slice(0, 8).toUpperCase();
   const itemRows = data.items.map((i) => itemRow(i.name, i.quantity, i.price)).join("");
+  const customerName = escapeHtml(data.customerName);
 
   const content = `
     <h2 style="margin:0 0 8px;font-size:24px;color:#1A4A5C;">Order Confirmed!</h2>
-    <p style="margin:0 0 24px;font-size:15px;color:#666666;">Hi ${data.customerName}, thank you for your purchase. Your order is on its way to the artist.</p>
+    <p style="margin:0 0 24px;font-size:15px;color:#666666;">Hi ${customerName}, thank you for your purchase. Your order is on its way to the artist.</p>
 
     ${metaRow("Order #", orderNumber)}
     ${metaRow("Artist", data.artistName)}
@@ -70,13 +72,13 @@ export function customerOrderConfirmationEmail(data: CustomerOrderEmailData): st
     ${divider()}
     ${sectionHeading("Shipping To")}
     <p style="margin:0;font-size:14px;color:#2C3E4C;line-height:1.6;">
-      ${data.shippingAddress.name}<br />
-      ${data.shippingAddress.address}<br />
-      ${data.shippingAddress.city}, ${data.shippingAddress.state} ${data.shippingAddress.zipCode}
+      ${escapeHtml(data.shippingAddress.name)}<br />
+      ${escapeHtml(data.shippingAddress.address)}<br />
+      ${escapeHtml(data.shippingAddress.city)}, ${escapeHtml(data.shippingAddress.state)} ${escapeHtml(data.shippingAddress.zipCode)}
     </p>
 
     ${data.notes ? `${divider()}${sectionHeading("Your Note")}
-    <p style="margin:0;font-size:14px;color:#2C3E4C;font-style:italic;">"${data.notes}"</p>` : ""}
+    <p style="margin:0;font-size:14px;color:#2C3E4C;font-style:italic;">"${escapeHtml(data.notes)}"</p>` : ""}
 
     ${divider()}
     ${button("View Your Order", `${data.siteUrl}/account/orders`)}

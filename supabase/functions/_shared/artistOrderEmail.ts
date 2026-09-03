@@ -7,6 +7,7 @@ import {
   itemRow,
   totalRow,
 } from "./emailBase.ts";
+import { escapeHtml } from "./escapeHtml.ts";
 import type { OrderItem, ShippingAddress } from "./customerOrderEmail.ts";
 
 export type { OrderItem, ShippingAddress };
@@ -47,10 +48,11 @@ export function artistNewOrderEmail(data: ArtistOrderEmailData): string {
   const shipBy = getShipByDate();
   const earningsDisplay = `$${(data.artistEarningsCents / 100).toFixed(2)}`;
   const itemRows = data.items.map((i) => itemRow(i.name, i.quantity, i.price)).join("");
+  const artistName = escapeHtml(data.artistName);
 
   const content = `
     <h2 style="margin:0 0 8px;font-size:24px;color:#1A4A5C;">New Order!</h2>
-    <p style="margin:0 0 24px;font-size:15px;color:#666666;">Hi ${data.artistName}, you have a new order to fulfill.</p>
+    <p style="margin:0 0 24px;font-size:15px;color:#666666;">Hi ${artistName}, you have a new order to fulfill.</p>
 
     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#EEF5F8;border-radius:8px;margin-bottom:24px;">
       <tr>
@@ -91,13 +93,13 @@ export function artistNewOrderEmail(data: ArtistOrderEmailData): string {
     ${divider()}
     ${sectionHeading("Ship To")}
     <p style="margin:0;font-size:14px;color:#2C3E4C;line-height:1.6;">
-      ${data.shippingAddress.name}<br />
-      ${data.shippingAddress.address}<br />
-      ${data.shippingAddress.city}, ${data.shippingAddress.state} ${data.shippingAddress.zipCode}
+      ${escapeHtml(data.shippingAddress.name)}<br />
+      ${escapeHtml(data.shippingAddress.address)}<br />
+      ${escapeHtml(data.shippingAddress.city)}, ${escapeHtml(data.shippingAddress.state)} ${escapeHtml(data.shippingAddress.zipCode)}
     </p>
 
     ${data.notes ? `${divider()}${sectionHeading("Customer Note")}
-    <p style="margin:0;font-size:14px;color:#2C3E4C;font-style:italic;">"${data.notes}"</p>` : ""}
+    <p style="margin:0;font-size:14px;color:#2C3E4C;font-style:italic;">"${escapeHtml(data.notes)}"</p>` : ""}
 
     ${divider()}
     ${button("Go to Your Orders", `${data.siteUrl}/artist/orders`)}

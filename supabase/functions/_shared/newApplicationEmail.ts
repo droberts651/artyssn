@@ -1,4 +1,5 @@
 import { baseTemplate, button, divider, sectionHeading, metaRow } from "./emailBase.ts";
+import { escapeHtml } from "./escapeHtml.ts";
 
 export interface NewApplicationEmailData {
   fullName: string;
@@ -9,6 +10,8 @@ export interface NewApplicationEmailData {
   adminUrl: string;
 }
 
+// Every field here comes straight from the public, unauthenticated "Apply to
+// sell" form — escape everything before it reaches an admin's inbox.
 export function newApplicationEmail(data: NewApplicationEmailData): string {
   const content = `
     <h2 style="margin:0 0 8px;font-size:24px;color:#1A4A5C;">New Artist Application</h2>
@@ -24,11 +27,11 @@ export function newApplicationEmail(data: NewApplicationEmailData): string {
     ${data.craftSummary ? `
       ${divider()}
       ${sectionHeading("Craft summary")}
-      <p style="margin:0 0 20px;font-size:14px;color:#2C3E4C;line-height:1.6;">${data.craftSummary}</p>
+      <p style="margin:0 0 20px;font-size:14px;color:#2C3E4C;line-height:1.6;">${escapeHtml(data.craftSummary)}</p>
     ` : ""}
 
     ${button("Review Application", data.adminUrl)}
   `;
 
-  return baseTemplate(content, `New artist application from ${data.fullName}.`);
+  return baseTemplate(content, `New artist application from ${escapeHtml(data.fullName)}.`);
 }

@@ -5,6 +5,7 @@ import {
   sectionHeading,
   metaRow,
 } from "./emailBase.ts";
+import { escapeHtml } from "./escapeHtml.ts";
 
 export interface DeliveryEmailData {
   orderId: string;
@@ -17,14 +18,18 @@ export interface DeliveryEmailData {
 
 export function customerDeliveryEmail(data: DeliveryEmailData): string {
   const orderNumber = data.orderId.replace(/-/g, "").slice(0, 8).toUpperCase();
+  // storeName/artistName is set by the artist — kept raw here since it's
+  // passed to metaRow() below (which escapes internally); escapeHtml() is
+  // applied at each place it's interpolated directly instead.
   const shopName = data.storeName || data.artistName;
+  const customerName = escapeHtml(data.customerName);
 
   const itemList = data.items
     .map(
       (i) =>
         `<tr>
           <td style="padding:8px 0;border-bottom:1px solid #EEF5F8;font-size:14px;color:#2C3E4C;">
-            ${i.name}${i.quantity > 1 ? ` <span style="color:#666666;">&#215;${i.quantity}</span>` : ""}
+            ${escapeHtml(i.name)}${i.quantity > 1 ? ` <span style="color:#666666;">&#215;${i.quantity}</span>` : ""}
           </td>
         </tr>`,
     )
@@ -33,7 +38,7 @@ export function customerDeliveryEmail(data: DeliveryEmailData): string {
   const content = `
     <h2 style="margin:0 0 8px;font-size:24px;color:#1A4A5C;">Your order has arrived!</h2>
     <p style="margin:0 0 24px;font-size:15px;color:#666666;">
-      Hi ${data.customerName}, your order from ${shopName} has been delivered.
+      Hi ${customerName}, your order from ${escapeHtml(shopName)} has been delivered.
       We hope you love it.
     </p>
 
@@ -63,6 +68,6 @@ export function customerDeliveryEmail(data: DeliveryEmailData): string {
 
   return baseTemplate(
     content,
-    `Your order from ${shopName} has been delivered — share your thoughts!`,
+    `Your order from ${escapeHtml(shopName)} has been delivered — share your thoughts!`,
   );
 }

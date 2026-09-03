@@ -6,6 +6,7 @@ import {
   metaRow,
   itemRow,
 } from "./emailBase.ts";
+import { escapeHtml } from "./escapeHtml.ts";
 import type { OrderItem, ShippingAddress } from "./customerOrderEmail.ts";
 
 export interface OverdueShipmentEmailData {
@@ -19,10 +20,11 @@ export interface OverdueShipmentEmailData {
 export function overdueShipmentEmail(data: OverdueShipmentEmailData): string {
   const orderNumber = data.orderId.replace(/-/g, "").slice(0, 8).toUpperCase();
   const itemRows = data.items.map((i) => itemRow(i.name, i.quantity, i.price)).join("");
+  const artistName = escapeHtml(data.artistName);
 
   const content = `
     <h2 style="margin:0 0 8px;font-size:24px;color:#1A4A5C;">Action Required: Ship Your Order</h2>
-    <p style="margin:0 0 24px;font-size:15px;color:#666666;">Hi ${data.artistName}, order <strong>#${orderNumber}</strong> has been waiting more than 3 business days for a tracking number. Please ship it as soon as possible.</p>
+    <p style="margin:0 0 24px;font-size:15px;color:#666666;">Hi ${artistName}, order <strong>#${orderNumber}</strong> has been waiting more than 3 business days for a tracking number. Please ship it as soon as possible.</p>
 
     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FFF8E1;border-left:4px solid #F59E0B;border-radius:0 6px 6px 0;margin-bottom:24px;">
       <tr>
@@ -51,9 +53,9 @@ export function overdueShipmentEmail(data: OverdueShipmentEmailData): string {
     ${divider()}
     ${sectionHeading("Ship To")}
     <p style="margin:0;font-size:14px;color:#2C3E4C;line-height:1.6;">
-      ${data.shippingAddress.name}<br />
-      ${data.shippingAddress.address}<br />
-      ${data.shippingAddress.city}, ${data.shippingAddress.state} ${data.shippingAddress.zipCode}
+      ${escapeHtml(data.shippingAddress.name)}<br />
+      ${escapeHtml(data.shippingAddress.address)}<br />
+      ${escapeHtml(data.shippingAddress.city)}, ${escapeHtml(data.shippingAddress.state)} ${escapeHtml(data.shippingAddress.zipCode)}
     </p>
 
     ${divider()}
