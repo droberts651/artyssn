@@ -6,15 +6,20 @@ import { sendEmail } from "../_shared/resend.ts";
 import { baseTemplate, metaRow, divider } from "../_shared/emailBase.ts";
 import { escapeHtml } from "../_shared/escapeHtml.ts";
 import { checkRateLimit, rateLimitResponse, getClientIp } from "../_shared/rateLimiter.ts";
+import { verifyTurnstileToken } from "../_shared/turnstile.ts";
 
 // Public, unauthenticated endpoint — the message body especially needs a
 // real bound, not just a truthiness check. email is validated so it's safe
 // to trust as replyTo (and as what's shown to the admin as "from").
+// turnstileToken is optional at the schema level — verifyTurnstileToken()
+// itself decides whether it's actually required (only once
+// TURNSTILE_SECRET_KEY is configured server-side).
 const ContactFormSchema = z.object({
   name: z.string().trim().min(1).max(100),
   email: z.string().trim().email().max(254),
   subject: z.string().trim().min(1).max(200),
   message: z.string().trim().min(1).max(5000),
+  turnstileToken: z.string().optional(),
 });
 
 const corsHeaders = {
@@ -52,7 +57,14 @@ export async function handler(req: Request): Promise<Response> {
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
-    const { name, email, subject, message } = parseResult.data;
+    const { name, email, subject, message, turnstileToken } = parseResult.data;
+
+    if (!await verifyTurnstileToken(turnstileToken, ip)) {
+      return new Response(
+        JSON.stringify({ error: "Verification failed. Please refresh the page and try again." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
 
     const content = `
       <h2 style="margin:0 0 16px;font-size:22px;color:#1A4A5C;">New contact form message</h2>

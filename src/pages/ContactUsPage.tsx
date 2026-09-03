@@ -12,6 +12,13 @@ import { supabase } from "@/lib/supabaseClient";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
+import TurnstileWidget from "@/components/Turnstile";
+
+// Unset until a Turnstile site is created (see .env.example) — the widget
+// simply doesn't render and no token is sent, matching send-contact-form's
+// own "not required unless TURNSTILE_SECRET_KEY is configured" behavior, so
+// this stays fully working either way.
+const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
 
 const ContactUsPage = () => {
   useDocumentMeta({
@@ -20,9 +27,16 @@ const ContactUsPage = () => {
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      toast({ title: "Please wait a moment", description: "Still verifying — try sending again in a second.", variant: "destructive" });
+      return;
+    }
+
     setIsSubmitting(true);
     const form = e.target as HTMLFormElement;
     const name = (form.elements.namedItem("name") as HTMLInputElement).value;
@@ -31,7 +45,7 @@ const ContactUsPage = () => {
     const message = (form.elements.namedItem("message") as HTMLTextAreaElement).value;
 
     const { error } = await supabase.functions.invoke("send-contact-form", {
-      body: { name, email, subject, message },
+      body: { name, email, subject, message, turnstileToken },
     });
     setIsSubmitting(false);
 
@@ -46,6 +60,7 @@ const ContactUsPage = () => {
     }
     toast({ title: "Message sent!", description: "We'll get back to you within 1–2 business days." });
     form.reset();
+    setTurnstileToken(null);
   };
 
   return (
@@ -110,6 +125,10 @@ const ContactUsPage = () => {
                       required
                     />
                   </div>
+
+                  {TURNSTILE_SITE_KEY && (
+                    <TurnstileWidget siteKey={TURNSTILE_SITE_KEY} onVerify={setTurnstileToken} onExpire={() => setTurnstileToken(null)} />
+                  )}
 
                   <Button
                     type="submit"
