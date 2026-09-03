@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
+import { checkRateLimit, rateLimitResponse, getClientIp } from "../_shared/rateLimiter.ts";
 import { captureException } from "../_shared/sentry.ts";
 
 const corsHeaders = {
@@ -44,10 +44,7 @@ serve(async (req) => {
     // Rate-limit by IP — no authenticated user on this public endpoint.
     // The "ip:" prefix keeps IP keys namespaced away from user-id keys in the
     // rate_limit_log table so they never collide even if an IP looks like a UUID.
-    const ip =
-      req.headers.get("CF-Connecting-IP") ||
-      req.headers.get("X-Forwarded-For")?.split(",")[0].trim() ||
-      "unknown";
+    const ip = getClientIp(req);
 
     if (!await checkRateLimit(supabaseAdmin, `ip:${ip}`, "estimate-shipping")) {
       return rateLimitResponse(corsHeaders);

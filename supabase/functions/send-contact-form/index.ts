@@ -5,7 +5,7 @@ import { captureException } from "../_shared/sentry.ts";
 import { sendEmail } from "../_shared/resend.ts";
 import { baseTemplate, metaRow, divider } from "../_shared/emailBase.ts";
 import { escapeHtml } from "../_shared/escapeHtml.ts";
-import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
+import { checkRateLimit, rateLimitResponse, getClientIp } from "../_shared/rateLimiter.ts";
 
 // Public, unauthenticated endpoint — the message body especially needs a
 // real bound, not just a truthiness check. email is validated so it's safe
@@ -39,10 +39,7 @@ export async function handler(req: Request): Promise<Response> {
     );
 
     // Rate-limit by IP — no authenticated user on this public endpoint.
-    const ip =
-      req.headers.get("CF-Connecting-IP") ||
-      req.headers.get("X-Forwarded-For")?.split(",")[0].trim() ||
-      "unknown";
+    const ip = getClientIp(req);
 
     if (!await checkRateLimit(supabaseAdmin, `ip:${ip}`, "send-contact-form")) {
       return rateLimitResponse(corsHeaders);

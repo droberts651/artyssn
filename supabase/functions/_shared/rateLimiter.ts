@@ -20,6 +20,36 @@
 //   submit-application-reply  10 / hour  (keyed by IP, no auth — writes to the application row)
 //   stripe-dashboard-link     10 / hour  (occasional use — artist checking their own account)
 
+/**
+ * Best-effort client IP for the handful of public, unauthenticated endpoints
+ * that rate-limit by IP instead of by user id. Verified live (a throwaway
+ * diagnostic function, since deleted) against this project's actual deployed
+ * edge runtime:
+ *   - cf-connecting-ip: Supabase's edge is fronted by Cloudflare, which sets
+ *     this itself and outright 403s a request where the client tries to set
+ *     it directly — reliable.
+ *   - x-forwarded-for: fully overwritten with the real hop chain before the
+ *     function ever sees it, NOT appended to whatever the client sent — a
+ *     forged value never survives. Its *first* entry is the real client IP
+ *     here (duplicated from Cloudflare + Supabase's own gateway hop); the
+ *     *last* entry is Supabase's own rotating internal load-balancer IP, not
+ *     the client's — using "last entry" (a common recommendation for a
+ *     standard reverse-proxy chain) would be wrong on this specific platform.
+ *   - sb-forwarded-for: Supabase's own single-value header carrying just the
+ *     real client IP — the cleanest signal, used first when present.
+ * None of this is documented by Supabase, so treat it as "verified today,"
+ * not a permanent contract — which is exactly why this is centralized in one
+ * place instead of copy-pasted per function.
+ */
+export function getClientIp(req: Request): string {
+  return (
+    req.headers.get("sb-forwarded-for") ||
+    req.headers.get("cf-connecting-ip") ||
+    req.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+    "unknown"
+  );
+}
+
 export type RateLimitConfig = { maxRequests: number; windowSeconds: number };
 
 export const RATE_LIMITS: Record<string, RateLimitConfig> = {
