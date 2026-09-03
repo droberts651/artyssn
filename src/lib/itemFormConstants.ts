@@ -24,14 +24,14 @@ export type ArtistStory = {
   id: string;
   title: string;
   summary: string | null;
-  story_type: string;
-  is_published: boolean;
+  story_type: string | null;
+  is_published: boolean | null;
 };
 
 export type AddonItemSummary = {
   id: string;
   title: string;
   price: number;
-  image_url: string;
+  image_url: string | null;
   quantity: number;
 };

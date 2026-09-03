@@ -23,7 +23,7 @@ const ItemStoriesSection = ({
   const [searchQuery, setSearchQuery] = useState("");
 
   const filteredStories = availableStories.filter((story) => {
-    const matchesType = selectedTypes.length === 0 || selectedTypes.includes(story.story_type);
+    const matchesType = selectedTypes.length === 0 || selectedTypes.includes(story.story_type ?? "");
     const matchesSearch = searchQuery === "" || story.title.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesType && matchesSearch;
   });

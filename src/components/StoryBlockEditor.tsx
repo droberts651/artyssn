@@ -23,7 +23,7 @@ import { compressImage, convertHeicToJpeg } from "@/lib/imageUtils";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { storagePathFromUrl } from "@/lib/storageUtils";
 import { toast } from "@/hooks/use-toast";
-import ImageEditor from "@/components/ImageEditor";
+import ImageEditor, { type EditedImage } from "@/components/ImageEditor";
 import VideoTrimmer from "@/components/VideoTrimmer";
 
 export const MAX_STORY_VIDEOS = 3;
@@ -771,8 +771,13 @@ const StoryBlockEditor = ({
           // Standalone image/video blocks can be re-uploaded in place by
           // clicking the thumbnail again — that replaces url without ever
           // going through removeBlock, so the old file must be cleaned up here.
-          if (b.url) deleteFromStorage(b.url);
-          return { ...b, url: data.publicUrl };
+          // (text/quote/divider blocks have no `url` and never reach this
+          // handler — this upload button only renders for image/video blocks.)
+          if (b.type === "image" || b.type === "video") {
+            if (b.url) deleteFromStorage(b.url);
+            return { ...b, url: data.publicUrl };
+          }
+          return b;
         })
       );
 
@@ -833,7 +838,7 @@ const StoryBlockEditor = ({
     setPendingVideoItem(null);
   };
 
-  const handleEditorApply = async (updated: { id: string; file: File; preview: string }) => {
+  const handleEditorApply = async (updated: EditedImage) => {
     if (!pendingEditItem) return;
     const blockId = pendingEditItem.blockId;
     URL.revokeObjectURL(pendingEditItem.preview);

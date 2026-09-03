@@ -148,7 +148,7 @@ type ForumPost = {
   content: string;
   created_at: string;
   updated_at: string;
-  is_question: boolean;
+  is_question: boolean | null;
   is_feature_request: boolean;
   parent_id: string | null;
   author_id: string | null;
@@ -156,7 +156,7 @@ type ForumPost = {
   author?: {
     full_name: string | null;
     avatar_url: string | null;
-  };
+  } | null;
   replies?: ForumPost[];
   vote_count?: number;
   user_voted?: boolean;

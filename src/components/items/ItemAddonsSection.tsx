@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PackagePlus, Loader2, Plus, Check, Search, X } from "lucide-react";
+import { Package, PackagePlus, Loader2, Plus, Check, Search, X } from "lucide-react";
 import { AddonItemSummary } from "@/lib/itemFormConstants";
 import { FormLabel } from "@/components/ui/form";
 
@@ -98,11 +98,17 @@ const ItemAddonsSection = ({
                     }`}>
                       {isLinked && <Check size={12} className="text-white" />}
                     </div>
-                    <img
-                      src={addon.image_url}
-                      alt={addon.title}
-                      className="w-8 h-8 rounded object-cover flex-shrink-0"
-                    />
+                    {addon.image_url ? (
+                      <img
+                        src={addon.image_url}
+                        alt={addon.title}
+                        className="w-8 h-8 rounded object-cover flex-shrink-0"
+                      />
+                    ) : (
+                      <div className="w-8 h-8 rounded flex-shrink-0 flex items-center justify-center bg-gray-100 text-gray-300">
+                        <Package size={14} />
+                      </div>
+                    )}
                     <div className="flex-1 min-w-0 flex items-center gap-2">
                       <p className="text-sm font-medium text-gray-800 truncate">{addon.title}</p>
                       <span className="text-xs text-gray-500 flex-shrink-0">${addon.price.toFixed(2)}</span>

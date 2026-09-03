@@ -19,6 +19,11 @@ interface FeedbackFormProps {
   artistName: string;
   storeName: string | null;
   itemName: string;
+  // Set when reviewing one specific item (e.g. from the product page) so the
+  // review can be attached to it via product_reviews.item_id. Omitted for a
+  // shop-level review initiated from an order that may span several items —
+  // item_id is left null there, which is what the nullable FK is for.
+  itemId?: string | null;
   orderId: string;
   userId: string;
   reviewerName: string;
@@ -32,6 +37,7 @@ const FeedbackForm = ({
   artistName,
   storeName,
   itemName,
+  itemId,
   orderId: _orderId,
   userId,
   reviewerName,
@@ -59,7 +65,7 @@ const FeedbackForm = ({
     try {
       const { error } = await supabase.from("product_reviews").insert({
         artist_id: artistId,
-        item_id: null,
+        item_id: itemId ?? null,
         item_name: itemName,
         user_id: userId,
         rating,

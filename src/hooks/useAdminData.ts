@@ -427,11 +427,14 @@ export const useAdminData = () => {
 
       for (const oi of (orderItemsRes.data || []) as {
         order_id: string; item_price: number; quantity: number; label_cost_cents: number | null; artist_id: string | null;
-        items: { artist_id: string }[] | null;
-        orders: { created_at: string; status: string }[] | null;
+        // order_items.product_id → items and order_items.order_id → orders
+        // are both forward (child→parent) FKs on NOT NULL columns, so
+        // PostgREST embeds each as a single, always-present object.
+        items: { artist_id: string };
+        orders: { created_at: string; status: string };
       }[]) {
-        const order0 = oi.orders?.[0];
-        const aid = oi.artist_id ?? oi.items?.[0]?.artist_id;
+        const order0 = oi.orders;
+        const aid = oi.artist_id ?? oi.items?.artist_id;
         if (!aid || !order0 || order0.status === "cancelled") continue;
         const d = new Date(order0.created_at);
         const subtotal    = oi.item_price * oi.quantity;
@@ -586,7 +589,7 @@ export const useAdminData = () => {
         return {
           id: p.id, title: p.title, content: p.content, createdAt: p.created_at,
           authorId: p.author_id, authorName: author?.full_name ?? null,
-          isQuestion: p.is_question,
+          isQuestion: p.is_question ?? false,
           replyCount: forumReplyMap[p.id] || 0,
           voteCount: forumVoteMap[p.id] || 0,
           authorBanned: author?.forum_banned ?? false,
@@ -602,7 +605,7 @@ export const useAdminData = () => {
         return {
           id: r.id, title: r.title, content: r.content, createdAt: r.created_at,
           authorId: r.author_id, authorName: author?.full_name ?? null,
-          isQuestion: r.is_question,
+          isQuestion: r.is_question ?? false,
           replyCount: 0,
           voteCount: 0,
           authorBanned: author?.forum_banned ?? false,

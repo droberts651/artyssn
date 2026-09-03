@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect } from "react";
-import { Heart, ShoppingCart, Search } from "lucide-react";
+import { Heart, ShoppingCart, Search, Package } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
@@ -20,8 +20,8 @@ type Item = {
   id: string;
   title: string;
   price: number;
-  image_url: string;
-  category: string;
+  image_url: string | null;
+  category: string | null;
   created_at: string;
   artist_id: string;
   profiles: {
@@ -70,7 +70,7 @@ const NewArrivalsPage = () => {
 
         // Build unique category list dynamically
         const uniqueCategories = [
-          ...new Set(fetched.map((i) => i.category).filter(Boolean))
+          ...new Set(fetched.map((i) => i.category).filter((c): c is string => Boolean(c)))
         ].sort();
         setCategories(uniqueCategories);
       } catch (err) {
@@ -89,7 +89,7 @@ const NewArrivalsPage = () => {
       name: item.title,
       price: item.price,
       quantity: 1,
-      image: item.image_url,
+      image: item.image_url || "",
     });
   };
 
@@ -203,12 +203,18 @@ const NewArrivalsPage = () => {
                   <div key={item.id} className="bg-white rounded-lg overflow-hidden shadow-md card-hover">
                     <div className="relative h-64 overflow-hidden group">
                       <Link to={`/product/${item.id}`}>
-                        <img
-                          src={item.image_url}
-                          alt={item.title}
-                          loading="lazy"
-                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                        />
+                        {item.image_url ? (
+                          <img
+                            src={item.image_url}
+                            alt={item.title}
+                            loading="lazy"
+                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center bg-gray-100 text-gray-300">
+                            <Package size={32} />
+                          </div>
+                        )}
                       </Link>
                       <div className="absolute inset-0 bg-black bg-opacity-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center pointer-events-none">
                         <div className="flex gap-3">

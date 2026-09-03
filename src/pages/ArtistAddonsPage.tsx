@@ -4,7 +4,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Plus, PackagePlus, ArrowLeft } from "lucide-react";
+import { Plus, Package, PackagePlus, ArrowLeft } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import AddonItemForm, { AddonRecord } from "@/components/AddonItemForm";
 import { supabase } from "@/lib/supabaseClient";
@@ -140,7 +140,13 @@ const ArtistAddonsPage = () => {
               {addons.map((addon) => (
                 <div key={addon.id} className="bg-white rounded-lg shadow-sm overflow-hidden transition-all hover:shadow-md">
                   <div className="relative h-40 overflow-hidden">
-                    <img src={addon.image_url} alt={addon.title} className="w-full h-full object-cover" />
+                    {addon.image_url ? (
+                      <img src={addon.image_url} alt={addon.title} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-gray-100 text-gray-300">
+                        <Package size={28} />
+                      </div>
+                    )}
                   </div>
                   <div className="p-4">
                     <h3 className="text-lg font-semibold text-[#4A90A4] mb-1">{addon.title}</h3>

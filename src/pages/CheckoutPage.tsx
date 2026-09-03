@@ -208,6 +208,15 @@ const CheckoutPage = () => {
   const [fieldErrors, setFieldErrors] = useState<Set<string>>(new Set());
 
   type StockIssue = { itemId: string; title: string; available: number };
+
+  // reserve_cart_items is a jsonb-returning RPC (see reserve_cart_items in
+  // 20260628000002_fix_reserve_cart_items_ambiguity.sql) — Supabase types it
+  // as the generic Json union, so its actual shape has to be asserted here.
+  type ReserveCartItemsResult = {
+    success: boolean;
+    errors?: Array<{ item_id: string; title?: string; available?: number }>;
+    expires_at?: string;
+  };
   const [stockIssues, setStockIssues] = useState<StockIssue[]>([]);
 
   // Check item availability as soon as the page loads so customers know
@@ -404,7 +413,7 @@ const CheckoutPage = () => {
       const { data: reserveData, error: reserveError } = await supabase.rpc("reserve_cart_items", {
         p_user_id: user.id,
         p_items: items.map((i) => ({ item_id: i.id, quantity: i.quantity })),
-      });
+      }) as { data: ReserveCartItemsResult | null; error: { message: string } | null };
 
       if (reserveError) throw new Error(reserveError.message);
 
@@ -418,7 +427,10 @@ const CheckoutPage = () => {
         return;
       }
 
-      reservationExpiresAt.current = new Date(reserveData.expires_at);
+      // reserve_cart_items always sets expires_at when success=true (checked
+      // above) — the fallback below only guards against that contract ever
+      // slipping, not a real expected case.
+      reservationExpiresAt.current = new Date(reserveData.expires_at ?? Date.now() + RESERVATION_SECONDS * 1000);
       setSecondsLeft(RESERVATION_SECONDS);
 
       // Step 2 — calculate shipping.

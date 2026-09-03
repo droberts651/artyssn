@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { ForumPostRecord, FlagRecord, ModerationLogEntry } from "@/hooks/useAdminData";
 import { supabase } from "@/lib/supabaseClient";
+import type { Database } from "@/integrations/supabase/types";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import {
@@ -186,7 +187,10 @@ const AdminForumTab = ({ posts, flags, moderationLog, onRefresh }: Props) => {
       const { error } = await supabase.rpc("admin_set_forum_ban", {
         target_user_id: pendingBan.authorId,
         banned: pendingBan.ban,
-        reason: pendingBan.ban ? (banNote.trim() || null) : null,
+        // Postgres accepts NULL for a plain `text` param (see the function
+        // body — it's only read when banned=true) even though the generated
+        // Args type doesn't reflect that nullability.
+        reason: (pendingBan.ban ? (banNote.trim() || null) : null) as string,
       });
       if (error) throw error;
 
@@ -263,7 +267,7 @@ const AdminForumTab = ({ posts, flags, moderationLog, onRefresh }: Props) => {
     if (!editContent.trim()) return;
     setSaving(true);
     try {
-      const update: Record<string, string> = { content: editContent.trim() };
+      const update: Database["public"]["Tables"]["forum_posts"]["Update"] = { content: editContent.trim() };
       if (!post.parentId && editTitle.trim()) update.title = editTitle.trim();
 
       const { error } = await supabase

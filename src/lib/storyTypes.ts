@@ -71,5 +71,5 @@ export const STORY_TYPES: StoryType[] = [
   },
 ];
 
-export const getStoryType = (value: string): StoryType =>
+export const getStoryType = (value: string | null): StoryType =>
   STORY_TYPES.find((t) => t.value === value) ?? STORY_TYPES[STORY_TYPES.length - 1];

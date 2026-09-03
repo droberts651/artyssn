@@ -58,7 +58,7 @@ const FeaturedArtists = () => {
               .eq("is_addon", false);
 
             const categories = [
-              ...new Set((items || []).map((i) => i.category).filter(Boolean))
+              ...new Set((items || []).map((i) => i.category).filter((c): c is string => Boolean(c)))
             ];
 
             return {

@@ -43,12 +43,12 @@ export type AddonRecord = {
   description: string | null;
   price: number;
   quantity: number;
-  free_shipping: boolean;
+  free_shipping: boolean | null;
   weight_oz: number | null;
   length_in: number | null;
   width_in: number | null;
   height_in: number | null;
-  image_url: string;
+  image_url: string | null;
 };
 
 type PhotoStatus = "idle" | "uploading" | "done" | "error";
@@ -66,7 +66,7 @@ const AddonItemForm = ({
   const { user } = useAuthStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [photo, setPhoto] = useState<PhotoState | null>(
-    addon ? { preview: addon.image_url, status: "done" } : null
+    addon?.image_url ? { preview: addon.image_url, status: "done" } : null
   );
   const [uploadedUrl, setUploadedUrl] = useState<string | null>(addon?.image_url ?? null);
 

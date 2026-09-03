@@ -19,10 +19,12 @@ import AvatarEditor from "@/components/AvatarEditor";
 import { FaInstagram, FaPinterest, FaFacebook, FaTiktok, FaYoutube } from "react-icons/fa";
 import StoryBlockEditor, { StoryBlock } from "@/components/StoryBlockEditor";
 import BannerEditor from "@/components/BannerEditor";
-import ImageEditor from "@/components/ImageEditor";
+import ImageEditor, { type EditedImage } from "@/components/ImageEditor";
 import BioContent from "@/components/BioContent";
 import ScaledPreview from "@/components/ScaledPreview";
 import { useMatchedHeight } from "@/hooks/useMatchedHeight";
+import type { ShipFromAddress, SocialLinks } from "@/lib/artistAccountTypes";
+import type { Database } from "@/integrations/supabase/types";
 
 // Artists only type their handle — the domain (and, for platforms that use one, the
 // leading @) is fixed and shown as a prefix in the input. Full URLs are still stored
@@ -134,8 +136,8 @@ const ArtistProfilePage = () => {
           .eq("user_id", user.id)
           .single();
 
-        const sfa = accountData?.ship_from_address || {};
-        const sl = accountData?.social_links || {};
+        const sfa = (accountData?.ship_from_address as ShipFromAddress | null) || {};
+        const sl = (accountData?.social_links as SocialLinks | null) || {};
 
         setFormData({
           full_name: profileData?.full_name || "",
@@ -247,7 +249,7 @@ const ArtistProfilePage = () => {
     setBioBannerEditItem({ id: `bio-banner-${Date.now()}`, file: croppedFile, preview });
   };
 
-  const handleBioBannerImageEditorApply = (updated: { id: string; file: File; preview: string }) => {
+  const handleBioBannerImageEditorApply = (updated: EditedImage) => {
     setBioBannerFile(updated.file);
     setBioBannerPreview(updated.preview);
     setBioBannerEditItem(null);
@@ -276,7 +278,7 @@ const ArtistProfilePage = () => {
   // Staged like avatar/bio banner — uploaded together with the rest of the
   // profile in handleSave, not immediately, so "Save Changes" stays the single
   // point where edits actually persist.
-  const handleLogoEditorApply = (updated: { id: string; file: File; preview: string }) => {
+  const handleLogoEditorApply = (updated: EditedImage) => {
     if (logoEditItem) URL.revokeObjectURL(logoEditItem.preview);
     setLogoEditItem(null);
     setLogoFile(updated.file);
@@ -364,7 +366,7 @@ const ArtistProfilePage = () => {
       }
 
       // Update profiles table
-      const profileUpdate: Record<string, unknown> = {
+      const profileUpdate: Database["public"]["Tables"]["profiles"]["Update"] = {
         full_name: formData.full_name,
         bio: formData.bio,
         bio_blocks: bioBlocks.length > 0 ? bioBlocks : null,
@@ -1008,10 +1010,10 @@ const ArtistProfilePage = () => {
         />
       )}
       <ImageEditor
-        image={bioBannerEditItem as any}
+        image={bioBannerEditItem}
         open={!!bioBannerEditItem}
         onClose={() => setBioBannerEditItem(null)}
-        onApply={handleBioBannerImageEditorApply as any}
+        onApply={handleBioBannerImageEditorApply}
       />
       <ImageEditor
         image={logoEditItem}

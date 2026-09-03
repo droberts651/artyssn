@@ -10,7 +10,14 @@ import { getErrorMessage } from "@/lib/errorUtils";
 import { convertHeicToJpeg } from "@/lib/imageUtils";
 import { rotatedRectWithMaxArea } from "@/lib/canvasMath";
 
-type EditorSettings = {
+// Canonical shapes for this whole image-editing feature — every caller
+// (CreateItemForm, EditItemForm, StoryBlockEditor, ArtistProfilePage) should
+// import these rather than redeclaring their own copies. Local duplicates of
+// both types drifted from this one in the past (a temperature-less
+// EditorSettings, several file-required ImageItem variants) and caused a
+// cluster of real type errors with no accompanying runtime bug — but the
+// drift itself is the risk worth closing.
+export type EditorSettings = {
   brightness: number;
   contrast: number;
   saturation: number;
@@ -19,7 +26,7 @@ type EditorSettings = {
   rotation: number;
 };
 
-type ImageItem = {
+export type ImageItem = {
   id: string;
   // Absent for images restored from a draft or otherwise not yet backed by a
   // local File — only preview/existingUrl is available for those until the
@@ -28,6 +35,11 @@ type ImageItem = {
   preview: string;
   editorSettings?: EditorSettings;
 };
+
+// What onApply actually delivers: canvas export always produces a real File
+// (see the canvas.toBlob callback below), so file is guaranteed here even
+// though it's optional on the general ImageItem.
+export type EditedImage = ImageItem & { file: File };
 
 // image.file is only present once a local File exists (freshly uploaded, or
 // already edited in this session) — fall back to deriving a name from the
@@ -40,7 +52,7 @@ interface ImageEditorProps {
   image: ImageItem | null;
   open: boolean;
   onClose: () => void;
-  onApply: (updated: ImageItem) => void;
+  onApply: (updated: EditedImage) => void;
   lastSettings?: EditorSettings | null;
 }
 

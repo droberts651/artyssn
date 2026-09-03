@@ -71,12 +71,12 @@ type Story = {
   summary: string | null;
   content: string;
   blocks: StoryBlock[] | null;
-  story_type: string;
+  story_type: string | null;
   cover_image_url: string | null;
-  is_published: boolean;
+  is_published: boolean | null;
   slug: string | null;
-  created_at: string;
-  updated_at: string;
+  created_at: string | null;
+  updated_at: string | null;
 };
 
 const STORY_TYPES: { value: string; label: string; description: string; color: string; icon: LucideIcon }[] = [
@@ -89,7 +89,7 @@ const STORY_TYPES: { value: string; label: string; description: string; color: s
   { value: "other",      label: "Other",              description: "Anything else you'd like to share", color: "bg-[#EEF5F8] text-[#1A4A5C]", icon: MoreHorizontal },
 ];
 
-const getType = (value: string) =>
+const getType = (value: string | null) =>
   STORY_TYPES.find((t) => t.value === value) || STORY_TYPES[STORY_TYPES.length - 1];
 
 const slugify = (text: string) =>
@@ -173,7 +173,7 @@ const StoryCard = ({ story, expandedId, onToggleExpand, onEdit, onDelete, onTogg
           )}
           {story.slug && <p className="text-xs text-gray-600 font-mono">/stories/{story.slug}</p>}
           <div className="flex items-center justify-between pt-1">
-            <p className="text-xs text-gray-600">Updated {formatLongDate(story.updated_at)}</p>
+            <p className="text-xs text-gray-600">Updated {formatLongDate(story.updated_at ?? story.created_at ?? new Date().toISOString())}</p>
             <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
               <button onClick={() => onPreview(story)} className="p-1 rounded text-gray-600 hover:text-[#4A90A4] hover:bg-[#EEF5F8] transition-colors" title="Preview story page">
                 <BookOpen size={13} />
@@ -525,7 +525,10 @@ const ArtistStoriesPage = () => {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      setStories(data || []);
+      // blocks is stored as jsonb (Json in the generated types) but is always
+      // written/read as StoryBlock[] by this app — same convention as
+      // profiles.bio_blocks.
+      setStories((data || []) as unknown as Story[]);
     } catch (err: unknown) {
       toast({ title: "Failed to load stories", description: getErrorMessage(err), variant: "destructive" });
     } finally {
@@ -629,9 +632,9 @@ const ArtistStoriesPage = () => {
       title: story.title,
       summary: story.summary || "",
       content: story.content,
-      story_type: story.story_type,
+      story_type: story.story_type || STORY_TYPES[0].value,
       slug: story.slug || slugify(story.title),
-      is_published: story.is_published,
+      is_published: story.is_published ?? false,
     };
     setEditingId(story.id);
     setFormData(editFormData);
@@ -790,7 +793,7 @@ const ArtistStoriesPage = () => {
 
   const filteredStories = selectedTypes.length === 0
     ? stories
-    : stories.filter((s) => selectedTypes.includes(s.story_type));
+    : stories.filter((s) => selectedTypes.includes(s.story_type ?? ""));
 
   const groupedStories = STORY_TYPES
     .map((t) => ({ type: t, stories: filteredStories.filter((s) => s.story_type === t.value) }))
@@ -1231,7 +1234,7 @@ const ArtistStoriesPage = () => {
     title={previewingStory.title}
     summary={previewingStory.summary ?? ""}
     content={previewingStory.content}
-    story_type={previewingStory.story_type}
+    story_type={previewingStory.story_type || STORY_TYPES[0].value}
     cover_image_url={previewingStory.cover_image_url}
     blocks={previewingStory.blocks ?? []}
     artistId={user.id}

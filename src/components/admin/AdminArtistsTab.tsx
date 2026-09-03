@@ -566,7 +566,9 @@ const AdminArtistsTab = ({
     const { error } = await supabase.rpc("admin_set_forum_ban", {
       target_user_id: artistId,
       banned: false,
-      reason: null,
+      // Postgres accepts NULL for this `text` param (only read when
+      // banned=true) even though the generated Args type doesn't reflect it.
+      reason: null as unknown as string,
     });
     if (error) {
       toast({ title: "Failed", description: getErrorMessage(error), variant: "destructive" });

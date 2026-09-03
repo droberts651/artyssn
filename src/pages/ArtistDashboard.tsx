@@ -5,6 +5,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabaseClient";
+import type { Database } from "@/integrations/supabase/types";
 import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
 import { useConnectStripe } from "@/hooks/useConnectStripe";
@@ -50,10 +51,10 @@ export type RecentListing = {
   id: string;
   title: string;
   price: number;
-  image_url: string;
-  category: string;
-  status: string;
-  view_count: number;
+  image_url: string | null;
+  category: string | null;
+  status: string | null;
+  view_count: number | null;
 };
 
 export type ListingImage = {
@@ -164,7 +165,7 @@ const ArtistDashboard = () => {
         }));
         setRecentListings(allListings.slice(0, 4));
         const imageList = allListings
-          .filter((item) => item.image_url)
+          .filter((item): item is typeof item & { image_url: string } => Boolean(item.image_url))
           .map((item) => ({ id: item.id, title: item.title, image_url: item.image_url, category: item.category, created_at: item.created_at }));
         setAllListingImages(imageList);
         const shuffled = [...imageList].sort(() => Math.random() - 0.5);
@@ -263,8 +264,10 @@ const ArtistDashboard = () => {
             id: p.id,
             title: p.title,
             created_at: p.created_at,
-            is_question: p.is_question,
-            author: (p.author as unknown as { full_name: string | null }[])?.[0] ?? null,
+            is_question: p.is_question ?? false,
+            // author_id is a forward FK (each post has exactly one author),
+            // so PostgREST embeds it as a single object, not an array.
+            author: (p.author as unknown as { full_name: string | null } | null) ?? null,
             replyCount: replyMap[p.id] || 0,
             voteCount: voteMap[p.id] || 0,
           }))
@@ -500,7 +503,7 @@ const ArtistDashboard = () => {
 
   const handleToggleBreak = async (activate: boolean) => {
     if (!user) return;
-    const update: Record<string, unknown> = { on_break: activate };
+    const update: Database["public"]["Tables"]["artist_accounts"]["Update"] = { on_break: activate };
     if (activate) {
       update.break_started_at = new Date().toISOString();
       update.break_returns_at = breakReturnsAt

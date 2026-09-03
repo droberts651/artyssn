@@ -40,11 +40,17 @@ const RecentListings = ({ recentListings }: RecentListingsProps) => {
               className="flex items-center gap-4 p-3 rounded-lg hover:bg-[#EEF5F8] transition-colors group"
             >
               <div className="w-14 h-14 rounded-lg overflow-hidden flex-shrink-0 bg-gray-100">
-                <img
-                  src={item.image_url}
-                  alt={item.title}
-                  className="w-full h-full object-cover"
-                />
+                {item.image_url ? (
+                  <img
+                    src={item.image_url}
+                    alt={item.title}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-gray-300">
+                    <Package size={20} />
+                  </div>
+                )}
               </div>
               <div className="flex-1 min-w-0">
                 <p className="font-medium text-gray-800 truncate group-hover:text-[#4A90A4] transition-colors">{item.title}</p>

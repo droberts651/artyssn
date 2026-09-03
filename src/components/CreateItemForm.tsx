@@ -17,7 +17,7 @@ import { useForm, useFormState } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { X, Image, Film, Loader2, GripVertical, Sparkles, Pencil, Check, RotateCcw, Camera, Truck, Play, Square } from "lucide-react";
-import ImageEditor from "@/components/ImageEditor";
+import ImageEditor, { type EditedImage } from "@/components/ImageEditor";
 import VideoTrimmer from "@/components/VideoTrimmer";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
@@ -827,7 +827,7 @@ const CreateItemForm = ({ onSuccess, initialValues, onHasChanges, defaultTaxCate
     }
   };
 
-  const handleEditApply = (updated: ImageItem) => {
+  const handleEditApply = (updated: EditedImage) => {
     if (updated.editorSettings) setLastEditorSettings(updated.editorSettings);
     setImages(prev => prev.map(img => {
       if (img.id !== updated.id) return img;

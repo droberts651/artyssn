@@ -1,23 +1,23 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ShoppingCart } from "lucide-react";
+import { ArrowLeft, ShoppingCart, Package } from "lucide-react";
 import { getStoryType } from "@/lib/storyTypes";
 import StoryBlockRenderer from "@/components/StoryBlockRenderer";
-import { StoryBlock } from "@/components/StoryBlockEditor";
+import { StoryBlock, StepBlock } from "@/components/StoryBlockEditor";
 
 export type RelatedItem = {
   id: string;
   title: string;
   price: number;
-  image_url: string;
-  category: string;
+  image_url: string | null;
+  category: string | null;
 };
 
 type StoryContentProps = {
   title: string;
   summary: string | null;
   content: string;
-  storyType: string;
+  storyType: string | null;
   coverImageUrl: string | null;
   blocks: StoryBlock[];
   artistId: string | null;
@@ -35,7 +35,7 @@ const StepCard = ({
   block,
   number,
 }: {
-  block: StoryBlock;
+  block: StepBlock;
   number: number;
 }) => (
   <div className="bg-white rounded-lg p-4 border border-gray-100 flex gap-3 items-start">
@@ -86,7 +86,7 @@ const StoryContent = ({
   const storyType = getStoryType(storyTypeValue);
   const typeLabel = storyType.label;
 
-  const stepBlocks = blocks.filter((b) => b.type === "step");
+  const stepBlocks = blocks.filter((b): b is StepBlock => b.type === "step");
   const narrativeBlocks = blocks.filter((b) => b.type !== "step");
   const hasSidebar = stepBlocks.length > 0 || relatedItems.length > 0;
 
@@ -152,7 +152,13 @@ const StoryContent = ({
             className="bg-white rounded-lg border border-gray-100 overflow-hidden flex gap-3 hover:shadow-sm transition-shadow"
           >
             <div className="relative w-16 h-16 flex-shrink-0 overflow-hidden group">
-              <img src={item.image_url} alt={item.title} className="w-full h-full object-cover" />
+              {item.image_url ? (
+                <img src={item.image_url} alt={item.title} className="w-full h-full object-cover" />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center bg-gray-100 text-gray-300">
+                  <Package size={20} />
+                </div>
+              )}
               <button
                 onClick={() => handleAddToCart(item)}
                 className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
@@ -294,11 +300,17 @@ const StoryContent = ({
                   className="bg-white rounded-lg overflow-hidden border border-gray-100 hover:shadow-md transition-shadow"
                 >
                   <div className="relative h-36 overflow-hidden group">
-                    <img
-                      src={item.image_url}
-                      alt={item.title}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
+                    {item.image_url ? (
+                      <img
+                        src={item.image_url}
+                        alt={item.title}
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-gray-100 text-gray-300">
+                        <Package size={28} />
+                      </div>
+                    )}
                     <button
                       onClick={() => handleAddToCart(item)}
                       className="absolute bottom-2 right-2 bg-white rounded-full p-1.5 shadow opacity-0 group-hover:opacity-100 transition-opacity"

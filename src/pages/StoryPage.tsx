@@ -16,9 +16,9 @@ type Story = {
   summary: string | null;
   content: string;
   blocks: StoryBlock[] | null;
-  story_type: string;
+  story_type: string | null;
   cover_image_url: string | null;
-  artist_id: string;
+  artist_id: string | null;
   profiles: {
     full_name: string | null;
     avatar_url: string | null;
@@ -82,6 +82,9 @@ const StoryPage = () => {
         const rawProfile = data.profiles as { full_name: string | null; avatar_url: string | null; artist_accounts: { store_name: string | null; shop_logo_url: string | null } | null } | null;
         setStory({
           ...data,
+          // blocks is jsonb (Json in the generated types) but always written/
+          // read as StoryBlock[] by this app — same convention as bio_blocks.
+          blocks: data.blocks as unknown as StoryBlock[] | null,
           profiles: rawProfile ? {
             full_name: rawProfile.full_name,
             avatar_url: rawProfile.avatar_url,
@@ -105,7 +108,7 @@ const StoryPage = () => {
             .eq("is_addon", false)
             .limit(6);
           setRelatedItems(items || []);
-        } else {
+        } else if (data.artist_id) {
           const { data: items } = await supabase
             .from("items")
             .select("id, title, price, image_url, category")
@@ -132,7 +135,7 @@ const StoryPage = () => {
       name: item.title,
       price: item.price,
       quantity: 1,
-      image: item.image_url,
+      image: item.image_url || "",
     });
   };
 

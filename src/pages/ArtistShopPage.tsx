@@ -33,7 +33,7 @@ type Item = {
   image_url: string | null;
   category: string | null;
   quantity: number;
-  status: string;
+  status: string | null;
 };
 
 const ItemCard = ({ item, onAddToCart, onBreak }: { item: Item; onAddToCart: (item: Item) => void; onBreak: boolean }) => (

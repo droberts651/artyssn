@@ -204,7 +204,11 @@ const CustomerOrdersPage = () => {
       }
 
       setReviewedArtistIds(
-        new Set((reviewsResult.data || []).map((r) => r.artist_id).filter(Boolean))
+        new Set(
+          (reviewsResult.data || [])
+            .map((r) => r.artist_id)
+            .filter((id): id is string => Boolean(id))
+        )
       );
 
       if (itemsResult.error) throw itemsResult.error;
@@ -231,7 +235,11 @@ const CustomerOrdersPage = () => {
           supabase.from("artist_accounts").select("user_id, store_name").in("user_id", artistIds),
         ]);
         profileMap = new Map((profilesRes.data || []).map((p) => [p.id, p.full_name as string | null]));
-        accountMap = new Map((accountsRes.data || []).map((a) => [a.user_id, a.store_name as string | null]));
+        accountMap = new Map(
+          (accountsRes.data || [])
+            .filter((a): a is typeof a & { user_id: string } => Boolean(a.user_id))
+            .map((a) => [a.user_id, a.store_name as string | null])
+        );
       }
 
       const enriched: Order[] = ordersData.map((order) => {
@@ -247,6 +255,10 @@ const CustomerOrdersPage = () => {
         }
         return {
           ...order,
+          // Always a real object at insert time (process-payment always
+          // supplies one) — jsonb/Json in the generated type just doesn't
+          // know that.
+          shipping_address: order.shipping_address as Record<string, unknown>,
           order_items: items,
           return_request: returnsMap.get(order.id) ?? null,
           artist_id: artistId,

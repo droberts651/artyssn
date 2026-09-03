@@ -56,8 +56,11 @@ const AccountSecurityPage = () => {
     try {
       // Clean up any abandoned unverified factor from a previous attempt so
       // they don't quietly accumulate against the per-user MFA factor limit.
+      // `data.totp` is typed (and behaves) as verified-only in supabase-js —
+      // unverified factors only ever show up in `data.all`, so this has to
+      // filter that list instead or it silently finds nothing to clean up.
       const { data: existing } = await supabase.auth.mfa.listFactors();
-      const stale = existing?.totp.filter((f) => f.status === "unverified") ?? [];
+      const stale = existing?.all.filter((f) => f.factor_type === "totp" && f.status === "unverified") ?? [];
       for (const factor of stale) {
         await supabase.auth.mfa.unenroll({ factorId: factor.id });
       }

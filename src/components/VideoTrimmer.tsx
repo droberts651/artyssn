@@ -187,7 +187,11 @@ export default function VideoTrimmer({ file, maxSeconds = DEFAULT_MAX_SECONDS, s
       ]);
 
       const data = await ff.readFile("output.mp4") as Uint8Array;
-      const blob = new Blob([data], { type: "video/mp4" });
+      // ffmpeg.wasm's Uint8Array is typed generically over its backing
+      // buffer (ArrayBufferLike, which includes SharedArrayBuffer); Blob's
+      // stricter BlobPart type wants it pinned to a real ArrayBuffer. Always
+      // a plain ArrayBuffer in practice — this file never touches SharedArrayBuffer.
+      const blob = new Blob([data as BlobPart], { type: "video/mp4" });
       const outName = file.name.replace(/\.[^.]+$/, "") + "_clip.mp4";
       onConfirm(new File([blob], outName, { type: "video/mp4" }));
     } catch (err) {

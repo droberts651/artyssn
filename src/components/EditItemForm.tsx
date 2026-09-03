@@ -17,7 +17,7 @@ import { useForm, useFormState } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { X, Image, Film, Loader2, GripVertical, Pencil, Truck, Eye, Check, Play, Square } from "lucide-react";
-import ImageEditor from "@/components/ImageEditor";
+import ImageEditor, { type EditedImage, type EditorSettings } from "@/components/ImageEditor";
 import VideoTrimmer from "@/components/VideoTrimmer";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
@@ -97,14 +97,6 @@ type Item = {
   tax_category?: string | null;
   video_url?: string | null;
   keep_full_quality?: boolean;
-};
-
-type EditorSettings = {
-  brightness: number;
-  contrast: number;
-  saturation: number;
-  vignette: number;
-  rotation: number;
 };
 
 type SortableImageItem = {
@@ -317,7 +309,7 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
     });
   };
 
-  const handleEditApply = (updated: { id: string; file: File; preview: string; editorSettings?: EditorSettings }) => {
+  const handleEditApply = (updated: EditedImage) => {
     if (updated.editorSettings) setLastEditorSettings(updated.editorSettings);
     setAllImages(prev => prev.map(img =>
       img.id === updated.id ? { id: updated.id, url: updated.preview, isNew: true, file: updated.file } : img

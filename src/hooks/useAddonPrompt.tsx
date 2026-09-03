@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, PackagePlus } from "lucide-react";
+import { Check, Package, PackagePlus } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useCartStore, CartItem } from "@/store/cartStore";
 import { toast } from "@/hooks/use-toast";
@@ -58,7 +58,7 @@ export const useAddonPrompt = () => {
     let addonCount = 0;
     for (const addon of pending.addons) {
       if (selected.has(addon.id)) {
-        addItem({ id: addon.id, name: addon.title, price: addon.price, quantity: 1, image: addon.image_url });
+        addItem({ id: addon.id, name: addon.title, price: addon.price, quantity: 1, image: addon.image_url || "" });
         addonCount++;
       }
     }
@@ -107,7 +107,13 @@ export const useAddonPrompt = () => {
                   }`}>
                     {isSelected && <Check size={12} className="text-white" />}
                   </div>
-                  <img src={addon.image_url} alt={addon.title} className="w-10 h-10 rounded object-cover flex-shrink-0" />
+                  {addon.image_url ? (
+                    <img src={addon.image_url} alt={addon.title} className="w-10 h-10 rounded object-cover flex-shrink-0" />
+                  ) : (
+                    <div className="w-10 h-10 rounded flex-shrink-0 flex items-center justify-center bg-gray-100 text-gray-300">
+                      <Package size={16} />
+                    </div>
+                  )}
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-gray-800 truncate">{addon.title}</p>
                     <p className="text-xs text-gray-500">

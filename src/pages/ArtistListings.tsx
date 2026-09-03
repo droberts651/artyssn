@@ -43,21 +43,21 @@ type Item = {
   id: string;
   title: string;
   price: number;
-  image_url: string;
-  category: string;
+  image_url: string | null;
+  category: string | null;
   quantity: number;
-  status: string;
-  is_featured: boolean;
+  status: string | null;
+  is_featured: boolean | null;
   featured_order: number | null;
-  view_count: number;
+  view_count: number | null;
   created_at: string;
-  description?: string;
-  free_shipping?: boolean;
-  weight_oz?: number;
-  length_in?: number;
-  width_in?: number;
-  height_in?: number;
-  tags?: string;
+  description?: string | null;
+  free_shipping?: boolean | null;
+  weight_oz?: number | null;
+  length_in?: number | null;
+  width_in?: number | null;
+  height_in?: number | null;
+  tags?: string | null;
   video_url?: string | null;
 };
 
@@ -141,6 +141,7 @@ const ArtistListings = () => {
         .eq("artist_id", user.id);
       const soldMap: Record<string, number> = {};
       for (const sale of salesData || []) {
+        if (!sale.item_id) continue; // sale survives even if its item was later deleted
         soldMap[sale.item_id] = (soldMap[sale.item_id] || 0) + sale.quantity;
       }
       setUnitsSoldMap(soldMap);
@@ -326,7 +327,7 @@ const ArtistListings = () => {
     .sort((a, b) => (a.featured_order ?? 999) - (b.featured_order ?? 999));
 
   const categories = Array.from(
-    new Set(listings.map((l) => l.category).filter(Boolean))
+    new Set(listings.map((l) => l.category).filter((c): c is string => Boolean(c)))
   ).sort();
 
   const filteredListings = listings.filter((listing) => {
@@ -492,7 +493,24 @@ const ArtistListings = () => {
               <div className="mt-6">
                 {editingItem && (
                   <EditItemForm
-                    item={editingItem}
+                    // EditItemForm's own Item type requires a real image_url
+                    // (every item created through the app has one — the create
+                    // form requires at least one image upload); this list's own
+                    // Item type is nullable to also cover items with no image
+                    // (e.g. legacy/imported rows) for display purposes.
+                    item={{
+                      ...editingItem,
+                      image_url: editingItem.image_url ?? "",
+                      category: editingItem.category ?? "",
+                      status: editingItem.status ?? "active",
+                      description: editingItem.description ?? undefined,
+                      free_shipping: editingItem.free_shipping ?? undefined,
+                      weight_oz: editingItem.weight_oz ?? undefined,
+                      length_in: editingItem.length_in ?? undefined,
+                      width_in: editingItem.width_in ?? undefined,
+                      height_in: editingItem.height_in ?? undefined,
+                      tags: editingItem.tags ?? undefined,
+                    }}
                     onSuccess={() => { setEditSheetOpen(false); setEditingItem(null); setEditHasChanges(false); fetchListings(); }}
                     onHasChanges={setEditHasChanges}
                     saveTrigger={editSaveTrigger}
@@ -590,11 +608,17 @@ const ArtistListings = () => {
                         <span className="w-6 text-center text-sm font-semibold text-[#4A90A4] flex-shrink-0">
                           {index + 1}
                         </span>
-                        <img
-                          src={item.image_url}
-                          alt={item.title}
-                          className="w-10 h-10 rounded object-cover flex-shrink-0"
-                        />
+                        {item.image_url ? (
+                          <img
+                            src={item.image_url}
+                            alt={item.title}
+                            className="w-10 h-10 rounded object-cover flex-shrink-0"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded flex-shrink-0 flex items-center justify-center bg-gray-100 text-gray-300">
+                            <Package size={16} />
+                          </div>
+                        )}
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-gray-800 truncate">{item.title}</p>
                           <p className="text-xs text-gray-500">${item.price.toFixed(2)}</p>
@@ -689,11 +713,17 @@ const ArtistListings = () => {
                   {sortedListings.map((item) => (
                     <div key={item.id} className={`bg-white rounded-lg shadow-sm overflow-hidden transition-all hover:shadow-md ${item.status === "inactive" ? "opacity-60" : ""}`}>
                       <div className="relative h-48 overflow-hidden">
-                        <img
-                          src={item.image_url}
-                          alt={item.title}
-                          className="w-full h-full object-cover"
-                        />
+                        {item.image_url ? (
+                          <img
+                            src={item.image_url}
+                            alt={item.title}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center bg-gray-100 text-gray-300">
+                            <Package size={32} />
+                          </div>
+                        )}
                         <div className="absolute top-2 right-2 bg-[#2C3E4C] text-white text-xs font-semibold px-2 py-1 rounded shadow-sm">
                           {item.category}
                         </div>

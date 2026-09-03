@@ -173,7 +173,12 @@ const ArtistBioPage = () => {
           return;
         }
 
-        setArtist({ ...raw, artist_accounts: accountRes.data ?? null });
+        setArtist({
+          ...raw,
+          artist_accounts: accountRes.data
+            ? { ...accountRes.data, social_links: (accountRes.data.social_links as Record<string, string> | null) ?? null }
+            : null,
+        });
         setBioBlocks((raw.bio_blocks as StoryBlock[]) || null);
         setIsBioPublished(raw.is_bio_published);
 

@@ -12,7 +12,7 @@ export type OrderItem = {
   item_image_url: string | null;
   items: {
     title: string;
-    image_url: string;
+    image_url: string | null;
     weight_oz: number | null;
     length_in: number | null;
     width_in: number | null;
@@ -130,6 +130,10 @@ export const useArtistOrders = (userId: string | undefined) => {
         const f = fulfillmentsMap.get(order.id);
         return {
           ...order,
+          // Always a real object at insert time (process-payment always
+          // supplies one) — jsonb/Json in the generated type just doesn't
+          // know that.
+          shipping_address: order.shipping_address as Record<string, unknown>,
           // Overlay per-artist fulfillment fields when available
           status:                f?.status                ?? order.status,
           tracking_number:       f?.tracking_number       ?? order.tracking_number,

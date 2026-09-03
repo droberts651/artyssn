@@ -50,7 +50,7 @@ type Item = {
   id: string;
   title: string;
   price: number;
-  view_count: number;
+  view_count: number | null;
   category: string | null;
   image_url: string | null;
   quantity: number;

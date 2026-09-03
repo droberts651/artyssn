@@ -53,8 +53,8 @@ type Product = {
 type ProductImage = {
   id: string;
   url: string;
-  display_order: number;
-  is_cover: boolean;
+  display_order: number | null;
+  is_cover: boolean | null;
 };
 
 type AttachedStory = {
@@ -156,6 +156,7 @@ const ProductDetailsPage = () => {
   const [canReview, setCanReview] = useState(false);
   const [userHasReviewed, setUserHasReviewed] = useState(false);
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
+  const [reviewOrderId, setReviewOrderId] = useState<string | null>(null);
 
   const [relatedByArtist, setRelatedByArtist] = useState<RelatedItem[]>([]);
   const [relatedByCategory, setRelatedByCategory] = useState<RelatedItem[]>([]);
@@ -330,6 +331,7 @@ const ProductDetailsPage = () => {
       .limit(1);
 
     setCanReview(!!ordersData && ordersData.length > 0);
+    setReviewOrderId(ordersData?.[0]?.id ?? null);
   }, [productId, user]);
 
   useEffect(() => {
@@ -437,7 +439,7 @@ const ProductDetailsPage = () => {
   const addSelectedAddonsToCart = () => {
     for (const addon of linkedAddons) {
       if (selectedAddonIds.has(addon.id)) {
-        addItem({ id: addon.id, name: addon.title, price: addon.price, quantity: 1, image: addon.image_url });
+        addItem({ id: addon.id, name: addon.title, price: addon.price, quantity: 1, image: addon.image_url || "" });
       }
     }
   };
@@ -881,7 +883,13 @@ const ProductDetailsPage = () => {
                             }`}>
                               {isSelected && <Check size={12} className="text-white" />}
                             </div>
-                            <img src={addon.image_url} alt={addon.title} className="w-10 h-10 rounded object-cover flex-shrink-0" />
+                            {addon.image_url ? (
+                              <img src={addon.image_url} alt={addon.title} className="w-10 h-10 rounded object-cover flex-shrink-0" />
+                            ) : (
+                              <div className="w-10 h-10 rounded flex-shrink-0 flex items-center justify-center bg-gray-100 text-gray-300">
+                                <Package size={16} />
+                              </div>
+                            )}
                             <div className="flex-1 min-w-0">
                               <p className="text-sm font-medium text-gray-800 truncate">{addon.title}</p>
                               <p className="text-xs text-gray-500">
@@ -1095,11 +1103,14 @@ const ProductDetailsPage = () => {
         )}
       </main>
 
-      {user && (
+      {user && reviewOrderId && (
         <FeedbackForm
-          productId={productId!}
-          productName={product.title}
+          artistId={product.artist_id}
           artistName={artistName}
+          storeName={storeName ?? null}
+          itemName={product.title}
+          itemId={productId}
+          orderId={reviewOrderId}
           userId={user.id}
           reviewerName={
             user.user_metadata?.full_name || user.email || "Verified Buyer"
@@ -1198,7 +1209,13 @@ const ProductDetailsPage = () => {
                     }`}>
                       {isSelected && <Check size={12} className="text-white" />}
                     </div>
-                    <img src={addon.image_url} alt={addon.title} className="w-10 h-10 rounded object-cover flex-shrink-0" />
+                    {addon.image_url ? (
+                      <img src={addon.image_url} alt={addon.title} className="w-10 h-10 rounded object-cover flex-shrink-0" />
+                    ) : (
+                      <div className="w-10 h-10 rounded flex-shrink-0 flex items-center justify-center bg-gray-100 text-gray-300">
+                        <Package size={16} />
+                      </div>
+                    )}
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-gray-800 truncate">{addon.title}</p>
                       <p className="text-xs text-gray-500">

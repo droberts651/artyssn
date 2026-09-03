@@ -753,6 +753,7 @@ const AdminFinancialsTab = ({ financialsData, financialsLoading, fetchFinancials
       const dailyMap: Record<string, number> = {};
 
       for (const row of data) {
+        if (!row.used_at) continue; // a usage row with no timestamp can't be bucketed by day/week/month
         const usedAt = new Date(row.used_at);
         const co2    = (row.estimated_grams_co2 as number) ?? 1.0;
         co2AllTime += co2;
