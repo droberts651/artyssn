@@ -14,11 +14,13 @@ import { FunctionsHttpError } from "@supabase/supabase-js";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import TurnstileWidget from "@/components/Turnstile";
 
-// Unset until a Turnstile site is created (see .env.example) — the widget
-// simply doesn't render and no token is sent, matching send-contact-form's
-// own "not required unless TURNSTILE_SECRET_KEY is configured" behavior, so
-// this stays fully working either way.
-const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
+// Site keys are Cloudflare's public identifier for the Turnstile site — not
+// a secret, meant to be embedded in client code — so a real default here
+// (rather than requiring VITE_TURNSTILE_SITE_KEY to be set in Vercel) is
+// fine. The env var still overrides it, e.g. for a future staging site with
+// its own Turnstile registration.
+const TURNSTILE_SITE_KEY =
+  (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined) || "0x4AAAAAAEmVtKw34M1AFYMW";
 
 const ContactUsPage = () => {
   useDocumentMeta({
