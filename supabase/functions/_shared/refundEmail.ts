@@ -4,6 +4,7 @@ import {
   divider,
   metaRow,
 } from "./emailBase.ts";
+import { escapeHtml } from "./escapeHtml.ts";
 
 export interface RefundEmailData {
   orderId: string;
@@ -18,7 +19,7 @@ export function refundEmail(data: RefundEmailData): string {
   const content = `
     <h2 style="margin:0 0 8px;font-size:24px;color:#1A4A5C;">Your refund has been issued</h2>
     <p style="margin:0 0 24px;font-size:15px;color:#666666;">
-      Hi ${data.customerName}, a refund for order <strong>#${orderNumber}</strong> has been processed.
+      Hi ${escapeHtml(data.customerName)}, a refund for order <strong>#${orderNumber}</strong> has been processed.
     </p>
 
     ${metaRow("Order #", orderNumber)}

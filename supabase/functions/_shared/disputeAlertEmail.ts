@@ -5,6 +5,7 @@ import {
   sectionHeading,
   metaRow,
 } from "./emailBase.ts";
+import { escapeHtml } from "./escapeHtml.ts";
 
 function humanize(value: string): string {
   const spaced = value.replace(/_/g, " ");
@@ -46,7 +47,7 @@ export function disputeAlertEmail(data: DisputeAlertEmailData): string {
         <tr>
           <td style="padding:14px 18px;">
             <p style="margin:0;font-size:14px;color:${data.outcome === "won" ? "#065F46" : "#991B1B"};font-weight:600;">
-              This dispute has been closed. Outcome: ${data.outcome ? humanize(data.outcome) : "unknown"}.
+              This dispute has been closed. Outcome: ${data.outcome ? escapeHtml(humanize(data.outcome)) : "unknown"}.
             </p>
           </td>
         </tr>
@@ -70,7 +71,7 @@ export function disputeAlertEmail(data: DisputeAlertEmailData): string {
 
     ${divider()}
     ${sectionHeading("Dispute ID")}
-    <p style="margin:0 0 20px;font-size:13px;color:#666666;font-family:monospace;">${data.disputeId}</p>
+    <p style="margin:0 0 20px;font-size:13px;color:#666666;font-family:monospace;">${escapeHtml(data.disputeId)}</p>
 
     ${button("View in Stripe Dashboard", data.dashboardUrl)}
   `;
@@ -79,6 +80,6 @@ export function disputeAlertEmail(data: DisputeAlertEmailData): string {
     content,
     isOpened
       ? `New dispute on ${amount} — evidence due ${data.evidenceDueBy ? new Date(data.evidenceDueBy).toLocaleDateString() : "soon"}.`
-      : `Dispute closed — outcome: ${data.outcome ? humanize(data.outcome) : "unknown"}.`,
+      : `Dispute closed — outcome: ${data.outcome ? escapeHtml(humanize(data.outcome)) : "unknown"}.`,
   );
 }

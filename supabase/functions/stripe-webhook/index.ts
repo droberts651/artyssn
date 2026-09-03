@@ -3,20 +3,25 @@ import { captureException } from "../_shared/sentry.ts";
 import { sendEmail } from "../_shared/resend.ts";
 import { disputeAlertEmail } from "../_shared/disputeAlertEmail.ts";
 import { disputeArtistNoticeEmail } from "../_shared/disputeArtistNoticeEmail.ts";
+import { escapeHtml } from "../_shared/escapeHtml.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 async function alertAdmin(event: string, piId: string, orderId: string | null, err: unknown): Promise<void> {
-  const message = err instanceof Error ? err.message : String(err);
+  // event/piId/orderId are our own literals / Stripe/UUID-shaped ids, not
+  // free text — but err.message can end up carrying arbitrary text (a
+  // thrown error elsewhere in this handler could echo back a DB value or
+  // similar), so escape everything here rather than reason case-by-case.
+  const message = escapeHtml(err instanceof Error ? err.message : String(err));
   await sendEmail({
     to: "droberts651@gmail.com",
     subject: `⚠️ Webhook error — ${event}`,
     html: `
       <p><strong>A webhook handler failed silently.</strong> The event returned 200 to Stripe (no retry), but processing did not complete.</p>
       <ul>
-        <li><strong>Event:</strong> ${event}</li>
-        <li><strong>Payment intent:</strong> ${piId}</li>
-        ${orderId ? `<li><strong>Order ID:</strong> ${orderId}</li>` : ""}
+        <li><strong>Event:</strong> ${escapeHtml(event)}</li>
+        <li><strong>Payment intent:</strong> ${escapeHtml(piId)}</li>
+        ${orderId ? `<li><strong>Order ID:</strong> ${escapeHtml(orderId)}</li>` : ""}
         <li><strong>Error:</strong> ${message}</li>
         <li><strong>Time:</strong> ${new Date().toISOString()}</li>
       </ul>

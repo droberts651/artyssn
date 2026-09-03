@@ -1,9 +1,21 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { z } from "https://esm.sh/zod@3.22.4";
 import { captureException } from "../_shared/sentry.ts";
 import { sendEmail } from "../_shared/resend.ts";
 import { baseTemplate, metaRow, divider } from "../_shared/emailBase.ts";
+import { escapeHtml } from "../_shared/escapeHtml.ts";
 import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
+
+// Public, unauthenticated endpoint — the message body especially needs a
+// real bound, not just a truthiness check. email is validated so it's safe
+// to trust as replyTo (and as what's shown to the admin as "from").
+const ContactFormSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  email: z.string().trim().email().max(254),
+  subject: z.string().trim().min(1).max(200),
+  message: z.string().trim().min(1).max(5000),
+});
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,7 +28,7 @@ const corsHeaders = {
 // below is every admin profile's own email.
 const INTENDED_ADDRESS = "support@artyssn.com";
 
-serve(async (req) => {
+export async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
@@ -36,10 +48,14 @@ serve(async (req) => {
       return rateLimitResponse(corsHeaders);
     }
 
-    const { name, email, subject, message } = await req.json();
-    if (!name || !email || !subject || !message) {
-      throw new Error("Missing name, email, subject, or message");
+    const parseResult = ContactFormSchema.safeParse(await req.json());
+    if (!parseResult.success) {
+      return new Response(
+        JSON.stringify({ error: "Invalid form data", details: parseResult.error.flatten().fieldErrors }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
+    const { name, email, subject, message } = parseResult.data;
 
     const content = `
       <h2 style="margin:0 0 16px;font-size:22px;color:#1A4A5C;">New contact form message</h2>
@@ -48,7 +64,7 @@ serve(async (req) => {
       ${metaRow("Email", email)}
       ${metaRow("Subject", subject)}
       ${divider()}
-      <p style="margin:0;font-size:14px;color:#2C3E4C;white-space:pre-wrap;">${message}</p>
+      <p style="margin:0;font-size:14px;color:#2C3E4C;white-space:pre-wrap;">${escapeHtml(message)}</p>
     `;
 
     const { data: admins } = await supabaseAdmin
@@ -64,7 +80,7 @@ serve(async (req) => {
         sendEmail({
           to,
           subject: `[Contact Form] ${subject}`,
-          html: baseTemplate(content, `New message from ${name}`),
+          html: baseTemplate(content, `New message from ${escapeHtml(name)}`),
           replyTo: email,
         })
       ),
@@ -94,4 +110,6 @@ serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
-});
+}
+
+serve(handler);

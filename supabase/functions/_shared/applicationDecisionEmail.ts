@@ -1,4 +1,5 @@
 import { baseTemplate, button, divider } from "./emailBase.ts";
+import { escapeHtml } from "./escapeHtml.ts";
 
 export interface ApplicationApprovedEmailData {
   applicantName: string;
@@ -20,7 +21,7 @@ export function applicationApprovedEmail(data: ApplicationApprovedEmailData): st
   const inviteUrl = `${data.siteUrl}/artist/invite?code=${encodeURIComponent(data.inviteCode)}`;
 
   const content = `
-    <h2 style="margin:0 0 8px;font-size:22px;color:#1A4A5C;">You're in, ${data.applicantName}!</h2>
+    <h2 style="margin:0 0 8px;font-size:22px;color:#1A4A5C;">You're in, ${escapeHtml(data.applicantName)}!</h2>
     <p style="margin:0 0 24px;font-size:15px;color:#666666;">
       We loved your application. Your work is exactly what Artyssn is about.
     </p>
@@ -29,7 +30,7 @@ export function applicationApprovedEmail(data: ApplicationApprovedEmailData): st
       Your invite code
     </p>
     <p style="margin:0 0 24px;font-size:32px;font-weight:700;letter-spacing:4px;color:#2C3E4C;font-family:monospace;text-align:center;">
-      ${data.inviteCode}
+      ${escapeHtml(data.inviteCode)}
     </p>
 
     ${button("Use Your Invite Code", inviteUrl)}
@@ -46,14 +47,14 @@ export function applicationApprovedEmail(data: ApplicationApprovedEmailData): st
     </p>
   `;
 
-  return baseTemplate(content, `You're in — your Artyssn artist invite code: ${data.inviteCode}`);
+  return baseTemplate(content, `You're in — your Artyssn artist invite code: ${escapeHtml(data.inviteCode)}`);
 }
 
 export function applicationDeclinedEmail(data: ApplicationDeclinedEmailData): string {
   const content = `
     <h2 style="margin:0 0 8px;font-size:22px;color:#1A4A5C;">Thank you for applying</h2>
     <p style="margin:0 0 16px;font-size:15px;color:#666666;">
-      Hi ${data.applicantName},
+      Hi ${escapeHtml(data.applicantName)},
     </p>
     <p style="margin:0 0 16px;font-size:15px;color:#666666;">
       Thank you for taking the time to apply to sell on Artyssn. We review every application
@@ -82,14 +83,14 @@ export function applicationInfoRequestEmail(data: ApplicationInfoRequestEmailDat
     <h2 style="margin:0 0 8px;font-size:22px;color:#1A4A5C;">
       A quick question about your application
     </h2>
-    <p style="margin:0 0 24px;font-size:15px;color:#666666;">Hi ${data.applicantName},</p>
+    <p style="margin:0 0 24px;font-size:15px;color:#666666;">Hi ${escapeHtml(data.applicantName)},</p>
     <p style="margin:0 0 16px;font-size:15px;color:#666666;">
       Thank you for applying to sell on Artyssn. We're reviewing your application
       and had one question before we make a decision:
     </p>
     <div style="margin:0 0 24px;padding:16px 20px;background:#EEF5F8;border-left:3px solid #4A90A4;border-radius:4px;">
       <p style="margin:0;font-size:15px;color:#1A4A5C;font-style:italic;line-height:1.6;">
-        "${data.question}"
+        "${escapeHtml(data.question)}"
       </p>
     </div>
 

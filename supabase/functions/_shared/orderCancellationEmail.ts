@@ -6,6 +6,7 @@ import {
   metaRow,
   itemRow,
 } from "./emailBase.ts";
+import { escapeHtml } from "./escapeHtml.ts";
 
 export interface OrderCancellationEmailItem {
   name: string;
@@ -33,10 +34,11 @@ export function orderCancellationEmail(data: OrderCancellationEmailData): string
   const orderNumber = data.orderId.replace(/-/g, "").slice(0, 8).toUpperCase();
   const itemRows = data.items.map((i) => itemRow(i.name, i.quantity, i.price)).join("");
   const multipleItems = data.items.length > 1;
+  const customerName = escapeHtml(data.customerName);
 
   const introText = data.fullOrderCancelled
-    ? `Hi ${data.customerName}, your order <strong>#${orderNumber}</strong> has been cancelled.`
-    : `Hi ${data.customerName}, the item${multipleItems ? "s" : ""} below ${multipleItems ? "have" : "has"} been cancelled from order <strong>#${orderNumber}</strong>. The rest of your order is still being prepared as normal.`;
+    ? `Hi ${customerName}, your order <strong>#${orderNumber}</strong> has been cancelled.`
+    : `Hi ${customerName}, the item${multipleItems ? "s" : ""} below ${multipleItems ? "have" : "has"} been cancelled from order <strong>#${orderNumber}</strong>. The rest of your order is still being prepared as normal.`;
 
   const refundNote = data.refundIssued
     ? `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#EEF5F8;border-radius:6px;">

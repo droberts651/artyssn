@@ -3,6 +3,7 @@ import {
   button,
   divider,
 } from "./emailBase.ts";
+import { escapeHtml } from "./escapeHtml.ts";
 
 export interface MfaResetAlertEmailData {
   customerName: string;
@@ -13,7 +14,7 @@ export function mfaResetAlertEmail(data: MfaResetAlertEmailData): string {
   const content = `
     <h2 style="margin:0 0 8px;font-size:24px;color:#1A4A5C;">Two-factor authentication was turned off</h2>
     <p style="margin:0 0 24px;font-size:15px;color:#666666;line-height:1.6;">
-      Hi ${data.customerName}, two-factor authentication on your Artyssn account was just turned off using the "lost your authenticator" option during sign-in.
+      Hi ${escapeHtml(data.customerName)}, two-factor authentication on your Artyssn account was just turned off using the "lost your authenticator" option during sign-in.
     </p>
 
     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FFF8E1;border-left:4px solid #F59E0B;border-radius:0 6px 6px 0;margin-bottom:24px;">
