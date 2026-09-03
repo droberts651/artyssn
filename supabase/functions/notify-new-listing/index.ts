@@ -3,8 +3,20 @@ import { captureException } from "../_shared/sentry.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { sendEmail } from "../_shared/resend.ts";
 import { newListingEmail } from "../_shared/newListingEmail.ts";
+import { verifyCronSecret } from "../_shared/verifyCronSecret.ts";
 
-serve(async (req) => {
+export async function handler(req: Request): Promise<Response> {
+  // Database webhook receiver (items INSERT/UPDATE trigger, see
+  // notify_new_listing_webhook() in 20260903000000_authenticate_notify_webhooks.sql)
+  // — not a real user request. Not in config.toml, so verify_jwt=true (the
+  // gateway default) applies, but that only checks for *some* valid Supabase
+  // JWT — the public anon key passes it. Require the shared cron secret
+  // (same pattern as notify-new-application) so an arbitrary caller can't
+  // email every one of an artist's followers with attacker-chosen content.
+  if (!verifyCronSecret(req)) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+
   try {
     const payload = await req.json();
     const item = payload.record;
@@ -20,10 +32,21 @@ serve(async (req) => {
       { auth: { persistSession: false } }
     );
 
+    // Re-fetch the item by id rather than trusting the webhook payload's
+    // content fields directly — the payload is still only trusted for the
+    // status-transition check above, which genuinely needs old vs. new.
+    const { data: freshItem } = await supabase
+      .from("items")
+      .select("title, price, image_url, artist_id")
+      .eq("id", item.id)
+      .single();
+
+    if (!freshItem) return new Response("Item not found", { status: 200 });
+
     const { data: artist } = await supabase
       .from("profiles")
       .select("full_name, username")
-      .eq("id", item.artist_id)
+      .eq("id", freshItem.artist_id)
       .single();
 
     if (!artist) return new Response("Artist not found", { status: 200 });
@@ -31,7 +54,7 @@ serve(async (req) => {
     const { data: follows } = await supabase
       .from("artist_follows")
       .select("follower_id")
-      .eq("artist_id", item.artist_id);
+      .eq("artist_id", freshItem.artist_id);
 
     if (!follows || follows.length === 0) {
       return new Response(JSON.stringify({ sent: 0 }), {
@@ -51,11 +74,11 @@ serve(async (req) => {
         subject: `New listing from ${artistName}`,
         html: newListingEmail({
           artistName,
-          artistId: item.artist_id,
+          artistId: freshItem.artist_id,
           itemId: item.id,
-          itemTitle: item.title,
-          itemPrice: item.price,
-          itemImageUrl: item.image_url ?? null,
+          itemTitle: freshItem.title,
+          itemPrice: freshItem.price,
+          itemImageUrl: freshItem.image_url ?? null,
           siteUrl,
         }),
       });
@@ -73,4 +96,6 @@ serve(async (req) => {
     console.error("notify-new-listing error:", err.message);
     return new Response(JSON.stringify({ error: err.message }), { status: 500 });
   }
-});
+}
+
+serve(handler);

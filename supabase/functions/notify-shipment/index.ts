@@ -1,6 +1,8 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { captureException } from "../_shared/sentry.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { verifyServiceRole } from "../_shared/verifyServiceRole.ts";
+import { escapeHtml } from "../_shared/escapeHtml.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,9 +18,23 @@ function trackingUrl(carrier: string, trackingNumber: string): string {
   return `https://www.17track.net/en/track#nums=${trackingNumber}`;
 }
 
-serve(async (req) => {
+export async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
+  }
+
+  // Internal-only — called by buy-shipping-label with the service-role key
+  // as its bearer token, never directly by a customer/artist request. Not
+  // in config.toml, so verify_jwt=true (the gateway default) applies, but
+  // that only checks for *some* valid Supabase JWT — the public anon key
+  // passes it. Require the service-role key specifically so an arbitrary
+  // caller can't re-trigger this (and re-send the shipped email) for any
+  // order id at will.
+  if (!verifyServiceRole(req)) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 
   try {
@@ -99,10 +115,24 @@ serve(async (req) => {
     const trackUrl = trackingUrl(carrierName || "", trackingNumber);
     const fromLabel = storeName || "Artyssn";
 
+    // All of the above (store name, carrier/tracking as entered at
+    // label-purchase time, item titles, the customer's own shipping
+    // address) is user-controlled content — escape before interpolating
+    // into HTML.
+    const safeFromLabel = escapeHtml(fromLabel);
+    const safeCarrierName = escapeHtml(carrierName || "Carrier");
+    const safeTrackingNumber = escapeHtml(trackingNumber);
+    const safeTrackUrl = escapeHtml(trackUrl);
+    const safeShipName = escapeHtml(shippingAddress?.name || "");
+    const safeShipAddress = escapeHtml(shippingAddress?.address || "");
+    const safeShipCity = escapeHtml(shippingAddress?.city || "");
+    const safeShipState = escapeHtml(shippingAddress?.state || "");
+    const safeShipZip = escapeHtml(shippingAddress?.zipCode || "");
+
     const itemRows = (orderItems || []).map((item: any) => `
       <tr>
         <td style="padding:10px 0;border-bottom:1px solid #f3f4f6;">
-          <div style="font-size:14px;font-weight:600;color:#111;">${item.item_title || "Item"}</div>
+          <div style="font-size:14px;font-weight:600;color:#111;">${escapeHtml(item.item_title || "Item")}</div>
           <div style="font-size:13px;color:#6b7280;">Qty: ${item.quantity}</div>
         </td>
         <td style="padding:10px 0;border-bottom:1px solid #f3f4f6;text-align:right;font-size:14px;color:#111;">
@@ -129,17 +159,17 @@ serve(async (req) => {
             </div>
             <div style="background:#fff;padding:24px 32px;border:1px solid #e5e7eb;border-top:none;">
               <p style="margin:0 0 20px;font-size:15px;color:#374151;">
-                Great news — your items from <strong>${fromLabel}</strong> have shipped. Here's your tracking information:
+                Great news — your items from <strong>${safeFromLabel}</strong> have shipped. Here's your tracking information:
               </p>
 
               <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:16px 20px;margin-bottom:24px;">
                 <div style="font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">Carrier</div>
-                <div style="font-size:15px;font-weight:600;color:#111;margin-bottom:14px;">${carrierName || "Carrier"}</div>
+                <div style="font-size:15px;font-weight:600;color:#111;margin-bottom:14px;">${safeCarrierName}</div>
                 <div style="font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">Tracking Number</div>
-                <div style="font-size:15px;font-weight:600;color:#111;font-family:monospace;">${trackingNumber}</div>
+                <div style="font-size:15px;font-weight:600;color:#111;font-family:monospace;">${safeTrackingNumber}</div>
               </div>
 
-              <a href="${trackUrl}" style="display:inline-block;background:#4A90A4;color:white;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:600;font-size:15px;margin-bottom:28px;">
+              <a href="${safeTrackUrl}" style="display:inline-block;background:#4A90A4;color:white;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:600;font-size:15px;margin-bottom:28px;">
                 Track Your Package
               </a>
 
@@ -158,9 +188,9 @@ serve(async (req) => {
               <div style="margin-bottom:20px;">
                 <div style="font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">Shipping To</div>
                 <div style="font-size:14px;color:#374151;">
-                  ${shippingAddress?.name || ""}<br/>
-                  ${shippingAddress?.address || ""}<br/>
-                  ${shippingAddress?.city || ""}, ${shippingAddress?.state || ""} ${shippingAddress?.zipCode || ""}
+                  ${safeShipName}<br/>
+                  ${safeShipAddress}<br/>
+                  ${safeShipCity}, ${safeShipState} ${safeShipZip}
                 </div>
               </div>
 
@@ -192,4 +222,6 @@ serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
-});
+}
+
+serve(handler);

@@ -20,6 +20,17 @@ verify_jwt = false
 [functions.notify-new-application]
 verify_jwt = false
 
+# Same pattern as notify-new-application above — DB-trigger receivers
+# authenticated by the shared x-cron-secret header (fetched live from
+# cron.job by the trigger itself, see notify_new_listing_webhook() /
+# notify_new_message_webhook() in
+# 20260903000000_authenticate_notify_webhooks.sql), not a Supabase JWT.
+[functions.notify-new-listing]
+verify_jwt = false
+
+[functions.notify-new-message]
+verify_jwt = false
+
 [functions.send-invite-code-reminders]
 verify_jwt = false
 
