@@ -129,15 +129,6 @@ const ProductDetailsPage = () => {
   const { addItem } = useCartStore();
   const { user } = useAuthStore();
 
-  // Canonical is known as soon as the param resolves; title/description
-  // only once the item finishes loading — the hook falls back to the
-  // site-wide defaults for whichever isn't ready yet.
-  useDocumentMeta({
-    title: product ? `${product.title} | Artyssn` : undefined,
-    description: product?.description?.slice(0, 160),
-    canonical: productId ? `https://artyssn.com/product/${productId}` : undefined,
-  });
-
   const [product, setProduct] = useState<Product | null>(null);
   const [images, setImages] = useState<ProductImage[]>([]);
   const [stories, setStories] = useState<AttachedStory[]>([]);
@@ -151,6 +142,15 @@ const ProductDetailsPage = () => {
   const [linkedAddons, setLinkedAddons] = useState<AddonItemSummary[]>([]);
   const [selectedAddonIds, setSelectedAddonIds] = useState<Set<string>>(new Set());
   const [pendingAction, setPendingAction] = useState<"cart" | "buy" | null>(null);
+
+  // Canonical is known as soon as the param resolves; title/description
+  // only once the item finishes loading — the hook falls back to the
+  // site-wide defaults for whichever isn't ready yet.
+  useDocumentMeta({
+    title: product ? `${product.title} | Artyssn` : undefined,
+    description: product?.description?.slice(0, 160),
+    canonical: productId ? `https://artyssn.com/product/${productId}` : undefined,
+  });
 
   const [reviews, setReviews] = useState<FeedbackItem[]>([]);
   const [canReview, setCanReview] = useState(false);
