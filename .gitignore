@@ -24,6 +24,11 @@ coverage
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
+# typescript.tsdk pins the editor to this repo's own TypeScript install
+# (node_modules) instead of the editor's bundled copy — without it, editor
+# diagnostics and the actual tsc/build/CI can silently disagree (see git
+# history on tsconfig.app.json's ignoreDeprecations line).
+!.vscode/settings.json
 .idea
 .DS_Store
 *.suo

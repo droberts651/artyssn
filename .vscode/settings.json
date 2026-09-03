@@ -1,0 +1,10 @@
+{
+  // Use this repo's pinned TypeScript (node_modules) for editor diagnostics
+  // instead of VS Code's own bundled copy. Without this, the editor's
+  // TS version and `tsc`/build/CI's version can silently disagree — which is
+  // exactly what caused tsconfig.app.json's "ignoreDeprecations" value to
+  // drift out of sync with what's actually installed (see git history on
+  // that line). VS Code will prompt once to approve using the workspace
+  // version; accept it so editor diagnostics match what the CLI sees.
+  "typescript.tsdk": "node_modules/typescript/lib"
+}
