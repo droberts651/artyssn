@@ -5,7 +5,7 @@
 // transitively imports supabaseClient.ts, which reads localStorage at
 // module load time.)
 import { describe, it, expect } from "vitest";
-import { fetchAllPageViews, type PageViewRow, type PageViewsClient } from "../AdminTrafficTab";
+import { fetchAllPageViews, PAGE_SIZE, type PageViewRow, type PageViewsClient } from "../AdminTrafficTab";
 
 function makeRow(daysAgo: number, path = "/"): PageViewRow {
   const created = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString();
@@ -47,12 +47,14 @@ describe("fetchAllPageViews", () => {
     expect(result.rows).toHaveLength(3);
   });
 
-  it("pages through and returns recent rows that a single 1000-row request would have missed", async () => {
-    // This is the actual bug: 1000 old rows plus 3 recent ones, ordered
-    // ascending — a single unpaginated request (PostgREST's default cap)
-    // would return only the first 1000 and never reach the recent ones.
-    // fetchAllPageViews must not stop there.
-    const oldRows = Array.from({ length: 1000 }, (_, i) => makeRow(30 - i / 34)); // spread across the range, oldest first
+  it("pages through and returns recent rows that a single unpaginated request would have missed", async () => {
+    // This is the actual bug: a full page of old rows plus 3 recent ones,
+    // ordered ascending — a single unpaginated request (PostgREST's row
+    // cap) would return only the first page and never reach the recent
+    // ones. fetchAllPageViews must not stop there. Sized off the real
+    // PAGE_SIZE rather than a hardcoded number so this stays correct if
+    // that constant ever changes.
+    const oldRows = Array.from({ length: PAGE_SIZE }, (_, i) => makeRow(30 - i / (PAGE_SIZE / 30))); // spread across the range, oldest first
     const recentRows = [makeRow(2, "/checkout"), makeRow(1, "/checkout"), makeRow(0, "/checkout")];
     const allRows = [...oldRows, ...recentRows];
 
@@ -60,15 +62,15 @@ describe("fetchAllPageViews", () => {
     const result = await fetchAllPageViews(client, new Date(0).toISOString());
 
     expect(result.error).toBeNull();
-    expect(result.rows).toHaveLength(1003);
-    expect(getCallCount()).toBe(2); // one full page (1000) + one partial page (3)
+    expect(result.rows).toHaveLength(PAGE_SIZE + 3);
+    expect(getCallCount()).toBe(2); // one full page + one partial page (3)
 
     const paths = result.rows.map((r) => r.path);
     expect(paths.filter((p) => p === "/checkout")).toHaveLength(3);
   });
 
   it("stops immediately and returns nothing collected so far when a page errors", async () => {
-    const rows = Array.from({ length: 1000 }, (_, i) => makeRow(30 - i / 34));
+    const rows = Array.from({ length: PAGE_SIZE }, (_, i) => makeRow(30 - i / (PAGE_SIZE / 30)));
     const { client } = makeMockClient(rows, 1); // error on the very first page
     const result = await fetchAllPageViews(client, new Date(0).toISOString());
     expect(result.error).toBe("simulated DB error");

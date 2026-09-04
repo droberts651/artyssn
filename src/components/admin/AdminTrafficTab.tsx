@@ -3,12 +3,20 @@ import { supabase } from "@/lib/supabaseClient";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 
 const RANGE_DAYS = 30;
-// Supabase's PostgREST layer caps a single request at this many rows by
-// default. A real month of traffic can exceed it easily — with ascending
-// order, that silently truncated the response to the OLDEST rows in range,
-// never reaching anything recent. Page through with .range() instead of
-// assuming everything fits in one request.
-const PAGE_SIZE = 1000;
+// Supabase's PostgREST layer caps how many rows a single request can
+// return — 1000 by default, and this project has no override in
+// supabase/config.toml, so that default almost certainly applies (couldn't
+// get a live HTTP confirmation of the exact number — the service-role key
+// here is Supabase's newer non-JWT format, which doesn't work as a Bearer
+// token for a direct REST probe). Rather than bet the fix on that number
+// being exactly right, PAGE_SIZE stays well under it: as long as this is
+// <= the server's real cap, .range(from, from+PAGE_SIZE-1) always returns
+// exactly what's asked for except on the genuinely last page, so
+// "data.length < PAGE_SIZE" is a reliable stop signal regardless of what
+// the true cap actually is. This is what actually broke the chart before:
+// a single unpaginated, ascending-order request silently truncated to the
+// OLDEST rows in range and never reached anything recent.
+export const PAGE_SIZE = 500;
 
 export type PageViewRow = { path: string; referrer: string | null; visitor_id: string; created_at: string };
 type DailyPoint = { day: string; label: string; pageviews: number; visitors: number };
