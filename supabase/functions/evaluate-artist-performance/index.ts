@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { captureException } from "../_shared/sentry.ts";
 import { sendEmail } from "../_shared/resend.ts";
 import { performanceFlagEmail } from "../_shared/performanceFlagEmail.ts";
+import { verifyCronHeader } from "../_shared/cronAuth.ts";
 
 // ─── Thresholds (must match ArtistAgreementPage.tsx copy) ──────────────────
 const RATING_MIN        = 3.5;   // flag when avg_rating < this
@@ -15,8 +16,7 @@ const DASHBOARD_URL =
 
 serve(async (req: Request): Promise<Response> => {
   // ── Auth: only the cron job may call this ──────────────────────────────────
-  const cronSecret = req.headers.get("x-cron-secret");
-  if (cronSecret !== Deno.env.get("CRON_SECRET")) {
+  if (!(await verifyCronHeader(req))) {
     return new Response("Unauthorized", { status: 401 });
   }
 

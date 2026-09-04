@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { captureException } from "../_shared/sentry.ts";
+import { verifyCronBearer } from "../_shared/cronAuth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { sendEmail } from "../_shared/resend.ts";
 import { overdueShipmentEmail } from "../_shared/overdueShipmentEmail.ts";
@@ -31,13 +32,10 @@ interface OrderItem {
 }
 
 serve(async (req) => {
-  // Protect endpoint — only the cron job (or an admin) should call this
-  const cronSecret = Deno.env.get("CRON_SECRET");
-  if (cronSecret) {
-    const auth = req.headers.get("Authorization");
-    if (auth !== `Bearer ${cronSecret}`) {
-      return new Response("Unauthorized", { status: 401 });
-    }
+  // Protect endpoint — only the cron job should call this. Fails closed: a
+  // missing CRON_SECRET rejects every request rather than leaving this open.
+  if (!(await verifyCronBearer(req))) {
+    return new Response("Unauthorized", { status: 401 });
   }
 
   const supabase = createClient(

@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { captureException } from "../_shared/sentry.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { verifyCronSecret } from "../_shared/verifyCronSecret.ts";
+import { verifyCronHeader } from "../_shared/cronAuth.ts";
 import { escapeHtml } from "../_shared/escapeHtml.ts";
 
 export async function handler(req: Request): Promise<Response> {
@@ -13,7 +13,7 @@ export async function handler(req: Request): Promise<Response> {
   // (same pattern as notify-new-application) so an arbitrary caller can't
   // pick any conversation they're part of and deliver attacker-chosen HTML
   // to the other participant.
-  if (!verifyCronSecret(req)) {
+  if (!(await verifyCronHeader(req))) {
     return new Response("Unauthorized", { status: 401 });
   }
 

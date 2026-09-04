@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { captureException } from "../_shared/sentry.ts";
 import { sendEmail } from "../_shared/resend.ts";
 import { inviteCodeReminderEmail } from "../_shared/inviteCodeReminderEmail.ts";
+import { verifyCronBearer } from "../_shared/cronAuth.ts";
 
 // How far ahead of expiration to warn someone — tune this single constant to
 // change the reminder window. Runs daily, so a code crosses into this window
@@ -32,12 +33,10 @@ interface ApplicationRow {
 }
 
 serve(async (req) => {
-  const cronSecret = Deno.env.get("CRON_SECRET");
-  if (cronSecret) {
-    const auth = req.headers.get("Authorization");
-    if (auth !== `Bearer ${cronSecret}`) {
-      return new Response("Unauthorized", { status: 401 });
-    }
+  // Fails closed: a missing CRON_SECRET rejects every request rather than
+  // leaving this open.
+  if (!(await verifyCronBearer(req))) {
+    return new Response("Unauthorized", { status: 401 });
   }
 
   const supabase = createClient(

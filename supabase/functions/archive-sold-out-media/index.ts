@@ -6,6 +6,7 @@ import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-
 // against a real stored image before picking this version.
 import { Image } from "https://deno.land/x/imagescript@1.3.0/mod.ts";
 import { captureException } from "../_shared/sentry.ts";
+import { verifyCronBearer } from "../_shared/cronAuth.ts";
 
 // ─── Tunables ────────────────────────────────────────────────────────────────
 const BUCKET = "item-media";
@@ -235,12 +236,11 @@ async function processItem(supabase: SupabaseClient, item: CandidateItem): Promi
 }
 
 serve(async (req) => {
-  const cronSecret = Deno.env.get("CRON_SECRET");
-  if (cronSecret) {
-    const auth = req.headers.get("Authorization");
-    if (auth !== `Bearer ${cronSecret}`) {
-      return new Response("Unauthorized", { status: 401 });
-    }
+  // Fails closed: a missing CRON_SECRET rejects every request rather than
+  // leaving this open — this endpoint deletes media, so an unauthenticated
+  // instance is destructive, not just inconvenient.
+  if (!(await verifyCronBearer(req))) {
+    return new Response("Unauthorized", { status: 401 });
   }
 
   const supabase = createClient(

@@ -3,7 +3,7 @@ import { captureException } from "../_shared/sentry.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { sendEmail } from "../_shared/resend.ts";
 import { newListingEmail } from "../_shared/newListingEmail.ts";
-import { verifyCronSecret } from "../_shared/verifyCronSecret.ts";
+import { verifyCronHeader } from "../_shared/cronAuth.ts";
 
 export async function handler(req: Request): Promise<Response> {
   // Database webhook receiver (items INSERT/UPDATE trigger, see
@@ -13,7 +13,7 @@ export async function handler(req: Request): Promise<Response> {
   // JWT — the public anon key passes it. Require the shared cron secret
   // (same pattern as notify-new-application) so an arbitrary caller can't
   // email every one of an artist's followers with attacker-chosen content.
-  if (!verifyCronSecret(req)) {
+  if (!(await verifyCronHeader(req))) {
     return new Response("Unauthorized", { status: 401 });
   }
 
