@@ -3,6 +3,7 @@ import { captureException } from "../_shared/sentry.ts";
 import { sendEmail } from "../_shared/resend.ts";
 import { disputeAlertEmail } from "../_shared/disputeAlertEmail.ts";
 import { disputeArtistNoticeEmail } from "../_shared/disputeArtistNoticeEmail.ts";
+import { sendOrderEmails } from "../_shared/orderEmails.ts";
 import { escapeHtml } from "../_shared/escapeHtml.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
@@ -371,7 +372,7 @@ serve(async (req) => {
     // Find the order
     const { data: order, error: orderFetchError } = await supabase
       .from("orders")
-      .select("id, status, user_id")
+      .select("id, status, user_id, shipping_address")
       .eq("stripe_payment_intent_id", paymentIntent.id)
       .single();
 
@@ -416,7 +417,7 @@ serve(async (req) => {
     // Fetch order items joined with item details for sales records
     const { data: orderItems, error: itemsError } = await supabase
       .from("order_items")
-      .select("product_id, quantity, item_price, items!order_items_product_id_fkey(artist_id)")
+      .select("product_id, quantity, item_price, item_title, items!order_items_product_id_fkey(artist_id)")
       .eq("order_id", order.id);
 
     if (itemsError) {
@@ -439,6 +440,97 @@ serve(async (req) => {
       if (salesError) {
         console.error("Failed to insert sales records:", salesError.message);
       }
+    }
+
+    // Send order confirmation emails ("Order Confirmed!" to the customer,
+    // "New Order!" to each artist) now that payment has actually succeeded —
+    // moved here from process-payment, which used to send these right after
+    // creating the PaymentIntent (before the customer had necessarily paid
+    // anything), to the client-supplied shippingInfo.email rather than the
+    // authenticated account's real address. The idempotency guard above
+    // (order.status === "paid" -> return early) also means a redelivered
+    // webhook for an already-paid order never re-sends these. Best-effort:
+    // a failed email must never affect the order processing that already
+    // completed above.
+    try {
+      if (orderItems && orderItems.length > 0) {
+        const { data: customerAuthUser } = await supabase.auth.admin.getUserById(order.user_id);
+        const customerEmail = customerAuthUser?.user?.email;
+
+        if (!customerEmail) {
+          console.error(`No account email found for order ${order.id} (user ${order.user_id}) — skipping order emails`);
+        } else {
+          const siteUrl = Deno.env.get("SITE_URL") || "https://artyssn.com";
+          const shippingAddr =
+            typeof order.shipping_address === "string"
+              ? JSON.parse(order.shipping_address)
+              : order.shipping_address;
+
+          const artistIds = [...new Set(orderItems.map((oi: any) => oi.items?.artist_id).filter(Boolean))];
+
+          const [{ data: artistProfiles }, { data: fulfillments }] = await Promise.all([
+            supabase.from("profiles").select("id, full_name, username").in("id", artistIds),
+            supabase.from("order_fulfillments").select("artist_id, notes, quoted_cents").eq("order_id", order.id),
+          ]);
+
+          interface ArtistProfile { id: string; full_name: string | null; username: string | null; }
+          const profileMap = new Map<string, ArtistProfile>(
+            (artistProfiles ?? []).map((p: ArtistProfile) => [p.id, p])
+          );
+          interface Fulfillment { artist_id: string; notes: string | null; quoted_cents: number | null; }
+          const fulfillmentMap = new Map<string, Fulfillment>(
+            (fulfillments ?? []).map((f: Fulfillment) => [f.artist_id, f])
+          );
+
+          const emailPromises = artistIds.map((artistId) => {
+            const artist = profileMap.get(artistId);
+            if (!artist?.username) return Promise.resolve();
+
+            const artistItems = orderItems
+              .filter((oi: any) => oi.items?.artist_id === artistId)
+              .map((oi: any) => ({
+                name: oi.item_title ?? "Item",
+                quantity: oi.quantity,
+                price: oi.item_price,
+              }));
+
+            const artistSubtotal = artistItems.reduce(
+              (sum: number, i: { price: number; quantity: number }) => sum + i.price * i.quantity,
+              0
+            );
+            // Each artist's own shipping cost, persisted at checkout time —
+            // not the whole order's, so a multi-artist order shows each
+            // artist their own subtotal/shipping/total, not the combined one.
+            const artistShippingCents = fulfillmentMap.get(artistId)?.quoted_cents ?? 0;
+
+            return sendOrderEmails({
+              orderId: order.id,
+              customerName: shippingAddr.name,
+              customerEmail,
+              artistName: artist.full_name ?? "Artist",
+              artistEmail: artist.username,
+              items: artistItems,
+              shippingAddress: {
+                name: shippingAddr.name,
+                address: shippingAddr.address,
+                city: shippingAddr.city,
+                state: shippingAddr.state,
+                zipCode: shippingAddr.zipCode,
+              },
+              subtotalCents: artistSubtotal,
+              shippingCents: artistShippingCents,
+              totalCents: artistSubtotal + artistShippingCents,
+              notes: fulfillmentMap.get(artistId)?.notes ?? undefined,
+              siteUrl,
+            });
+          });
+
+          await Promise.allSettled(emailPromises);
+        }
+      }
+    } catch (emailErr) {
+      await captureException(emailErr, { function: "stripe-webhook", context: "order-confirmation-emails" });
+      console.error("Order confirmation email error (non-fatal):", emailErr);
     }
 
     console.log(`Order ${order.id} marked as paid for payment intent ${paymentIntent.id}`);

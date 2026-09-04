@@ -142,6 +142,8 @@ Deno.test("stripe-webhook — payment_intent.succeeded marks order paid and reco
   // 5. transactions.update (status → "completed", stripe_fee_cents)
   // 6. order_items.select (fetch items for sales records)
   // 7. sales.insert
+  // 8. auth.admin.getUserById (order confirmation emails) — no user found here,
+  //    so the email block skips cleanly; see the dedicated email tests below.
   supabaseMock.queue({ id: ORDER_ID, status: "pending", user_id: USER_ID });
   supabaseMock.queue(null); // orders update
   supabaseMock.queue(null); // transactions update
@@ -152,6 +154,7 @@ Deno.test("stripe-webhook — payment_intent.succeeded marks order paid and reco
     items: { artist_id: ARTIST_ID },
   }]);
   supabaseMock.queue(null); // sales insert
+  supabaseMock.queue({ user: null }); // auth.admin.getUserById — no account email found
 
   const res = await handler(makeRequest("{}", "valid-sig"));
   const json = await res.json();
@@ -197,6 +200,99 @@ Deno.test("stripe-webhook — payment_intent.succeeded already paid is idempoten
 
   stripeRecorder.reset();
   supabaseMock.reset();
+});
+
+// ── payment_intent.succeeded: order confirmation emails ────────────────────
+// Regression coverage for the report: these used to fire from process-payment
+// right after creating the PaymentIntent (before payment succeeded), to the
+// client-supplied shippingInfo.email rather than the authenticated account's
+// real address. Now they only fire from here, and the customer copy goes to
+// the account email resolved via auth.admin.getUserById(order.user_id) — the
+// order's stored shipping_address.email (attacker-controllable at checkout
+// time) must never be used as a send target.
+
+Deno.test("stripe-webhook — payment_intent.succeeded sends the customer confirmation to the account's real email, not shipping_address", async () => {
+  supabaseMock.reset();
+  stripeRecorder.reset();
+  setWebhookEvent({
+    type: "payment_intent.succeeded",
+    data: { object: { id: PI_ID } },
+  });
+  setChargesResult([]);
+
+  const shippingAddress = {
+    name: "Jane Doe",
+    address: "123 Main St",
+    city: "Springfield",
+    state: "CA",
+    zipCode: "12345",
+    // Deliberately different from the account's real email below — this is
+    // exactly the field the report showed being used as the send target.
+    email: "attacker-controlled@evil.example",
+  };
+
+  supabaseMock.queue({ id: ORDER_ID, status: "pending", user_id: USER_ID, shipping_address: JSON.stringify(shippingAddress) });
+  supabaseMock.queue(null); // orders update
+  supabaseMock.queue(null); // transactions update
+  supabaseMock.queue([{
+    product_id: ITEM_ID,
+    quantity: 1,
+    item_price: 2500,
+    item_title: "Hand-thrown Mug",
+    items: { artist_id: ARTIST_ID },
+  }]);
+  supabaseMock.queue(null); // sales insert
+  supabaseMock.queue({ user: { email: "real-account-email@example.com" } }); // auth.admin.getUserById
+  supabaseMock.queue([{ id: ARTIST_ID, full_name: "Alice", username: "alice@example.com" }]); // profiles
+  supabaseMock.queue([{ artist_id: ARTIST_ID, notes: "Please gift wrap", quoted_cents: 700 }]); // order_fulfillments
+
+  const { calls, restore } = mockResendFetch();
+  try {
+    const res = await handler(makeRequest("{}", "valid-sig"));
+    assertEquals(res.status, 200);
+
+    assertEquals(calls.length, 2);
+    const customerEmail = calls.find((c) => c.subject.startsWith("Order Confirmed"));
+    const artistEmail = calls.find((c) => c.subject.startsWith("New Order"));
+
+    assertEquals(customerEmail?.to, "real-account-email@example.com");
+    assertEquals(artistEmail?.to, "alice@example.com");
+  } finally {
+    restore();
+    stripeRecorder.reset();
+    supabaseMock.reset();
+  }
+});
+
+Deno.test("stripe-webhook — payment_intent.succeeded skips order emails silently when no account email is found", async () => {
+  supabaseMock.reset();
+  stripeRecorder.reset();
+  setWebhookEvent({
+    type: "payment_intent.succeeded",
+    data: { object: { id: PI_ID } },
+  });
+  setChargesResult([]);
+
+  supabaseMock.queue({ id: ORDER_ID, status: "pending", user_id: USER_ID, shipping_address: "{}" });
+  supabaseMock.queue(null); // orders update
+  supabaseMock.queue(null); // transactions update
+  supabaseMock.queue([{
+    product_id: ITEM_ID, quantity: 1, item_price: 2500, item_title: "Mug",
+    items: { artist_id: ARTIST_ID },
+  }]);
+  supabaseMock.queue(null); // sales insert
+  supabaseMock.queue({ user: null }); // auth.admin.getUserById — deleted/missing account
+
+  const { calls, restore } = mockResendFetch();
+  try {
+    const res = await handler(makeRequest("{}", "valid-sig"));
+    assertEquals(res.status, 200); // order processing already succeeded — must not fail the webhook
+    assertEquals(calls.length, 0);
+  } finally {
+    restore();
+    stripeRecorder.reset();
+    supabaseMock.reset();
+  }
 });
 
 Deno.test("stripe-webhook — payment_intent.payment_failed restores stock and marks order", async () => {

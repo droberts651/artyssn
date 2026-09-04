@@ -103,11 +103,9 @@ function queueHappyPath(): void {
   supabaseMock.queue([]);                                                     // artist_accounts fetch (no custom rate → platform default)
   supabaseMock.queue(null);                                                   // transactions insert
   supabaseMock.queue(null);                                                   // order_items insert
-  supabaseMock.queue([{                                                       // profiles (for emails)
-    id: ARTIST_ID,
-    full_name: "Alice",
-    username: "alice@example.com",
-  }]);
+  // No trailing profiles/order_fulfillments queue entries — order emails
+  // are sent from stripe-webhook's payment_intent.succeeded handler now,
+  // not from process-payment. See stripe-webhook.test.ts.
 }
 
 function reset(): void {
@@ -243,7 +241,6 @@ Deno.test("ignores a forged selectedTiers.cents and charges the amount from the 
   supabaseMock.queue([]);   // artist_accounts
   supabaseMock.queue(null); // transactions insert
   supabaseMock.queue(null); // order_items insert
-  supabaseMock.queue([{ id: ARTIST_ID, full_name: "Alice", username: "alice@example.com" }]); // profiles
 
   const res = await handler(makeRequest({
     items: [{ id: ITEM_ID, quantity: 1 }],
@@ -325,7 +322,6 @@ Deno.test("applies a custom, non-expired fee rate to the transaction record", as
   supabaseMock.queue([{ user_id: ARTIST_ID, custom_fee_percent: 10, custom_fee_expires_at: null }]); // artist_accounts — 10% rate, no expiry
   supabaseMock.queue(null);                                                   // transactions insert
   supabaseMock.queue(null);                                                   // order_items insert
-  supabaseMock.queue([{ id: ARTIST_ID, full_name: "Alice", username: "alice@example.com" }]); // profiles for email
 
   const res = await handler(makeRequest(standardBody));
   assertEquals(res.status, 200);
@@ -379,7 +375,6 @@ Deno.test("all items free-shipping — no shipping_quotes lookup and no order_fu
   supabaseMock.queue([]);                                                     // artist_accounts
   supabaseMock.queue(null);                                                   // transactions insert
   supabaseMock.queue(null);                                                   // order_items insert
-  supabaseMock.queue([{ id: ARTIST_ID, full_name: "Alice", username: "alice@example.com" }]); // profiles
 
   const res = await handler(makeRequest({
     items: [{ id: ITEM_ID, quantity: 1 }],
@@ -410,9 +405,8 @@ Deno.test("reverts to the standard 15% rate once the artist's custom rate has ex
   supabaseMock.queue(null); // order_fulfillments insert (per-artist rows)
   supabaseMock.queue(null); // order_fulfillments update (verified quoted fields)
   supabaseMock.queue([{ user_id: ARTIST_ID, custom_fee_percent: 10, custom_fee_expires_at: "2020-01-01T00:00:00Z" }]); // expired
-  supabaseMock.queue(null);
-  supabaseMock.queue(null);
-  supabaseMock.queue([{ id: ARTIST_ID, full_name: "Alice", username: "alice@example.com" }]);
+  supabaseMock.queue(null); // transactions insert
+  supabaseMock.queue(null); // order_items insert
 
   const res = await handler(makeRequest(standardBody));
   assertEquals(res.status, 200);

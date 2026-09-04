@@ -3,7 +3,6 @@ import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { z } from "https://esm.sh/zod@3.22.4";
 import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
-import { sendOrderEmails } from "../_shared/orderEmails.ts";
 import { priceToCents, platformFeeCents, artistPayoutCents, resolveArtistFeePercent, PLATFORM_FEE_PERCENT } from "../_shared/currency.ts";
 import { captureException } from "../_shared/sentry.ts";
 
@@ -374,77 +373,14 @@ export async function handler(req: Request): Promise<Response> {
       await supabaseAdmin.from("order_items").insert(orderItems);
     }
 
-    // Send order confirmation emails to customer and artist(s).
-    // Promise.allSettled ensures a failed email never breaks the order.
-    try {
-      const siteUrl = Deno.env.get("SITE_URL") || "https://artyssn.com";
-      const artistIds = [...new Set(orderItems.map((oi) => oi.artist_id))];
-
-      // profiles.username holds the auth email (set by the original signup
-      // trigger). profiles.email does not exist as a column.
-      const { data: artistProfiles } = await supabaseAdmin
-        .from("profiles")
-        .select("id, full_name, username")
-        .in("id", artistIds);
-
-      interface ArtistProfile {
-        id: string;
-        full_name: string | null;
-        username: string | null;
-      }
-      const profileMap = new Map<string, ArtistProfile>(
-        (artistProfiles ?? []).map((p: ArtistProfile) => [p.id, p])
-      );
-
-      const shippingAddr =
-        typeof order.shipping_address === "string"
-          ? JSON.parse(order.shipping_address)
-          : order.shipping_address;
-
-      const emailPromises = artistIds.map((artistId) => {
-        const artist = profileMap.get(artistId);
-        if (!artist?.username) return Promise.resolve();
-
-        const artistItems = orderItems
-          .filter((oi) => oi.artist_id === artistId)
-          .map((oi) => ({
-            name: oi.item_title ?? "Item",
-            quantity: oi.quantity,
-            price: oi.item_price,
-          }));
-
-        const artistSubtotal = artistItems.reduce(
-          (sum, i) => sum + i.price * i.quantity,
-          0
-        );
-
-        return sendOrderEmails({
-          orderId: order.id,
-          customerName: shippingInfo.name,
-          customerEmail: shippingInfo.email,
-          artistName: artist.full_name ?? "Artist",
-          artistEmail: artist.username,
-          items: artistItems,
-          shippingAddress: {
-            name: shippingAddr.name,
-            address: shippingAddr.address,
-            city: shippingAddr.city,
-            state: shippingAddr.state,
-            zipCode: shippingAddr.zipCode,
-          },
-          subtotalCents: artistSubtotal,
-          shippingCents: shippingAmount,
-          totalCents: grandTotal,
-          notes: artistNotes?.[artistId] ?? undefined,
-          siteUrl,
-        });
-      });
-
-      await Promise.allSettled(emailPromises);
-
-    } catch (emailError) {
-      console.error("Order email error (non-fatal):", emailError);
-    }
+    // Order confirmation emails ("Order Confirmed!" to the customer, "New
+    // Order!" to each artist) are sent from stripe-webhook's
+    // payment_intent.succeeded handler, not here — the PaymentIntent has
+    // only just been *created* at this point, not paid, and the customer
+    // hasn't necessarily completed the Stripe payment step yet. Sending here
+    // meant any authenticated user could trigger those emails to an
+    // arbitrary shippingInfo.email without ever paying. See
+    // stripe-webhook/index.ts and _shared/orderEmails.ts.
 
     // Return client secret to frontend
     return new Response(
