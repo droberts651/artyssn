@@ -411,7 +411,6 @@ const CheckoutPage = () => {
     try {
       // Step 1 — reserve items atomically before creating the payment intent.
       const { data: reserveData, error: reserveError } = await supabase.rpc("reserve_cart_items", {
-        p_user_id: user.id,
         p_items: items.map((i) => ({ item_id: i.id, quantity: i.quantity })),
       }) as { data: ReserveCartItemsResult | null; error: { message: string } | null };
 

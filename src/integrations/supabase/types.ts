@@ -2193,6 +2193,7 @@ export type Database = {
           dispute_rate: number
         }[]
       }
+      get_cron_secret: { Args: never; Returns: string }
       get_own_profile: {
         Args: never
         Returns: {
@@ -2258,10 +2259,7 @@ export type Database = {
         Returns: undefined
       }
       record_terms_agreement: { Args: never; Returns: undefined }
-      reserve_cart_items: {
-        Args: { p_items: Json; p_user_id: string }
-        Returns: Json
-      }
+      reserve_cart_items: { Args: { p_items: Json }; Returns: Json }
       user_has_artist_items_in_order: {
         Args: { p_order_id: string }
         Returns: boolean
