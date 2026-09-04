@@ -37,7 +37,7 @@ export default defineConfig(() => ({
   test: {
     globals: true,
     environment: "node",
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "api/**/*.test.js"],
     environmentMatchGlobs: [
       // Tests that mock browser APIs or Supabase client need jsdom
       ["src/lib/__tests__/shopVisibility.test.ts", "jsdom"],
