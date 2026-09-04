@@ -56,10 +56,16 @@ serve(async (req) => {
     // email) — it does NOT verify the requester's identity. That verification is the
     // admin's responsibility and belongs in the `reason` field (e.g. "confirmed via
     // order #1234 + shipping address match").
+    //
+    // .eq(), not .ilike() — % and _ are pattern characters to ilike, and this is a
+    // destructive, single-target lookup. auth.users (and so profiles.username, which
+    // is copied verbatim from new.email in handle_new_user()) is normalized lowercase
+    // by Supabase Auth itself — confirmed live, 0 of 8 existing usernames have mixed
+    // case — so lowercasing the input here is enough for an exact match to work.
     const { data: profile } = await supabaseAdmin
       .from("profiles")
       .select("id, full_name, username")
-      .ilike("username", String(email).trim())
+      .eq("username", String(email).trim().toLowerCase())
       .maybeSingle();
     if (!profile) throw new Error("No account found for that email.");
 

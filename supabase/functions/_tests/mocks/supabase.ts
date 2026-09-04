@@ -78,6 +78,15 @@ class MockAdminAuth {
   getUserById(_id: string): Promise<DbResult> {
     return Promise.resolve(dequeue());
   }
+
+  mfa = {
+    listFactors(_params: { userId: string }): Promise<DbResult> {
+      return Promise.resolve(dequeue());
+    },
+    deleteFactor(_params: { id: string; userId: string }): Promise<DbResult> {
+      return Promise.resolve(dequeue());
+    },
+  };
 }
 
 class MockAuth {
