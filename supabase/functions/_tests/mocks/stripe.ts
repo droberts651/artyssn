@@ -18,22 +18,44 @@ export interface PaymentIntentParams {
   metadata?: Record<string, string>;
 }
 
+export interface RefundCall {
+  params: { payment_intent: string; amount?: number };
+  idempotencyKey?: string;
+}
+
 export const stripeRecorder = {
   paymentIntentCalls: [] as PaymentIntentParams[],
   transferCalls: [] as TransferCall[],
   createLoginLinkCalls: [] as string[],
+  refundCalls: [] as RefundCall[],
+  paymentIntentCancelCalls: [] as string[],
   reset(): void {
     this.paymentIntentCalls.splice(0);
     this.transferCalls.splice(0);
     this.createLoginLinkCalls.splice(0);
+    this.refundCalls.splice(0);
+    this.paymentIntentCancelCalls.splice(0);
     _webhookEvent = null;
     _webhookError = null;
     _chargesResult = [];
     _balanceTxFee = null;
     _loginLinkUrl = "https://connect.stripe.com/express/test_login_link";
     _loginLinkError = null;
+    _piRetrieveResult = { status: "succeeded" };
+    _refundError = null;
   },
 };
+
+let _piRetrieveResult: { status: string } = { status: "succeeded" };
+let _refundError: Error | null = null;
+
+export function setPaymentIntentRetrieveResult(status: string): void {
+  _piRetrieveResult = { status };
+}
+
+export function setRefundError(e: Error | null): void {
+  _refundError = e;
+}
 
 let _transferError: Error | null = null;
 let _loginLinkUrl: string | null = "https://connect.stripe.com/express/test_login_link";
@@ -85,6 +107,24 @@ export default class Stripe {
     ): Promise<{ id: string; client_secret: string }> => {
       stripeRecorder.paymentIntentCalls.push(params);
       return { id: "pi_test123", client_secret: "pi_test123_secret_test" };
+    },
+    retrieve: async (_id: string): Promise<{ status: string }> => {
+      return _piRetrieveResult;
+    },
+    cancel: async (id: string): Promise<{ id: string }> => {
+      stripeRecorder.paymentIntentCancelCalls.push(id);
+      return { id };
+    },
+  };
+
+  refunds = {
+    create: async (
+      params: { payment_intent: string; amount?: number },
+      opts?: { idempotencyKey?: string },
+    ): Promise<{ id: string; amount: number }> => {
+      if (_refundError) throw _refundError;
+      stripeRecorder.refundCalls.push({ params, idempotencyKey: opts?.idempotencyKey });
+      return { id: `re_test_${stripeRecorder.refundCalls.length}`, amount: params.amount ?? 5000 };
     },
   };
 

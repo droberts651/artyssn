@@ -138,6 +138,23 @@ serve(async (req) => {
         }
       }
 
+      // Atomically claim the item before touching Stripe. Two concurrent
+      // requests for the same item_id would otherwise both pass the checks
+      // above and both issue a refund (Stripe honours both as long as the
+      // sum stays under the charge). This conditional UPDATE only affects a
+      // row for whichever request gets there first — the loser gets 0 rows
+      // back and bails out before ever calling Stripe.
+      const { data: claimedItem, error: claimError } = await supabaseAdmin
+        .from("order_items")
+        .update({ cancelled_at: new Date().toISOString() })
+        .eq("id", item_id)
+        .is("cancelled_at", null)
+        .select()
+        .single();
+      if (claimError || !claimedItem) {
+        throw new Error("This item is already cancelled");
+      }
+
       const refundAmount = item.item_price * item.quantity; // already in cents
       let itemRefundIssued = false;
 
@@ -145,10 +162,13 @@ serve(async (req) => {
       if (order.stripe_payment_intent_id) {
         const pi = await stripe.paymentIntents.retrieve(order.stripe_payment_intent_id);
         if (pi.status === "succeeded") {
-          await stripe.refunds.create({
-            payment_intent: order.stripe_payment_intent_id,
-            amount: refundAmount,
-          });
+          await stripe.refunds.create(
+            {
+              payment_intent: order.stripe_payment_intent_id,
+              amount: refundAmount,
+            },
+            { idempotencyKey: `cancel-item-${item_id}` },
+          );
           itemRefundIssued = true;
         }
         // If PI not yet succeeded, we skip the refund — the item cost simply
@@ -162,17 +182,11 @@ serve(async (req) => {
         price: item.item_price,
       }];
 
-      // Mark this item as cancelled and restore its stock
-      await Promise.all([
-        supabaseAdmin
-          .from("order_items")
-          .update({ cancelled_at: new Date().toISOString() })
-          .eq("id", item_id),
-        supabaseAdmin.rpc("increment_item_stock", {
-          p_item_id: item.product_id,
-          p_quantity: item.quantity,
-        }),
-      ]);
+      // Restore stock — cancelled_at was already written by the claim above
+      await supabaseAdmin.rpc("increment_item_stock", {
+        p_item_id: item.product_id,
+        p_quantity: item.quantity,
+      });
 
       // If every item in the order is now cancelled, cancel the whole order too
       const remainingActive = allItems.filter(
@@ -227,13 +241,31 @@ serve(async (req) => {
         throw new Error("Some items in this order have already shipped. Please cancel individual items that haven't shipped yet.");
       }
 
+      // Atomically claim the order before touching Stripe — same race as the
+      // per-item path above, just gated on orders.status instead of
+      // order_items.cancelled_at. Whichever concurrent request's UPDATE
+      // actually matches a row wins; the other gets 0 rows back and bails.
+      const { data: claimedOrder, error: claimOrderError } = await supabaseAdmin
+        .from("orders")
+        .update({ status: "cancelled" })
+        .eq("id", order_id)
+        .in("status", CANCELLABLE_STATUSES)
+        .select()
+        .single();
+      if (claimOrderError || !claimedOrder) {
+        throw new Error("This order cannot be cancelled — it may have already been cancelled or updated.");
+      }
+
       let orderRefundIssued = false;
       let orderRefundAmountCents = 0;
 
       if (order.stripe_payment_intent_id) {
         const pi = await stripe.paymentIntents.retrieve(order.stripe_payment_intent_id);
         if (pi.status === "succeeded") {
-          const refund = await stripe.refunds.create({ payment_intent: order.stripe_payment_intent_id });
+          const refund = await stripe.refunds.create(
+            { payment_intent: order.stripe_payment_intent_id },
+            { idempotencyKey: `cancel-order-${order_id}` },
+          );
           orderRefundIssued = true;
           orderRefundAmountCents = refund.amount;
         } else if (["requires_payment_method", "requires_confirmation", "requires_action", "processing"].includes(pi.status)) {
@@ -250,8 +282,8 @@ serve(async (req) => {
         });
       }
 
+      // orders.status was already set to "cancelled" by the claim above.
       await Promise.all([
-        supabaseAdmin.from("orders").update({ status: "cancelled" }).eq("id", order_id),
         supabaseAdmin.from("transactions").update({ status: "cancelled" }).eq("order_id", order_id),
         supabaseAdmin.from("order_fulfillments").update({ status: "cancelled" }).eq("order_id", order_id),
       ]);
