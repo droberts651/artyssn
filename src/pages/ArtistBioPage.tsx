@@ -14,6 +14,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { safeExternalUrl } from "@/lib/safeUrl";
 import ProductFeedback, { FeedbackItem } from "@/components/ProductFeedback";
 import { FollowButton } from "@/components/FollowButton";
 import { ArrowLeft } from "lucide-react";
@@ -308,18 +309,23 @@ const ArtistBioPage = () => {
                   )}
                   {(() => {
                     const sl = artist.artist_accounts?.social_links || {};
+                    // safeExternalUrl blocks javascript:/data:/etc — social_links is
+                    // free text the artist enters in their dashboard settings, and
+                    // this page renders it to every visitor, not just admins.
                     const links = [
                       { key: "instagram", icon: FaInstagram, label: "Instagram" },
                       { key: "pinterest", icon: FaPinterest, label: "Pinterest" },
                       { key: "facebook",  icon: FaFacebook,  label: "Facebook"  },
                       { key: "tiktok",    icon: FaTiktok,    label: "TikTok"    },
                       { key: "youtube",   icon: FaYoutube,   label: "YouTube"   },
-                    ].filter(({ key }) => sl[key]);
+                    ]
+                      .map(({ key, icon, label }) => ({ key, icon, label, href: safeExternalUrl(sl[key]) }))
+                      .filter((link): link is typeof link & { href: string } => !!link.href);
                     if (!links.length) return null;
                     return (
                       <div className="flex items-center gap-3 mt-2">
-                        {links.map(({ key, icon: Icon, label }) => (
-                          <a key={key} href={sl[key]} target="_blank" rel="noopener noreferrer" aria-label={label} className="text-white/80 hover:text-white transition-colors">
+                        {links.map(({ key, icon: Icon, label, href }) => (
+                          <a key={key} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="text-white/80 hover:text-white transition-colors">
                             <Icon size={18} />
                           </a>
                         ))}

@@ -3,6 +3,7 @@ import { ArtistApplication } from "@/hooks/useAdminData";
 import { Button } from "@/components/ui/button";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Loader2, MessageCircle } from "lucide-react";
+import { safeExternalUrl } from "@/lib/safeUrl";
 
 const STATUS_BADGE: Record<ArtistApplication["status"], string> = {
   pending:        "bg-amber-50 text-amber-700",
@@ -20,8 +21,11 @@ const STATUS_LABEL: Record<ArtistApplication["status"], string> = {
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString();
 
+// Both branches here are applicant-supplied — validated (http/https only)
+// through safeExternalUrl before ever being used as an href, same as
+// otherUrl below.
 const instagramHref = (value: string) =>
-  value.startsWith("http") ? value : `https://instagram.com/${value.replace(/^@/, "")}`;
+  safeExternalUrl(value.startsWith("http") ? value : `https://instagram.com/${value.replace(/^@/, "")}`);
 
 type Props = {
   applications: ArtistApplication[];
@@ -109,12 +113,12 @@ const AdminApplicationsTab = ({ applications, loading, processingId, fetchApplic
                   <p className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">Craft</p>
                   <p className="text-sm text-gray-700">{app.craftType}</p>
                 </div>
-                {app.websiteUrl && (
+                {safeExternalUrl(app.websiteUrl) && (
                   <div>
                     <p className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">Website</p>
-                    <a href={app.websiteUrl} target="_blank" rel="noopener noreferrer"
+                    <a href={safeExternalUrl(app.websiteUrl)!} target="_blank" rel="noopener noreferrer"
                       className="text-sm text-[#4A90A4] hover:underline truncate block">
-                      {app.websiteUrl.replace(/^https?:\/\//, "")}
+                      {app.websiteUrl!.replace(/^https?:\/\//, "")}
                     </a>
                   </div>
                 )}
@@ -145,24 +149,30 @@ const AdminApplicationsTab = ({ applications, loading, processingId, fetchApplic
                 </div>
               )}
 
-              {/* Social links */}
-              {(app.instagramUrl || app.otherUrl) && (
-                <div className="flex gap-4 text-sm">
-                  {app.instagramUrl && (
-                    <a href={instagramHref(app.instagramUrl)}
-                      target="_blank" rel="noopener noreferrer"
-                      className="text-[#4A90A4] hover:underline flex items-center gap-1">
-                      Instagram ↗
-                    </a>
-                  )}
-                  {app.otherUrl && (
-                    <a href={app.otherUrl} target="_blank" rel="noopener noreferrer"
-                      className="text-[#4A90A4] hover:underline flex items-center gap-1">
-                      Portfolio/Other ↗
-                    </a>
-                  )}
-                </div>
-              )}
+              {/* Social links — javascript:/data:/etc URLs never render here,
+                  even if the applicant submitted one; see safeExternalUrl. */}
+              {(() => {
+                const instagramSafeHref = app.instagramUrl ? instagramHref(app.instagramUrl) : null;
+                const otherSafeHref = safeExternalUrl(app.otherUrl);
+                if (!instagramSafeHref && !otherSafeHref) return null;
+                return (
+                  <div className="flex gap-4 text-sm">
+                    {instagramSafeHref && (
+                      <a href={instagramSafeHref}
+                        target="_blank" rel="noopener noreferrer"
+                        className="text-[#4A90A4] hover:underline flex items-center gap-1">
+                        Instagram ↗
+                      </a>
+                    )}
+                    {otherSafeHref && (
+                      <a href={otherSafeHref} target="_blank" rel="noopener noreferrer"
+                        className="text-[#4A90A4] hover:underline flex items-center gap-1">
+                        Portfolio/Other ↗
+                      </a>
+                    )}
+                  </div>
+                );
+              })()}
 
               {(app.infoRequestHistory.length > 0 || app.infoRequestQuestion) && (
                 <div className="space-y-2">
