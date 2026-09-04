@@ -41,6 +41,9 @@ export default defineConfig(() => ({
     environmentMatchGlobs: [
       // Tests that mock browser APIs or Supabase client need jsdom
       ["src/lib/__tests__/shopVisibility.test.ts", "jsdom"],
+      // Imports AdminTrafficTab.tsx, which transitively imports
+      // supabaseClient.ts — that reads localStorage at module load time.
+      ["src/components/admin/__tests__/AdminTrafficTab.test.ts", "jsdom"],
     ],
     coverage: {
       provider: "v8",

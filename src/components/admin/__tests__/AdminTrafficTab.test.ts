@@ -1,0 +1,84 @@
+// @vitest-environment jsdom
+// (environmentMatchGlobs didn't reliably apply per-file in this vitest
+// version — this docblock directive is vitest's documented, guaranteed
+// per-file override. Needed because importing AdminTrafficTab.tsx
+// transitively imports supabaseClient.ts, which reads localStorage at
+// module load time.)
+import { describe, it, expect } from "vitest";
+import { fetchAllPageViews, type PageViewRow, type PageViewsClient } from "../AdminTrafficTab";
+
+function makeRow(daysAgo: number, path = "/"): PageViewRow {
+  const created = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString();
+  return { path, referrer: null, visitor_id: `visitor-${daysAgo}`, created_at: created };
+}
+
+// A mock client whose .range() serves rows out of a fixed array, paginated
+// exactly like PostgREST would — this is what proves the fetch actually
+// pages through everything instead of trusting one request.
+function makeMockClient(allRows: PageViewRow[], errorOnPage?: number) {
+  let callCount = 0;
+  const client: PageViewsClient = {
+    from: (_table: string) => ({
+      select: (_cols: string) => {
+        const query = {
+          gte: (_col: string, _value: string) => query,
+          order: (_col: string, _opts: { ascending: boolean }) => query,
+          range: (from: number, to: number) => {
+            callCount++;
+            if (errorOnPage !== undefined && callCount === errorOnPage) {
+              return Promise.resolve({ data: null, error: { message: "simulated DB error" } });
+            }
+            return Promise.resolve({ data: allRows.slice(from, to + 1), error: null });
+          },
+        };
+        return query;
+      },
+    }),
+  };
+  return { client, getCallCount: () => callCount };
+}
+
+describe("fetchAllPageViews", () => {
+  it("returns every row without pagination when under one page", async () => {
+    const rows = [makeRow(2), makeRow(1), makeRow(0)];
+    const { client } = makeMockClient(rows);
+    const result = await fetchAllPageViews(client, new Date(0).toISOString());
+    expect(result.error).toBeNull();
+    expect(result.rows).toHaveLength(3);
+  });
+
+  it("pages through and returns recent rows that a single 1000-row request would have missed", async () => {
+    // This is the actual bug: 1000 old rows plus 3 recent ones, ordered
+    // ascending — a single unpaginated request (PostgREST's default cap)
+    // would return only the first 1000 and never reach the recent ones.
+    // fetchAllPageViews must not stop there.
+    const oldRows = Array.from({ length: 1000 }, (_, i) => makeRow(30 - i / 34)); // spread across the range, oldest first
+    const recentRows = [makeRow(2, "/checkout"), makeRow(1, "/checkout"), makeRow(0, "/checkout")];
+    const allRows = [...oldRows, ...recentRows];
+
+    const { client, getCallCount } = makeMockClient(allRows);
+    const result = await fetchAllPageViews(client, new Date(0).toISOString());
+
+    expect(result.error).toBeNull();
+    expect(result.rows).toHaveLength(1003);
+    expect(getCallCount()).toBe(2); // one full page (1000) + one partial page (3)
+
+    const paths = result.rows.map((r) => r.path);
+    expect(paths.filter((p) => p === "/checkout")).toHaveLength(3);
+  });
+
+  it("stops immediately and returns nothing collected so far when a page errors", async () => {
+    const rows = Array.from({ length: 1000 }, (_, i) => makeRow(30 - i / 34));
+    const { client } = makeMockClient(rows, 1); // error on the very first page
+    const result = await fetchAllPageViews(client, new Date(0).toISOString());
+    expect(result.error).toBe("simulated DB error");
+    expect(result.rows).toHaveLength(0);
+  });
+
+  it("returns an empty result with no error when there's no data in range", async () => {
+    const { client } = makeMockClient([]);
+    const result = await fetchAllPageViews(client, new Date(0).toISOString());
+    expect(result.error).toBeNull();
+    expect(result.rows).toEqual([]);
+  });
+});

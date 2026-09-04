@@ -3,8 +3,14 @@ import { supabase } from "@/lib/supabaseClient";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 
 const RANGE_DAYS = 30;
+// Supabase's PostgREST layer caps a single request at this many rows by
+// default. A real month of traffic can exceed it easily — with ascending
+// order, that silently truncated the response to the OLDEST rows in range,
+// never reaching anything recent. Page through with .range() instead of
+// assuming everything fits in one request.
+const PAGE_SIZE = 1000;
 
-type PageViewRow = { path: string; referrer: string | null; visitor_id: string; created_at: string };
+export type PageViewRow = { path: string; referrer: string | null; visitor_id: string; created_at: string };
 type DailyPoint = { day: string; label: string; pageviews: number; visitors: number };
 type CountEntry = { key: string; count: number };
 
@@ -57,19 +63,60 @@ const isExternalReferrer = (referrer: string) => {
   }
 };
 
-const AdminTrafficTab = () => {
-  const [rows, setRows] = useState<PageViewRow[] | null>(null);
-  const [loading, setLoading] = useState(false);
+// Minimal shape of the chained supabase query builder this needs — just
+// enough to mock in a test without pulling in the real client.
+export interface PageViewsQuery {
+  gte(col: string, value: string): PageViewsQuery;
+  order(col: string, opts: { ascending: boolean }): PageViewsQuery;
+  range(from: number, to: number): PromiseLike<{ data: PageViewRow[] | null; error: { message: string } | null }>;
+}
+export interface PageViewsClient {
+  from(table: string): { select(cols: string): PageViewsQuery };
+}
 
-  const fetchTraffic = useCallback(async () => {
-    setLoading(true);
-    const since = new Date(Date.now() - RANGE_DAYS * 24 * 60 * 60 * 1000).toISOString();
-    const { data, error } = await supabase
+// Pages through every row in [since, now] via .range() rather than trusting
+// a single request to return everything — Supabase's PostgREST layer caps a
+// single request at PAGE_SIZE rows by default, and with ascending order that
+// silently truncates to the OLDEST rows in range, never reaching anything
+// recent. This is what actually broke the chart: it didn't error, it just
+// quietly returned a stale-looking subset.
+export async function fetchAllPageViews(
+  client: PageViewsClient,
+  since: string,
+): Promise<{ rows: PageViewRow[]; error: string | null }> {
+  const allRows: PageViewRow[] = [];
+  let from = 0;
+  for (;;) {
+    const { data, error } = await client
       .from("page_views")
       .select("path, referrer, visitor_id, created_at")
       .gte("created_at", since)
-      .order("created_at", { ascending: true });
-    if (!error && data) setRows(data);
+      .order("created_at", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+
+    if (error) return { rows: allRows, error: error.message };
+    if (!data || data.length === 0) break;
+
+    allRows.push(...data);
+    if (data.length < PAGE_SIZE) break; // last page
+    from += PAGE_SIZE;
+  }
+  return { rows: allRows, error: null };
+}
+
+const AdminTrafficTab = () => {
+  const [rows, setRows] = useState<PageViewRow[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  const fetchTraffic = useCallback(async () => {
+    setLoading(true);
+    setFetchError(null);
+    const since = new Date(Date.now() - RANGE_DAYS * 24 * 60 * 60 * 1000).toISOString();
+
+    const { rows: fetchedRows, error } = await fetchAllPageViews(supabase, since);
+    setRows(fetchedRows);
+    setFetchError(error);
     setLoading(false);
   }, []);
 
@@ -77,6 +124,10 @@ const AdminTrafficTab = () => {
 
   if (loading || !rows) {
     return <p className="text-sm text-gray-600 text-center py-16">Loading traffic data…</p>;
+  }
+
+  if (fetchError) {
+    return <p className="text-sm text-red-600 text-center py-16">Couldn't load traffic data: {fetchError}</p>;
   }
 
   const daily = buildDailySeries(rows);
