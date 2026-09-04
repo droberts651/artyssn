@@ -1681,13 +1681,13 @@ export type Database = {
       return_requests: {
         Row: {
           artist_condition: string | null
-          artist_condition_photo_url: string | null
+          artist_condition_photo_path: string | null
           artist_id: string | null
           artist_reported_at: string | null
           carrier_claim_needed: boolean
           claimed_refund_amount_cents: number | null
           created_at: string
-          customer_photo_url: string | null
+          customer_photo_path: string | null
           dispute_flagged: boolean
           id: string
           is_full_refund: boolean
@@ -1705,13 +1705,13 @@ export type Database = {
         }
         Insert: {
           artist_condition?: string | null
-          artist_condition_photo_url?: string | null
+          artist_condition_photo_path?: string | null
           artist_id?: string | null
           artist_reported_at?: string | null
           carrier_claim_needed?: boolean
           claimed_refund_amount_cents?: number | null
           created_at?: string
-          customer_photo_url?: string | null
+          customer_photo_path?: string | null
           dispute_flagged?: boolean
           id?: string
           is_full_refund?: boolean
@@ -1729,13 +1729,13 @@ export type Database = {
         }
         Update: {
           artist_condition?: string | null
-          artist_condition_photo_url?: string | null
+          artist_condition_photo_path?: string | null
           artist_id?: string | null
           artist_reported_at?: string | null
           carrier_claim_needed?: boolean
           claimed_refund_amount_cents?: number | null
           created_at?: string
-          customer_photo_url?: string | null
+          customer_photo_path?: string | null
           dispute_flagged?: boolean
           id?: string
           is_full_refund?: boolean
@@ -2162,6 +2162,10 @@ export type Database = {
         Returns: undefined
       }
       admin_storage_usage: { Args: never; Returns: Json }
+      can_access_return_photo: {
+        Args: { object_name: string }
+        Returns: boolean
+      }
       check_rate_limit: {
         Args: {
           p_endpoint: string

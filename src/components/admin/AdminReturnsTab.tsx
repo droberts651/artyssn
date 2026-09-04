@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AlertCircle, CheckCircle, XCircle } from "lucide-react";
 import { formatDate } from "@/lib/dateUtils";
 import { ReturnRecord, STATUS_BADGE, fmt } from "@/hooks/useAdminData";
+import ReturnPhotoImage from "@/components/ReturnPhotoImage";
 
 type Props = {
   returns: ReturnRecord[];
@@ -123,15 +124,11 @@ const AdminReturnsTab = ({ returns, onViewOrder, onApproveClaim, onDenyClaim }: 
                   </div>
 
                   <div className="flex gap-2 flex-shrink-0">
-                    {r.customer_photo_url && (
-                      <a href={r.customer_photo_url} target="_blank" rel="noopener noreferrer">
-                        <img src={r.customer_photo_url} alt="Customer photo" loading="lazy" className="w-14 h-14 rounded-lg object-cover border border-gray-200 hover:opacity-80 transition-opacity" />
-                      </a>
+                    {r.customer_photo_path && (
+                      <ReturnPhotoImage path={r.customer_photo_path} alt="Customer photo" className="w-14 h-14 rounded-lg object-cover border border-gray-200 hover:opacity-80 transition-opacity" />
                     )}
-                    {r.artist_condition_photo_url && (
-                      <a href={r.artist_condition_photo_url} target="_blank" rel="noopener noreferrer">
-                        <img src={r.artist_condition_photo_url} alt="Artist photo" loading="lazy" className="w-14 h-14 rounded-lg object-cover border border-gray-200 hover:opacity-80 transition-opacity" />
-                      </a>
+                    {r.artist_condition_photo_path && (
+                      <ReturnPhotoImage path={r.artist_condition_photo_path} alt="Artist photo" className="w-14 h-14 rounded-lg object-cover border border-gray-200 hover:opacity-80 transition-opacity" />
                     )}
                   </div>
 

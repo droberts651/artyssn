@@ -25,13 +25,13 @@ export type ReturnRequest = {
   id: string;
   reason: string;
   status: string;
-  customer_photo_url: string | null;
+  customer_photo_path: string | null;
   is_full_refund: boolean;
   carrier_claim_needed: boolean;
   label_cost_cents: number;
   refund_amount_cents: number | null;
   artist_condition: string | null;
-  artist_condition_photo_url: string | null;
+  artist_condition_photo_path: string | null;
   dispute_flagged: boolean;
 };
 
@@ -106,7 +106,7 @@ export const useArtistOrders = (userId: string | undefined) => {
         // orders.status column, before any order_fulfillments overlay.
         supabase.from("orders").select("*").in("id", orderIds).neq("status", "pending").order("created_at", { ascending: false }),
         supabase.from("return_requests")
-          .select("id, order_id, reason, status, customer_photo_url, is_full_refund, carrier_claim_needed, label_cost_cents, refund_amount_cents, artist_condition, artist_condition_photo_url, dispute_flagged")
+          .select("id, order_id, reason, status, customer_photo_path, is_full_refund, carrier_claim_needed, label_cost_cents, refund_amount_cents, artist_condition, artist_condition_photo_path, dispute_flagged")
           .in("order_id", orderIds),
         supabase.from("order_fulfillments")
           .select("order_id, status, tracking_number, carrier, label_url, label_cost_cents, insurance_amount_cents, shipped_at, delivered_at, payout_status, payout_eligible_at, notes, quoted_carrier, quoted_service, quoted_cents, quoted_tier")

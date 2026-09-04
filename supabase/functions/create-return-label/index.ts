@@ -16,10 +16,10 @@ serve(async (req) => {
   }
 
   try {
-    const { order_id, reason, is_damaged_in_transit, customer_photo_url } = await req.json();
+    const { order_id, reason, is_damaged_in_transit, customer_photo_path } = await req.json();
     if (!order_id || !reason) throw new Error("order_id and reason are required");
     const isDamageClaim = is_damaged_in_transit === true;
-    if (isDamageClaim && !customer_photo_url) {
+    if (isDamageClaim && !customer_photo_path) {
       return new Response(
         JSON.stringify({ error: "A photo is required for damage-in-transit claims" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -211,7 +211,7 @@ serve(async (req) => {
         claimed_refund_amount_cents: claimedRefundAmountCents,
         is_full_refund: isDamageClaim,
         carrier_claim_needed: isDamageClaim,
-        customer_photo_url: customer_photo_url ?? null,
+        customer_photo_path: customer_photo_path ?? null,
       });
 
     if (insertError) throw new Error("Failed to save return request — please try again");

@@ -17,6 +17,7 @@ import { useArtistOrders, Order, OrderItem, PENDING_STATUSES, READY_STATUSES } f
 import { useShippingWorkflow } from "@/hooks/useShippingWorkflow";
 import ShippingWorkflow from "@/components/orders/ShippingWorkflow";
 import ConditionReportForm, { CONDITION_OPTIONS } from "@/components/orders/ConditionReportForm";
+import ReturnPhotoImage from "@/components/ReturnPhotoImage";
 
 const STATUS_CONFIG: Record<string, { label: string; icon: LucideIcon; badge: string }> = {
   pending:          { label: "Pending",          icon: Clock,        badge: "bg-transparent text-amber-700 border-amber-400" },
@@ -92,7 +93,10 @@ const ArtistOrders = () => {
     if (!rr) return;
     setIsSubmittingConditionReport(true);
     try {
-      let photoUrl: string | null = null;
+      // return-photos is a private bucket — store the object path, not a
+      // public URL. Resolved to a signed URL on demand at render time; see
+      // ReturnPhotoImage.tsx.
+      let photoPath: string | null = null;
       if (conditionPhotoFile) {
         const compressedPhoto = await compressImage(conditionPhotoFile);
         const ext = compressedPhoto.name.split(".").pop() ?? "jpg";
@@ -100,8 +104,7 @@ const ArtistOrders = () => {
           .from("return-photos")
           .upload(`artist/${rr.id}.${ext}`, compressedPhoto, { upsert: true });
         if (!uploadError) {
-          const { data: { publicUrl } } = supabase.storage.from("return-photos").getPublicUrl(uploadData.path);
-          photoUrl = publicUrl;
+          photoPath = uploadData.path;
         }
       }
 
@@ -110,7 +113,7 @@ const ArtistOrders = () => {
         .from("return_requests")
         .update({
           artist_condition: conditionChoice,
-          artist_condition_photo_url: photoUrl,
+          artist_condition_photo_path: photoPath,
           artist_reported_at: new Date().toISOString(),
           dispute_flagged: isDisputed,
           status: isDisputed ? "disputed" : "received",
@@ -484,10 +487,10 @@ const ArtistOrders = () => {
                               )}
                             </div>
 
-                            {order.return_request.customer_photo_url && (
+                            {order.return_request.customer_photo_path && (
                               <div>
                                 <p className="text-xs text-gray-600 mb-1.5">Customer's photo</p>
-                                <img src={order.return_request.customer_photo_url} alt="Customer damage photo" className="w-36 h-36 object-cover rounded-lg border border-gray-200" />
+                                <ReturnPhotoImage path={order.return_request.customer_photo_path} alt="Customer damage photo" className="w-36 h-36 object-cover rounded-lg border border-gray-200" />
                               </div>
                             )}
 
@@ -503,8 +506,8 @@ const ArtistOrders = () => {
                                 {order.return_request.dispute_flagged && (
                                   <p className="text-xs text-red-600 font-medium">Dispute filed — under admin review</p>
                                 )}
-                                {order.return_request.artist_condition_photo_url && (
-                                  <img src={order.return_request.artist_condition_photo_url} alt="Your condition photo" className="w-28 h-28 object-cover rounded-lg border border-gray-200 mt-1" />
+                                {order.return_request.artist_condition_photo_path && (
+                                  <ReturnPhotoImage path={order.return_request.artist_condition_photo_path} alt="Your condition photo" className="w-28 h-28 object-cover rounded-lg border border-gray-200 mt-1" />
                                 )}
                               </div>
                             ) : showConditionForm ? (

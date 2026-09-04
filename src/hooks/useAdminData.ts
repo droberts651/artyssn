@@ -116,9 +116,9 @@ export type ReturnRecord = {
   is_full_refund: boolean;
   carrier_claim_needed: boolean;
   dispute_flagged: boolean;
-  customer_photo_url: string | null;
+  customer_photo_path: string | null;
   artist_condition: string | null;
-  artist_condition_photo_url: string | null;
+  artist_condition_photo_path: string | null;
   label_cost_cents: number;
   refund_amount_cents: number | null;
   claimed_refund_amount_cents: number | null;
@@ -380,7 +380,7 @@ export const useAdminData = () => {
         supabase.from("feedback_submissions").select("id, created_at, submitter_name, title, description, status, user_id").order("created_at", { ascending: false }),
         supabase.from("forum_posts").select("id, title, content, created_at, author_id, author:profiles(full_name)").eq("is_feature_request", true).order("created_at", { ascending: false }),
         supabase.from("order_items").select("order_id, item_price, quantity, label_cost_cents, artist_id, items(artist_id), orders(created_at, status)"),
-        supabase.from("return_requests").select("id, order_id, created_at, reason, status, is_full_refund, carrier_claim_needed, dispute_flagged, customer_photo_url, artist_condition, artist_condition_photo_url, label_cost_cents, refund_amount_cents, claimed_refund_amount_cents, stripe_refund_id, refunded_at, user_id").order("created_at", { ascending: false }),
+        supabase.from("return_requests").select("id, order_id, created_at, reason, status, is_full_refund, carrier_claim_needed, dispute_flagged, customer_photo_path, artist_condition, artist_condition_photo_path, label_cost_cents, refund_amount_cents, claimed_refund_amount_cents, stripe_refund_id, refunded_at, user_id").order("created_at", { ascending: false }),
         supabase.from("artist_performance_flags").select("id, artist_id, flag_type, metric_value, threshold_value, status, created_at, admin_notes").eq("status", "open").order("created_at", { ascending: false }),
         supabase.from("artist_applications").select("id", { count: "exact", head: true }).in("status", ["pending", "info_requested"]),
         supabase.from("forum_posts").select("id, title, content, created_at, author_id, is_question, is_removed, removed_reason, author:profiles!forum_posts_author_id_fkey(full_name, forum_banned, forum_ban_reason)").eq("is_feature_request", false).is("parent_id", null).order("created_at", { ascending: false }).limit(50),

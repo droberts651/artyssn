@@ -283,7 +283,12 @@ const CustomerOrdersPage = () => {
     try {
       const reasonMeta = RETURN_REASONS.find((r) => r.label === returnReason) ?? RETURN_REASONS[0];
 
-      let customerPhotoUrl: string | null = null;
+      // return-photos is a private bucket — store the object path, not a
+      // public URL (which wouldn't resolve). Whoever needs to view it
+      // (customer, the order's artist, admins) signs it on demand at render
+      // time; see ReturnPhotoImage.tsx and can_access_return_photo() in
+      // 20260904000001_lock_down_storage_buckets.sql.
+      let customerPhotoPath: string | null = null;
       if (returnPhotoFile && reasonMeta.isDamage) {
         const compressedPhoto = await compressImage(returnPhotoFile);
         const ext = compressedPhoto.name.split(".").pop() ?? "jpg";
@@ -291,8 +296,7 @@ const CustomerOrdersPage = () => {
           .from("return-photos")
           .upload(`customer/${order.id}.${ext}`, compressedPhoto, { upsert: true });
         if (!uploadError) {
-          const { data: { publicUrl } } = supabase.storage.from("return-photos").getPublicUrl(uploadData.path);
-          customerPhotoUrl = publicUrl;
+          customerPhotoPath = uploadData.path;
         }
       }
 
@@ -301,7 +305,7 @@ const CustomerOrdersPage = () => {
           order_id: order.id,
           reason: returnReason,
           is_damaged_in_transit: reasonMeta.isTransit,
-          customer_photo_url: customerPhotoUrl,
+          customer_photo_path: customerPhotoPath,
         },
       });
       if (error) throw error;
