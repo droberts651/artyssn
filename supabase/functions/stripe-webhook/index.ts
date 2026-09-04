@@ -9,13 +9,19 @@ import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 async function alertAdmin(event: string, piId: string, orderId: string | null, err: unknown): Promise<void> {
+  const alertEmail = Deno.env.get("ADMIN_ALERT_EMAIL");
+  if (!alertEmail) {
+    console.error("ADMIN_ALERT_EMAIL is not set — cannot send webhook failure alert:", event);
+    return;
+  }
+
   // event/piId/orderId are our own literals / Stripe/UUID-shaped ids, not
   // free text — but err.message can end up carrying arbitrary text (a
   // thrown error elsewhere in this handler could echo back a DB value or
   // similar), so escape everything here rather than reason case-by-case.
   const message = escapeHtml(err instanceof Error ? err.message : String(err));
   await sendEmail({
-    to: "droberts651@gmail.com",
+    to: alertEmail,
     subject: `⚠️ Webhook error — ${event}`,
     html: `
       <p><strong>A webhook handler failed silently.</strong> The event returned 200 to Stripe (no retry), but processing did not complete.</p>

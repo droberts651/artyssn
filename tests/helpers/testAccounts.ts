@@ -1,10 +1,19 @@
 // Dedicated test accounts used across the Playwright suite — never real
-// customers/artists. Credentials match the ones already committed in the
-// original customerpurchase.spec.ts; this just centralizes them.
+// customers/artists, but real accounts on the live Supabase project (no
+// separate staging project exists yet — see project_staging_environment in
+// memory). The password is never committed: set TEST_CUSTOMER_PASSWORD in
+// your local .env (see .env.example) or CI secrets before running these.
+
+const testCustomerPassword = process.env.TEST_CUSTOMER_PASSWORD;
+if (!testCustomerPassword) {
+  throw new Error(
+    "TEST_CUSTOMER_PASSWORD is not set — required to run the Playwright suite. See .env.example."
+  );
+}
 
 export const TEST_CUSTOMER = {
   email: "test@customer.com",
-  password: "password1234",
+  password: testCustomerPassword,
 };
 
 // "QA Test Shop" — a dedicated artist account kept specifically so tests

@@ -42,3 +42,10 @@ coverage
 
 # Regenerated fresh on every build from live Supabase data (scripts/generate-sitemap.mjs)
 public/sitemap.xml
+
+# Scratch/throwaway scripts (agent sessions, manual debugging) — never meant
+# to be committed; __test_sidetext.mjs leaking real credentials is exactly
+# why this exists now.
+__test_*
+playwright-report/
+test-results/

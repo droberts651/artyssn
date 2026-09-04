@@ -1,4 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
+import { loadEnv } from "vite";
+
+// Playwright doesn't load .env files on its own — reuse Vite's loader
+// (already a dependency, same one the app itself uses) so TEST_CUSTOMER_PASSWORD
+// and friends work from the same .env/.env.local a `npm run dev` session
+// already reads, instead of needing a second env-loading story.
+Object.assign(process.env, loadEnv("development", process.cwd(), ""));
 
 // Defaults to testing the live Vercel deployment, since that's what's
 // actually being tested day-to-day. Set TEST_TARGET=local to spin up and

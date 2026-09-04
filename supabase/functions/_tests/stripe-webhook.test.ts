@@ -436,6 +436,66 @@ Deno.test("stripe-webhook — charge.dispute.created records dispute and emails 
   supabaseMock.reset();
 });
 
+// ── alertAdmin: reads ADMIN_ALERT_EMAIL, never a hardcoded address ─────────
+// Regression coverage for the report: alertAdmin used to hardcode a personal
+// Gmail address. Both tests force the same internal failure (a bad
+// stripe_disputes insert) so alertAdmin actually fires, then check its
+// behavior differs only by whether ADMIN_ALERT_EMAIL is set.
+
+Deno.test("stripe-webhook — alertAdmin sends to ADMIN_ALERT_EMAIL, not a hardcoded address", async () => {
+  supabaseMock.reset();
+  setWebhookEvent({
+    type: "charge.dispute.created",
+    livemode: false,
+    data: { object: { id: DISPUTE_ID, payment_intent: PI_ID, amount: 4500, reason: "product_not_received" } },
+  });
+
+  supabaseMock.queue(null); // stripe_disputes select — not a duplicate
+  supabaseMock.queue({ id: ORDER_ID }); // orders select
+  supabaseMock.queue(null, { message: "insert failed" }); // stripe_disputes insert — forced failure -> catch -> alertAdmin
+
+  Deno.env.set("ADMIN_ALERT_EMAIL", "admin-alert@example.com");
+  const { calls, restore } = mockResendFetch();
+  try {
+    const res = await handler(makeRequest("{}", "valid-sig"));
+    assertEquals(res.status, 200); // still 200 to Stripe — no retries wanted
+
+    assertEquals(calls.length, 1);
+    assertEquals(calls[0].to, "admin-alert@example.com");
+    assertStringIncludes(calls[0].subject, "Webhook error");
+  } finally {
+    restore();
+    Deno.env.delete("ADMIN_ALERT_EMAIL");
+    stripeRecorder.reset();
+    supabaseMock.reset();
+  }
+});
+
+Deno.test("stripe-webhook — alertAdmin skips silently (no email, no crash) when ADMIN_ALERT_EMAIL is unset", async () => {
+  supabaseMock.reset();
+  setWebhookEvent({
+    type: "charge.dispute.created",
+    livemode: false,
+    data: { object: { id: DISPUTE_ID, payment_intent: PI_ID, amount: 4500, reason: "product_not_received" } },
+  });
+
+  supabaseMock.queue(null);
+  supabaseMock.queue({ id: ORDER_ID });
+  supabaseMock.queue(null, { message: "insert failed" });
+
+  Deno.env.delete("ADMIN_ALERT_EMAIL");
+  const { calls, restore } = mockResendFetch();
+  try {
+    const res = await handler(makeRequest("{}", "valid-sig"));
+    assertEquals(res.status, 200);
+    assertEquals(calls.length, 0);
+  } finally {
+    restore();
+    stripeRecorder.reset();
+    supabaseMock.reset();
+  }
+});
+
 Deno.test("stripe-webhook — charge.dispute.created is idempotent (no double-insert, no double-email)", async () => {
   supabaseMock.reset();
   setWebhookEvent({
