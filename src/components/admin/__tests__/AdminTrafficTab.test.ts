@@ -5,7 +5,7 @@
 // transitively imports supabaseClient.ts, which reads localStorage at
 // module load time.)
 import { describe, it, expect } from "vitest";
-import { fetchAllPageViews, PAGE_SIZE, type PageViewRow, type PageViewsClient } from "../AdminTrafficTab";
+import { fetchAllPageViews, resolvePageLabel, PAGE_SIZE, type PageViewRow, type PageViewsClient } from "../AdminTrafficTab";
 
 function makeRow(daysAgo: number, path = "/"): PageViewRow {
   const created = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString();
@@ -82,5 +82,33 @@ describe("fetchAllPageViews", () => {
     const result = await fetchAllPageViews(client, new Date(0).toISOString());
     expect(result.error).toBeNull();
     expect(result.rows).toEqual([]);
+  });
+});
+
+describe("resolvePageLabel", () => {
+  const names = new Map([
+    ["d937a7fb-7486-4d86-bdfa-d3a6713b88c9", "Jane Smith"],
+  ]);
+
+  it("swaps a known artist id for their name on the bio page", () => {
+    expect(resolvePageLabel("/artists/d937a7fb-7486-4d86-bdfa-d3a6713b88c9", names)).toBe("/artists/Jane Smith");
+  });
+
+  it("swaps a known artist id for their name on the shop page, keeping the /shop suffix", () => {
+    expect(resolvePageLabel("/artists/d937a7fb-7486-4d86-bdfa-d3a6713b88c9/shop", names)).toBe("/artists/Jane Smith/shop");
+  });
+
+  it("swaps a known artist id for their name on the reviews page too", () => {
+    expect(resolvePageLabel("/artists/d937a7fb-7486-4d86-bdfa-d3a6713b88c9/reviews", names)).toBe("/artists/Jane Smith/reviews");
+  });
+
+  it("leaves an unknown artist id as-is rather than guessing", () => {
+    expect(resolvePageLabel("/artists/00000000-0000-0000-0000-000000000000", names)).toBe("/artists/00000000-0000-0000-0000-000000000000");
+  });
+
+  it("leaves non-artist paths completely untouched", () => {
+    expect(resolvePageLabel("/browse", names)).toBe("/browse");
+    expect(resolvePageLabel("/product/d937a7fb-7486-4d86-bdfa-d3a6713b88c9", names)).toBe("/product/d937a7fb-7486-4d86-bdfa-d3a6713b88c9");
+    expect(resolvePageLabel("/artists", names)).toBe("/artists");
   });
 });
