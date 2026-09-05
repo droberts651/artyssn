@@ -89,26 +89,39 @@ describe("resolvePageLabel", () => {
   const names = new Map([
     ["d937a7fb-7486-4d86-bdfa-d3a6713b88c9", "Jane Smith"],
   ]);
+  const titles = new Map([
+    ["00339436-c3c3-4f88-8a4d-813f40c3010b", "Hand-thrown Ceramic Bowl"],
+  ]);
+  const noTitles = new Map<string, string>();
 
   it("swaps a known artist id for their name on the bio page", () => {
-    expect(resolvePageLabel("/artists/d937a7fb-7486-4d86-bdfa-d3a6713b88c9", names)).toBe("/artists/Jane Smith");
+    expect(resolvePageLabel("/artists/d937a7fb-7486-4d86-bdfa-d3a6713b88c9", names, noTitles)).toBe("/artists/Jane Smith");
   });
 
   it("swaps a known artist id for their name on the shop page, keeping the /shop suffix", () => {
-    expect(resolvePageLabel("/artists/d937a7fb-7486-4d86-bdfa-d3a6713b88c9/shop", names)).toBe("/artists/Jane Smith/shop");
+    expect(resolvePageLabel("/artists/d937a7fb-7486-4d86-bdfa-d3a6713b88c9/shop", names, noTitles)).toBe("/artists/Jane Smith/shop");
   });
 
   it("swaps a known artist id for their name on the reviews page too", () => {
-    expect(resolvePageLabel("/artists/d937a7fb-7486-4d86-bdfa-d3a6713b88c9/reviews", names)).toBe("/artists/Jane Smith/reviews");
+    expect(resolvePageLabel("/artists/d937a7fb-7486-4d86-bdfa-d3a6713b88c9/reviews", names, noTitles)).toBe("/artists/Jane Smith/reviews");
   });
 
   it("leaves an unknown artist id as-is rather than guessing", () => {
-    expect(resolvePageLabel("/artists/00000000-0000-0000-0000-000000000000", names)).toBe("/artists/00000000-0000-0000-0000-000000000000");
+    expect(resolvePageLabel("/artists/00000000-0000-0000-0000-000000000000", names, noTitles)).toBe("/artists/00000000-0000-0000-0000-000000000000");
   });
 
-  it("leaves non-artist paths completely untouched", () => {
-    expect(resolvePageLabel("/browse", names)).toBe("/browse");
-    expect(resolvePageLabel("/product/d937a7fb-7486-4d86-bdfa-d3a6713b88c9", names)).toBe("/product/d937a7fb-7486-4d86-bdfa-d3a6713b88c9");
-    expect(resolvePageLabel("/artists", names)).toBe("/artists");
+  it("swaps a known product id for its title", () => {
+    expect(resolvePageLabel("/product/00339436-c3c3-4f88-8a4d-813f40c3010b", names, titles)).toBe("/product/Hand-thrown Ceramic Bowl");
+  });
+
+  it("leaves an unknown product id as-is rather than guessing", () => {
+    expect(resolvePageLabel("/product/00000000-0000-0000-0000-000000000000", names, titles)).toBe("/product/00000000-0000-0000-0000-000000000000");
+  });
+
+  it("leaves non-artist, non-product paths completely untouched", () => {
+    expect(resolvePageLabel("/browse", names, titles)).toBe("/browse");
+    expect(resolvePageLabel("/artists", names, titles)).toBe("/artists");
+    expect(resolvePageLabel("/product/00339436-c3c3-4f88-8a4d-813f40c3010b/extra", names, titles))
+      .toBe("/product/00339436-c3c3-4f88-8a4d-813f40c3010b/extra");
   });
 });

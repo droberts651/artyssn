@@ -72,18 +72,33 @@ const isExternalReferrer = (referrer: string) => {
 };
 
 const ARTIST_PATH_PATTERN = /^\/artists\/([^/]+)(\/.*)?$/;
+const PRODUCT_PATH_PATTERN = /^\/product\/([^/]+)$/;
 
-// page_views.path is the raw route, so an artist's bio/shop/reviews page
-// shows up as their bare uuid (/artists/<uuid>, /artists/<uuid>/shop, ...) —
-// not useful to a human glancing at this tab. Swaps the id segment for the
-// artist's name wherever it's known, leaving the path untouched (including
-// for any other route shape) when it isn't.
-export const resolvePageLabel = (path: string, artistNames: Map<string, string>): string => {
-  const match = path.match(ARTIST_PATH_PATTERN);
-  if (!match) return path;
-  const [, id, rest] = match;
-  const name = artistNames.get(id);
-  return name ? `/artists/${name}${rest ?? ""}` : path;
+// page_views.path is the raw route, so an artist's bio/shop/reviews page or
+// a product page shows up as a bare uuid (/artists/<uuid>, /product/<uuid>,
+// ...) — not useful to a human glancing at this tab. Swaps the id segment
+// for the artist's name or the item's title wherever it's known, leaving
+// the path untouched (including for any other route shape) when it isn't.
+export const resolvePageLabel = (
+  path: string,
+  artistNames: Map<string, string>,
+  itemTitles: Map<string, string>,
+): string => {
+  const artistMatch = path.match(ARTIST_PATH_PATTERN);
+  if (artistMatch) {
+    const [, id, rest] = artistMatch;
+    const name = artistNames.get(id);
+    return name ? `/artists/${name}${rest ?? ""}` : path;
+  }
+
+  const productMatch = path.match(PRODUCT_PATH_PATTERN);
+  if (productMatch) {
+    const [, id] = productMatch;
+    const title = itemTitles.get(id);
+    return title ? `/product/${title}` : path;
+  }
+
+  return path;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -134,8 +149,9 @@ const AdminTrafficTab = () => {
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   // Empty (not null) by default so resolvePageLabel just falls back to the
-  // raw path until this loads, instead of needing its own loading gate.
+  // raw path until these load, instead of needing their own loading gate.
   const [artistNames, setArtistNames] = useState<Map<string, string>>(new Map());
+  const [itemTitles, setItemTitles] = useState<Map<string, string>>(new Map());
 
   const fetchTraffic = useCallback(async () => {
     setLoading(true);
@@ -164,6 +180,19 @@ const AdminTrafficTab = () => {
       }
       setArtistNames(names);
     });
+
+    // items is publicly readable (the whole catalog is browsable
+    // unauthenticated) — no RPC needed, and deliberately not scoped to
+    // status = 'active' since traffic history can include items that have
+    // since sold out or been taken down.
+    supabase.from("items").select("id, title").then(({ data, error }) => {
+      if (error || !data) return;
+      const titles = new Map<string, string>();
+      for (const item of data as { id: string; title: string | null }[]) {
+        if (item.title) titles.set(item.id, item.title);
+      }
+      setItemTitles(titles);
+    });
   }, []);
 
   if (loading || !rows) {
@@ -178,7 +207,7 @@ const AdminTrafficTab = () => {
   const totalPageviews = rows.length;
   const uniqueVisitors = new Set(rows.map((r) => r.visitor_id)).size;
   const avgPerVisitor = uniqueVisitors > 0 ? (totalPageviews / uniqueVisitors).toFixed(1) : "0";
-  const topPages = topCounts(rows.map((r) => resolvePageLabel(r.path, artistNames)), 10);
+  const topPages = topCounts(rows.map((r) => resolvePageLabel(r.path, artistNames, itemTitles)), 10);
   const topReferrers = topCounts(
     rows.map((r) => r.referrer).filter((r): r is string => !!r && isExternalReferrer(r)),
     10
@@ -188,7 +217,7 @@ const AdminTrafficTab = () => {
   const last24hRows = rows.filter((r) => new Date(r.created_at).getTime() >= since24h);
   const last24hPageviews = last24hRows.length;
   const last24hVisitors = new Set(last24hRows.map((r) => r.visitor_id)).size;
-  const last24hTopPages = topCounts(last24hRows.map((r) => resolvePageLabel(r.path, artistNames)), 10);
+  const last24hTopPages = topCounts(last24hRows.map((r) => resolvePageLabel(r.path, artistNames, itemTitles)), 10);
 
   return (
     <div className="space-y-6">
