@@ -11,6 +11,26 @@ Sentry.init({
   environment: import.meta.env.MODE,
   enabled: !!import.meta.env.VITE_SENTRY_DSN,
   tracesSampleRate: 0,
+  beforeSend(event) {
+    // Facebook/Instagram's in-app browser injects its own navigation-
+    // performance-logging script (Sentry attributes its frames to the
+    // synthetic source "iabjs://") that can throw when the native
+    // Android object backing its JS<->Java bridge is torn down mid-
+    // navigation — e.g. a visitor closing the in-app browser right as it
+    // tries to report unload timing ("Error invoking postMessage: Java
+    // object is gone"). Not our code (this app never calls postMessage),
+    // not fixable from here, and the page is already gone by the time it
+    // fires — pure third-party noise. Dropped here (Sentry plan-independent)
+    // rather than as a dashboard Inbound Filter, which needs a Business
+    // plan or above for custom error-message filtering.
+    const frames = event.exception?.values?.flatMap((v) => v.stacktrace?.frames ?? []) ?? [];
+    const fromInAppBrowser = frames.some((f) => f.filename?.startsWith("iabjs://"));
+    const message = event.exception?.values?.[0]?.value ?? "";
+    if (fromInAppBrowser || message.includes("Java object is gone")) {
+      return null;
+    }
+    return event;
+  },
 });
 
 // SW code disabled for diagnostics — restore once spinner issue is isolated
