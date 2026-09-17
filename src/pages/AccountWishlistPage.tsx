@@ -28,6 +28,7 @@ type FollowedArtist = {
   full_name: string | null;
   avatar_url: string | null;
   store_name: string | null;
+  slug: string | null;
 };
 
 type Tab = "wishlist" | "following" | "searches";
@@ -87,15 +88,18 @@ const AccountWishlistPage = () => {
     if (artistIds.length > 0) {
       const { data: profileData } = await supabase
         .from("profiles")
-        .select("id, full_name, avatar_url, artist_accounts(store_name)")
+        .select("id, full_name, avatar_url, artist_accounts(store_name, slug)")
         .in("id", artistIds);
 
-      type ProfileRow = { id: string; full_name: string | null; avatar_url: string | null; store_name: string | null };
+      type ProfileRow = { id: string; full_name: string | null; avatar_url: string | null; store_name: string | null; slug: string | null };
       const profileMap = new Map<string, ProfileRow>(
-        (profileData ?? []).map((p) => [
-          p.id,
-          { id: p.id, full_name: p.full_name, avatar_url: p.avatar_url, store_name: (p.artist_accounts as { store_name: string | null } | null)?.store_name ?? null },
-        ])
+        (profileData ?? []).map((p) => {
+          const account = p.artist_accounts as { store_name: string | null; slug: string | null } | null;
+          return [
+            p.id,
+            { id: p.id, full_name: p.full_name, avatar_url: p.avatar_url, store_name: account?.store_name ?? null, slug: account?.slug ?? null },
+          ];
+        })
       );
 
       setFollowedArtists(
@@ -107,6 +111,7 @@ const AccountWishlistPage = () => {
             full_name: p?.full_name ?? null,
             avatar_url: p?.avatar_url ?? null,
             store_name: p?.store_name ?? null,
+            slug: p?.slug ?? null,
           };
         })
       );
@@ -264,9 +269,11 @@ const AccountWishlistPage = () => {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {followedArtists.map((artist) => (
+                    {followedArtists.map((artist) => {
+                      const artistHandle = artist.slug || artist.id;
+                      return (
                       <div key={artist.id} className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
-                        <Link to={`/artists/${artist.id}`} className="flex-shrink-0">
+                        <Link to={`/artists/${artistHandle}`} className="flex-shrink-0">
                           {artist.avatar_url ? (
                             <img
                               src={artist.avatar_url}
@@ -291,7 +298,7 @@ const AccountWishlistPage = () => {
                           )}
                           <div className="flex items-center gap-2 mt-2">
                             <Link
-                              to={`/artists/${artist.id}`}
+                              to={`/artists/${artistHandle}`}
                               className="text-xs text-[#4A90A4] hover:underline flex items-center gap-1"
                             >
                               <ExternalLink size={11} /> Shop
@@ -308,7 +315,8 @@ const AccountWishlistPage = () => {
                           </div>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )
               )}

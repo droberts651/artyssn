@@ -97,7 +97,7 @@ async function fetchDynamicUrls() {
   // else needs checking here.
   const { data: artists, error: artistsError } = await supabase
     .from("profiles")
-    .select("id, artist_accounts (is_shop_published)")
+    .select("id, artist_accounts (is_shop_published, slug)")
     .eq("role", "artist");
 
   if (artistsError) {
@@ -106,8 +106,9 @@ async function fetchDynamicUrls() {
     for (const artist of artists) {
       const account = Array.isArray(artist.artist_accounts) ? artist.artist_accounts[0] : artist.artist_accounts;
       if (!account?.is_shop_published) continue;
-      urls.push({ path: `/artists/${artist.id}`, priority: "0.6" });
-      urls.push({ path: `/artists/${artist.id}/shop`, priority: "0.7" });
+      const handle = account.slug || artist.id;
+      urls.push({ path: `/artists/${handle}`, priority: "0.6" });
+      urls.push({ path: `/artists/${handle}/shop`, priority: "0.7" });
     }
   }
 

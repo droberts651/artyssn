@@ -15,6 +15,7 @@ import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { safeExternalUrl } from "@/lib/safeUrl";
+import { resolveArtistUserId } from "@/lib/artistIdentity";
 import ProductFeedback, { FeedbackItem } from "@/components/ProductFeedback";
 import { FollowButton } from "@/components/FollowButton";
 import { ArrowLeft } from "lucide-react";
@@ -50,6 +51,7 @@ const ArtistBioPage = () => {
   const [inquiryOpen, setInquiryOpen] = useState(false);
   const [inquiryForm, setInquiryForm] = useState({ description: "", dimensions: "", timeline: "", budget: "" });
   const [isSubmittingInquiry, setIsSubmittingInquiry] = useState(false);
+  const [resolvedId, setResolvedId] = useState<string | null>(null);
 
   const artistDisplayName = artist?.artist_accounts?.store_name || artist?.full_name;
   useDocumentMeta({
@@ -64,7 +66,7 @@ const ArtistBioPage = () => {
       navigate("/auth");
       return;
     }
-    navigate(`/messages?to=${id}`);
+    navigate(`/messages?to=${resolvedId}`);
   };
 
   const handleOpenInquiry = () => {
@@ -77,7 +79,7 @@ const ArtistBioPage = () => {
   };
 
   const handleInquirySubmit = async () => {
-    if (!inquiryForm.description.trim() || !user || !id) return;
+    if (!inquiryForm.description.trim() || !user || !resolvedId) return;
     setIsSubmittingInquiry(true);
 
     const lines = ["✏️ Custom Work Inquiry\n", `What I'm looking for:\n${inquiryForm.description.trim()}`];
@@ -90,7 +92,7 @@ const ArtistBioPage = () => {
       const { data: existing } = await supabase
         .from("conversations")
         .select("id")
-        .eq("artist_id", id)
+        .eq("artist_id", resolvedId)
         .eq("customer_id", user.id)
         .maybeSingle();
 
@@ -101,7 +103,7 @@ const ArtistBioPage = () => {
       } else {
         const { data: newConv, error: convErr } = await supabase
           .from("conversations")
-          .insert({ artist_id: id, customer_id: user.id, last_message: body, last_message_at: new Date().toISOString() })
+          .insert({ artist_id: resolvedId, customer_id: user.id, last_message: body, last_message_at: new Date().toISOString() })
           .select("id")
           .single();
         if (convErr || !newConv) throw new Error("Could not start conversation");
@@ -127,28 +129,34 @@ const ArtistBioPage = () => {
     const fetchBio = async () => {
       setIsLoading(true);
       try {
+        const artistUserId = await resolveArtistUserId(id);
+        if (!artistUserId) {
+          setNotFound(true);
+          return;
+        }
+
         const [profileRes, accountRes, itemsRes, storyRes] = await Promise.all([
           supabase
             .from("profiles")
             .select("id, full_name, avatar_url, bio, bio_blocks, is_bio_published, location, accepts_custom_orders")
-            .eq("id", id)
+            .eq("id", artistUserId)
             .eq("role", "artist")
             .single(),
           supabase
             .from("artist_accounts")
-            .select("store_name, banner_image_url, bio_banner_image_url, social_links, is_shop_published")
-            .eq("user_id", id)
+            .select("slug, store_name, banner_image_url, bio_banner_image_url, social_links, is_shop_published")
+            .eq("user_id", artistUserId)
             .maybeSingle(),
           supabase
             .from("items")
             .select("id, category")
-            .eq("artist_id", id)
+            .eq("artist_id", artistUserId)
             .eq("status", "active")
             .eq("is_addon", false),
           supabase
             .from("artist_stories")
             .select("id", { count: "exact", head: true })
-            .eq("artist_id", id)
+            .eq("artist_id", artistUserId)
             .eq("is_published", true),
         ]);
 
@@ -159,7 +167,7 @@ const ArtistBioPage = () => {
 
         const raw = profileRes.data as ArtistProfile;
 
-        const isOwner = user?.id === id;
+        const isOwner = user?.id === artistUserId;
 
         // The artist isn't discoverable at all — bio or shop — until they publish
         // their shop. This is the master gate; is_bio_published only matters once
@@ -169,11 +177,20 @@ const ArtistBioPage = () => {
           return;
         }
 
+        // Canonicalize: once a shop has a slug, every /artists/... URL for it
+        // should read as the slug, not the raw id (legacy bookmarks/links,
+        // or an artist with no shop set up yet still resolve fine as-is).
+        const canonicalHandle = accountRes.data?.slug ?? artistUserId;
         if (!raw.is_bio_published && !isOwner) {
-          navigate(`/artists/${id}/shop`, { replace: true });
+          navigate(`/artists/${canonicalHandle}/shop`, { replace: true });
+          return;
+        }
+        if (canonicalHandle !== id) {
+          navigate(`/artists/${canonicalHandle}`, { replace: true });
           return;
         }
 
+        setResolvedId(artistUserId);
         setArtist({
           ...raw,
           artist_accounts: accountRes.data
@@ -190,7 +207,7 @@ const ArtistBioPage = () => {
         const { data: reviewData } = await supabase
           .from("product_reviews")
           .select("id, artist_id, user_id, reviewer_name, rating, comment, created_at, item_name")
-          .eq("artist_id", id)
+          .eq("artist_id", artistUserId)
           .order("created_at", { ascending: false })
           .limit(5);
         setReviews((reviewData as FeedbackItem[]) || []);
@@ -239,7 +256,7 @@ const ArtistBioPage = () => {
   const heroImage = artist.artist_accounts?.bio_banner_image_url || artist.artist_accounts?.banner_image_url;
   const categoryCount = new Set(allItems.map((i) => i.category).filter(Boolean)).size;
 
-  const isOwner = user?.id === id;
+  const isOwner = user?.id === resolvedId;
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -402,7 +419,7 @@ const ArtistBioPage = () => {
 
               {/* Follow */}
               <FollowButton
-                artistId={id!}
+                artistId={resolvedId!}
                 artistName={storeName || artist.full_name || undefined}
                 size="sm"
               />

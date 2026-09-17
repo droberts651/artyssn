@@ -11,6 +11,7 @@ type Artist = {
   avatar_url: string | null;
   artist_accounts: {
     store_name: string | null;
+    slug: string | null;
   } | null;
   itemCount?: number;
   categories?: string[];
@@ -33,7 +34,8 @@ const FeaturedArtists = () => {
             avatar_url,
             artist_accounts (
               store_name,
-              is_shop_published
+              is_shop_published,
+              slug
             )
           `)
           .eq("role", "artist")
@@ -104,9 +106,11 @@ const FeaturedArtists = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            {artists.map((artist) => (
+            {artists.map((artist) => {
+              const artistHandle = artist.artist_accounts?.slug || artist.id;
+              return (
               <div key={artist.id} className="bg-white rounded-lg overflow-hidden shadow-md card-hover">
-                <Link to={`/artists/${artist.id}`} className="flex h-64 overflow-hidden bg-gray-100 items-center justify-center">
+                <Link to={`/artists/${artistHandle}`} className="flex h-64 overflow-hidden bg-gray-100 items-center justify-center">
                   {artist.avatar_url ? (
                     <img
                       src={artist.avatar_url}
@@ -145,14 +149,15 @@ const FeaturedArtists = () => {
                       className="text-[#4A90A4]"
                       asChild
                     >
-                      <Link to={`/artists/${artist.id}`}>
+                      <Link to={`/artists/${artistHandle}`}>
                         <ExternalLink size={16} className="mr-2" /> View Shop
                       </Link>
                     </Button>
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
 

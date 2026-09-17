@@ -15,7 +15,11 @@
 // Kept in sync with public/sitemap.xml's static entries and the dynamic
 // route patterns in src/App.tsx (product/:productId, categories/:categoryName,
 // artists/:id, artists/:id/shop, stories/:slug) — if a new public page is
-// added to the sitemap, add it here too.
+// added to the sitemap, add it here too. The ":id" segment for artists is
+// generic on purpose (matches [^/]+): it now normally holds a shop slug
+// rather than a UUID (see 20260917000000_artist_shop_slug.sql), but the
+// pattern doesn't need to change either way — see middleware.ts for the
+// legacy-UUID-to-slug redirect.
 
 const STATIC_PUBLIC_PATHS = new Set([
   "/",

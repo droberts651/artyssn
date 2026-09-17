@@ -46,6 +46,7 @@ type Product = {
     artist_accounts: {
       store_name: string | null;
       on_break: boolean;
+      slug: string | null;
     } | null;
   } | null;
 };
@@ -195,7 +196,8 @@ const ProductDetailsPage = () => {
               avatar_url,
               artist_accounts (
                 store_name,
-                on_break
+                on_break,
+                slug
               )
             )
           `)
@@ -583,6 +585,7 @@ const ProductDetailsPage = () => {
   const artistName = product.profiles?.full_name || "Artyssn Artist";
   const storeName = product.profiles?.artist_accounts?.store_name;
   const artistOnBreak = product.profiles?.artist_accounts?.on_break ?? false;
+  const artistHandle = product.profiles?.artist_accounts?.slug || product.artist_id;
   const inStock = product.quantity > 0 && product.status === "active";
 
   return (
@@ -702,7 +705,7 @@ const ProductDetailsPage = () => {
             <div>
               {/* Artist */}
               <Link
-                to={`/artists/${product.artist_id}`}
+                to={`/artists/${artistHandle}`}
                 className="flex items-center gap-3 mb-4 group w-fit"
               >
                 <div className="w-9 h-9 rounded-full bg-[#4A90A4] flex items-center justify-center overflow-hidden flex-shrink-0">
@@ -1063,7 +1066,7 @@ const ProductDetailsPage = () => {
                   More from {artistName}
                 </h2>
                 <Link
-                  to={`/artists/${product.artist_id}/shop`}
+                  to={`/artists/${artistHandle}/shop`}
                   className="text-sm text-[#4A90A4] hover:text-[#1A4A5C] transition-colors"
                 >
                   View all →

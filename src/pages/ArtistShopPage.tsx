@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { ShoppingCart, Star, AlertCircle, Coffee } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { useAddonPrompt } from "@/hooks/useAddonPrompt";
 import { useAuthStore } from "@/lib/auth";
 import { WishlistButton } from "@/components/WishlistButton";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
+import { resolveArtistUserId } from "@/lib/artistIdentity";
 
 type ArtistProfile = {
   id: string;
@@ -123,8 +124,10 @@ const ArtistShopPage = () => {
   const { id } = useParams<{ id: string }>();
   const { promptAddToCart, AddonPromptDialog } = useAddonPrompt();
   const { user } = useAuthStore();
+  const navigate = useNavigate();
 
   const [artist, setArtist] = useState<ArtistProfile | null>(null);
+  const [resolvedId, setResolvedId] = useState<string | null>(null);
   const [allItems, setAllItems] = useState<Item[]>([]);
   const [featuredItems, setFeaturedItems] = useState<Item[]>([]);
   const [addons, setAddons] = useState<Item[]>([]);
@@ -144,36 +147,42 @@ const ArtistShopPage = () => {
     const fetchShop = async () => {
       setIsLoading(true);
       try {
+        const artistUserId = await resolveArtistUserId(id);
+        if (!artistUserId) {
+          setNotFound(true);
+          return;
+        }
+
         const [profileRes, accountRes, itemsRes, addonsRes, reviewsRes] = await Promise.all([
           supabase
             .from("profiles")
             .select("id, full_name, avatar_url")
-            .eq("id", id)
+            .eq("id", artistUserId)
             .eq("role", "artist")
             .single(),
           supabase
             .from("artist_accounts")
-            .select("store_name, banner_image_url, is_shop_published, on_break, break_returns_at, break_message, shop_logo_url")
-            .eq("user_id", id)
+            .select("slug, store_name, banner_image_url, is_shop_published, on_break, break_returns_at, break_message, shop_logo_url")
+            .eq("user_id", artistUserId)
             .maybeSingle(),
           supabase
             .from("items")
             .select("id, title, price, image_url, category, quantity, status")
-            .eq("artist_id", id)
+            .eq("artist_id", artistUserId)
             .eq("status", "active")
             .eq("is_addon", false)
             .order("created_at", { ascending: false }),
           supabase
             .from("items")
             .select("id, title, price, image_url, category, quantity, status")
-            .eq("artist_id", id)
+            .eq("artist_id", artistUserId)
             .eq("status", "active")
             .eq("is_addon", true)
             .order("created_at", { ascending: false }),
           supabase
             .from("product_reviews")
             .select("rating")
-            .eq("artist_id", id),
+            .eq("artist_id", artistUserId),
         ]);
 
         if (profileRes.error || !profileRes.data) {
@@ -181,7 +190,7 @@ const ArtistShopPage = () => {
           return;
         }
 
-        const isOwner = user?.id === id;
+        const isOwner = user?.id === artistUserId;
         if (!accountRes.data?.is_shop_published && !isOwner) {
           // ArtistBioPage enforces the same is_shop_published gate, so redirecting
           // there would just hit its own "not found" — show it directly instead.
@@ -189,6 +198,13 @@ const ArtistShopPage = () => {
           return;
         }
 
+        const canonicalHandle = accountRes.data?.slug ?? artistUserId;
+        if (canonicalHandle !== id) {
+          navigate(`/artists/${canonicalHandle}/shop`, { replace: true });
+          return;
+        }
+
+        setResolvedId(artistUserId);
         setArtist({
           ...profileRes.data,
           artist_accounts: accountRes.data ?? null,
@@ -207,7 +223,7 @@ const ArtistShopPage = () => {
         const { data: featuredData } = await supabase
           .from("items")
           .select("id, featured_order")
-          .eq("artist_id", id)
+          .eq("artist_id", artistUserId)
           .eq("status", "active")
           .eq("is_addon", false)
           .eq("is_featured", true);
@@ -261,7 +277,7 @@ const ArtistShopPage = () => {
   const storeName = artist.artist_accounts?.store_name;
   const heroImage = artist.artist_accounts?.banner_image_url || allItems.find((i) => i.image_url)?.image_url;
   const hasFeatured = featuredItems.length > 0;
-  const isOwner = user?.id === id;
+  const isOwner = user?.id === resolvedId;
   const isShopPublished = artist.artist_accounts?.is_shop_published ?? false;
   const onBreak = artist.artist_accounts?.on_break ?? false;
 

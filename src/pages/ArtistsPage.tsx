@@ -16,6 +16,7 @@ type Artist = {
   artist_accounts: {
     store_name: string | null;
     is_shop_published: boolean;
+    slug: string | null;
   } | null;
   categories: string[];
   itemCount: number;
@@ -41,7 +42,8 @@ const ArtistsPage = () => {
             bio,
             artist_accounts (
               store_name,
-              is_shop_published
+              is_shop_published,
+              slug
             )
           `)
           .eq("role", "artist");
@@ -52,7 +54,7 @@ const ArtistsPage = () => {
         // artist_accounts.user_id has a UNIQUE constraint, so PostgREST embeds
         // it as a single object here, not an array.
         const publishedArtists = (data || []).filter((artist) => {
-          const account = artist.artist_accounts as { store_name: string | null; is_shop_published: boolean } | null;
+          const account = artist.artist_accounts as { store_name: string | null; is_shop_published: boolean; slug: string | null } | null;
           return account?.is_shop_published;
         });
 
@@ -72,7 +74,7 @@ const ArtistsPage = () => {
 
             return {
               ...artist,
-              artist_accounts: artist.artist_accounts as { store_name: string | null; is_shop_published: boolean } | null,
+              artist_accounts: artist.artist_accounts as { store_name: string | null; is_shop_published: boolean; slug: string | null } | null,
               categories: artistCategories,
               itemCount: items?.length || 0,
             };
@@ -180,9 +182,11 @@ const ArtistsPage = () => {
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-                {filteredArtists.map((artist) => (
+                {filteredArtists.map((artist) => {
+                  const artistHandle = artist.artist_accounts?.slug || artist.id;
+                  return (
                   <div key={artist.id} className="bg-white rounded-lg overflow-hidden shadow-md card-hover">
-                    <Link to={`/artists/${artist.id}`} className="flex h-64 overflow-hidden bg-gray-100 items-center justify-center">
+                    <Link to={`/artists/${artistHandle}`} className="flex h-64 overflow-hidden bg-gray-100 items-center justify-center">
                       {artist.avatar_url ? (
                         <img
                           src={artist.avatar_url}
@@ -227,14 +231,15 @@ const ArtistsPage = () => {
                           className="text-[#4A90A4] hover:bg-[#D1E8E2]"
                           asChild
                         >
-                          <Link to={`/artists/${artist.id}/shop`}>
+                          <Link to={`/artists/${artistHandle}/shop`}>
                             <ExternalLink size={16} className="mr-2" /> View Shop
                           </Link>
                         </Button>
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

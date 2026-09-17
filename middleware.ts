@@ -35,9 +35,45 @@ export const config = {
   matcher: "/((?!api/|assets/|.*\\.[\\w]+$).*)",
 };
 
+// Artist shop pages moved from /artists/<uuid> to /artists/<shop-slug>
+// (artist_accounts.slug — see the 20260917000000_artist_shop_slug.sql
+// migration). Old UUID links (already indexed by Google, bookmarked,
+// linked from elsewhere) still work — the pages resolve either form
+// themselves (src/lib/artistIdentity.ts) — but a real 301 here, rather
+// than relying only on the pages' own client-side replace-navigate, is
+// what actually consolidates search-engine ranking/indexing onto the new
+// canonical URL instead of leaving Google to treat both as separate pages.
+const UUID_ARTIST_PATH = /^\/artists\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(\/shop|\/reviews)?$/i;
+
+async function slugRedirectFor(url: URL): Promise<Response | null> {
+  const match = UUID_ARTIST_PATH.exec(url.pathname);
+  if (!match) return null;
+
+  const supabaseUrl = process.env.VITE_SUPABASE_URL;
+  const anonKey = process.env.VITE_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !anonKey) return null;
+
+  const [, artistId, suffix = ""] = match;
+  const lookup = await fetch(
+    `${supabaseUrl}/rest/v1/artist_accounts?select=slug&user_id=eq.${artistId}`,
+    { headers: { apikey: anonKey, authorization: `Bearer ${anonKey}` } }
+  );
+  if (!lookup.ok) return null;
+
+  const rows = (await lookup.json()) as { slug: string | null }[];
+  const slug = rows[0]?.slug;
+  if (!slug) return null;
+
+  const redirectUrl = new URL(`/artists/${slug}${suffix}`, url);
+  return Response.redirect(redirectUrl, 301);
+}
+
 export default async function middleware(request: Request): Promise<Response> {
   try {
     const url = new URL(request.url);
+
+    const redirect = await slugRedirectFor(url);
+    if (redirect) return redirect;
 
     if (!isPubliclyIndexablePath(url.pathname)) {
       return fetch(request);

@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { Star, ChevronDown, ChevronUp, ArrowLeft } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { supabase } from "@/lib/supabaseClient";
 import { formatDate } from "@/lib/dateUtils";
+import { resolveArtistUserId } from "@/lib/artistIdentity";
 
 type Review = {
   id: string;
@@ -36,6 +37,7 @@ function renderStars(rating: number, size = "h-4 w-4") {
 
 const ArtistReviewsPage = () => {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
 
   const [artist, setArtist] = useState<ArtistInfo | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -50,27 +52,39 @@ const ArtistReviewsPage = () => {
     const fetchData = async () => {
       setIsLoading(true);
       try {
+        const artistUserId = await resolveArtistUserId(id);
+        if (!artistUserId) {
+          setNotFound(true);
+          return;
+        }
+
         const [profileRes, accountRes, reviewsRes] = await Promise.all([
           supabase
             .from("profiles")
             .select("full_name, avatar_url")
-            .eq("id", id)
+            .eq("id", artistUserId)
             .eq("role", "artist")
             .single(),
           supabase
             .from("artist_accounts")
-            .select("store_name")
-            .eq("user_id", id)
+            .select("slug, store_name")
+            .eq("user_id", artistUserId)
             .maybeSingle(),
           supabase
             .from("product_reviews")
             .select("id, user_id, reviewer_name, rating, comment, created_at, item_name")
-            .eq("artist_id", id)
+            .eq("artist_id", artistUserId)
             .order("created_at", { ascending: false }),
         ]);
 
         if (profileRes.error || !profileRes.data) {
           setNotFound(true);
+          return;
+        }
+
+        const canonicalHandle = accountRes.data?.slug ?? artistUserId;
+        if (canonicalHandle !== id) {
+          navigate(`/artists/${canonicalHandle}/reviews`, { replace: true });
           return;
         }
 

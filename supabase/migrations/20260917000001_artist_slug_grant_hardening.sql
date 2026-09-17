@@ -1,0 +1,15 @@
+-- artist_accounts.slug is meant to be system-generated (see
+-- generate_artist_slug() / 20260917000000_artist_shop_slug.sql), not a
+-- client-writable field, but the existing "Artists can insert/update their
+-- own accounts" RLS policies have no column restriction, and Postgres's
+-- default column grants gave anon/authenticated INSERT+UPDATE on every
+-- column including slug. Without this, an artist could set their own shop
+-- URL to an arbitrary string via a direct REST call, bypassing the
+-- generation/collision logic entirely.
+--
+-- NOTE: this REVOKE turned out to be a no-op — see
+-- 20260917000002_artist_slug_grant_hardening_fix.sql for why and the actual
+-- fix. Left as-is (rather than rewritten) since it's already applied and
+-- recorded remotely; rewriting an applied migration's content risks a
+-- checksum mismatch against what was actually run.
+REVOKE INSERT (slug), UPDATE (slug) ON public.artist_accounts FROM anon, authenticated;
