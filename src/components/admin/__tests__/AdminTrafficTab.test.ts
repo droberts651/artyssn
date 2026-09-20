@@ -5,7 +5,7 @@
 // transitively imports supabaseClient.ts, which reads localStorage at
 // module load time.)
 import { describe, it, expect } from "vitest";
-import { fetchAllPageViews, resolvePageLabel, PAGE_SIZE, type PageViewRow, type PageViewsClient } from "../AdminTrafficTab";
+import { fetchAllPageViews, resolvePageLabel, filterRowsSince, PAGE_SIZE, type PageViewRow, type PageViewsClient } from "../AdminTrafficTab";
 
 function makeRow(daysAgo: number, path = "/"): PageViewRow {
   const created = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString();
@@ -123,5 +123,28 @@ describe("resolvePageLabel", () => {
     expect(resolvePageLabel("/artists", names, titles)).toBe("/artists");
     expect(resolvePageLabel("/product/00339436-c3c3-4f88-8a4d-813f40c3010b/extra", names, titles))
       .toBe("/product/00339436-c3c3-4f88-8a4d-813f40c3010b/extra");
+  });
+});
+
+describe("filterRowsSince", () => {
+  const rows = [makeRow(29), makeRow(10), makeRow(6), makeRow(0.5), makeRow(0.1)];
+
+  it("keeps only rows within the given number of days", () => {
+    const result = filterRowsSince(rows, 7);
+    expect(result).toHaveLength(3);
+    expect(result.every((r) => new Date(r.created_at).getTime() >= Date.now() - 7 * 24 * 60 * 60 * 1000)).toBe(true);
+  });
+
+  it("narrows further for a 1-day window", () => {
+    const result = filterRowsSince(rows, 1);
+    expect(result).toHaveLength(2);
+  });
+
+  it("returns everything when the window covers all rows", () => {
+    expect(filterRowsSince(rows, 30)).toHaveLength(rows.length);
+  });
+
+  it("returns nothing when no rows fall in the window", () => {
+    expect(filterRowsSince([], 7)).toEqual([]);
   });
 });

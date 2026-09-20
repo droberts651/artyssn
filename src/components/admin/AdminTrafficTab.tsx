@@ -103,6 +103,18 @@ export const resolvePageLabel = (
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+export type TrafficWindowId = "24h" | "7d" | "30d";
+export const TRAFFIC_WINDOWS: { id: TrafficWindowId; label: string; shortLabel: string; days: number }[] = [
+  { id: "24h", label: "Last 24 Hours", shortLabel: "24H", days: 1 },
+  { id: "7d", label: "Last 7 Days", shortLabel: "7D", days: 7 },
+  { id: "30d", label: "Last 30 Days", shortLabel: "30D", days: RANGE_DAYS },
+];
+
+export function filterRowsSince(rows: PageViewRow[], days: number): PageViewRow[] {
+  const cutoff = Date.now() - days * DAY_MS;
+  return rows.filter((r) => new Date(r.created_at).getTime() >= cutoff);
+}
+
 // Minimal shape of the chained supabase query builder this needs — just
 // enough to mock in a test without pulling in the real client.
 export interface PageViewsQuery {
@@ -152,6 +164,7 @@ const AdminTrafficTab = () => {
   // raw path until these load, instead of needing their own loading gate.
   const [artistNames, setArtistNames] = useState<Map<string, string>>(new Map());
   const [itemTitles, setItemTitles] = useState<Map<string, string>>(new Map());
+  const [trafficWindow, setTrafficWindow] = useState<TrafficWindowId>("24h");
 
   const fetchTraffic = useCallback(async () => {
     setLoading(true);
@@ -213,11 +226,15 @@ const AdminTrafficTab = () => {
     10
   );
 
-  const since24h = Date.now() - DAY_MS;
-  const last24hRows = rows.filter((r) => new Date(r.created_at).getTime() >= since24h);
-  const last24hPageviews = last24hRows.length;
-  const last24hVisitors = new Set(last24hRows.map((r) => r.visitor_id)).size;
-  const last24hTopPages = topCounts(last24hRows.map((r) => resolvePageLabel(r.path, artistNames, itemTitles)), 10);
+  const activeWindow = TRAFFIC_WINDOWS.find((w) => w.id === trafficWindow)!;
+  // "30d" is exactly RANGE_DAYS, i.e. everything already fetched — filtering
+  // it again would re-derive a cutoff from the current render time rather
+  // than the original fetch time, quietly excluding whatever rows happened
+  // to be right at the edge and disagreeing with the summary cards above.
+  const windowRows = trafficWindow === "30d" ? rows : filterRowsSince(rows, activeWindow.days);
+  const windowPageviews = windowRows.length;
+  const windowVisitors = new Set(windowRows.map((r) => r.visitor_id)).size;
+  const windowTopPages = topCounts(windowRows.map((r) => resolvePageLabel(r.path, artistNames, itemTitles)), 10);
 
   return (
     <div className="space-y-6">
@@ -257,14 +274,30 @@ const AdminTrafficTab = () => {
       </div>
 
       <div className="bg-white rounded-xl border border-gray-100 p-6">
-        <div className="flex items-baseline justify-between mb-4">
-          <h2 className="text-base font-semibold text-gray-800">Last 24 Hours</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-3">
+            <h2 className="text-base font-semibold text-gray-800">{activeWindow.label}</h2>
+            <div className="flex rounded-lg border border-gray-200 p-0.5">
+              {TRAFFIC_WINDOWS.map((w) => (
+                <button
+                  key={w.id}
+                  type="button"
+                  onClick={() => setTrafficWindow(w.id)}
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                    trafficWindow === w.id ? "bg-[#4A90A4] text-white" : "text-gray-600 hover:bg-gray-50"
+                  }`}
+                >
+                  {w.shortLabel}
+                </button>
+              ))}
+            </div>
+          </div>
           <p className="text-xs text-gray-500">
-            {last24hPageviews.toLocaleString()} pageviews · {last24hVisitors.toLocaleString()} unique visitors
+            {windowPageviews.toLocaleString()} pageviews · {windowVisitors.toLocaleString()} unique visitors
           </p>
         </div>
-        {last24hTopPages.length === 0 ? (
-          <p className="text-sm text-gray-600 text-center py-8">No traffic in the last 24 hours.</p>
+        {windowTopPages.length === 0 ? (
+          <p className="text-sm text-gray-600 text-center py-8">No traffic in this period.</p>
         ) : (
           <table className="w-full text-sm">
             <thead>
@@ -274,7 +307,7 @@ const AdminTrafficTab = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
-              {last24hTopPages.map((p) => (
+              {windowTopPages.map((p) => (
                 <tr key={p.key} className="hover:bg-gray-50/50">
                   <td className="py-2 pr-4 text-gray-700 truncate max-w-[220px]">{p.key}</td>
                   <td className="py-2 text-right text-gray-600">{p.count}</td>
