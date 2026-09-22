@@ -9,6 +9,9 @@ import { reviewRequestEmail } from "../_shared/reviewRequestEmail.ts";
 import { newApplicationEmail } from "../_shared/newApplicationEmail.ts";
 import { performanceFlagEmail } from "../_shared/performanceFlagEmail.ts";
 import { overdueShipmentEmail } from "../_shared/overdueShipmentEmail.ts";
+import { feeExpirationReminder7DayEmail } from "../_shared/feeExpirationReminder7DayEmail.ts";
+import { feeExpirationReminder2DayEmail } from "../_shared/feeExpirationReminder2DayEmail.ts";
+import { feeExpirationReminderExpiredEmail } from "../_shared/feeExpirationReminderExpiredEmail.ts";
 
 const PAYLOAD = '<img src=x onerror=alert(1)>';
 const ESCAPED = "&lt;img src=x onerror=alert(1)&gt;";
@@ -112,5 +115,44 @@ Deno.test("overdueShipmentEmail — escapes shipping address (customer-controlle
     siteUrl: "https://artyssn.com",
   });
   assertNeverRaw(html, "overdueShipmentEmail");
+  assertStringIncludes(html, ESCAPED);
+});
+
+Deno.test("feeExpirationReminder7DayEmail — escapes artist name (profile-controlled, reaches the artist)", () => {
+  const html = feeExpirationReminder7DayEmail({
+    artistName: PAYLOAD,
+    storeName: null,
+    customFeePercent: 10,
+    standardFeePercent: 15,
+    expiresAt: "2026-10-01T00:00:00.000Z",
+    siteUrl: "https://artyssn.com",
+  });
+  assertNeverRaw(html, "feeExpirationReminder7DayEmail");
+  assertStringIncludes(html, ESCAPED);
+});
+
+Deno.test("feeExpirationReminder2DayEmail — escapes artist name (profile-controlled, reaches the artist)", () => {
+  const html = feeExpirationReminder2DayEmail({
+    artistName: PAYLOAD,
+    storeName: null,
+    customFeePercent: 10,
+    standardFeePercent: 15,
+    expiresAt: "2026-10-01T00:00:00.000Z",
+    siteUrl: "https://artyssn.com",
+  });
+  assertNeverRaw(html, "feeExpirationReminder2DayEmail");
+  assertStringIncludes(html, ESCAPED);
+});
+
+Deno.test("feeExpirationReminderExpiredEmail — escapes artist name (profile-controlled, reaches the artist)", () => {
+  const html = feeExpirationReminderExpiredEmail({
+    artistName: PAYLOAD,
+    storeName: null,
+    previousFeePercent: 10,
+    standardFeePercent: 15,
+    expiredAt: "2026-10-01T00:00:00.000Z",
+    siteUrl: "https://artyssn.com",
+  });
+  assertNeverRaw(html, "feeExpirationReminderExpiredEmail");
   assertStringIncludes(html, ESCAPED);
 });

@@ -49,6 +49,7 @@ class QueryBuilder {
   select(_cols?: string): this { return this; }
   eq(_col: string, _val: unknown): this { return this; }
   neq(_col: string, _val: unknown): this { return this; }
+  not(_col: string, _op: string, _val: unknown): this { return this; }
   gt(_col: string, _val: unknown): this { return this; }
   gte(_col: string, _val: unknown): this { return this; }
   lte(_col: string, _val: unknown): this { return this; }

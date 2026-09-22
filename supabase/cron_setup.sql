@@ -113,6 +113,28 @@ select cron.schedule(
   $$
 );
 
+-- Custom fee rate expiration reminders — warns an artist 7 days and 2 days
+-- before their custom_fee_percent reverts to the platform default, then
+-- confirms same-day once it actually has (see resolveArtistFeePercent in
+-- _shared/currency.ts for the revert logic itself; this function only
+-- notifies). Each of the three touchpoints is tracked independently so a
+-- daily run never re-sends one that already went out.
+select cron.schedule(
+  'send-fee-expiration-reminders-daily',
+  '0 12 * * *',  -- 12 PM UTC every day
+  $$
+  select
+    net.http_post(
+      url     := 'https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-fee-expiration-reminders',
+      headers := jsonb_build_object(
+        'Content-Type',  'application/json',
+        'Authorization', 'Bearer YOUR_CRON_SECRET'
+      ),
+      body    := '{}'::jsonb
+    );
+  $$
+);
+
 -- To verify all were created/updated:
 -- select jobname, schedule from cron.job order by jobname;
 

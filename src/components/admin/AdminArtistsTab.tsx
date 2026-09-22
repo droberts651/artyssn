@@ -136,6 +136,22 @@ const isRateActive = (percent: number | null, expiresAt: string | null): boolean
   return new Date(expiresAt) > new Date();
 };
 
+// Pulled out of handleSaveFee so the reminder-column reset can be unit
+// tested without rendering the component. Every save always resets all
+// three fee_reminder_*_sent_at columns to NULL — a newly-set or re-used
+// expiration date must always get its own full set of three reminders,
+// rather than silently skipping one because of a stale sent_at left over
+// from a previous custom rate.
+export const buildFeeUpdatePayload = (percent: number, customFeeExpiresAt: string) => ({
+  custom_fee_percent: percent,
+  custom_fee_expires_at: customFeeExpiresAt
+    ? new Date(customFeeExpiresAt).toISOString()
+    : null,
+  fee_reminder_7day_sent_at: null,
+  fee_reminder_2day_sent_at: null,
+  fee_reminder_expired_sent_at: null,
+});
+
 type ActionEdit = {
   artistId: string;
   mode: "suspend" | "deactivate";
@@ -375,12 +391,7 @@ const AdminArtistsTab = ({
     try {
       const { data, error } = await supabase
         .from("artist_accounts")
-        .update({
-          custom_fee_percent: percent,
-          custom_fee_expires_at: edit.customFeeExpiresAt
-            ? new Date(edit.customFeeExpiresAt).toISOString()
-            : null,
-        })
+        .update(buildFeeUpdatePayload(percent, edit.customFeeExpiresAt))
         .eq("user_id", edit.artistId)
         .select("user_id");
       if (error) throw error;
