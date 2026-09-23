@@ -136,21 +136,43 @@ const isRateActive = (percent: number | null, expiresAt: string | null): boolean
   return new Date(expiresAt) > new Date();
 };
 
+// Two expiration values are "the same" if they resolve to the same instant —
+// both null, or both parse to the same timestamp. Comparing this way (rather
+// than raw string equality) means it's not fooled by two equivalent ISO
+// representations of the same moment.
+const isSameExpiration = (a: string | null, b: string | null): boolean => {
+  if (a === b) return true; // covers both null
+  if (a == null || b == null) return false;
+  return new Date(a).getTime() === new Date(b).getTime();
+};
+
 // Pulled out of handleSaveFee so the reminder-column reset can be unit
-// tested without rendering the component. Every save always resets all
-// three fee_reminder_*_sent_at columns to NULL — a newly-set or re-used
-// expiration date must always get its own full set of three reminders,
-// rather than silently skipping one because of a stale sent_at left over
-// from a previous custom rate.
-export const buildFeeUpdatePayload = (percent: number, customFeeExpiresAt: string) => ({
-  custom_fee_percent: percent,
-  custom_fee_expires_at: customFeeExpiresAt
-    ? new Date(customFeeExpiresAt).toISOString()
-    : null,
-  fee_reminder_7day_sent_at: null,
-  fee_reminder_2day_sent_at: null,
-  fee_reminder_expired_sent_at: null,
-});
+// tested without rendering the component. Resets all three
+// fee_reminder_*_sent_at columns to NULL only when custom_fee_expires_at is
+// actually changing (including newly set, cleared, or re-used after having
+// been cleared) — a percent-only edit against an unchanged deadline must
+// leave already-sent reminders alone, or an artist who already got their
+// 7-day warning would get a duplicate one for a date that never moved.
+export const buildFeeUpdatePayload = (
+  percent: number,
+  customFeeExpiresAt: string,
+  previousExpiresAt: string | null,
+) => {
+  const newExpiresAt = customFeeExpiresAt ? new Date(customFeeExpiresAt).toISOString() : null;
+  const expirationChanged = !isSameExpiration(newExpiresAt, previousExpiresAt);
+
+  return {
+    custom_fee_percent: percent,
+    custom_fee_expires_at: newExpiresAt,
+    ...(expirationChanged
+      ? {
+          fee_reminder_7day_sent_at: null,
+          fee_reminder_2day_sent_at: null,
+          fee_reminder_expired_sent_at: null,
+        }
+      : {}),
+  };
+};
 
 type ActionEdit = {
   artistId: string;
@@ -389,9 +411,10 @@ const AdminArtistsTab = ({
     }
     setSavingFee(true);
     try {
+      const previousExpiresAt = artists.find((a) => a.id === edit.artistId)?.customFeeExpiresAt ?? null;
       const { data, error } = await supabase
         .from("artist_accounts")
-        .update(buildFeeUpdatePayload(percent, edit.customFeeExpiresAt))
+        .update(buildFeeUpdatePayload(percent, edit.customFeeExpiresAt, previousExpiresAt))
         .eq("user_id", edit.artistId)
         .select("user_id");
       if (error) throw error;
