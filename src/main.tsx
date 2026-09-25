@@ -29,6 +29,13 @@ Sentry.init({
     if (fromInAppBrowser || message.includes("Java object is gone")) {
       return null;
     }
+    // @supabase/auth-js cross-tab session lock: fires when another tab holds
+    // the exclusive navigator lock at that instant. Retried internally by the
+    // library on its own next tick (entirely inside its bundle, no app frame
+    // to catch it at) — expected under multi-tab use, not actionable here.
+    if (message.includes("Acquiring an exclusive Navigator LockManager lock")) {
+      return null;
+    }
     return event;
   },
 });
