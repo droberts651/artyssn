@@ -1,4 +1,4 @@
-export const PLATFORM_FEE_PERCENT = 15;
+export const PLATFORM_FEE_PERCENT = 10;
 export const PAYOUT_HOLD_DAYS = 7;
 export const DEFAULT_SHIPPING_CENTS = 700;
 

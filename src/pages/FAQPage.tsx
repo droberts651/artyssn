@@ -43,7 +43,7 @@ const faqs = [
   },
   {
     question: "How are artists compensated?",
-    answer: "Artists set their own prices and keep 85% of every sale. Artyssn takes a 15% platform fee — there are no listing fees, no monthly costs, and no hidden charges."
+    answer: "Artists set their own prices and keep 90% of every sale. Artyssn takes a 10% platform fee — there are no listing fees, no monthly costs, and no hidden charges."
   }
 ];
 

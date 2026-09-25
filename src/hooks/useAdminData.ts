@@ -290,7 +290,7 @@ export type FinancialsData = {
   pendingArtistPayouts: number;
   eligibleNow: number;
   artyssnEarned: number;         // alias for artyssnEarnedGross (backward compat)
-  artyssnEarnedGross: number;    // sum of platform_fee (15% of item price)
+  artyssnEarnedGross: number;    // sum of platform_fee (10% of item price)
   artyssnEarnedNet: number;      // gross minus actual Stripe fees — true net margin
   stripeFeesTotal: number;
   stripeFeesUnknownCount: number;

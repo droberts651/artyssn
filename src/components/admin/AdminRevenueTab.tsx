@@ -37,8 +37,8 @@ const AdminRevenueTab = ({ stats, orders, monthlyRevenue, orderArtistsMap }: Pro
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         {[
           { label: "Gross Revenue",        value: fmt(stats.totalRevenueCents),                        note: "non-cancelled orders" },
-          { label: "Artyssn Fees (15%)",   value: fmt(Math.round(stats.totalRevenueCents * 0.15)),     note: "platform fee" },
-          { label: "Artist Payouts (85%)", value: fmt(Math.round(stats.totalRevenueCents * 0.85)),     note: "paid to artists" },
+          { label: "Artyssn Fees (10%)",   value: fmt(Math.round(stats.totalRevenueCents * 0.10)),     note: "platform fee" },
+          { label: "Artist Payouts (90%)", value: fmt(Math.round(stats.totalRevenueCents * 0.90)),     note: "paid to artists" },
         ].map(({ label, value, note }) => (
           <div key={label} className="bg-white rounded-xl border border-gray-100 p-6">
             <p className="text-sm font-medium text-gray-500 mb-2">{label}</p>
@@ -85,8 +85,8 @@ const AdminRevenueTab = ({ stats, orders, monthlyRevenue, orderArtistsMap }: Pro
                       </td>
                       <td className="px-5 py-3 text-gray-600">{monthOrders.length}</td>
                       <td className="px-5 py-3 font-semibold text-gray-800">{fmt(total)}</td>
-                      <td className="px-5 py-3 text-gray-600">{fmt(Math.round(total * 0.15))}</td>
-                      <td className="px-5 py-3 text-gray-600">{fmt(Math.round(total * 0.85))}</td>
+                      <td className="px-5 py-3 text-gray-600">{fmt(Math.round(total * 0.10))}</td>
+                      <td className="px-5 py-3 text-gray-600">{fmt(Math.round(total * 0.90))}</td>
                     </tr>
                     {isOpen && (
                       <tr key={`${month}-detail`}>

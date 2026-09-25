@@ -326,14 +326,14 @@ const ArtistAgreementPage = () => {
 
               <Section title="Fees & Payouts">
                 <p className="text-sm leading-relaxed mb-4">
-                  Artyssn charges a <strong>15% platform fee on the item price</strong> of each sale. In addition, Stripe charges a payment processing fee of <strong>2.9% + 30¢</strong> on the total transaction amount (items + shipping). Both are deducted before your payout is calculated.
+                  Artyssn charges a <strong>10% platform fee on the item price</strong> of each sale. In addition, Stripe charges a payment processing fee of <strong>2.9% + 30¢</strong> on the total transaction amount (items + shipping). Both are deducted before your payout is calculated.
                 </p>
 
                 <div className="bg-[#EEF5F8] rounded-xl p-5 text-sm space-y-2 mb-4">
                   {[
                     { label: "Item price", value: "$40.00" },
                     { label: "Stripe processing fee (2.9% + 30¢)", value: "− $1.46" },
-                    { label: "Platform fee (15%)", value: "− $6.00" },
+                    { label: "Platform fee (10%)", value: "− $4.00" },
                     { label: "Shipping label (actual cost)", value: "− $7.50" },
                   ].map(({ label, value }) => (
                     <div key={label} className="flex justify-between text-gray-600">
@@ -341,7 +341,7 @@ const ArtistAgreementPage = () => {
                     </div>
                   ))}
                   <div className="flex justify-between font-semibold text-gray-800 border-t border-[#C8DFE8] pt-2 mt-1">
-                    <span>Your payout</span><span className="text-emerald-600">$25.04</span>
+                    <span>Your payout</span><span className="text-emerald-600">$27.04</span>
                   </div>
                   <p className="text-xs text-gray-600 pt-1">Example only — actual amounts vary by sale price and shipping destination.</p>
                 </div>

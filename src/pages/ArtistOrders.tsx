@@ -403,7 +403,7 @@ const ArtistOrders = () => {
                             <div className="bg-gray-50 rounded-lg p-4 mb-5 text-sm space-y-1.5">
                               <p className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-2">Your Earnings</p>
                               <div className="flex justify-between text-gray-600"><span>Items total</span><span>{formatCents(itemsTotal)}</span></div>
-                              <div className="flex justify-between text-gray-500"><span>Platform fee (15%)</span><span>−{formatCents(platformFee)}</span></div>
+                              <div className="flex justify-between text-gray-500"><span>Platform fee (10%)</span><span>−{formatCents(platformFee)}</span></div>
                               {labelCost > 0 && (
                                 <div className="flex justify-between text-gray-500">
                                   <span>Shipping label{selectedRate ? " (selected)" : ""}</span>

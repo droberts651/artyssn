@@ -28,7 +28,7 @@ import {
   Eye,
   AlertTriangle,
 } from "lucide-react";
-import { resolveArtistFeePercent } from "@/lib/currency";
+import { resolveArtistFeePercent, PLATFORM_FEE_PERCENT } from "@/lib/currency";
 
 // Pricing Calculator
 const PricingCalculator = () => {
@@ -39,7 +39,7 @@ const PricingCalculator = () => {
   const [overhead, setOverhead] = useState("");
   const [margin, setMargin] = useState("30");
   const [includeRefundReserve, setIncludeRefundReserve] = useState(false);
-  const [effectiveFeePercent, setEffectiveFeePercent] = useState(15);
+  const [effectiveFeePercent, setEffectiveFeePercent] = useState(PLATFORM_FEE_PERCENT);
   const [customFeeExpiresAt, setCustomFeeExpiresAt] = useState<string | null>(null);
 
   useEffect(() => {
@@ -81,7 +81,7 @@ const PricingCalculator = () => {
         Artyssn takes a {effectiveFeePercent}% platform fee on each sale.
       </p>
 
-      {effectiveFeePercent !== 15 && (
+      {effectiveFeePercent !== PLATFORM_FEE_PERCENT && (
         <div className="flex items-start gap-2 p-3 bg-emerald-50 border border-emerald-200 rounded-lg">
           <Percent size={13} className="text-emerald-600 flex-shrink-0 mt-0.5" />
           <div>
@@ -93,7 +93,7 @@ const PricingCalculator = () => {
                 This rate applies until{" "}
                 {new Date(customFeeExpiresAt).toLocaleDateString("en-US", {
                   month: "long", day: "numeric", year: "numeric"
-                })}, after which the standard 15% applies.
+                })}, after which the standard {PLATFORM_FEE_PERCENT}% applies.
               </p>
             ) : (
               <p className="text-xs text-emerald-600 mt-0.5">
@@ -713,7 +713,7 @@ const ShippingGuide = () => (
     />
     <TipItem
       title="Pricing for free shipping"
-      body="Free-shipping listings tend to perform better because customers see one final price with no surprise added at checkout. If you enable free shipping, build your typical shipping cost into the item price — for example, if you usually spend $7 shipping a piece, price the item $7 higher than you otherwise would. Keep in mind that Artyssn's 15% platform fee is calculated on the full item price. There's no way to carve out a shipping component from the fee — whatever you've built into the price to cover shipping is part of the total the fee applies to, the same as any other portion of the listed price. That's not a reason to avoid free shipping, but it is worth factoring into how you calculate the price you set."
+      body="Free-shipping listings tend to perform better because customers see one final price with no surprise added at checkout. If you enable free shipping, build your typical shipping cost into the item price — for example, if you usually spend $7 shipping a piece, price the item $7 higher than you otherwise would. Keep in mind that Artyssn's 10% platform fee is calculated on the full item price. There's no way to carve out a shipping component from the fee — whatever you've built into the price to cover shipping is part of the total the fee applies to, the same as any other portion of the listed price. That's not a reason to avoid free shipping, but it is worth factoring into how you calculate the price you set."
     />
     <TipItem
       title="Ship directly from your Orders page"
@@ -843,7 +843,7 @@ const PayoutsGuide = () => (
 
     <TipItem
       title="What's deducted before your payout"
-      body="Your payout amount is the order total minus Artyssn's 15% platform fee minus your actual shipping label cost for your items. When you generate a label through Artyssn, we pay the carrier for it immediately so your customer's order can ship right away — the amount deducted from your payout is exactly that cost, with no markup added. Each artist ships independently, so only your own label costs are ever deducted from your payout — you're never charged for another artist's shipping. The Stripe processing fee on the customer's original payment is taken before the money reaches Artyssn's balance and is not passed on to you as a separate deduction."
+      body="Your payout amount is the order total minus Artyssn's 10% platform fee minus your actual shipping label cost for your items. When you generate a label through Artyssn, we pay the carrier for it immediately so your customer's order can ship right away — the amount deducted from your payout is exactly that cost, with no markup added. Each artist ships independently, so only your own label costs are ever deducted from your payout — you're never charged for another artist's shipping. The Stripe processing fee on the customer's original payment is taken before the money reaches Artyssn's balance and is not passed on to you as a separate deduction."
     />
 
     <TipItem
@@ -1038,11 +1038,11 @@ const ListingGuide = () => (
     />
     <TipItem
       title="Price — don't forget the platform fee"
-      body="Artyssn takes a 15% platform fee on each sale, calculated on your full listed price. Use the Pricing Calculator in this guide to find a price that covers your materials, time, and overhead while earning a fair profit after the fee."
+      body="Artyssn takes a 10% platform fee on each sale, calculated on your full listed price. Use the Pricing Calculator in this guide to find a price that covers your materials, time, and overhead while earning a fair profit after the fee."
     />
     <TipItem
       title="Free shipping — use the estimator before deciding"
-      body="Offering free shipping can increase views and conversions since customers see one final price with no checkout surprises. If you turn it on, build your typical shipping cost into your item price — the Artyssn platform fee (15%) applies to your full listed price, so the shipping cost you absorb is also subject to the fee. Use the Shipping Estimator in the Shipping Guide to get real carrier rates for your item's packed dimensions before you decide. The one-click national average gives you a ballpark across five U.S. regions; for more precision, try a few destination zip codes that bracket your typical buyers — shipping from New Hampshire to California costs more than shipping within New England."
+      body="Offering free shipping can increase views and conversions since customers see one final price with no checkout surprises. If you turn it on, build your typical shipping cost into your item price — the Artyssn platform fee (10%) applies to your full listed price, so the shipping cost you absorb is also subject to the fee. Use the Shipping Estimator in the Shipping Guide to get real carrier rates for your item's packed dimensions before you decide. The one-click national average gives you a ballpark across five U.S. regions; for more precision, try a few destination zip codes that bracket your typical buyers — shipping from New Hampshire to California costs more than shipping within New England."
     />
     <TipItem
       title="Quantity — set it accurately"

@@ -50,8 +50,8 @@ const ArtistSellPage = () => {
               {[
                 {
                   icon: DollarSign,
-                  title: "85% of every sale, always",
-                  body: "Artyssn takes 15% — that's it. No listing fees, no monthly subscription, no payment processing surprises. You set your prices and you keep the rest.",
+                  title: "90% of every sale, always",
+                  body: "Artyssn takes 10% — that's it. No listing fees, no monthly subscription, no payment processing surprises. You set your prices and you keep the rest.",
                 },
                 {
                   icon: Truck,

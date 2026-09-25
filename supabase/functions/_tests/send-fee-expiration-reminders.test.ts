@@ -50,7 +50,7 @@ function accountRow(overrides: Record<string, unknown> = {}) {
   return {
     user_id: ARTIST_ID,
     store_name: "Test Shop",
-    custom_fee_percent: 10,
+    custom_fee_percent: 5,
     custom_fee_expires_at: daysFromNow(6.5),
     fee_reminder_7day_sent_at: null,
     fee_reminder_2day_sent_at: null,
@@ -99,8 +99,8 @@ Deno.test("send-fee-expiration-reminders — 7-day stage: sends, marks sent, and
     assertEquals(json.sentExpired, 0);
     assertEquals(sentEmails.length, 1);
     assertEquals(sentEmails[0].to, "alice@example.com");
-    assertStringIncludes(sentEmails[0].html, "10%"); // custom rate
-    assertStringIncludes(sentEmails[0].html, "15%"); // standard rate, from PLATFORM_FEE_PERCENT
+    assertStringIncludes(sentEmails[0].html, "5%"); // custom rate
+    assertStringIncludes(sentEmails[0].html, "10%"); // standard rate, from PLATFORM_FEE_PERCENT
 
     const update = supabaseMock.updateLog.find((u) => u.table === "artist_accounts");
     assertEquals(update !== undefined, true);
@@ -181,7 +181,7 @@ Deno.test("send-fee-expiration-reminders — expired stage: sends confirmation, 
     assertEquals(sentEmails.length, 1);
     // Confirmation tone, not a warning — the change already took effect.
     assertStringIncludes(sentEmails[0].html, "founding artists");
-    assertStringIncludes(sentEmails[0].html, "15%");
+    assertStringIncludes(sentEmails[0].html, "10%");
 
     const update = supabaseMock.updateLog.find((u) => u.table === "artist_accounts");
     assertEquals((update!.data as Record<string, unknown>).fee_reminder_expired_sent_at !== null, true);

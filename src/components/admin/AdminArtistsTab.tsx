@@ -432,7 +432,7 @@ const AdminArtistsTab = ({
   };
 
   const handleClearFee = async (artistId: string) => {
-    if (!confirm("Remove custom rate? This artist will revert to the standard 15% immediately.")) return;
+    if (!confirm("Remove custom rate? This artist will revert to the standard 10% immediately.")) return;
     const { data, error } = await supabase
       .from("artist_accounts")
       .update({ custom_fee_percent: null, custom_fee_expires_at: null })
@@ -445,7 +445,7 @@ const AdminArtistsTab = ({
         variant: "destructive",
       });
     } else {
-      toast({ title: "Custom rate removed — standard 15% now applies" });
+      toast({ title: "Custom rate removed — standard 10% now applies" });
       onRefresh();
     }
   };

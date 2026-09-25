@@ -55,9 +55,9 @@ Deno.test("transfers correct amount after platform fee and artist's own label co
   reset();
 
   // itemsCents = 2000 (1 item × $20)
-  // platformFee = Math.round(2000 × 15 / 100) = 300
+  // platformFee = Math.round(2000 × 10 / 100) = 200
   // artistLabelCost = 200 (from order_items.label_cost_cents)
-  // transferAmount = 2000 - 300 - 200 = 1500
+  // transferAmount = 2000 - 200 - 200 = 1600
   //
   // DB call order per fulfillment:
   // 1. order_fulfillments.select (initial eligible fetch)
@@ -85,7 +85,7 @@ Deno.test("transfers correct amount after platform fee and artist's own label co
 
   assertEquals(stripeRecorder.transferCalls.length, 1);
   const transfer = stripeRecorder.transferCalls[0];
-  assertEquals(transfer.params.amount, 1500);
+  assertEquals(transfer.params.amount, 1600);
   assertEquals(transfer.params.destination, "acct_test123");
   assertEquals(transfer.idempotencyKey, `payout-${ORDER_ID}-${ARTIST_ID}`);
 });
@@ -100,8 +100,8 @@ Deno.test("deducts each artist's own label cost independently in a multi-artist 
   // Each artist has their own fulfillment row — paid out independently.
   // Artist A: 3000 cents, own label cost 300
   // Artist B: 1000 cents, own label cost 100
-  // Artist A platform fee = Math.round(3000 × 0.15) = 450 → transfer 3000 - 450 - 300 = 2250
-  // Artist B platform fee = Math.round(1000 × 0.15) = 150 → transfer 1000 - 150 - 100 = 750
+  // Artist A platform fee = Math.round(3000 × 0.10) = 300 → transfer 3000 - 300 - 300 = 2400
+  // Artist B platform fee = Math.round(1000 × 0.10) = 100 → transfer 1000 - 100 - 100 = 800
 
   // 1. Initial fetch returns 2 fulfillment rows
   supabaseMock.queue([
@@ -134,8 +134,8 @@ Deno.test("deducts each artist's own label cost independently in a multi-artist 
   const byDest = Object.fromEntries(
     stripeRecorder.transferCalls.map((t) => [t.params.destination, t.params.amount]),
   );
-  assertEquals(byDest["acct_A"], 2250);
-  assertEquals(byDest["acct_B"], 750);
+  assertEquals(byDest["acct_A"], 2400);
+  assertEquals(byDest["acct_B"], 800);
 });
 
 Deno.test("uses the artist's custom fee rate instead of the platform default", async () => {
@@ -164,18 +164,18 @@ Deno.test("uses the artist's custom fee rate instead of the platform default", a
 Deno.test("falls back to the platform default rate when the artist's custom rate has expired", async () => {
   reset();
 
-  // itemsCents = 2000, expired 10% rate → falls back to 15%
-  // platformFee = Math.round(2000 × 15 / 100) = 300
-  // transferAmount = 2000 - 300 = 1700
+  // itemsCents = 2000, expired 20% rate → falls back to 10%
+  // platformFee = Math.round(2000 × 10 / 100) = 200
+  // transferAmount = 2000 - 200 = 1800
   supabaseMock.queue([fulfillmentRow]);
   supabaseMock.queue([{ id: FULFILLMENT_ID }]); // lock succeeds
   supabaseMock.queue([{ item_price: 2000, quantity: 1, label_cost_cents: 0 }]);
-  supabaseMock.queue({ stripe_connect_id: "acct_test123", payout_enabled: true, custom_fee_percent: 10, custom_fee_expires_at: "2020-01-01T00:00:00Z" }); // expired
+  supabaseMock.queue({ stripe_connect_id: "acct_test123", payout_enabled: true, custom_fee_percent: 20, custom_fee_expires_at: "2020-01-01T00:00:00Z" }); // expired
   supabaseMock.queue(null); // mark paid
   supabaseMock.queue([]);   // all paid
   supabaseMock.queue(null); // transactions update
 
   const res = await handler(makeRequest());
   assertEquals(res.status, 200);
-  assertEquals(stripeRecorder.transferCalls[0].params.amount, 1700);
+  assertEquals(stripeRecorder.transferCalls[0].params.amount, 1800);
 });

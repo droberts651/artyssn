@@ -59,7 +59,7 @@ export function artistNewOrderEmail(data: ArtistOrderEmailData): string {
         <td style="padding:20px;text-align:center;">
           <p style="margin:0 0 4px;font-size:13px;color:#4A90A4;text-transform:uppercase;letter-spacing:1px;font-weight:700;">Your Earnings</p>
           <p style="margin:0;font-size:36px;font-weight:700;color:#1A4A5C;">${earningsDisplay}</p>
-          <p style="margin:4px 0 0;font-size:12px;color:#666666;">after 15% platform fee</p>
+          <p style="margin:4px 0 0;font-size:12px;color:#666666;">after 10% platform fee</p>
         </td>
       </tr>
     </table>

@@ -41,16 +41,16 @@ describe("priceToCents", () => {
 });
 
 describe("platformFeeCents", () => {
-  it("calculates 15% fee by default", () => {
-    expect(platformFeeCents(1000)).toBe(150);
-    expect(platformFeeCents(2000)).toBe(300);
+  it("calculates 10% fee by default", () => {
+    expect(platformFeeCents(1000)).toBe(100);
+    expect(platformFeeCents(2000)).toBe(200);
   });
 
   it("rounds half-cents rather than truncating", () => {
-    // 1001 * 15 / 100 = 150.15 → rounds to 150
-    expect(platformFeeCents(1001)).toBe(150);
-    // 1007 * 15 / 100 = 151.05 → rounds to 151
-    expect(platformFeeCents(1007)).toBe(151);
+    // 1005 * 10 / 100 = 100.5 → rounds to 101
+    expect(platformFeeCents(1005)).toBe(101);
+    // 1015 * 10 / 100 = 101.5 → rounds to 102
+    expect(platformFeeCents(1015)).toBe(102);
   });
 
   it("accepts a custom fee percentage", () => {
@@ -70,8 +70,8 @@ describe("platformFeeCents", () => {
 
 describe("artistPayoutCents", () => {
   it("is subtotal minus platform fee", () => {
-    expect(artistPayoutCents(1000)).toBe(850);
-    expect(artistPayoutCents(2000)).toBe(1700);
+    expect(artistPayoutCents(1000)).toBe(900);
+    expect(artistPayoutCents(2000)).toBe(1800);
   });
 
   it("equals subtotal when fee is 0%", () => {

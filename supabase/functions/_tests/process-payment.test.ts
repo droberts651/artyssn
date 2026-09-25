@@ -392,7 +392,7 @@ Deno.test("all items free-shipping — no shipping_quotes lookup and no order_fu
   assertEquals(fulfillmentUpdate, undefined);
 });
 
-Deno.test("reverts to the standard 15% rate once the artist's custom rate has expired", async () => {
+Deno.test("reverts to the standard 10% rate once the artist's custom rate has expired", async () => {
   reset();
   supabaseMock.queue({ user: { id: USER_ID, email: shippingInfo.email } });
   supabaseMock.queue(true);
@@ -404,7 +404,7 @@ Deno.test("reverts to the standard 15% rate once the artist's custom rate has ex
   supabaseMock.queue({ id: ORDER_ID, shipping_address: JSON.stringify(shippingInfo) });
   supabaseMock.queue(null); // order_fulfillments insert (per-artist rows)
   supabaseMock.queue(null); // order_fulfillments update (verified quoted fields)
-  supabaseMock.queue([{ user_id: ARTIST_ID, custom_fee_percent: 10, custom_fee_expires_at: "2020-01-01T00:00:00Z" }]); // expired
+  supabaseMock.queue([{ user_id: ARTIST_ID, custom_fee_percent: 20, custom_fee_expires_at: "2020-01-01T00:00:00Z" }]); // expired
   supabaseMock.queue(null); // transactions insert
   supabaseMock.queue(null); // order_items insert
 
@@ -413,6 +413,6 @@ Deno.test("reverts to the standard 15% rate once the artist's custom rate has ex
 
   const txInsert = supabaseMock.insertLog.find((i) => i.table === "transactions");
   const tx = txInsert!.data as { platform_fee: number; effective_fee_percent: number };
-  assertEquals(tx.effective_fee_percent, 15);
-  assertEquals(tx.platform_fee, 375); // 2500 × 15% = 375
+  assertEquals(tx.effective_fee_percent, 10);
+  assertEquals(tx.platform_fee, 250); // 2500 × 10% = 250
 });

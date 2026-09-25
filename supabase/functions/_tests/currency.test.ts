@@ -17,17 +17,17 @@ Deno.test("priceToCents converts whole-dollar and decimal prices", () => {
   assertEquals(priceToCents(99.999), 10000);
 });
 
-Deno.test("platformFeeCents applies 15% fee with rounding", () => {
-  assertEquals(platformFeeCents(1000), 150);
+Deno.test("platformFeeCents applies 10% fee with rounding", () => {
+  assertEquals(platformFeeCents(1000), 100);
   assertEquals(platformFeeCents(0), 0);
-  // Math.round(333 * 15 / 100) = Math.round(49.95) = 50
-  assertEquals(platformFeeCents(333), 50);
-  assertEquals(platformFeeCents(100), 15);
+  // Math.round(333 * 10 / 100) = Math.round(33.3) = 33
+  assertEquals(platformFeeCents(333), 33);
+  assertEquals(platformFeeCents(100), 10);
 });
 
 Deno.test("artistPayoutCents is subtotal minus platform fee", () => {
-  assertEquals(artistPayoutCents(1000), 850);
-  assertEquals(artistPayoutCents(100), 85);
+  assertEquals(artistPayoutCents(1000), 900);
+  assertEquals(artistPayoutCents(100), 90);
   assertEquals(artistPayoutCents(0), 0);
 });
 

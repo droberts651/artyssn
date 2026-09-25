@@ -222,7 +222,7 @@ const GUIDES: Record<string, Guide> = {
       {
         heading: "Your earnings breakdown",
         bullets: [
-          "Expand any order in My Orders to see the earnings breakdown: items total, platform fee (15%), label cost, and your net payout.",
+          "Expand any order in My Orders to see the earnings breakdown: items total, platform fee (10%), label cost, and your net payout.",
           "If a label hasn't been bought yet, the label cost field shows 'deducted when purchased'.",
         ],
       },
@@ -341,7 +341,7 @@ const GUIDES: Record<string, Guide> = {
       {
         heading: "How earnings are calculated",
         bullets: [
-          "Artyssn takes a 15% platform fee on the item price. Shipping charges are passed through at cost and are not subject to the platform fee.",
+          "Artyssn takes a 10% platform fee on the item price. Shipping charges are passed through at cost and are not subject to the platform fee.",
           "If you buy a shipping label through Artyssn, the label cost is deducted from your earnings at payout time.",
           "If an order contains items from multiple artists, label costs are split proportionally based on each artist's share of the total item value.",
           "You can see the breakdown for each order — items total, platform fee, label cost, and net payout — by expanding the order in My Orders.",
