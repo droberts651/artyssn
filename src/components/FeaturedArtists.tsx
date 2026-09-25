@@ -35,6 +35,7 @@ const FeaturedArtists = () => {
             artist_accounts (
               store_name,
               is_shop_published,
+              exclude_from_discovery,
               slug
             )
           `)
@@ -46,7 +47,10 @@ const FeaturedArtists = () => {
         // artist_accounts.user_id has a UNIQUE constraint, so PostgREST embeds
         // it as a single object here, not an array.
         const published = (data || [])
-          .filter((artist) => (artist.artist_accounts as { is_shop_published: boolean } | null)?.is_shop_published)
+          .filter((artist) => {
+            const account = artist.artist_accounts as { is_shop_published: boolean; exclude_from_discovery: boolean } | null;
+            return account?.is_shop_published && !account.exclude_from_discovery;
+          })
           .slice(0, 4);
 
         // For each artist fetch their item count and categories

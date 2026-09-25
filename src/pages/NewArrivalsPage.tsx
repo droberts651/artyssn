@@ -7,6 +7,7 @@ import Footer from "@/components/Footer";
 import { Input } from "@/components/ui/input";
 import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
+import { filterToPublishedShops } from "@/lib/shopVisibility";
 import { useAddonPrompt } from "@/hooks/useAddonPrompt";
 import {
   Select,
@@ -62,10 +63,10 @@ const NewArrivalsPage = () => {
 
         if (error) throw error;
 
-        const fetched = (data || []).map(item => ({
+        const fetched = await filterToPublishedShops((data || []).map(item => ({
           ...item,
           profiles: item.profiles as { full_name: string | null } | null,
-        }));
+        })));
         setItems(fetched);
 
         // Build unique category list dynamically

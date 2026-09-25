@@ -72,32 +72,48 @@ async function fetchDynamicUrls() {
 
   // Items: RLS permits SELECT on every row regardless of status, so the
   // "actually publicly browsable" filter (status='active', not an addon) is
-  // applied here explicitly — the same predicate BrowsePage.tsx uses.
+  // applied here explicitly — the same predicate BrowsePage.tsx uses. Also
+  // excludes items belonging to a shop that isn't published, is on break, or
+  // is flagged exclude_from_discovery (e.g. the Playwright QA Test Shop) —
+  // same predicate as src/lib/shopVisibility.ts's filterToPublishedShops.
   const { data: items, error: itemsError } = await supabase
     .from("items")
-    .select("id, category, updated_at")
+    .select("id, category, updated_at, artist_id")
     .eq("status", "active")
     .eq("is_addon", false);
 
   if (itemsError) {
     console.warn("[sitemap] items fetch failed, skipping product/category URLs:", itemsError.message);
-  } else {
-    for (const item of items) {
+  } else if (items.length > 0) {
+    const artistIds = [...new Set(items.map((i) => i.artist_id))];
+    const { data: accounts } = await supabase
+      .from("artist_accounts")
+      .select("user_id, is_shop_published, on_break, exclude_from_discovery")
+      .in("user_id", artistIds);
+    const visibleArtistIds = new Set(
+      (accounts || [])
+        .filter((a) => a.is_shop_published && !a.on_break && !a.exclude_from_discovery)
+        .map((a) => a.user_id)
+    );
+    const visibleItems = items.filter((i) => visibleArtistIds.has(i.artist_id));
+
+    for (const item of visibleItems) {
       urls.push({ path: `/product/${item.id}`, lastmod: item.updated_at, priority: "0.7" });
     }
-    const categories = [...new Set(items.map((i) => i.category).filter(Boolean))];
+    const categories = [...new Set(visibleItems.map((i) => i.category).filter(Boolean))];
     for (const category of categories) {
       urls.push({ path: `/categories/${category}`, priority: "0.6" });
     }
   }
 
-  // Artists: same "is_shop_published only" predicate as ArtistsPage.tsx —
-  // admin_suspended and account_deactivated_at both force is_shop_published
-  // false already (see 20260706000000_admin_shop_suspension.sql), so nothing
-  // else needs checking here.
+  // Artists: same "is_shop_published, not excluded from discovery" predicate
+  // as ArtistsPage.tsx — admin_suspended and account_deactivated_at both
+  // force is_shop_published false already (see
+  // 20260706000000_admin_shop_suspension.sql), so nothing else needs
+  // checking here.
   const { data: artists, error: artistsError } = await supabase
     .from("profiles")
-    .select("id, artist_accounts (is_shop_published, slug)")
+    .select("id, artist_accounts (is_shop_published, exclude_from_discovery, slug)")
     .eq("role", "artist");
 
   if (artistsError) {
@@ -105,7 +121,7 @@ async function fetchDynamicUrls() {
   } else {
     for (const artist of artists) {
       const account = Array.isArray(artist.artist_accounts) ? artist.artist_accounts[0] : artist.artist_accounts;
-      if (!account?.is_shop_published) continue;
+      if (!account?.is_shop_published || account.exclude_from_discovery) continue;
       const handle = account.slug || artist.id;
       urls.push({ path: `/artists/${handle}`, priority: "0.6" });
       urls.push({ path: `/artists/${handle}/shop`, priority: "0.7" });

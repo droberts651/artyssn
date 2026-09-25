@@ -231,6 +231,7 @@ export type Database = {
           custom_fee_expires_at: string | null
           custom_fee_percent: number | null
           default_tax_category: string | null
+          exclude_from_discovery: boolean
           hero_opt_out: boolean
           id: string
           is_shop_published: boolean
@@ -260,6 +261,7 @@ export type Database = {
           custom_fee_expires_at?: string | null
           custom_fee_percent?: number | null
           default_tax_category?: string | null
+          exclude_from_discovery?: boolean
           hero_opt_out?: boolean
           id?: string
           is_shop_published?: boolean
@@ -289,6 +291,7 @@ export type Database = {
           custom_fee_expires_at?: string | null
           custom_fee_percent?: number | null
           default_tax_category?: string | null
+          exclude_from_discovery?: boolean
           hero_opt_out?: boolean
           id?: string
           is_shop_published?: boolean

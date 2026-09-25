@@ -12,7 +12,7 @@ import { filterToPublishedShops } from "../shopVisibility";
 
 type Item = { artist_id: string; title: string };
 
-const mockSupabaseQuery = (accounts: Array<{ user_id: string; is_shop_published: boolean; on_break: boolean }>) => {
+const mockSupabaseQuery = (accounts: Array<{ user_id: string; is_shop_published: boolean; on_break: boolean; exclude_from_discovery?: boolean }>) => {
   const chain = {
     select: vi.fn().mockReturnThis(),
     in: vi.fn().mockResolvedValue({ data: accounts, error: null }),
@@ -53,6 +53,15 @@ describe("filterToPublishedShops", () => {
   it("filters out items from shops on break", async () => {
     mockSupabaseQuery([
       { user_id: "artist-1", is_shop_published: true, on_break: true },
+    ]);
+    const items: Item[] = [{ artist_id: "artist-1", title: "Mug" }];
+    const result = await filterToPublishedShops(items);
+    expect(result).toHaveLength(0);
+  });
+
+  it("filters out items from a shop flagged exclude_from_discovery, even when published", async () => {
+    mockSupabaseQuery([
+      { user_id: "artist-1", is_shop_published: true, on_break: false, exclude_from_discovery: true },
     ]);
     const items: Item[] = [{ artist_id: "artist-1", title: "Mug" }];
     const result = await filterToPublishedShops(items);
