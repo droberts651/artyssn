@@ -29,7 +29,7 @@ const ArtistSellPage = () => {
           <p className="text-white/75 text-lg leading-relaxed max-w-xl">
             Artyssn is for artists who make things with their hands and want to reach
             buyers who actually care about that. We review every application personally.
-            There are no listing fees. You keep 85% of every sale.
+            There are no listing fees. You keep 90% of every sale.
           </p>
         </div>
       </div>
@@ -112,7 +112,7 @@ const ArtistSellPage = () => {
             <div className="max-w-2xl">
               <h2 className="text-2xl font-semibold mb-3">The only fee you'll pay</h2>
               <p className="text-white/70 leading-relaxed mb-6">
-                Artyssn charges 15% of each sale. That covers payment processing,
+                Artyssn charges 10% of each sale. That covers payment processing,
                 platform infrastructure, and keeps the lights on. You never pay to list,
                 never pay a monthly fee, and never get surprised by a bill.
               </p>
@@ -122,12 +122,12 @@ const ArtistSellPage = () => {
                   <span>$100.00</span>
                 </div>
                 <div className="flex justify-between mb-2">
-                  <span className="text-white/60">Artyssn fee (15%)</span>
-                  <span className="text-white/60">− $15.00</span>
+                  <span className="text-white/60">Artyssn fee (10%)</span>
+                  <span className="text-white/60">− $10.00</span>
                 </div>
                 <div className="border-t border-white/20 pt-2 mt-2 flex justify-between font-semibold">
                   <span>You receive</span>
-                  <span className="text-[#4A90A4]">$85.00</span>
+                  <span className="text-[#4A90A4]">$90.00</span>
                 </div>
               </div>
               <p className="text-white/50 text-xs mt-4">

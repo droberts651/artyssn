@@ -828,7 +828,7 @@ const AdminArtistsTab = ({
                         </>
                       ) : (
                         <>
-                          <span className="text-xs text-gray-400 whitespace-nowrap">Standard (15%)</span>
+                          <span className="text-xs text-gray-400 whitespace-nowrap">Standard (10%)</span>
                           <button
                             type="button"
                             onClick={() => setFeeEdit({ artistId: artist.id, customFeePercent: "10", customFeeExpiresAt: "" })}
@@ -994,7 +994,7 @@ const AdminArtistsTab = ({
                     onChange={e => setFeeEdit(prev => prev ? { ...prev, customFeePercent: e.target.value } : null)}
                     className="w-24 text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-1 focus:ring-[#4A90A4]"
                   />
-                  <span className="text-sm text-gray-500">% (standard is 15%)</span>
+                  <span className="text-sm text-gray-500">% (standard is 10%)</span>
                 </div>
               </div>
 

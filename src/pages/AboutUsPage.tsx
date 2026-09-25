@@ -59,7 +59,7 @@ const AboutUsPage = () => {
                 <Heart size={28} className="text-[#4A90A4] mb-3" />
                 <h3 className="text-lg font-semibold text-[#4A90A4] mb-2">Artist-First</h3>
                 <p className="text-gray-600 text-sm">
-                  Artists set their own prices, keep 85% of every sale, and own their story. The platform exists to support them — not the other way around.
+                  Artists set their own prices, keep 90% of every sale, and own their story. The platform exists to support them — not the other way around.
                 </p>
               </div>
               <div className="bg-[#F1F8E9] p-6 rounded-xl">

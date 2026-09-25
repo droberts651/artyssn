@@ -86,7 +86,7 @@ export function artistNewOrderEmail(data: ArtistOrderEmailData): string {
         ${totalRow("Subtotal", `$${(data.subtotalCents / 100).toFixed(2)}`)}
         ${totalRow("Shipping (customer paid)", `$${(data.shippingCents / 100).toFixed(2)}`)}
         ${totalRow("Order Total", `$${(data.totalCents / 100).toFixed(2)}`)}
-        ${totalRow("Your Earnings (85%)", earningsDisplay, true)}
+        ${totalRow("Your Earnings (90%)", earningsDisplay, true)}
       </tfoot>
     </table>
 
