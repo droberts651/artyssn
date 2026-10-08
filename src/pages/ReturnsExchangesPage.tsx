@@ -26,7 +26,7 @@ const ReturnsExchangesPage = () => {
               <section>
                 <h2 className="text-2xl font-semibold text-[#4A90A4] mb-4">Our Return Policy</h2>
                 <p className="mb-4">
-                  We want you to love what you ordered. If something isn't right, you can request a return within <strong>14 days of delivery</strong>. When you do, we'll automatically generate a prepaid return shipping label through our carrier network — no need to find your own box or hunt for rates.
+                  We want you to love what you ordered. If something isn't right, you can request a return within <strong>14 days of delivery</strong>. When you do, we'll automatically generate a prepaid return shipping label through our carrier network — no need to hunt for rates.
                 </p>
                 <ul className="list-disc pl-5 space-y-2">
                   <li>Returns must be requested within <strong>14 days of delivery</strong></li>
