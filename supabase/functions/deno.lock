@@ -170,6 +170,6 @@
     "https://esm.sh/ws@8.21.1/denonext/ws.mjs": "86c1eebe2aa1986ecc6d2100b4536cc313cb6d9d42d576006cf7885c3f4f9e57",
     "https://esm.sh/ws@8.21.1?target=denonext": "3a1d32b4630d83964af0d2650763f0830a41c5bcc6ff33971babfb56ade6ea5a",
     "https://esm.sh/zod@3.22.4": "58f997d2fb4d837fdccc359937cfa92ec0c2870fcda1e58fa52eadd998b06dd1",
-    "https://esm.sh/zod@3.22.4/denonext/zod.mjs": "fa9bffcbd893bcce3c58589b552c793cd7e87748db60a20a78704ec567fb3c44"
+    "https://esm.sh/zod@3.22.4/denonext/zod.mjs": "2302c597fb6b5342e5f56ece83f759f82383376d7eca8d00eb56c41d2a65fb5b"
   }
 }
