@@ -63,11 +63,13 @@ const ArtistInvitePage = () => {
       <div className="bg-white rounded-2xl shadow-sm border border-[#C2E0EA] max-w-sm w-full p-8">
         <div className="text-center mb-8">
           <h1 className="text-2xl font-semibold text-[#1A4A5C] tracking-tight">Artyssn</h1>
-          <p className="text-sm text-gray-500 mt-1">Artist invite</p>
+          <p className="text-sm text-gray-500 mt-1">{mode === "open" ? "Optional invite code" : "Artist invite"}</p>
         </div>
 
         <p className="text-sm text-gray-600 mb-6 leading-relaxed text-center">
-          You've been invited to sell on Artyssn. Enter your invite code below to get started.
+          {mode === "open"
+            ? "Artist signup is open. Create an account directly, or enter an invite code below."
+            : "You've been invited to sell on Artyssn. Enter your invite code below to get started."}
         </p>
 
         <div className="space-y-4">
@@ -108,7 +110,7 @@ const ArtistInvitePage = () => {
 
         <p className="text-xs text-gray-600 text-center mt-6">
           {mode === "open" ? (
-            <>Artist signup is open. <Link to="/auth?role=artist" className="text-[#4A90A4] hover:underline">Create your shop</Link>.</>
+            <>No invite code needed? <Link to="/auth?role=artist" className="text-[#4A90A4] hover:underline">Create your shop</Link>.</>
           ) : (
             <>Don't have an invite code?{" "}<Link to="/artist/apply" className="text-[#4A90A4] hover:underline">Apply to sell on Artyssn</Link>.</>
           )}

@@ -232,12 +232,6 @@ const ArtistSellPage = () => {
             >
               {openSignup ? "Create Your Artist Shop →" : "Apply to Sell on Artyssn →"}
             </Link>
-            <p className="text-xs text-gray-400 mt-4">
-              Already have an invite code?{" "}
-              <Link to="/artist/invite" className="text-[#4A90A4] hover:underline">
-                Enter it here →
-              </Link>
-            </p>
           </section>
 
         </div>
