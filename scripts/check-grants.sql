@@ -1,7 +1,8 @@
 -- expected_profile_grants.sql — fails loudly if grants drift
 --
 -- Run after every `supabase db push` that touches profiles' grants, RLS, or
--- the RPCs that write to it (convert_to_artist, record_terms_agreement,
+-- the RPCs that write to it (convert_to_artist, create_artist_account,
+-- record_terms_agreement,
 -- admin_set_forum_ban, admin_profiles_directory) — the anon email-leak this
 -- guards against happened because nothing checked the grant state after a
 -- deploy. A clean run produces no output at all (the DO block only speaks
@@ -11,7 +12,8 @@
 -- Invoke: npm run check-grants
 -- (or directly: supabase db query --linked -f scripts/check-grants.sql)
 --
--- Only checks profiles' column-level SELECT/UPDATE grants — a narrower
+-- Checks profiles' column-level SELECT/UPDATE grants and the artist-signup
+-- RPC execute grants. It remains a narrower
 -- guardrail than a full schema diff, but it's the exact class of bug that
 -- actually happened twice on this table (missing grant, then an over-broad
 -- one), so it's the one worth running on every push, not just once.
@@ -46,5 +48,17 @@ BEGIN
                         'forum_ban_reason', 'forum_banned_by', 'forum_banned_at');
   IF bad IS NOT NULL THEN
     RAISE EXCEPTION 'Sensitive profiles columns granted to client roles: %', bad;
+  END IF;
+
+  IF has_function_privilege('anon', 'public.create_artist_account()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Anonymous callers must not be able to create artist accounts';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated', 'public.create_artist_account()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Authenticated callers must be able to create artist accounts';
+  END IF;
+
+  IF NOT has_function_privilege('anon', 'public.get_artist_signup_mode()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Anonymous callers must be able to read artist signup mode';
   END IF;
 END $$;

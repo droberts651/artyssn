@@ -232,6 +232,9 @@ export type Database = {
           custom_fee_percent: number | null
           default_tax_category: string | null
           exclude_from_discovery: boolean
+          fee_reminder_2day_sent_at: string | null
+          fee_reminder_7day_sent_at: string | null
+          fee_reminder_expired_sent_at: string | null
           hero_opt_out: boolean
           id: string
           is_shop_published: boolean
@@ -239,6 +242,7 @@ export type Database = {
           payout_enabled: boolean | null
           ship_from_address: Json | null
           shop_logo_url: string | null
+          slug: string
           social_links: Json | null
           store_name: string
           stripe_connect_id: string | null
@@ -262,6 +266,9 @@ export type Database = {
           custom_fee_percent?: number | null
           default_tax_category?: string | null
           exclude_from_discovery?: boolean
+          fee_reminder_2day_sent_at?: string | null
+          fee_reminder_7day_sent_at?: string | null
+          fee_reminder_expired_sent_at?: string | null
           hero_opt_out?: boolean
           id?: string
           is_shop_published?: boolean
@@ -269,6 +276,7 @@ export type Database = {
           payout_enabled?: boolean | null
           ship_from_address?: Json | null
           shop_logo_url?: string | null
+          slug?: string
           social_links?: Json | null
           store_name: string
           stripe_connect_id?: string | null
@@ -292,6 +300,9 @@ export type Database = {
           custom_fee_percent?: number | null
           default_tax_category?: string | null
           exclude_from_discovery?: boolean
+          fee_reminder_2day_sent_at?: string | null
+          fee_reminder_7day_sent_at?: string | null
+          fee_reminder_expired_sent_at?: string | null
           hero_opt_out?: boolean
           id?: string
           is_shop_published?: boolean
@@ -299,6 +310,7 @@ export type Database = {
           payout_enabled?: boolean | null
           ship_from_address?: Json | null
           shop_logo_url?: string | null
+          slug?: string
           social_links?: Json | null
           store_name?: string
           stripe_connect_id?: string | null
@@ -2182,6 +2194,7 @@ export type Database = {
         Args: { invite_code_input: string }
         Returns: undefined
       }
+      create_artist_account: { Args: never; Returns: undefined }
       count_unanswered_conversations: {
         Args: { p_cutoff: string }
         Returns: number
@@ -2201,6 +2214,7 @@ export type Database = {
         }[]
       }
       get_cron_secret: { Args: never; Returns: string }
+      get_artist_signup_mode: { Args: never; Returns: string }
       get_own_profile: {
         Args: never
         Returns: {

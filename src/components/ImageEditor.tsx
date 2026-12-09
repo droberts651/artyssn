@@ -399,7 +399,7 @@ const ImageEditor = ({ image, open, onClose, onApply, lastSettings }: ImageEdito
     setBgProgress("Loading model…");
     setBgError("");
     try {
-      const { removeBackground } = await import("@imgly/background-removal");
+      const removeBackground = (await import("@imgly/background-removal")).default;
       const resultBlob = await removeBackground(workingPreview, {
         progress: (key: string, current: number, total: number) => {
           if (key.includes("fetch")) {

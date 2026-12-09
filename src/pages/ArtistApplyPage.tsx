@@ -1,7 +1,8 @@
 import { useState, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import LoadingSpinner from "@/components/LoadingSpinner";
 import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ import CategoryCombobox from "@/components/ui/CategoryCombobox";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { compressImage } from "@/lib/imageUtils";
 import { CheckCircle, Loader2, X, Upload } from "lucide-react";
+import { useArtistSignupMode } from "@/hooks/useArtistSignupMode";
 
 type Step = 1 | 2 | 3 | 4;
 
@@ -49,6 +51,7 @@ const STEPS: { n: Step; label: string }[] = [
 ];
 
 const ArtistApplyPage = () => {
+  const { mode, isLoading: modeLoading } = useArtistSignupMode();
   const [step, setStep] = useState<Step>(1);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
@@ -130,6 +133,9 @@ const ArtistApplyPage = () => {
 
     setSubmitted(true);
   };
+
+  if (modeLoading) return <LoadingSpinner fullScreen />;
+  if (mode === "open") return <Navigate to="/auth?role=artist" replace />;
 
   return (
     <>

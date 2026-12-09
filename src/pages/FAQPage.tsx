@@ -3,6 +3,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Separator } from "@/components/ui/separator";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
+import { useArtistSignupMode } from "@/hooks/useArtistSignupMode";
 
 const faqs = [
   {
@@ -48,10 +49,14 @@ const faqs = [
 ];
 
 const FAQPage = () => {
+  const { mode } = useArtistSignupMode();
   useDocumentMeta({
     title: "FAQ | Artyssn",
     canonical: "https://artyssn.com/faq",
   });
+  const artistSignupAnswer = mode === "open"
+    ? "Create an account, accept the artist agreement, and set up your shop. Your shop stays unpublished until you're ready."
+    : "Apply at artyssn.com/artist/apply — it takes about 5 minutes. Tell us about your craft, describe your process, and share a few photos of your work. We review every application personally and respond within a few days. If your work is genuinely handmade by you, we'd love to have you.";
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -68,7 +73,7 @@ const FAQPage = () => {
             {faqs.map((faq, index) => (
               <div key={index} className="bg-[#F6F6F7] rounded-lg p-6">
                 <h3 className="text-xl font-semibold text-[#4A90A4] mb-2">{faq.question}</h3>
-                <p className="text-gray-600">{faq.answer}</p>
+                <p className="text-gray-600">{faq.question === "How do I become a seller on Artyssn?" ? artistSignupAnswer : faq.answer}</p>
               </div>
             ))}
           </div>

@@ -11,6 +11,7 @@ import { applyPendingArtistInvite } from "@/lib/artistInvite";
 const AuthCallback = () => {
   const navigate = useNavigate();
   const { fetchProfile } = useAuthStore();
+  const artistSignupIntent = new URLSearchParams(window.location.search).get("artist_signup") === "open";
 
   useEffect(() => {
     // Handle the OAuth callback
@@ -77,6 +78,11 @@ const AuthCallback = () => {
                 });
               }
 
+              if (effectiveRole === "customer" && artistSignupIntent) {
+                navigate("/artist/agreement");
+                return;
+              }
+
               // Redirect based on user role
               switch(effectiveRole) {
                 case 'admin':
@@ -121,7 +127,7 @@ const AuthCallback = () => {
     };
 
     handleAuthCallback();
-  }, [navigate, fetchProfile]);
+  }, [navigate, fetchProfile, artistSignupIntent]);
 
   return <LoadingSpinner fullScreen />;
 };

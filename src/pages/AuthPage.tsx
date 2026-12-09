@@ -18,6 +18,7 @@ import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { filterToPublishedShops } from "@/lib/shopVisibility";
 import { getPendingInviteCode, upgradeProfileToArtist } from "@/lib/artistInvite";
+import { useArtistSignupMode } from "@/hooks/useArtistSignupMode";
 
 // Backend (Supabase provider config, OAuth credentials, AuthCallback.tsx's
 // invite-code handling) is fully built and stays in place — this only hides
@@ -35,6 +36,7 @@ type PanelItem = {
 const AuthPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { mode: artistSignupMode, isLoading: artistSignupModeLoading } = useArtistSignupMode();
   const { login, signup, signInWithGoogle, profile, mfaPending, verifyMfaChallenge, cancelMfaChallenge, requestMfaReset, fetchProfile } = useAuthStore();
   const [mfaCode, setMfaCode] = useState("");
   const [isVerifyingMfa, setIsVerifyingMfa] = useState(false);
@@ -45,7 +47,7 @@ const AuthPage = () => {
   const hasValidInvite =
     urlRole === "artist" &&
     !!sessionStorage.getItem("artyssn_invite_code");
-  const [activeTab, setActiveTab] = useState<string>("login");
+  const [activeTab, setActiveTab] = useState<string>(urlRole === "artist" ? "signup" : "login");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [panelItem, setPanelItem] = useState<PanelItem | null>(null);
   const [quote] = useState(() => authQuotes[Math.floor(Math.random() * authQuotes.length)]);
@@ -109,6 +111,11 @@ const AuthPage = () => {
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<"artist" | "customer">(hasValidInvite ? "artist" : "customer");
 
+  useEffect(() => {
+    if (urlRole !== "artist" || artistSignupModeLoading) return;
+    setRole(hasValidInvite || artistSignupMode === "open" ? "artist" : "customer");
+  }, [urlRole, hasValidInvite, artistSignupMode, artistSignupModeLoading]);
+
   // Only allow internal paths as redirect targets to prevent open-redirect.
   // Must be a single leading slash — "//evil.com" and "/\evil.com" both pass a
   // plain startsWith("/") check but browsers/react-router can resolve them as
@@ -120,6 +127,7 @@ const AuthPage = () => {
   // Honor ?redirect= first; fall back to role-based destination.
   useEffect(() => {
     if (profile) {
+      if (profile.role === "customer" && urlRole === "artist" && artistSignupModeLoading) return;
       if (redirectTo) {
         navigate(redirectTo);
         return;
@@ -128,14 +136,14 @@ const AuthPage = () => {
         navigate("/artist/dashboard");
       } else if (profile.role === "admin") {
         navigate("/admin/dashboard");
-      } else if (hasValidInvite) {
-        // Customer with a valid invite — send to agreement page to convert role
+      } else if (hasValidInvite || (artistSignupMode === "open" && urlRole === "artist")) {
+        // Invitees and open-signup applicants both accept the artist agreement before conversion.
         navigate("/artist/agreement");
       } else {
         navigate("/");
       }
     }
-  }, [profile, navigate, redirectTo, hasValidInvite]);
+  }, [profile, navigate, redirectTo, hasValidInvite, artistSignupMode, artistSignupModeLoading, urlRole]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -192,7 +200,8 @@ const AuthPage = () => {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (role === "artist" && !getPendingInviteCode()) {
+    const pendingInviteCode = getPendingInviteCode();
+    if (role === "artist" && !pendingInviteCode && artistSignupMode !== "open") {
       navigate("/artist/invite");
       return;
     }
@@ -206,21 +215,21 @@ const AuthPage = () => {
       // signup becomes a customer first; the block below is the only real
       // path to becoming an artist, same server-validated RPC used everywhere
       // else this can happen (ArtistAgreementPage, Google OAuth).
-      await signup(signupEmail, signupPassword, role, fullName);
+      const emailRedirectTo = role === "artist" && !pendingInviteCode && artistSignupMode === "open"
+        ? `${window.location.origin}/auth/callback?artist_signup=open`
+        : undefined;
+      await signup(signupEmail, signupPassword, role, fullName, emailRedirectTo);
 
-      if (role === "artist" && useAuthStore.getState().user) {
-        const inviteCode = getPendingInviteCode();
-        if (inviteCode) {
-          try {
-            await upgradeProfileToArtist(inviteCode);
-            await fetchProfile();
-          } catch (err) {
-            toast({
-              title: "Account created, but we couldn't apply your artist invite",
-              description: getErrorMessage(err, "You're signed in as a customer for now — retry from your invite link, or contact support."),
-              variant: "destructive",
-            });
-          }
+      if (role === "artist" && useAuthStore.getState().user && pendingInviteCode) {
+        try {
+          await upgradeProfileToArtist(pendingInviteCode);
+          await fetchProfile();
+        } catch (err) {
+          toast({
+            title: "Account created, but we couldn't apply your artist invite",
+            description: getErrorMessage(err, "You're signed in as a customer for now — retry from your invite link, or contact support."),
+            variant: "destructive",
+          });
         }
       }
     } finally {
@@ -532,7 +541,7 @@ const AuthPage = () => {
                         </div>
                       </div>
 
-                      {hasValidInvite ? (
+                      {hasValidInvite || artistSignupMode === "open" ? (
                         <div className="space-y-2">
                           <Label>Account Type</Label>
                           <RadioGroup value={role} onValueChange={(value) => setRole(value as "artist" | "customer")}>
@@ -567,7 +576,7 @@ const AuthPage = () => {
                       <Button
                         type="submit"
                         className="w-full bg-[#4A90A4] hover:bg-[#62A8BC] text-white"
-                        disabled={isSubmitting}
+                        disabled={isSubmitting || ((urlRole === "artist" || role === "artist") && artistSignupModeLoading)}
                       >
                         {isSubmitting ? "Creating Account..." : "Create Account"}
                         {!isSubmitting && <ArrowRight className="ml-2" size={16} />}
@@ -576,8 +585,8 @@ const AuthPage = () => {
 
                     <p className="text-xs text-gray-600 text-center mt-4">
                       Want to sell on Artyssn?{" "}
-                      <Link to="/artist/invite" className="text-[#4A90A4] hover:underline">
-                        Apply for artist access →
+                      <Link to={artistSignupMode === "open" ? "/auth?role=artist" : "/artist/invite"} className="text-[#4A90A4] hover:underline">
+                        {artistSignupMode === "open" ? "Create an artist shop →" : "Apply for artist access →"}
                       </Link>
                     </p>
                   </TabsContent>

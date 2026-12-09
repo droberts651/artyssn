@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { useArtistSignupMode } from "@/hooks/useArtistSignupMode";
 import {
   DollarSign,
   Truck,
@@ -15,6 +16,9 @@ import {
 } from "lucide-react";
 
 const ArtistSellPage = () => {
+  const { mode } = useArtistSignupMode();
+  const openSignup = mode === "open";
+
   return (
     <>
       <Navbar />
@@ -28,7 +32,7 @@ const ArtistSellPage = () => {
           </h1>
           <p className="text-white/75 text-lg leading-relaxed max-w-xl">
             Artyssn is for artists who make things with their hands and want to reach
-            buyers who actually care about that. We review every application personally.
+            buyers who actually care about that. {openSignup ? "Create an account and set up your shop directly." : "We review every application personally."}
             There are no listing fees. You keep 90% of every sale.
           </p>
         </div>
@@ -141,14 +145,16 @@ const ArtistSellPage = () => {
           <section className="bg-white rounded-xl shadow-sm p-8 md:p-10">
             <h2 className="text-2xl font-semibold text-[#1A4A5C] mb-2">How it works</h2>
             <p className="text-gray-500 mb-8">
-              From application to your first sale.
+              {openSignup ? "From creating your account to your first sale." : "From application to your first sale."}
             </p>
             <div className="space-y-6">
               {[
                 {
                   step: "01",
-                  title: "Apply",
-                  body: "Tell us about your craft — what you make, how you make it, and share a few photos of your work. We review every application personally. If your work is genuinely handmade, you're in.",
+                  title: openSignup ? "Create your account" : "Apply",
+                  body: openSignup
+                    ? "Create an account, accept the artist agreement, and start setting up your shop."
+                    : "Tell us about your craft — what you make, how you make it, and share a few photos of your work. We review every application personally. If your work is genuinely handmade, you're in.",
                 },
                 {
                   step: "02",
@@ -205,7 +211,7 @@ const ArtistSellPage = () => {
             <div className="mt-6 pt-5 border-t border-gray-100">
               <p className="text-sm text-gray-400 italic">
                 Artyssn isn't the right fit for resellers, print-on-demand shops,
-                or anyone selling mass-produced goods. We review applications with that in mind.
+                or anyone selling mass-produced goods. These standards apply to every seller.
               </p>
             </div>
           </section>
@@ -213,17 +219,18 @@ const ArtistSellPage = () => {
           {/* CTA */}
           <section className="text-center py-4">
             <h2 className="text-2xl font-semibold text-[#1A4A5C] mb-3">
-              Ready to apply?
+              {openSignup ? "Ready to open your shop?" : "Ready to apply?"}
             </h2>
             <p className="text-gray-500 mb-6 max-w-md mx-auto text-sm leading-relaxed">
-              Applications take about 5 minutes. We review each one personally
-              and aim to respond within a few days.
+              {openSignup
+                ? "Create an artist account and start building your shop. It stays unpublished until you're ready."
+                : "Applications take about 5 minutes. We review each one personally and aim to respond within a few days."}
             </p>
             <Link
-              to="/artist/apply"
+              to={openSignup ? "/auth?role=artist" : "/artist/apply"}
               className="inline-block bg-[#2C3E4C] hover:bg-[#2C3E4C]/90 text-white px-8 py-3 rounded-lg font-medium transition-colors"
             >
-              Apply to Sell on Artyssn →
+              {openSignup ? "Create Your Artist Shop →" : "Apply to Sell on Artyssn →"}
             </Link>
             <p className="text-xs text-gray-400 mt-4">
               Already have an invite code?{" "}

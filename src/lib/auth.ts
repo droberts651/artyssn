@@ -34,7 +34,7 @@ export type AuthState = {
 export type AuthActions = {
   login: (email: string, password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
-  signup: (email: string, password: string, role: UserRole, full_name: string) => Promise<void>;
+  signup: (email: string, password: string, role: UserRole, full_name: string, emailRedirectTo?: string) => Promise<void>;
   logout: () => Promise<void>;
   fetchProfile: () => Promise<void>;
   isAdmin: () => boolean;
@@ -184,7 +184,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
     }
   },
 
-  signup: async (email: string, password: string, role: UserRole, full_name: string) => {
+  signup: async (email: string, password: string, role: UserRole, full_name: string, emailRedirectTo?: string) => {
     try {
       set({ error: null });
       const { data, error } = await supabase.auth.signUp({
@@ -195,6 +195,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
             full_name,
             role,
           },
+          ...(emailRedirectTo ? { emailRedirectTo } : {}),
         },
       });
 

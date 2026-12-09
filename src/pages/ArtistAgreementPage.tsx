@@ -10,6 +10,7 @@ import { formatDate } from "@/lib/dateUtils";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { upgradeProfileToArtist } from "@/lib/artistInvite";
+import { createArtistAccount, useArtistSignupMode } from "@/hooks/useArtistSignupMode";
 import { AlertCircle, CheckCircle, XCircle, Loader2, Sparkles } from "lucide-react";
 import { CURRENT_TERMS_VERSION, TERMS_CHANGES } from "@/lib/termsVersion";
 
@@ -29,6 +30,7 @@ const BulletList = ({ items }: { items: string[] }) => (
 const ArtistAgreementPage = () => {
   const { user, fetchProfile } = useAuthStore();
   const navigate = useNavigate();
+  const { mode: artistSignupMode, isLoading: artistSignupModeLoading } = useArtistSignupMode();
   const [agreedAt, setAgreedAt] = useState<string | null>(null);
   const [termsVersion, setTermsVersion] = useState<number | null>(null);
   const [isCustomer, setIsCustomer] = useState(false);
@@ -75,11 +77,14 @@ const ArtistAgreementPage = () => {
   const handleAgree = async () => {
     if (!user) return;
 
-    // Customers converting to artist must have a validated invite code in session —
-    // same gate as the signup flow, but applied here to this second conversion path.
+    const inviteCode = sessionStorage.getItem("artyssn_invite_code");
+
+    // Fail closed until the server-controlled signup mode has loaded.
+    if (isCustomer && !inviteCode && artistSignupModeLoading) return;
+
+    // Keep invite conversion available when the application mode is restored.
     if (isCustomer) {
-      const inviteCode = sessionStorage.getItem("artyssn_invite_code");
-      if (!inviteCode) {
+      if (!inviteCode && artistSignupMode !== "open") {
         toast({
           title: "Artist invite required",
           description: "You'll need an invite code to set up a shop. Redirecting you to enter one.",
@@ -94,12 +99,11 @@ const ArtistAgreementPage = () => {
       const now = new Date().toISOString();
 
       if (isCustomer) {
-        // Role conversion goes through a server-side RPC that re-validates the invite
-        // code before writing, so the check can't be bypassed from the browser console.
-        // Shared with AuthCallback's Google-sign-in invite handling — see
-        // src/lib/artistInvite.ts.
-        const inviteCode = sessionStorage.getItem("artyssn_invite_code")!;
-        await upgradeProfileToArtist(inviteCode);
+        if (inviteCode) {
+          await upgradeProfileToArtist(inviteCode);
+        } else {
+          await createArtistAccount();
+        }
       }
 
       // Record agreement via RPC, not a direct update — terms_agreed_at is
@@ -505,7 +509,7 @@ const ArtistAgreementPage = () => {
             )}
             <Button
               onClick={handleAgree}
-              disabled={isSubmitting || !profileLoaded || (isReagreement && !hasScrolledToBottom)}
+              disabled={isSubmitting || !profileLoaded || (isCustomer && !sessionStorage.getItem("artyssn_invite_code") && artistSignupModeLoading) || (isReagreement && !hasScrolledToBottom)}
               className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white shrink-0 w-full sm:w-auto"
             >
               {isSubmitting

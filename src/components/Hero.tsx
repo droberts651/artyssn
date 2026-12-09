@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Parallax } from 'react-scroll-parallax';
 import { supabase } from '@/lib/supabaseClient';
+import { useArtistSignupMode } from '@/hooks/useArtistSignupMode';
 
 type HeroImageData = {
   url: string;
@@ -18,6 +19,7 @@ const getRandomTransform = () => {
 };
 
 const Hero = () => {
+  const { mode } = useArtistSignupMode();
   const [images, setImages] = useState<HeroImageData[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [prevIndex, setPrevIndex] = useState<number | null>(null);
@@ -87,9 +89,9 @@ const Hero = () => {
         </div>
 
         <p className="absolute bottom-6 left-6 md:left-12 z-20 text-fluid-small text-white">
-          Currently accepting{" "}
-          <Link to="/artist/sell" className="underline hover:text-white/80 transition-colors">
-            artisan applications
+          {mode === "open" ? "Artist signup is open. " : "Currently accepting "}
+          <Link to={mode === "open" ? "/auth?role=artist" : "/artist/sell"} className="underline hover:text-white/80 transition-colors">
+            {mode === "open" ? "Create your shop" : "artisan applications"}
           </Link>
         </p>
       </section>
@@ -146,11 +148,11 @@ style={{ textShadow: '4px 6px 10px rgba(0, 0, 0, 0.75)' }}
         </Parallax>
       </div>
 
-      {/* Applications callout — pinned to the bottom of the hero */}
+      {/* Artist signup callout — pinned to the bottom of the hero */}
       <p className="absolute bottom-6 right-6 md:right-12 z-20 text-fluid-small text-white">
-        Currently accepting new{" "}
-        <Link to="/artist/sell" className="underline hover:text-white/80 transition-colors">
-          artisan applications
+        {mode === "open" ? "Artist signup is open. " : "Currently accepting new "}
+        <Link to={mode === "open" ? "/auth?role=artist" : "/artist/sell"} className="underline hover:text-white/80 transition-colors">
+          {mode === "open" ? "Create your shop" : "artisan applications"}
         </Link>
       </p>
 

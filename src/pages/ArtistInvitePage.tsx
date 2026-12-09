@@ -1,12 +1,14 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
+import { useArtistSignupMode } from "@/hooks/useArtistSignupMode";
 
 const ArtistInvitePage = () => {
+  const { mode } = useArtistSignupMode();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -105,10 +107,11 @@ const ArtistInvitePage = () => {
         </div>
 
         <p className="text-xs text-gray-600 text-center mt-6">
-          Don't have an invite code?{" "}
-          <a href="/artist/apply" className="text-[#4A90A4] hover:underline">
-            Apply to sell on Artyssn
-          </a>
+          {mode === "open" ? (
+            <>Artist signup is open. <Link to="/auth?role=artist" className="text-[#4A90A4] hover:underline">Create your shop</Link>.</>
+          ) : (
+            <>Don't have an invite code?{" "}<Link to="/artist/apply" className="text-[#4A90A4] hover:underline">Apply to sell on Artyssn</Link>.</>
+          )}
         </p>
       </div>
     </div>
