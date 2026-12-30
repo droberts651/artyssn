@@ -150,6 +150,34 @@ Deno.test("cancel-order (item) — pre-check short-circuits an already-cancelled
 
 // ─── whole-order cancellation ───────────────────────────────────────────────
 
+Deno.test("cancel-order (item) — cancelling the full-price half of a deal keeps the other at its normal price", async () => {
+  supabaseMock.reset();
+  stripeRecorder.reset();
+  const restoreFetch = mockResendFetch();
+  try {
+    const full = { ...item1(), item_price: 10000, deal_group: "g", deal_standalone_cents: 10000 };
+    const half = { ...item2(), item_price: 3000, deal_group: "g", deal_standalone_cents: 6000 };
+    supabaseMock.queue({ user: { id: USER_ID, email: "buyer@example.com" } });
+    supabaseMock.queue(order());
+    supabaseMock.queue([full, half]);
+    supabaseMock.queue(fulfillments);
+    supabaseMock.queue(full);                  // claim update
+    supabaseMock.queue({ ...half, item_price: 6000 }); // partner repriced
+    supabaseMock.queue(null);                  // cancelled line set to refunded amount
+    supabaseMock.queue(null);                  // rpc increment_item_stock
+    supabaseMock.queue({ full_name: "Jane" });
+
+    const res = await handler(makeRequest({ order_id: ORDER_ID, item_id: ITEM_ID }));
+
+    assertEquals(res.status, 200);
+    assertEquals(stripeRecorder.refundCalls[0].params.amount, 7000); // $130 paid, keeps a $60 item
+  } finally {
+    restoreFetch();
+  }
+});
+
+// ─── whole-order cancellation ───────────────────────────────────────────────
+
 Deno.test("cancel-order (whole order) — claims the order and issues exactly one idempotent refund", async () => {
   supabaseMock.reset();
   stripeRecorder.reset();

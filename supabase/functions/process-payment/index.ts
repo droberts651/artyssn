@@ -5,6 +5,7 @@ import { z } from "https://esm.sh/zod@3.22.4";
 import { checkRateLimit, rateLimitResponse } from "../_shared/rateLimiter.ts";
 import { priceToCents, platformFeeCents, artistPayoutCents, resolveArtistFeePercent, PLATFORM_FEE_PERCENT } from "../_shared/currency.ts";
 import { captureException } from "../_shared/sentry.ts";
+import { priceCart } from "../_shared/deal.ts";
 
 const SelectedTierSchema = z.object({
   artistId: z.string().uuid(),
@@ -27,6 +28,8 @@ const PaymentRequestSchema = z.object({
       price: z.number().min(0).optional(),
     })
   ).min(1).max(50),
+  // Items total the buyer saw, after any pair deal. Never charged.
+  subtotalCents: z.number().int().min(0).optional(),
   shippingInfo: z.object({
     name: z.string().min(1).max(100),
     email: z.string().email(),
@@ -90,13 +93,13 @@ export async function handler(req: Request): Promise<Response> {
         { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
       );
     }
-    const { items, shippingInfo, artistNotes, selectedTiers } = parseResult.data;
+    const { items, subtotalCents, shippingInfo, artistNotes, selectedTiers } = parseResult.data;
 
     // ✅ FIXED: query "items" table instead of "products"
     const itemIds = items.map((item) => item.id);
     const { data: dbItems, error: itemsError } = await supabaseAdmin
       .from("items")
-      .select("id, artist_id, price, sale_price, quantity, title, image_url, free_shipping")
+      .select("id, artist_id, price, sale_price, bogo_percent, quantity, title, image_url, free_shipping")
       .in("id", itemIds);
 
     if (itemsError) throw new Error(`Failed to fetch items: ${itemsError.message}`);
@@ -127,6 +130,22 @@ export async function handler(req: Request): Promise<Response> {
       }
     }
 
+    // Price everything from DB values (never trust client-side prices).
+    const pricing = priceCart(items.map((cartItem) => {
+      const dbItem = dbItems.find((p) => p.id === cartItem.id)!;
+      return {
+        id: cartItem.id,
+        artistId: dbItem.artist_id,
+        quantity: cartItem.quantity,
+        listCents: priceToCents(Number(dbItem.price)),
+        priceCents: priceToCents(Number(dbItem.sale_price ?? dbItem.price)),
+        percent: dbItem.bogo_percent,
+      };
+    }));
+    if (subtotalCents !== undefined && pricing.totalCents > subtotalCents) {
+      throw new Error("A deal on your order has changed. Please review your order and try again.");
+    }
+
     // Atomically decrement stock for each item. Uses a Postgres function with
     // a conditional UPDATE so stock can never go negative.
     // Track successfully decremented items so we can roll back on partial failure.
@@ -154,27 +173,12 @@ export async function handler(req: Request): Promise<Response> {
     // Clear this user's reservations — stock is now committed
     await supabaseAdmin.from("cart_reservations").delete().eq("user_id", user.id);
 
-    // Calculate total from DB prices (never trust client-side prices)
-    let totalAmount = 0;
-    const itemsByArtist: Record<string, any[]> = {};
+    const totalAmount = pricing.totalCents;
+    const itemsByArtist: Record<string, typeof pricing.rows> = {};
 
-    for (const cartItem of items) {
-      const dbItem = dbItems.find((p) => p.id === cartItem.id);
-      if (!dbItem) continue;
-
-      const unitPrice = Number(dbItem.sale_price ?? dbItem.price);
-      const priceInCents = priceToCents(unitPrice);
-      const itemTotal = priceInCents * cartItem.quantity;
-      totalAmount += itemTotal;
-
-      if (!itemsByArtist[dbItem.artist_id]) {
-        itemsByArtist[dbItem.artist_id] = [];
-      }
-      itemsByArtist[dbItem.artist_id].push({
-        ...cartItem,
-        artistId: dbItem.artist_id,
-        dbPrice: unitPrice,
-      });
+    for (const row of pricing.rows) {
+      const artistId = dbItems.find((p) => p.id === row.id)!.artist_id;
+      (itemsByArtist[artistId] ??= []).push(row);
     }
 
     // Determine which artists in this order actually require paid shipping.
@@ -339,7 +343,7 @@ export async function handler(req: Request): Promise<Response> {
         account?.custom_fee_expires_at,
       );
       const artistSubtotal = itemsByArtist[artistId].reduce(
-        (sum: number, item: { dbPrice: number; quantity: number }) => sum + priceToCents(item.dbPrice) * item.quantity,
+        (sum, row) => sum + row.unitCents * row.quantity,
         0,
       );
       platformFee += platformFeeCents(artistSubtotal, effectiveFeePercent);
@@ -362,17 +366,21 @@ export async function handler(req: Request): Promise<Response> {
 
     // Create order items
     const orderItems: any[] = [];
+    const dealGroups = new Map<number, string>();
     for (const artistId in itemsByArtist) {
-      for (const item of itemsByArtist[artistId]) {
-        const dbItem = dbItems.find((p) => p.id === item.id);
+      for (const row of itemsByArtist[artistId]) {
+        const dbItem = dbItems.find((p) => p.id === row.id);
+        if (row.pair !== null && !dealGroups.has(row.pair)) dealGroups.set(row.pair, crypto.randomUUID());
         orderItems.push({
           order_id: order.id,
-          product_id: item.id,
+          product_id: row.id,
           artist_id: artistId,
-          quantity: item.quantity,
-          item_price: priceToCents(item.dbPrice),
+          quantity: row.quantity,
+          item_price: row.unitCents,
           item_title: dbItem?.title ?? null,
           item_image_url: dbItem?.image_url ?? null,
+          deal_group: row.pair === null ? null : dealGroups.get(row.pair),
+          deal_standalone_cents: row.pair === null ? null : row.standaloneCents,
         });
       }
     }

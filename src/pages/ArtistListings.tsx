@@ -427,6 +427,7 @@ const ArtistListings = () => {
           )}
 
           {user && <StoreSaleCard userId={user.id} onChange={fetchListings} />}
+          {user && <StoreSaleCard kind="bogo" userId={user.id} onChange={fetchListings} />}
 
           {/* Create Sheet */}
           <Sheet open={createSheetOpen} onOpenChange={(open) => {

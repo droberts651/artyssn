@@ -224,6 +224,8 @@ export type Database = {
           admin_suspended_reason: string | null
           banner_image_url: string | null
           bio_banner_image_url: string | null
+          bogo_ends_at: string | null
+          bogo_percent: number | null
           break_message: string | null
           break_returns_at: string | null
           break_started_at: string | null
@@ -260,6 +262,8 @@ export type Database = {
           admin_suspended_reason?: string | null
           banner_image_url?: string | null
           bio_banner_image_url?: string | null
+          bogo_ends_at?: string | null
+          bogo_percent?: number | null
           break_message?: string | null
           break_returns_at?: string | null
           break_started_at?: string | null
@@ -317,6 +321,8 @@ export type Database = {
           slug?: string
           social_links?: Json | null
           store_name?: string
+          bogo_ends_at?: string | null
+          bogo_percent?: number | null
           store_sale_ends_at?: string | null
           store_sale_percent?: number | null
           stripe_connect_id?: string | null
@@ -1034,6 +1040,7 @@ export type Database = {
       items: {
         Row: {
           artist_id: string
+          bogo_percent: number | null
           category: string | null
           created_at: string
           description: string | null
@@ -1312,6 +1319,8 @@ export type Database = {
           artist_id: string | null
           cancelled_at: string | null
           created_at: string
+          deal_group: string | null
+          deal_standalone_cents: number | null
           id: string
           item_image_url: string | null
           item_price: number
@@ -1325,6 +1334,8 @@ export type Database = {
           artist_id?: string | null
           cancelled_at?: string | null
           created_at?: string
+          deal_group?: string | null
+          deal_standalone_cents?: number | null
           id?: string
           item_image_url?: string | null
           item_price: number
@@ -1338,6 +1349,8 @@ export type Database = {
           artist_id?: string | null
           cancelled_at?: string | null
           created_at?: string
+          deal_group?: string | null
+          deal_standalone_cents?: number | null
           id?: string
           item_image_url?: string | null
           item_price?: number

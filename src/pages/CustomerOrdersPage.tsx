@@ -46,6 +46,8 @@ type OrderItem = {
   item_image_url: string | null;
   artist_id: string | null;
   cancelled_at: string | null;
+  deal_group: string | null;
+  deal_standalone_cents: number | null;
 };
 
 type Order = {
@@ -180,7 +182,7 @@ const CustomerOrdersPage = () => {
       const [itemsResult, returnsResult, reviewsResult, fulfillmentsResult] = await Promise.all([
         supabase
           .from("order_items")
-          .select("id, order_id, product_id, quantity, item_price, item_title, item_image_url, artist_id, cancelled_at")
+          .select("id, order_id, product_id, quantity, item_price, item_title, item_image_url, artist_id, cancelled_at, deal_group, deal_standalone_cents")
           .in("order_id", orderIds),
         supabase
           .from("return_requests")
@@ -352,13 +354,19 @@ const CustomerOrdersPage = () => {
         setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, status: "cancelled" } : o));
         toast({ title: itemId ? "Item cancelled — order complete" : "Order cancelled", description: "Your refund will be returned to your original payment method." });
       } else {
-        // Partial cancellation — mark just the item
-        setOrders((prev) => prev.map((o) =>
-          o.id === orderId
-            ? { ...o, order_items: o.order_items.map((i) => i.id === itemId ? { ...i, cancelled_at: new Date().toISOString() } : i) }
-            : o
-        ));
-        toast({ title: "Item cancelled", description: "A full refund for this item will be returned to your original payment method." });
+        // Partial cancellation — mark just the item. Cancelling half of a
+        // deal also reprices both lines on the server, so reload those.
+        const cancelled = orders.find((o) => o.id === orderId)?.order_items.find((i) => i.id === itemId);
+        if (cancelled?.deal_group) {
+          await fetchOrders();
+        } else {
+          setOrders((prev) => prev.map((o) =>
+            o.id === orderId
+              ? { ...o, order_items: o.order_items.map((i) => i.id === itemId ? { ...i, cancelled_at: new Date().toISOString() } : i) }
+              : o
+          ));
+        }
+        toast({ title: "Item cancelled", description: "Your refund for this item will be returned to your original payment method." });
       }
       setConfirmCancelId(null);
       setConfirmCancelItemId(null);
@@ -500,6 +508,12 @@ const CustomerOrdersPage = () => {
                               !fulfillment?.tracking_number &&
                               !isCancelled &&
                               order.order_items.filter((i) => !i.cancelled_at).length > 1;
+                            const dealPartner = item.deal_group
+                              ? order.order_items.find((i) => i.id !== item.id && i.deal_group === item.deal_group && !i.cancelled_at)
+                              : undefined;
+                            const dealRepricing = dealPartner
+                              ? (dealPartner.deal_standalone_cents ?? dealPartner.item_price) - dealPartner.item_price
+                              : 0;
                             return (
                               <div key={item.id} className={`flex items-start gap-3 ${isCancelled ? "opacity-50" : ""}`}>
                                 <Link to={`/product/${item.product_id}`} className="shrink-0">
@@ -538,7 +552,11 @@ const CustomerOrdersPage = () => {
                                   {canCancelItem && (
                                     showItemConfirm ? (
                                       <div className="mt-2 bg-red-50 border border-red-200 rounded-lg px-3 py-2 space-y-2">
-                                        <p className="text-xs text-red-700">Cancel this item? A full refund will be issued for this item.</p>
+                                        <p className="text-xs text-red-700">
+                                          {dealPartner
+                                            ? `Cancel this item? It's part of a buy one, get one deal, so "${dealPartner.item_title ?? "the other item"}" will return to ${formatCents(dealPartner.deal_standalone_cents ?? dealPartner.item_price)} and your refund will be ${formatCents(item.item_price * item.quantity - dealRepricing)}.`
+                                            : "Cancel this item? A full refund will be issued for this item."}
+                                        </p>
                                         <div className="flex gap-2">
                                           <button
                                             onClick={() => handleCancelOrder(order.id, item.id)}

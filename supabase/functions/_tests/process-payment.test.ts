@@ -449,3 +449,50 @@ Deno.test("reverts to the standard 10% rate once the artist's custom rate has ex
   assertEquals(tx.effective_fee_percent, 10);
   assertEquals(tx.platform_fee, 250); // 2500 × 10% = 250
 });
+
+Deno.test("charges a buy-one-get-one pair and links the two order lines", async () => {
+  reset();
+  supabaseMock.queue({ user: { id: USER_ID, email: shippingInfo.email } });
+  supabaseMock.queue(true);
+  supabaseMock.queue([{ ...dbItem, bogo_percent: 50 }]);
+  supabaseMock.queue([{ item_id: ITEM_ID, quantity: 2 }]);
+  supabaseMock.queue(true);
+  supabaseMock.queue(null);
+  supabaseMock.queue([FALLBACK_QUOTE_ROW]);
+  supabaseMock.queue({ id: ORDER_ID, shipping_address: JSON.stringify(shippingInfo) });
+  supabaseMock.queue(null);
+  supabaseMock.queue(null);
+  supabaseMock.queue([]);
+  supabaseMock.queue(null);
+  supabaseMock.queue(null);
+
+  const res = await handler(makeRequest({ ...standardBody, items: [{ id: ITEM_ID, quantity: 2 }] }));
+  assertEquals(res.status, 200);
+
+  const tx = supabaseMock.insertLog.find((i) => i.table === "transactions")!.data as { amount_total: number };
+  assertEquals(tx.amount_total, 2500 + 1250 + 700);
+  const rows = supabaseMock.insertLog.find((i) => i.table === "order_items")!.data as Array<
+    { item_price: number; quantity: number; deal_group: string; deal_standalone_cents: number }
+  >;
+  assertEquals(rows.map((r) => [r.item_price, r.quantity, r.deal_standalone_cents]), [[2500, 1, 2500], [1250, 1, 2500]]);
+  assertEquals(rows[0].deal_group, rows[1].deal_group);
+});
+
+Deno.test("stops before taking stock if the deal the buyer saw has ended", async () => {
+  reset();
+  supabaseMock.queue({ user: { id: USER_ID, email: shippingInfo.email } });
+  supabaseMock.queue(true);
+  supabaseMock.queue([dbItem]); // no active deal any more
+  supabaseMock.queue([{ item_id: ITEM_ID, quantity: 2 }]);
+
+  const res = await handler(makeRequest({
+    ...standardBody,
+    items: [{ id: ITEM_ID, quantity: 2 }],
+    subtotalCents: 3750,
+  }));
+  const json = await res.json();
+  assertEquals(res.status, 400);
+  assertStringIncludes(json.error, "deal on your order has changed");
+  assertEquals(supabaseMock.rpcLog.some((c) => c.fn === "decrement_item_stock"), false);
+});
+

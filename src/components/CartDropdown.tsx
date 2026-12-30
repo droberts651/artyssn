@@ -8,7 +8,7 @@ import { useRefreshCartPrices } from "@/hooks/useRefreshCartPrices";
 import { supabase } from "@/lib/supabaseClient";
 
 const CartDropdown = () => {
-  const { items, removeItem, updateQuantity, calculateTotal } = useCartStore();
+  const { items, removeItem, updateQuantity, calculateTotal, dealSavings } = useCartStore();
   const navigate = useNavigate();
   const location = useLocation();
   const [stockMap, setStockMap] = useState<Record<string, number>>({});
@@ -127,6 +127,12 @@ const CartDropdown = () => {
           </div>
           
           <div className="p-4 bg-gray-50">
+            {dealSavings() > 0 && (
+              <div className="flex justify-between mb-1 text-sm text-red-600">
+                <span>Buy one, get one savings</span>
+                <span>−${dealSavings().toFixed(2)}</span>
+              </div>
+            )}
             <div className="flex justify-between mb-3">
               <span>Subtotal</span>
               <span className="font-medium">${calculateTotal().toFixed(2)}</span>

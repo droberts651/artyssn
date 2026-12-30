@@ -3,6 +3,20 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { supabase } from '@/lib/supabaseClient';
 import { currentPrice } from '@/lib/sale';
+import { priceCart } from '@/lib/deal';
+
+/** Pricing facts for a cart line, reloaded from the database (not persisted). */
+type DealInfo = { artistId: string; listPrice: number; percent: number | null };
+
+const priceWithDeals = (items: CartItem[], info: Record<string, DealInfo>) =>
+  priceCart(items.map((item) => ({
+    id: item.id,
+    artistId: info[item.id]?.artistId ?? '',
+    quantity: item.quantity,
+    listCents: Math.round((info[item.id]?.listPrice ?? item.price) * 100),
+    priceCents: Math.round(item.price * 100),
+    percent: info[item.id]?.percent,
+  })));
 
 export type CartItem = {
   id: string;
@@ -15,6 +29,7 @@ export type CartItem = {
 type CartStore = {
   items: CartItem[];
   _userId: string | null;
+  dealInfo: Record<string, DealInfo>;
   addItem: (item: CartItem) => void;
   removeItem: (id: string) => void;
   updateQuantity: (id: string, quantity: number) => void;
@@ -23,6 +38,7 @@ type CartStore = {
   refreshPrices: () => Promise<void>;
   itemCount: () => number;
   calculateTotal: () => number;
+  dealSavings: () => number;
 };
 
 // Fire-and-forget DB helpers — mutations update local state immediately,
@@ -49,6 +65,7 @@ export const useCartStore = create<CartStore>()(
     (set, get) => ({
       items: [],
       _userId: null,
+      dealInfo: {},
 
       addItem: (item: CartItem) => {
         set((state) => {
@@ -130,8 +147,14 @@ export const useCartStore = create<CartStore>()(
       refreshPrices: async () => {
         const ids = get().items.map((i) => i.id);
         if (ids.length === 0) return;
-        const { data } = await supabase.from('items').select('id, price, sale_price').in('id', ids);
+        const { data } = await supabase.from('items').select('id, artist_id, price, sale_price, bogo_percent').in('id', ids);
         if (!data) return;
+        set({
+          dealInfo: Object.fromEntries(data.map((row) => [
+            row.id,
+            { artistId: row.artist_id, listPrice: Number(row.price), percent: row.bogo_percent },
+          ])),
+        });
         const prices = new Map(data.map((row) => [row.id, currentPrice(row)]));
         const changed = get().items
           .filter((i) => prices.has(i.id) && prices.get(i.id) !== i.price)
@@ -143,7 +166,8 @@ export const useCartStore = create<CartStore>()(
       },
 
       itemCount: () => get().items.reduce((total, item) => total + item.quantity, 0),
-      calculateTotal: () => get().items.reduce((total, item) => total + item.price * item.quantity, 0),
+      calculateTotal: () => priceWithDeals(get().items, get().dealInfo).totalCents / 100,
+      dealSavings: () => priceWithDeals(get().items, get().dealInfo).savingsCents / 100,
     }),
     {
       name: 'Artyssn-cart',

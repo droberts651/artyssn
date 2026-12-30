@@ -51,6 +51,7 @@ type Product = {
   sale_price?: number | null;
   sale_percent?: number | null;
   sale_ends_at?: string | null;
+  bogo_percent?: number | null;
   is_addon?: boolean;
   free_shipping: boolean;
   category: string;
@@ -69,6 +70,7 @@ type Product = {
       slug: string | null;
       store_sale_percent?: number | null;
       store_sale_ends_at?: string | null;
+      bogo_ends_at?: string | null;
     } | null;
   } | null;
 };
@@ -210,6 +212,7 @@ const ProductDetailsPage = () => {
             sale_price,
             sale_percent,
             sale_ends_at,
+            bogo_percent,
             is_addon,
             free_shipping,
             category,
@@ -226,8 +229,8 @@ const ProductDetailsPage = () => {
                 on_break,
                 slug,
                 store_sale_percent,
-                store_sale_ends_at
-              )
+                store_sale_ends_at,
+                bogo_ends_at              )
             )
           `)
           .eq("id", productId)
@@ -795,6 +798,21 @@ const ProductDetailsPage = () => {
                       endsAt={product.profiles?.artist_accounts?.store_sale_ends_at}
                     />
                   )}
+                </>
+              )}
+              {!!product.bogo_percent && (
+                <>
+                  <p className="text-sm font-medium text-red-600 mb-2">
+                    {product.bogo_percent === 100
+                      ? "Buy one, get one free"
+                      : `Buy one, get one ${product.bogo_percent}% off`}{" "}
+                    from this shop (the lower-priced item is discounted; not combined with other sales)
+                  </p>
+                  <SaleEndDate
+                    label="Buy one, get one offer"
+                    percent={product.bogo_percent}
+                    endsAt={product.profiles?.artist_accounts?.bogo_ends_at}
+                  />
                 </>
               )}
               {product.free_shipping ? (

@@ -164,7 +164,7 @@ const PaymentForm = ({
 const CheckoutPage = () => {
   const navigate = useNavigate();
   const { user } = useAuthStore();
-  const { items, removeItem, updateQuantity, clearCart, calculateTotal } = useCartStore();
+  const { items, removeItem, updateQuantity, clearCart, calculateTotal, dealSavings } = useCartStore();
   useRefreshCartPrices();
   const [isProcessing, setIsProcessing] = useState(false);
   const { addLock, removeLock } = useUpdateGuardStore();
@@ -520,6 +520,7 @@ const CheckoutPage = () => {
       const { data, error } = await supabase.functions.invoke("process-payment", {
         body: {
           items,
+          subtotalCents: Math.round(calculateTotal() * 100),
           shippingInfo,
           ...(Object.keys(filteredNotes).length > 0 ? { artistNotes: filteredNotes } : {}),
           ...(calculatedShipping !== null ? { shippingCents: calculatedShipping } : {}),
@@ -824,6 +825,12 @@ const CheckoutPage = () => {
                     </div>
 
                     <div className="border-t border-gray-200 mt-4 pt-4 space-y-2">
+                      {dealSavings() > 0 && (
+                        <div className="flex justify-between text-sm text-red-600">
+                          <span>Buy one, get one savings:</span>
+                          <span>−${dealSavings().toFixed(2)}</span>
+                        </div>
+                      )}
                       <div className="flex justify-between text-sm">
                         <span>Subtotal:</span>
                         <span>${calculateTotal().toFixed(2)}</span>

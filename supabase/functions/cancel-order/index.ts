@@ -108,7 +108,7 @@ serve(async (req) => {
     const [itemsRes, fulfillmentsRes] = await Promise.all([
       supabaseAdmin
         .from("order_items")
-        .select("id, product_id, quantity, item_price, item_title, cancelled_at, artist_id")
+        .select("id, product_id, quantity, item_price, item_title, cancelled_at, artist_id, deal_group, deal_standalone_cents")
         .eq("order_id", order_id),
       supabaseAdmin
         .from("order_fulfillments")
@@ -155,11 +155,32 @@ serve(async (req) => {
         throw new Error("This item is already cancelled");
       }
 
-      const refundAmount = item.item_price * item.quantity; // already in cents
+      // Use the claimed row: cancelling a deal partner can have repriced it.
+      let refundAmount = claimedItem.item_price * claimedItem.quantity; // already in cents
+
+      // Half of a "buy one, get one" pair: the item being kept goes back to
+      // the price it would have cost on its own.
+      const partner = claimedItem.deal_group
+        ? allItems.find((i) => i.id !== item_id && i.deal_group === claimedItem.deal_group && !i.cancelled_at)
+        : undefined;
+      if (partner) {
+        const { data: repriced } = await supabaseAdmin
+          .from("order_items")
+          .update({ item_price: partner.deal_standalone_cents, deal_group: null })
+          .eq("id", partner.id)
+          .is("cancelled_at", null)
+          .select()
+          .maybeSingle();
+        if (repriced) {
+          refundAmount -= partner.deal_standalone_cents - partner.item_price;
+          // Keeps the order's lines adding up to what was charged.
+          await supabaseAdmin.from("order_items").update({ item_price: refundAmount }).eq("id", item_id);
+        }
+      }
       let itemRefundIssued = false;
 
       // Issue a partial Stripe refund if the PaymentIntent was captured
-      if (order.stripe_payment_intent_id) {
+      if (order.stripe_payment_intent_id && refundAmount > 0) {
         const pi = await stripe.paymentIntents.retrieve(order.stripe_payment_intent_id);
         if (pi.status === "succeeded") {
           await stripe.refunds.create(
