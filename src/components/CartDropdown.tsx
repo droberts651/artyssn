@@ -4,11 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { toast } from "@/hooks/use-toast";
 import { useCartStore } from "@/store/cartStore";
+import { CartLineAmount, CartSavingsRows } from "@/components/CartDiscounts";
 import { useRefreshCartPrices } from "@/hooks/useRefreshCartPrices";
 import { supabase } from "@/lib/supabaseClient";
 
 const CartDropdown = () => {
-  const { items, removeItem, updateQuantity, calculateTotal, dealSavings } = useCartStore();
+  const { items, removeItem, updateQuantity, calculateTotal } = useCartStore();
   const navigate = useNavigate();
   const location = useLocation();
   const [stockMap, setStockMap] = useState<Record<string, number>>({});
@@ -90,7 +91,9 @@ const CartDropdown = () => {
                 
                 <div className="flex-1 min-w-0">
                   <h4 className="font-medium text-sm line-clamp-1">{item.name}</h4>
-                  <div className="text-craft-slateblue font-medium mt-1">${item.price.toFixed(2)}</div>
+                  <div className="mt-1 flex justify-end">
+                    <CartLineAmount item={item} />
+                  </div>
                   
                   <div className="flex items-center mt-2">
                     <Button
@@ -127,12 +130,7 @@ const CartDropdown = () => {
           </div>
           
           <div className="p-4 bg-gray-50">
-            {dealSavings() > 0 && (
-              <div className="flex justify-between mb-1 text-sm text-red-600">
-                <span>Buy one, get one savings</span>
-                <span>−${dealSavings().toFixed(2)}</span>
-              </div>
-            )}
+            <CartSavingsRows className="mb-1 text-sm" />
             <div className="flex justify-between mb-3">
               <span>Subtotal</span>
               <span className="font-medium">${calculateTotal().toFixed(2)}</span>

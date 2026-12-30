@@ -8,15 +8,15 @@ import { priceCart } from '@/lib/deal';
 /** Pricing facts for a cart line, reloaded from the database (not persisted). */
 type DealInfo = { artistId: string; listPrice: number; percent: number | null };
 
-const priceWithDeals = (items: CartItem[], info: Record<string, DealInfo>) =>
-  priceCart(items.map((item) => ({
+export const dealLines = (items: CartItem[], info: Record<string, DealInfo>) =>
+  items.map((item) => ({
     id: item.id,
     artistId: info[item.id]?.artistId ?? '',
     quantity: item.quantity,
     listCents: Math.round((info[item.id]?.listPrice ?? item.price) * 100),
     priceCents: Math.round(item.price * 100),
     percent: info[item.id]?.percent,
-  })));
+  }));
 
 export type CartItem = {
   id: string;
@@ -38,7 +38,6 @@ type CartStore = {
   refreshPrices: () => Promise<void>;
   itemCount: () => number;
   calculateTotal: () => number;
-  dealSavings: () => number;
 };
 
 // Fire-and-forget DB helpers — mutations update local state immediately,
@@ -166,8 +165,7 @@ export const useCartStore = create<CartStore>()(
       },
 
       itemCount: () => get().items.reduce((total, item) => total + item.quantity, 0),
-      calculateTotal: () => priceWithDeals(get().items, get().dealInfo).totalCents / 100,
-      dealSavings: () => priceWithDeals(get().items, get().dealInfo).savingsCents / 100,
+      calculateTotal: () => priceCart(dealLines(get().items, get().dealInfo)).totalCents / 100,
     }),
     {
       name: 'Artyssn-cart',

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useCartStore } from "@/store/cartStore";
+import { CartLineAmount, CartSavingsRows } from "@/components/CartDiscounts";
 import { useRefreshCartPrices } from "@/hooks/useRefreshCartPrices";
 import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
@@ -13,7 +14,7 @@ import { supabase } from "@/lib/supabaseClient";
 
 const CartPage = () => {
   const navigate = useNavigate();
-  const { items, removeItem, updateQuantity, clearCart, calculateTotal, dealSavings } = useCartStore();
+  const { items, removeItem, updateQuantity, clearCart, calculateTotal } = useCartStore();
   const { user } = useAuthStore();
   const [stockMap, setStockMap] = useState<Record<string, number>>({});
   useRefreshCartPrices();
@@ -122,10 +123,6 @@ const CartPage = () => {
                           <Link to={`/product/${item.id}`} className="font-medium hover:text-craft-slateblue transition-colors">
                             {item.name}
                           </Link>
-                          <div className="text-craft-slateblue font-medium mt-1">
-                            ${item.price.toFixed(2)}
-                          </div>
-
                           <div className="flex flex-wrap items-center gap-4 mt-3">
                             <div className="flex flex-col items-start gap-1">
                               <div className="flex items-center border rounded">
@@ -164,9 +161,7 @@ const CartPage = () => {
                           </div>
                         </div>
 
-                        <div className="font-medium text-right">
-                          ${(item.price * item.quantity).toFixed(2)}
-                        </div>
+                        <CartLineAmount item={item} />
                       </div>
                     ))}
                   </div>
@@ -178,12 +173,7 @@ const CartPage = () => {
                   <h2 className="text-lg font-semibold mb-4 text-craft-navy">Order Summary</h2>
 
                   <div className="space-y-3 mb-6">
-                    {dealSavings() > 0 && (
-                      <div className="flex justify-between text-red-600">
-                        <span>Buy one, get one savings</span>
-                        <span>−${dealSavings().toFixed(2)}</span>
-                      </div>
-                    )}
+                    <CartSavingsRows />
                     <div className="flex justify-between">
                       <span className="text-gray-600">Subtotal</span>
                       <span>${calculateTotal().toFixed(2)}</span>
