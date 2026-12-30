@@ -57,7 +57,7 @@ const StoryPreview = ({
           const itemIds = itemStories.map((is) => is.item_id);
           const { data: items } = await supabase
             .from("items")
-            .select("id, title, price, image_url, category")
+            .select("id, title, price, sale_price, image_url, category")
             .in("id", itemIds)
             .eq("status", "active")
             .eq("is_addon", false)
@@ -69,7 +69,7 @@ const StoryPreview = ({
 
       const { data: items } = await supabase
         .from("items")
-        .select("id, title, price, image_url, category")
+        .select("id, title, price, sale_price, image_url, category")
         .eq("artist_id", artistId)
         .eq("status", "active")
         .eq("is_addon", false)

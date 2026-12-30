@@ -9,6 +9,8 @@ import { ShoppingCart, BookmarkPlus, BookmarkCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { CartItem } from "@/store/cartStore";
 import { useAddonPrompt } from "@/hooks/useAddonPrompt";
+import PriceTag from "@/components/PriceTag";
+import { currentPrice } from "@/lib/sale";
 import { useSavedSearches } from "@/hooks/useSavedSearches";
 import { supabase } from "@/lib/supabaseClient";
 import { filterToPublishedShops } from "@/lib/shopVisibility";
@@ -17,6 +19,7 @@ type SearchResult = {
   id: string;
   title: string;
   price: number;
+  sale_price?: number | null;
   category: string;
   quantity: number;
   status: string;
@@ -51,6 +54,7 @@ const ITEM_SELECT = `
   id,
   title,
   price,
+  sale_price,
   category,
   quantity,
   status,
@@ -172,8 +176,8 @@ const SearchResultsPage = () => {
 
     const min = parseFloat(priceMin);
     const max = parseFloat(priceMax);
-    if (!isNaN(min)) filtered = filtered.filter((item) => item.price >= min);
-    if (!isNaN(max)) filtered = filtered.filter((item) => item.price <= max);
+    if (!isNaN(min)) filtered = filtered.filter((item) => currentPrice(item) >= min);
+    if (!isNaN(max)) filtered = filtered.filter((item) => currentPrice(item) <= max);
 
     if (sortOrder === "relevance") return filtered; // already ranked
     if (sortOrder === "newest") {
@@ -181,8 +185,8 @@ const SearchResultsPage = () => {
         (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
       );
     }
-    if (sortOrder === "price-low") return [...filtered].sort((a, b) => a.price - b.price);
-    if (sortOrder === "price-high") return [...filtered].sort((a, b) => b.price - a.price);
+    if (sortOrder === "price-low") return [...filtered].sort((a, b) => currentPrice(a) - currentPrice(b));
+    if (sortOrder === "price-high") return [...filtered].sort((a, b) => currentPrice(b) - currentPrice(a));
     return filtered;
   }, [results, selectedCategories, priceMin, priceMax, sortOrder]);
 
@@ -199,7 +203,7 @@ const SearchResultsPage = () => {
     const cartItem: CartItem = {
       id: item.id,
       name: item.title,
-      price: item.price,
+      price: currentPrice(item),
       quantity: 1,
       image: item.image_url ?? "",
     };
@@ -413,7 +417,7 @@ const SearchResultsPage = () => {
                         </CardContent>
                         <CardFooter className="border-t p-4 flex justify-between items-center">
                           <span className="text-craft-navy font-semibold">
-                            ${item.price.toFixed(2)}
+                            <PriceTag item={item} />
                           </span>
                           <Button
                             variant="ghost"

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useCartStore } from "@/store/cartStore";
+import { useRefreshCartPrices } from "@/hooks/useRefreshCartPrices";
 import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabaseClient";
@@ -15,6 +16,7 @@ const CartPage = () => {
   const { items, removeItem, updateQuantity, clearCart, calculateTotal } = useCartStore();
   const { user } = useAuthStore();
   const [stockMap, setStockMap] = useState<Record<string, number>>({});
+  useRefreshCartPrices();
 
   useEffect(() => {
     if (items.length === 0) return;

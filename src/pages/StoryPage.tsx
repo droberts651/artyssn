@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabaseClient";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { useAddonPrompt } from "@/hooks/useAddonPrompt";
+import { currentPrice } from "@/lib/sale";
 import StoryContent, { RelatedItem } from "@/components/StoryContent";
 import { StoryBlock } from "@/components/StoryBlockEditor";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
@@ -102,7 +103,7 @@ const StoryPage = () => {
           const itemIds = itemStories.map((is) => is.item_id);
           const { data: items } = await supabase
             .from("items")
-            .select("id, title, price, image_url, category")
+            .select("id, title, price, sale_price, image_url, category")
             .in("id", itemIds)
             .eq("status", "active")
             .eq("is_addon", false)
@@ -111,7 +112,7 @@ const StoryPage = () => {
         } else if (data.artist_id) {
           const { data: items } = await supabase
             .from("items")
-            .select("id, title, price, image_url, category")
+            .select("id, title, price, sale_price, image_url, category")
             .eq("artist_id", data.artist_id)
             .eq("status", "active")
             .eq("is_addon", false)
@@ -133,7 +134,7 @@ const StoryPage = () => {
     promptAddToCart({
       id: item.id,
       name: item.title,
-      price: item.price,
+      price: currentPrice(item),
       quantity: 1,
       image: item.image_url || "",
     });

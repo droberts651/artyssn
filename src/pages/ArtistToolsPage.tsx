@@ -1041,6 +1041,10 @@ const ListingGuide = () => (
       body="Artyssn takes a 10% platform fee on each sale, calculated on your full listed price. Use the Pricing Calculator in this guide to find a price that covers your materials, time, and overhead while earning a fair profit after the fee."
     />
     <TipItem
+      title="Sales — one item or your whole shop"
+      body="To discount one item, select Edit on it in your Listings page, enter a whole-number percent off (1–90), and optionally choose the last day of the sale. To discount everything, use Store-wide Sale at the top of your Listings page; add-ons are not included. The two discounts stack, one after the other: 20% off an item during a 10% store sale is 28% off in total. Shoppers see the original price crossed out beside the sale price. The 10% platform fee is calculated on the discounted price they pay. Without an end date, a sale runs until you turn it off."
+    />
+    <TipItem
       title="Free shipping — use the estimator before deciding"
       body="Offering free shipping can increase views and conversions since customers see one final price with no checkout surprises. If you turn it on, build your typical shipping cost into your item price — the Artyssn platform fee (10%) applies to your full listed price, so the shipping cost you absorb is also subject to the fee. Use the Shipping Estimator in the Shipping Guide to get real carrier rates for your item's packed dimensions before you decide. The one-click national average gives you a ballpark across five U.S. regions; for more precision, try a few destination zip codes that bracket your typical buyers — shipping from New Hampshire to California costs more than shipping within New England."
     />

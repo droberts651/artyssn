@@ -4,11 +4,13 @@ import { ArrowLeft, ShoppingCart, Package } from "lucide-react";
 import { getStoryType } from "@/lib/storyTypes";
 import StoryBlockRenderer from "@/components/StoryBlockRenderer";
 import { StoryBlock, StepBlock } from "@/components/StoryBlockEditor";
+import PriceTag from "@/components/PriceTag";
 
 export type RelatedItem = {
   id: string;
   title: string;
   price: number;
+  sale_price?: number | null;
   image_url: string | null;
   category: string | null;
 };
@@ -173,7 +175,7 @@ const StoryContent = ({
               >
                 {item.title}
               </Link>
-              <p className="text-sm font-semibold text-[#4A90A4] mt-0.5">${item.price.toFixed(2)}</p>
+              <p className="text-sm font-semibold text-[#4A90A4] mt-0.5"><PriceTag item={item} /></p>
             </div>
           </div>
         ))}
@@ -325,7 +327,7 @@ const StoryContent = ({
                     >
                       {item.title}
                     </Link>
-                    <p className="text-sm font-semibold text-[#4A90A4]">${item.price.toFixed(2)}</p>
+                    <p className="text-sm font-semibold text-[#4A90A4]"><PriceTag item={item} /></p>
                   </div>
                 </div>
               ))}

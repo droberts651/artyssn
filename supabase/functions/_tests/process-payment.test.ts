@@ -161,6 +161,39 @@ Deno.test("calculates order total from DB price, ignoring any client-supplied pr
   assertEquals(stripeRecorder.paymentIntentCalls[0].amount, 2500 + 700); // 3200
 });
 
+Deno.test("charges and records the database sale price", async () => {
+  reset();
+  supabaseMock.queue({ user: { id: USER_ID, email: shippingInfo.email } });
+  supabaseMock.queue(true);
+  supabaseMock.queue([{ ...dbItem, sale_price: 18 }]);
+  supabaseMock.queue([{ item_id: ITEM_ID, quantity: 1 }]);
+  supabaseMock.queue(true);
+  supabaseMock.queue(null);
+  supabaseMock.queue([FALLBACK_QUOTE_ROW]);
+  supabaseMock.queue({ id: ORDER_ID, shipping_address: JSON.stringify(shippingInfo) });
+
+  const res = await handler(makeRequest({ ...standardBody, items: [{ id: ITEM_ID, quantity: 1, price: 18 }] }));
+  await res.json();
+
+  assertEquals(res.status, 200);
+  assertEquals(stripeRecorder.paymentIntentCalls[0].amount, 1800 + 700);
+});
+
+Deno.test("rejects an order whose price rose after the buyer saw it", async () => {
+  reset();
+  supabaseMock.queue({ user: { id: USER_ID, email: shippingInfo.email } });
+  supabaseMock.queue(true);
+  supabaseMock.queue([{ ...dbItem, sale_price: 25 }]);
+  supabaseMock.queue([{ item_id: ITEM_ID, quantity: 1 }]);
+
+  const res = await handler(makeRequest({ ...standardBody, items: [{ id: ITEM_ID, quantity: 1, price: 18 }] }));
+  const json = await res.json();
+
+  assertEquals(res.status, 400);
+  assertStringIncludes(json.error, "price of");
+  assertEquals(stripeRecorder.paymentIntentCalls.length, 0);
+});
+
 Deno.test("rejects an order with no shipping selection when an item isn't free-shipping", async () => {
   reset();
   supabaseMock.queue({ user: { id: USER_ID, email: shippingInfo.email } });

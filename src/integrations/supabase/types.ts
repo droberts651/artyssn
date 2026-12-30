@@ -245,6 +245,8 @@ export type Database = {
           slug: string
           social_links: Json | null
           store_name: string
+          store_sale_ends_at: string | null
+          store_sale_percent: number | null
           stripe_connect_id: string | null
           updated_at: string
           user_id: string | null
@@ -279,6 +281,8 @@ export type Database = {
           slug?: string
           social_links?: Json | null
           store_name: string
+          store_sale_ends_at?: string | null
+          store_sale_percent?: number | null
           stripe_connect_id?: string | null
           updated_at?: string
           user_id?: string | null
@@ -313,6 +317,8 @@ export type Database = {
           slug?: string
           social_links?: Json | null
           store_name?: string
+          store_sale_ends_at?: string | null
+          store_sale_percent?: number | null
           stripe_connect_id?: string | null
           updated_at?: string
           user_id?: string | null
@@ -1043,6 +1049,9 @@ export type Database = {
           media_archived_at: string | null
           price: number
           quantity: number
+          sale_ends_at: string | null
+          sale_percent: number | null
+          sale_price: number | null
           shipping_cost: number | null
           sold_off_platform_at: string | null
           status: string | null
@@ -1072,6 +1081,8 @@ export type Database = {
           media_archived_at?: string | null
           price: number
           quantity?: number
+          sale_ends_at?: string | null
+          sale_percent?: number | null
           shipping_cost?: number | null
           sold_off_platform_at?: string | null
           status?: string | null
@@ -1101,6 +1112,8 @@ export type Database = {
           media_archived_at?: string | null
           price?: number
           quantity?: number
+          sale_ends_at?: string | null
+          sale_percent?: number | null
           shipping_cost?: number | null
           sold_off_platform_at?: string | null
           status?: string | null

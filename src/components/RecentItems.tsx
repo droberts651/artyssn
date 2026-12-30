@@ -3,6 +3,8 @@ import { Heart, ShoppingCart, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { useAddonPrompt } from "@/hooks/useAddonPrompt";
+import PriceTag from "@/components/PriceTag";
+import { currentPrice } from "@/lib/sale";
 import { supabase } from "@/lib/supabaseClient";
 import { filterToPublishedShops } from "@/lib/shopVisibility";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -11,6 +13,7 @@ type Item = {
   id: string;
   title: string;
   price: number;
+  sale_price?: number | null;
   image_url: string | null;
   category: string | null;
   artist_id: string;
@@ -33,6 +36,7 @@ const RecentItems = () => {
             id,
             title,
             price,
+            sale_price,
             image_url,
             category,
             artist_id,
@@ -66,7 +70,7 @@ const RecentItems = () => {
     promptAddToCart({
       id: item.id,
       name: item.title,
-      price: item.price,
+      price: currentPrice(item),
       quantity: 1,
       image: item.image_url || "",
     });
@@ -139,7 +143,7 @@ const RecentItems = () => {
                   </p>
                   <div className="mt-3 flex justify-between items-center">
                     <span className="text-craft-navy font-semibold">
-                      ${item.price.toFixed(2)}
+                      <PriceTag item={item} />
                     </span>
                     <Button
                       size="sm"

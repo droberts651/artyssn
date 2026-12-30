@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { toast } from "@/hooks/use-toast";
 import { useCartStore } from "@/store/cartStore";
+import { useRefreshCartPrices } from "@/hooks/useRefreshCartPrices";
 import { supabase } from "@/lib/supabaseClient";
 
 const CartDropdown = () => {
@@ -11,6 +12,7 @@ const CartDropdown = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [stockMap, setStockMap] = useState<Record<string, number>>({});
+  useRefreshCartPrices();
 
   useEffect(() => {
     if (items.length === 0) return;

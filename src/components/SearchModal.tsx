@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
 import { filterToPublishedShops } from "@/lib/shopVisibility";
+import PriceTag from "@/components/PriceTag";
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -16,6 +17,7 @@ type InstantResult = {
   id: string;
   title: string;
   price: number;
+  sale_price?: number | null;
   image_url: string | null;
   category: string;
   artist_id: string;
@@ -76,7 +78,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => {
     const { data } = await supabase
       .from("items")
       .select(`
-        id, title, price, image_url, category, artist_id,
+        id, title, price, sale_price, image_url, category, artist_id,
         profiles:artist_id ( full_name )
       `)
       .eq("status", "active")
@@ -181,7 +183,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => {
                     </p>
                   </div>
                   <p className="text-sm font-semibold text-[#1A4A5C] flex-shrink-0">
-                    ${item.price.toFixed(2)}
+                    <PriceTag item={item} />
                   </p>
                 </Link>
               ))}

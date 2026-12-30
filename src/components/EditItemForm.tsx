@@ -58,11 +58,14 @@ import CategoryCombobox from "@/components/ui/CategoryCombobox";
 import { TAX_CATEGORIES } from "@/lib/taxCategories";
 import SuggestTagsButton from "@/components/items/SuggestTagsButton";
 import { listingEditorStatus, listingSaveState } from "@/lib/listingStatus";
+import { dateInputValue, isSaleActive, isValidSalePercent, saleEndsAtFromDate } from "@/lib/sale";
 
 const formSchema = z.object({
   title: z.string().min(3).max(100),
   description: z.string().min(10).max(1000),
   price: z.coerce.number().positive(),
+  salePercent: z.string().refine(isValidSalePercent, "Enter a whole number from 1 to 90, or leave blank."),
+  saleEndDate: z.string(),
   freeShipping: z.boolean(),
   weightOz: z.coerce.number().min(0.1),
   lengthIn: z.coerce.number().min(0.1),
@@ -77,6 +80,9 @@ const formSchema = z.object({
 }).refine((data) => data.status !== "active" || data.quantity > 0, {
   path: ["quantity"],
   message: "Published listings must have at least one available.",
+}).refine((data) => !data.salePercent.trim() || !data.saleEndDate || data.saleEndDate >= dateInputValue(new Date()), {
+  path: ["saleEndDate"],
+  message: "The end date can't be in the past.",
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -87,6 +93,8 @@ type Item = {
   id: string;
   title: string;
   price: number;
+  sale_percent?: number | null;
+  sale_ends_at?: string | null;
   image_url: string;
   category: string;
   quantity: number;
@@ -190,12 +198,17 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
+  // An expired sale opens blank rather than blocking the next save.
+  const saleActive = isSaleActive(item.sale_percent, item.sale_ends_at);
+
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       title: item.title,
       description: item.description || "",
       price: item.price,
+      salePercent: saleActive ? String(item.sale_percent) : "",
+      saleEndDate: saleActive && item.sale_ends_at ? dateInputValue(item.sale_ends_at) : "",
       freeShipping: item.free_shipping || false,
       weightOz: item.weight_oz || 8,
       lengthIn: item.length_in || 12,
@@ -422,6 +435,8 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
         .from("items")
         .update({
           title: data.title, description: data.description, price: data.price,
+          sale_percent: data.salePercent.trim() ? Number(data.salePercent) : null,
+          sale_ends_at: data.salePercent.trim() ? saleEndsAtFromDate(data.saleEndDate) : null,
           free_shipping: data.freeShipping,
           weight_oz: data.freeShipping ? null : data.weightOz,
           length_in: data.freeShipping ? null : data.lengthIn,
@@ -481,6 +496,11 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
       setIsSubmitting(false);
     }
   };
+
+  const [watchedPrice, watchedPercent] = form.watch(["price", "salePercent"]);
+  const salePreview = watchedPercent?.trim() && isValidSalePercent(watchedPercent) && Number(watchedPrice) > 0
+    ? Math.round(Number(watchedPrice) * (100 - Number(watchedPercent))) / 100
+    : null;
 
   return (
     <>
@@ -622,6 +642,30 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
               <FormMessage />
             </FormItem>
           )} />
+        </div>
+
+        {/* Sale */}
+        <div className="rounded-lg border border-gray-200 p-4 space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <FormField control={form.control} name="salePercent" render={({ field }) => (
+              <FormItem>
+                <FormLabel>Sale — percent off</FormLabel>
+                <FormControl><Input type="number" min="1" max="90" step="1" placeholder="No sale" {...field} onWheel={(e) => e.currentTarget.blur()} /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <FormField control={form.control} name="saleEndDate" render={({ field }) => (
+              <FormItem>
+                <FormLabel>Last day of sale (optional)</FormLabel>
+                <FormControl><Input type="date" min={dateInputValue(new Date())} {...field} /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+          </div>
+          <p className="text-xs text-gray-600">
+            {salePreview !== null && <strong className="text-red-600">Sale price: ${salePreview.toFixed(2)}. </strong>}
+            Leave the percent blank to end the sale. A store-wide sale is taken off on top of this.
+          </p>
         </div>
 
         {/* Shipping */}

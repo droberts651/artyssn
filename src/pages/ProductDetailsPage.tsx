@@ -26,12 +26,15 @@ import { WishlistButton } from "@/components/WishlistButton";
 import { getStoryType } from "@/lib/storyTypes";
 import { AddonItemSummary } from "@/lib/itemFormConstants";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
+import PriceTag from "@/components/PriceTag";
+import { currentPrice } from "@/lib/sale";
 
 type Product = {
   id: string;
   title: string;
   description: string;
   price: number;
+  sale_price?: number | null;
   free_shipping: boolean;
   category: string;
   tags: string | null;
@@ -74,6 +77,7 @@ type RelatedItem = {
   id: string;
   title: string;
   price: number;
+  sale_price?: number | null;
   image_url: string | null;
   category: string;
   artist_id: string;
@@ -112,7 +116,7 @@ const RelatedItemCard = ({ item }: { item: RelatedItem }) => {
           {item.title}
         </p>
         <p className="text-sm font-semibold text-[#1A4A5C]">
-          ${item.price.toFixed(2)}
+          <PriceTag item={item} />
         </p>
       </div>
     </Link>
@@ -184,6 +188,7 @@ const ProductDetailsPage = () => {
             title,
             description,
             price,
+            sale_price,
             free_shipping,
             category,
             tags,
@@ -346,7 +351,7 @@ const ProductDetailsPage = () => {
 
     const fetchRelated = async () => {
       const RELATED_SELECT = `
-        id, title, price, image_url, category, artist_id,
+        id, title, price, sale_price, image_url, category, artist_id,
         profiles:artist_id ( full_name, artist_accounts ( store_name ) )
       `;
 
@@ -451,7 +456,7 @@ const ProductDetailsPage = () => {
     addItem({
       id: product.id,
       name: product.title,
-      price: product.price,
+      price: currentPrice(product),
       quantity,
       image: images[0]?.url || "",
     });
@@ -469,7 +474,7 @@ const ProductDetailsPage = () => {
     addItem({
       id: product.id,
       name: product.title,
-      price: product.price,
+      price: currentPrice(product),
       quantity,
       image: images[0]?.url || "",
     });
@@ -749,7 +754,7 @@ const ProductDetailsPage = () => {
                 </a>
               )}
               <p className="text-2xl font-semibold text-[#4A90A4] mb-2">
-                ${product.price.toFixed(2)}
+                <PriceTag item={product} />
               </p>
               {product.free_shipping ? (
                 <p className="text-sm text-green-600 font-medium mb-6">Free shipping</p>

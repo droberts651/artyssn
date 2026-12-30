@@ -7,6 +7,8 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { supabase } from "@/lib/supabaseClient";
 import { useAddonPrompt } from "@/hooks/useAddonPrompt";
+import PriceTag from "@/components/PriceTag";
+import { currentPrice } from "@/lib/sale";
 import { useAuthStore } from "@/lib/auth";
 import { WishlistButton } from "@/components/WishlistButton";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
@@ -31,6 +33,7 @@ type Item = {
   id: string;
   title: string;
   price: number;
+  sale_price?: number | null;
   image_url: string | null;
   category: string | null;
   quantity: number;
@@ -74,7 +77,7 @@ const ItemCard = ({ item, onAddToCart, onBreak }: { item: Item; onAddToCart: (it
         <Link to={`/product/${item.id}`}>{item.title}</Link>
       </h3>
       <div className="mt-3 flex justify-between items-center">
-        <span className="text-craft-navy font-semibold">{item.status === "sold" || item.status === "sold_out" ? "Sold" : `$${item.price.toFixed(2)}`}</span>
+        <span className="text-craft-navy font-semibold">{item.status === "sold" || item.status === "sold_out" ? "Sold" : <PriceTag item={item} />}</span>
         <Button variant="ghost" size="sm" className="text-craft-navy hover:bg-[#5B8A88] hover:text-white" asChild>
           <Link to={`/product/${item.id}`}>View</Link>
         </Button>
@@ -168,7 +171,7 @@ const ArtistShopPage = () => {
             .maybeSingle(),
           supabase
             .from("items")
-            .select("id, title, price, image_url, category, quantity, status")
+            .select("id, title, price, sale_price, image_url, category, quantity, status")
             .eq("artist_id", artistUserId)
             .eq("status", "active")
             .eq("is_addon", false)
@@ -257,7 +260,7 @@ const ArtistShopPage = () => {
   }, [id]);
 
   const handleAddToCart = (item: Item) => {
-    promptAddToCart({ id: item.id, name: item.title, price: item.price, quantity: 1, image: item.image_url || "" });
+    promptAddToCart({ id: item.id, name: item.title, price: currentPrice(item), quantity: 1, image: item.image_url || "" });
   };
 
   if (isLoading) {

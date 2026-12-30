@@ -11,6 +11,8 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { useAddonPrompt } from "@/hooks/useAddonPrompt";
+import PriceTag from "@/components/PriceTag";
+import { currentPrice } from "@/lib/sale";
 import { supabase } from "@/lib/supabaseClient";
 import { filterToPublishedShops } from "@/lib/shopVisibility";
 import { toast } from "@/hooks/use-toast";
@@ -191,6 +193,7 @@ type Product = {
   id: string;
   title: string;
   price: number;
+  sale_price?: number | null;
   image_url: string | null;
   category: string;
   quantity: number;
@@ -288,7 +291,7 @@ const CategoryPage = () => {
     try {
       const { data, error } = await supabase
         .from("items")
-        .select("id, title, price, image_url, category, quantity, artist_id, profiles:artist_id(full_name)")
+        .select("id, title, price, sale_price, image_url, category, quantity, artist_id, profiles:artist_id(full_name)")
         .in("category", cat.subcategories as unknown as string[])
         .eq("status", "active")
         .eq("is_addon", false)
@@ -309,7 +312,7 @@ const CategoryPage = () => {
   };
 
   const handleAddToCart = (item: Product) => {
-    promptAddToCart({ id: item.id, name: item.title, price: item.price, quantity: 1, image: item.image_url || "" });
+    promptAddToCart({ id: item.id, name: item.title, price: currentPrice(item), quantity: 1, image: item.image_url || "" });
   };
 
   // ── Loading ───────────────────────────────────────────────────────────────
@@ -409,7 +412,7 @@ const CategoryPage = () => {
                         by <Link to={`/artists/${item.artist_id}`} className="hover:text-[#4A90A4] hover:underline transition-colors">{item.profiles?.full_name || "Artyssn Artist"}</Link>
                       </p>
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold text-[#4A90A4]">${item.price.toFixed(2)}</span>
+                        <span className="font-semibold text-[#4A90A4]"><PriceTag item={item} /></span>
                         <Button variant="ghost" size="sm" asChild className="text-gray-500 hover:text-[#4A90A4] p-0 h-auto">
                           <Link to={`/product/${item.id}`}>View</Link>
                         </Button>

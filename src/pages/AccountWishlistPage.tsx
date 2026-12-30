@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { useAddonPrompt } from "@/hooks/useAddonPrompt";
+import PriceTag from "@/components/PriceTag";
+import { currentPrice } from "@/lib/sale";
 import { useWishlist } from "@/hooks/useWishlist";
 import { useFollowArtist } from "@/hooks/useFollowArtist";
 import { useSavedSearches } from "@/hooks/useSavedSearches";
@@ -17,6 +19,7 @@ type WishlistItem = {
   id: string;
   title: string;
   price: number;
+  sale_price?: number | null;
   image_url: string | null;
   status: string | null;
   artist_id: string;
@@ -64,7 +67,7 @@ const AccountWishlistPage = () => {
     const [wishlistRes, followsRes] = await Promise.all([
       supabase
         .from("wishlists")
-        .select("id, item_id, items(id, title, price, image_url, status, artist_id)")
+        .select("id, item_id, items(id, title, price, sale_price, image_url, status, artist_id)")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false }),
       supabase
@@ -126,7 +129,7 @@ const AccountWishlistPage = () => {
     promptAddToCart({
       id: item.id,
       name: item.title,
-      price: item.price,
+      price: currentPrice(item),
       quantity: 1,
       image: item.image_url ?? "",
     });
@@ -223,7 +226,7 @@ const AccountWishlistPage = () => {
                               <Link to={`/product/${item.id}`}>{item.title}</Link>
                             </h3>
                             <p className="text-lg font-bold text-[#1A4A5C] mt-1">
-                              ${item.price.toFixed(2)}
+                              <PriceTag item={item} />
                             </p>
                           </div>
 

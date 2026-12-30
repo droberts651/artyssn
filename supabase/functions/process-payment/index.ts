@@ -22,6 +22,9 @@ const PaymentRequestSchema = z.object({
     z.object({
       id: z.string().uuid(),
       quantity: z.number().int().min(1).max(100),
+      // The unit price the buyer saw. Never charged — only used to stop an
+      // order whose price has since gone up (e.g. a sale ended).
+      price: z.number().min(0).optional(),
     })
   ).min(1).max(50),
   shippingInfo: z.object({
@@ -93,7 +96,7 @@ export async function handler(req: Request): Promise<Response> {
     const itemIds = items.map((item) => item.id);
     const { data: dbItems, error: itemsError } = await supabaseAdmin
       .from("items")
-      .select("id, artist_id, price, quantity, title, image_url, free_shipping")
+      .select("id, artist_id, price, sale_price, quantity, title, image_url, free_shipping")
       .in("id", itemIds);
 
     if (itemsError) throw new Error(`Failed to fetch items: ${itemsError.message}`);
@@ -117,6 +120,10 @@ export async function handler(req: Request): Promise<Response> {
       const reservedQty = reservedMap.get(cartItem.id) ?? 0;
       if (reservedQty < cartItem.quantity) {
         throw new Error(`Your reservation for "${dbItem.title}" has expired or is missing. Please return to checkout and try again.`);
+      }
+      const unitPrice = Number(dbItem.sale_price ?? dbItem.price);
+      if (cartItem.price !== undefined && priceToCents(unitPrice) > priceToCents(cartItem.price)) {
+        throw new Error(`The price of "${dbItem.title}" has changed. Please review your order and try again.`);
       }
     }
 
@@ -155,7 +162,8 @@ export async function handler(req: Request): Promise<Response> {
       const dbItem = dbItems.find((p) => p.id === cartItem.id);
       if (!dbItem) continue;
 
-      const priceInCents = priceToCents(dbItem.price);
+      const unitPrice = Number(dbItem.sale_price ?? dbItem.price);
+      const priceInCents = priceToCents(unitPrice);
       const itemTotal = priceInCents * cartItem.quantity;
       totalAmount += itemTotal;
 
@@ -165,7 +173,7 @@ export async function handler(req: Request): Promise<Response> {
       itemsByArtist[dbItem.artist_id].push({
         ...cartItem,
         artistId: dbItem.artist_id,
-        dbPrice: dbItem.price,
+        dbPrice: unitPrice,
       });
     }
 

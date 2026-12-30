@@ -9,6 +9,8 @@ import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
 import { filterToPublishedShops } from "@/lib/shopVisibility";
 import { useAddonPrompt } from "@/hooks/useAddonPrompt";
+import PriceTag from "@/components/PriceTag";
+import { currentPrice } from "@/lib/sale";
 import {
   Select,
   SelectContent,
@@ -21,6 +23,7 @@ type Item = {
   id: string;
   title: string;
   price: number;
+  sale_price?: number | null;
   image_url: string | null;
   category: string | null;
   created_at: string;
@@ -49,6 +52,7 @@ const NewArrivalsPage = () => {
             id,
             title,
             price,
+            sale_price,
             image_url,
             category,
             created_at,
@@ -88,7 +92,7 @@ const NewArrivalsPage = () => {
     promptAddToCart({
       id: item.id,
       name: item.title,
-      price: item.price,
+      price: currentPrice(item),
       quantity: 1,
       image: item.image_url || "",
     });
@@ -111,9 +115,9 @@ const NewArrivalsPage = () => {
       } else if (sortOrder === "oldest") {
         return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
       } else if (sortOrder === "price-low") {
-        return a.price - b.price;
+        return currentPrice(a) - currentPrice(b);
       } else if (sortOrder === "price-high") {
-        return b.price - a.price;
+        return currentPrice(b) - currentPrice(a);
       }
       return 0;
     });
@@ -246,7 +250,7 @@ const NewArrivalsPage = () => {
                       </p>
                       <div className="mt-3 flex justify-between items-center">
                         <span className="text-[#4A90A4] font-semibold">
-                          ${item.price.toFixed(2)}
+                          <PriceTag item={item} />
                         </span>
                         <Button
                           variant="ghost"

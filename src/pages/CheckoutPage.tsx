@@ -12,6 +12,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { toast } from "@/hooks/use-toast";
 import { useCartStore } from "@/store/cartStore";
+import { useRefreshCartPrices } from "@/hooks/useRefreshCartPrices";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { getErrorMessage } from "@/lib/errorUtils";
@@ -164,6 +165,7 @@ const CheckoutPage = () => {
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const { items, removeItem, updateQuantity, clearCart, calculateTotal } = useCartStore();
+  useRefreshCartPrices();
   const [isProcessing, setIsProcessing] = useState(false);
   const { addLock, removeLock } = useUpdateGuardStore();
 
@@ -534,6 +536,7 @@ const CheckoutPage = () => {
       setOrderId(data.orderId);
     } catch (error) {
       console.error("Checkout error (raw):", error);
+      void useCartStore.getState().refreshPrices();
       toast({
         title: "Error creating payment",
         description: getErrorMessage(error, "Please try again later."),

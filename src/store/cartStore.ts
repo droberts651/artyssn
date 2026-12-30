@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { supabase } from '@/lib/supabaseClient';
+import { currentPrice } from '@/lib/sale';
 
 export type CartItem = {
   id: string;
@@ -19,6 +20,7 @@ type CartStore = {
   updateQuantity: (id: string, quantity: number) => void;
   clearCart: () => void;
   syncForUser: (userId: string | null) => Promise<void>;
+  refreshPrices: () => Promise<void>;
   itemCount: () => number;
   calculateTotal: () => number;
 };
@@ -123,6 +125,21 @@ export const useCartStore = create<CartStore>()(
           // Signing out — clear local cart; DB copy is preserved for next login.
           set({ items: [], _userId: null });
         }
+      },
+
+      refreshPrices: async () => {
+        const ids = get().items.map((i) => i.id);
+        if (ids.length === 0) return;
+        const { data } = await supabase.from('items').select('id, price, sale_price').in('id', ids);
+        if (!data) return;
+        const prices = new Map(data.map((row) => [row.id, currentPrice(row)]));
+        const changed = get().items
+          .filter((i) => prices.has(i.id) && prices.get(i.id) !== i.price)
+          .map((i) => ({ ...i, price: prices.get(i.id)! }));
+        if (changed.length === 0) return;
+        set((state) => ({ items: state.items.map((i) => changed.find((c) => c.id === i.id) ?? i) }));
+        const { _userId } = get();
+        if (_userId) changed.forEach((item) => dbUpsert(_userId, item));
       },
 
       itemCount: () => get().items.reduce((total, item) => total + item.quantity, 0),

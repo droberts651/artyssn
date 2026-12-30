@@ -22,6 +22,8 @@ import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { republishedListingStatus } from "@/lib/listingStatus";
+import PriceTag from "@/components/PriceTag";
+import StoreSaleCard from "@/components/artist-dashboard/StoreSaleCard";
 
 type DuplicateData = {
   title: string;
@@ -44,6 +46,9 @@ type Item = {
   id: string;
   title: string;
   price: number;
+  sale_price: number | null;
+  sale_percent: number | null;
+  sale_ends_at: string | null;
   image_url: string | null;
   category: string | null;
   quantity: number;
@@ -130,7 +135,7 @@ const ArtistListings = () => {
     try {
       const { data, error } = await supabase
         .from("items")
-        .select("id, title, price, image_url, category, quantity, status, sold_off_platform_at, keep_full_quality, is_featured, featured_order, view_count, created_at, description, free_shipping, weight_oz, length_in, width_in, height_in, tags, video_url")
+        .select("id, title, price, sale_price, sale_percent, sale_ends_at, image_url, category, quantity, status, sold_off_platform_at, keep_full_quality, is_featured, featured_order, view_count, created_at, description, free_shipping, weight_oz, length_in, width_in, height_in, tags, video_url")
         .eq("artist_id", user.id)
         .eq("is_addon", false)
         .order("created_at", { ascending: false });
@@ -420,6 +425,8 @@ const ArtistListings = () => {
               </div>
             </div>
           )}
+
+          {user && <StoreSaleCard userId={user.id} onChange={fetchListings} />}
 
           {/* Create Sheet */}
           <Sheet open={createSheetOpen} onOpenChange={(open) => {
@@ -757,7 +764,7 @@ const ArtistListings = () => {
                       <div className="p-4">
                         <h3 className="text-lg font-semibold text-[#4A90A4] mb-1">{item.title}</h3>
                         <div className="flex justify-between items-center mb-1">
-                          <span className="font-medium">${item.price.toFixed(2)}</span>
+                          <span className="font-medium"><PriceTag item={item} /></span>
                           <span className="text-sm text-gray-500">{item.quantity} in stock</span>
                         </div>
                         <div className="flex items-center gap-3 text-xs text-gray-500 mb-3">
