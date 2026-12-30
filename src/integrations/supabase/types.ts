@@ -225,6 +225,7 @@ export type Database = {
           banner_image_url: string | null
           bio_banner_image_url: string | null
           bogo_ends_at: string | null
+          bogo_message: string | null
           bogo_percent: number | null
           break_message: string | null
           break_returns_at: string | null
@@ -248,6 +249,7 @@ export type Database = {
           social_links: Json | null
           store_name: string
           store_sale_ends_at: string | null
+          store_sale_message: string | null
           store_sale_percent: number | null
           stripe_connect_id: string | null
           updated_at: string
@@ -286,6 +288,8 @@ export type Database = {
           social_links?: Json | null
           store_name: string
           store_sale_ends_at?: string | null
+          store_sale_message?: string | null
+          bogo_message?: string | null
           store_sale_percent?: number | null
           stripe_connect_id?: string | null
           updated_at?: string
@@ -322,8 +326,10 @@ export type Database = {
           social_links?: Json | null
           store_name?: string
           bogo_ends_at?: string | null
+          bogo_message?: string | null
           bogo_percent?: number | null
           store_sale_ends_at?: string | null
+          store_sale_message?: string | null
           store_sale_percent?: number | null
           stripe_connect_id?: string | null
           updated_at?: string

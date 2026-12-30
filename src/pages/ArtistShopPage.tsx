@@ -8,7 +8,7 @@ import Footer from "@/components/Footer";
 import { supabase } from "@/lib/supabaseClient";
 import { useAddonPrompt } from "@/hooks/useAddonPrompt";
 import PriceTag from "@/components/PriceTag";
-import { currentPrice } from "@/lib/sale";
+import { currentPrice, isSaleActive } from "@/lib/sale";
 import { useAuthStore } from "@/lib/auth";
 import { WishlistButton } from "@/components/WishlistButton";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
@@ -26,6 +26,12 @@ type ArtistProfile = {
     break_returns_at: string | null;
     break_message: string | null;
     shop_logo_url: string | null;
+    store_sale_percent: number | null;
+    store_sale_ends_at: string | null;
+    store_sale_message: string | null;
+    bogo_percent: number | null;
+    bogo_ends_at: string | null;
+    bogo_message: string | null;
   } | null;
 };
 
@@ -166,7 +172,7 @@ const ArtistShopPage = () => {
             .single(),
           supabase
             .from("artist_accounts")
-            .select("slug, store_name, banner_image_url, is_shop_published, on_break, break_returns_at, break_message, shop_logo_url")
+            .select("slug, store_name, banner_image_url, is_shop_published, on_break, break_returns_at, break_message, shop_logo_url, store_sale_percent, store_sale_ends_at, store_sale_message, bogo_percent, bogo_ends_at, bogo_message")
             .eq("user_id", artistUserId)
             .maybeSingle(),
           supabase
@@ -294,6 +300,24 @@ const ArtistShopPage = () => {
   const isOwner = user?.id === resolvedId;
   const isShopPublished = artist.artist_accounts?.is_shop_published ?? false;
   const onBreak = artist.artist_accounts?.on_break ?? false;
+  const account = artist.artist_accounts;
+  const offers: { text: string; endsAt: string | null }[] = [];
+  if (!onBreak && account) {
+    if (isSaleActive(account.store_sale_percent, account.store_sale_ends_at)) {
+      offers.push({
+        text: account.store_sale_message || `${account.store_sale_percent}% off store-wide`,
+        endsAt: account.store_sale_ends_at,
+      });
+    }
+    if (isSaleActive(account.bogo_percent, account.bogo_ends_at)) {
+      offers.push({
+        text: account.bogo_message || (account.bogo_percent === 100
+          ? "Buy one, get one free"
+          : `Buy one, get one ${account.bogo_percent}% off`),
+        endsAt: account.bogo_ends_at,
+      });
+    }
+  }
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -382,6 +406,15 @@ const ArtistShopPage = () => {
                     {artist.full_name}
                   </Link>
                 )}
+                {offers.map((offer) => (
+                  <p key={offer.text} className="mt-2 w-fit rounded-2xl bg-red-600 px-3 py-1 text-sm font-semibold text-white shadow-md break-words">
+                    {offer.text}
+                    {offer.endsAt &&
+                      ` · ends ${new Date(offer.endsAt).toLocaleDateString("en-US", {
+                        month: "long", day: "numeric", year: "numeric",
+                      })}`}
+                  </p>
+                ))}
               </div>
             </div>
           </div>

@@ -1042,7 +1042,7 @@ const ListingGuide = () => (
     />
     <TipItem
       title="Sales — one item or your whole shop"
-      body="To discount one item, select Edit on it in your Listings page, enter a whole-number percent off (1–90), and optionally choose the last day of the sale. To discount everything, use Store-wide Sale at the top of your Listings page; add-ons are not included. The two discounts stack, one after the other: 20% off an item during a 10% store sale is 28% off in total. Shoppers see the original price crossed out beside the sale price, and if an item or store-wide sale has an end date, the item’s page shows it. The 10% platform fee is calculated on the discounted price they pay. Without an end date, a sale runs until you turn it off."
+      body="To discount one item, select Edit on it in your Listings page, enter a whole-number percent off (1–90), and optionally choose the last day of the sale. To discount everything, use Store-wide Sale at the top of your Listings page; add-ons are not included. The two discounts stack, one after the other: 20% off an item during a 10% store sale is 28% off in total. Shoppers see the original price crossed out beside the sale price, and if an item or store-wide sale has an end date, the item’s page shows it. A store-wide sale or buy one, get one deal also appears on your shop’s banner, with its end date if it has one. You can write your own banner message (up to 80 characters) on the same card; if you change the percent, check that your message still matches. The 10% platform fee is calculated on the discounted price they pay. Without an end date, a sale runs until you turn it off."
     />
     <TipItem
       title="Buy one, get one deals"

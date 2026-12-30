@@ -11,6 +11,8 @@ const DEALS = {
   sale: {
     percentColumn: "store_sale_percent",
     endsColumn: "store_sale_ends_at",
+    messageColumn: "store_sale_message",
+    placeholder: "e.g. Winter sale: everything 15% off",
     max: 90,
     title: "Store-wide Sale",
     description: "Discounts every listing in your shop, not add-ons. It stacks with a listing's own sale.",
@@ -21,6 +23,8 @@ const DEALS = {
   bogo: {
     percentColumn: "bogo_percent",
     endsColumn: "bogo_ends_at",
+    messageColumn: "bogo_message",
+    placeholder: "e.g. Buy a bowl, get a second one half off",
     max: 100,
     title: "Buy One, Get One",
     description: "A buyer who takes two items from your shop gets the cheaper one at this percent off (100 = free), once per pair. It doesn't combine with sales: the buyer gets whichever saves more. Add-ons are excluded.",
@@ -38,13 +42,14 @@ const StoreSaleCard = ({ userId, onChange, kind = "sale" }: {
   const deal = DEALS[kind];
   const [percent, setPercent] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [message, setMessage] = useState("");
   const [live, setLive] = useState<{ percent: number; endsAt: string | null } | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     supabase
       .from("artist_accounts")
-      .select("store_sale_percent, store_sale_ends_at, bogo_percent, bogo_ends_at")
+      .select("store_sale_percent, store_sale_ends_at, store_sale_message, bogo_percent, bogo_ends_at, bogo_message")
       .eq("user_id", userId)
       .single()
       .then(({ data }) => {
@@ -53,16 +58,18 @@ const StoreSaleCard = ({ userId, onChange, kind = "sale" }: {
         setLive({ percent: data[deal.percentColumn]!, endsAt });
         setPercent(String(data[deal.percentColumn]));
         setEndDate(endsAt ? dateInputValue(endsAt) : "");
+        setMessage(data[deal.messageColumn] ?? "");
       });
   }, [userId, deal]);
 
   const save = async (nextPercent: number | null, endsAt: string | null) => {
     setSaving(true);
+    const bannerText = nextPercent ? message.trim() || null : null;
     const { error } = await supabase
       .from("artist_accounts")
       .update(kind === "sale"
-        ? { store_sale_percent: nextPercent, store_sale_ends_at: endsAt }
-        : { bogo_percent: nextPercent, bogo_ends_at: endsAt })
+        ? { store_sale_percent: nextPercent, store_sale_ends_at: endsAt, store_sale_message: bannerText }
+        : { bogo_percent: nextPercent, bogo_ends_at: endsAt, bogo_message: bannerText })
       .eq("user_id", userId);
     setSaving(false);
     if (error) {
@@ -73,6 +80,7 @@ const StoreSaleCard = ({ userId, onChange, kind = "sale" }: {
     if (!nextPercent) {
       setPercent("");
       setEndDate("");
+      setMessage("");
     }
     toast({ title: `${deal.name} ${nextPercent ? "is on" : "ended"}` });
     onChange();
@@ -111,7 +119,13 @@ const StoreSaleCard = ({ userId, onChange, kind = "sale" }: {
         </label>
         <label className="text-sm text-gray-700">
           Last day (optional)
-          <Input type="date" min={dateInputValue(new Date())} value={endDate} onChange={(e) => setEndDate(e.target.value)} className="mt-1 w-44" />
+        </label>
+        <label className="text-sm text-gray-700 w-full">
+          Shop banner message (optional)
+          <Input maxLength={80} placeholder={deal.placeholder} value={message} onChange={(e) => setMessage(e.target.value)} className="mt-1 max-w-md" />
+          <span className="block text-xs text-gray-500 mt-1">
+            Leave blank for the standard wording. The end date is added for you.
+          </span>
         </label>
         <Button type="submit" disabled={saving} className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white">
           {live ? "Update" : "Start"} {deal.action}
