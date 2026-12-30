@@ -1049,8 +1049,8 @@ const ListingGuide = () => (
       body="Quantity reflects how many of this exact item you have available. When an order is placed, the quantity decrements automatically. If you make items to order rather than keeping stock, set quantity to 1 and relist after each sale, or use a higher number only if you can genuinely fulfill that many identical orders."
     />
     <TipItem
-      title="Show work sold elsewhere"
-      body="In the listing editor, choose Sold to keep a piece sold outside Artyssn visible in your shop's Sold Work section and the Recently Sold page. It cannot be purchased and its available quantity is set to zero. To offer it again, choose Published and enter the new quantity."
+      title="Listing status — published, unpublished, or sold"
+      body="On your Listings page, select Edit on an item, scroll to Listing Status, and choose Published to offer it for sale, Unpublished to remove it from your shop, or Sold for a piece sold elsewhere. Save your changes. Sold work remains in your published shop's Sold Work section and may appear in Recently Sold, but customers cannot purchase it. Marking a listing Sold sets its entire available quantity to zero, so use it only when none remain. It does not create an Artyssn order. To sell the item again, edit it, choose Published, enter the available quantity, and save."
     />
     <TipItem
       title="Weight and dimensions — this is what customers pay for shipping"
