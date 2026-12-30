@@ -29,18 +29,20 @@ import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import PriceTag from "@/components/PriceTag";
 import { currentPrice, isSaleActive } from "@/lib/sale";
 
+const formatEndDate = (endsAt: string) =>
+  new Date(endsAt).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+
 const SaleEndDate = ({ label, percent, endsAt }: {
   label: string;
   percent: number | null | undefined;
   endsAt: string | null | undefined;
 }) => {
   if (!endsAt || !isSaleActive(percent, endsAt)) return null;
-  const date = new Date(endsAt).toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-  return <p className="text-sm font-medium text-red-600 mb-2">{label} ends {date}</p>;
+  return <p className="text-sm font-medium text-red-600 mb-2">{label} ends {formatEndDate(endsAt)}</p>;
 };
 
 type Product = {
@@ -801,19 +803,15 @@ const ProductDetailsPage = () => {
                 </>
               )}
               {!!product.bogo_percent && (
-                <>
-                  <p className="text-sm font-medium text-red-600 mb-2">
-                    {product.bogo_percent === 100
-                      ? "Buy one, get one free"
-                      : `Buy one, get one ${product.bogo_percent}% off`}{" "}
-                    from this shop (the lower-priced item is discounted; not combined with other sales)
-                  </p>
-                  <SaleEndDate
-                    label="Buy one, get one offer"
-                    percent={product.bogo_percent}
-                    endsAt={product.profiles?.artist_accounts?.bogo_ends_at}
-                  />
-                </>
+                <p className="text-sm font-medium text-red-600 mb-2">
+                  {product.bogo_percent === 100
+                    ? "Buy one, get one free"
+                    : `Buy one, get one ${product.bogo_percent}% off`}{" "}
+                  from this shop (the lower-priced item is discounted; not combined with other sales)
+                  {isSaleActive(product.bogo_percent, product.profiles?.artist_accounts?.bogo_ends_at) &&
+                    product.profiles?.artist_accounts?.bogo_ends_at &&
+                    ` · offer ends ${formatEndDate(product.profiles.artist_accounts.bogo_ends_at)}`}
+                </p>
               )}
               {product.free_shipping ? (
                 <p className="text-sm text-green-600 font-medium mb-6">Free shipping</p>
