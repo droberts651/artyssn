@@ -54,7 +54,7 @@ const ItemCard = ({ item, onAddToCart, onBreak }: { item: Item; onAddToCart: (it
       )}
       <div className="absolute inset-0 bg-black bg-opacity-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center pointer-events-none">
         <div className="flex gap-2">
-          {!onBreak && (
+          {!onBreak && item.status === "active" && item.quantity > 0 && (
             <Button
               type="button"
               size="icon"
@@ -74,7 +74,7 @@ const ItemCard = ({ item, onAddToCart, onBreak }: { item: Item; onAddToCart: (it
         <Link to={`/product/${item.id}`}>{item.title}</Link>
       </h3>
       <div className="mt-3 flex justify-between items-center">
-        <span className="text-craft-navy font-semibold">${item.price.toFixed(2)}</span>
+        <span className="text-craft-navy font-semibold">{item.status === "sold" || item.status === "sold_out" ? "Sold" : `$${item.price.toFixed(2)}`}</span>
         <Button variant="ghost" size="sm" className="text-craft-navy hover:bg-[#5B8A88] hover:text-white" asChild>
           <Link to={`/product/${item.id}`}>View</Link>
         </Button>
@@ -130,6 +130,7 @@ const ArtistShopPage = () => {
   const [resolvedId, setResolvedId] = useState<string | null>(null);
   const [allItems, setAllItems] = useState<Item[]>([]);
   const [featuredItems, setFeaturedItems] = useState<Item[]>([]);
+  const [soldItems, setSoldItems] = useState<Item[]>([]);
   const [addons, setAddons] = useState<Item[]>([]);
   const [reviewStats, setReviewStats] = useState<{ avg: number; count: number } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -153,7 +154,7 @@ const ArtistShopPage = () => {
           return;
         }
 
-        const [profileRes, accountRes, itemsRes, addonsRes, reviewsRes] = await Promise.all([
+        const [profileRes, accountRes, itemsRes, soldRes, addonsRes, reviewsRes] = await Promise.all([
           supabase
             .from("profiles")
             .select("id, full_name, avatar_url")
@@ -172,6 +173,13 @@ const ArtistShopPage = () => {
             .eq("status", "active")
             .eq("is_addon", false)
             .order("created_at", { ascending: false }),
+          supabase
+            .from("items")
+            .select("id, title, price, image_url, category, quantity, status")
+            .eq("artist_id", artistUserId)
+            .in("status", ["sold", "sold_out"])
+            .eq("is_addon", false)
+            .order("updated_at", { ascending: false }),
           supabase
             .from("items")
             .select("id, title, price, image_url, category, quantity, status")
@@ -210,8 +218,10 @@ const ArtistShopPage = () => {
           artist_accounts: accountRes.data ?? null,
         });
 
+        if (soldRes.error) throw soldRes.error;
         const items = itemsRes.data || [];
         setAllItems(items);
+        setSoldItems(soldRes.data || []);
         setAddons(addonsRes.data || []);
 
         const ratings = reviewsRes.data || [];
@@ -235,7 +245,8 @@ const ArtistShopPage = () => {
             .sort((a, b) => (orderMap.get(a.id) ?? 9999) - (orderMap.get(b.id) ?? 9999));
           setFeaturedItems(featured);
         }
-      } catch {
+      } catch (error) {
+        console.error("Failed to load artist shop:", error);
         setNotFound(true);
       } finally {
         setIsLoading(false);
@@ -440,7 +451,7 @@ const ArtistShopPage = () => {
 
             {allItems.length === 0 ? (
               <div className="text-center py-16 text-gray-700">
-                <p className="text-lg">This artist hasn't listed any items yet.</p>
+                <p className="text-lg">This artist has no items currently available.</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -451,6 +462,19 @@ const ArtistShopPage = () => {
             )}
           </div>
         </section>
+
+        {soldItems.length > 0 && (
+          <section className="py-12 bg-neutral-200">
+            <div className="container-custom">
+              <h2 className="text-2xl font-bold font-fraunces text-[#5B8A88] mb-8">Sold Work</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                {soldItems.map((item) => (
+                  <ItemCard key={item.id} item={item} onAddToCart={handleAddToCart} onBreak={onBreak} />
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* ── Add-ons ── */}
         {addons.length > 0 && (

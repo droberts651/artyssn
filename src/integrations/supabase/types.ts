@@ -1044,6 +1044,7 @@ export type Database = {
           price: number
           quantity: number
           shipping_cost: number | null
+          sold_off_platform_at: string | null
           status: string | null
           tags: string | null
           tax_category: string | null
@@ -1072,6 +1073,7 @@ export type Database = {
           price: number
           quantity?: number
           shipping_cost?: number | null
+          sold_off_platform_at?: string | null
           status?: string | null
           tags?: string | null
           tax_category?: string | null
@@ -1100,6 +1102,7 @@ export type Database = {
           price?: number
           quantity?: number
           shipping_cost?: number | null
+          sold_off_platform_at?: string | null
           status?: string | null
           tags?: string | null
           tax_category?: string | null

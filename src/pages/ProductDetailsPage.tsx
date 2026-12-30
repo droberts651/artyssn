@@ -825,7 +825,7 @@ const ProductDetailsPage = () => {
                         In Stock ({product.quantity} available)
                       </span>
                     ) : (
-                      <span className="text-red-500 ml-2">Out of Stock</span>
+                      <span className="text-red-500 ml-2">{product.status === "sold" ? "Sold" : "Out of Stock"}</span>
                     )}
                   </li>
                 </ul>

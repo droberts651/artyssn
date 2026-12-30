@@ -19,6 +19,7 @@ type SoldItem = {
   artist_id: string | null;
   sold_at: string;
   artist_name: string | null;
+  purchasable: boolean;
 };
 
 const relativeTime = (iso: string) => {
@@ -79,8 +80,7 @@ const SoldItemsPage = () => {
               Recently Sold
             </h1>
             <p className="text-gray-600 max-w-2xl mx-auto">
-              Real pieces, bought by real people. Browse what our community has been
-              loving lately — most items are made in limited quantities, so grab yours while it lasts.
+              Explore pieces sold by our artists, both on and off Artyssn.
             </p>
           </div>
         </section>
@@ -95,7 +95,7 @@ const SoldItemsPage = () => {
             ) : soldItems.length === 0 ? (
               <div className="text-center py-20">
                 <p className="text-xl text-gray-500 mb-4">
-                  No completed sales yet — be the first to grab something!
+                  No sold pieces to show yet.
                 </p>
                 <Button asChild className="bg-[#4A90A4] hover:bg-[#62A8BC] text-white">
                   <Link to="/new-arrivals">Browse New Arrivals</Link>
@@ -140,7 +140,7 @@ const SoldItemsPage = () => {
                       </div>
 
                       {/* Cart overlay */}
-                      {item.product_id && (
+                      {item.product_id && item.purchasable && (
                         <div className="absolute inset-0 bg-black bg-opacity-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center pointer-events-none">
                           <Button
                             size="icon"

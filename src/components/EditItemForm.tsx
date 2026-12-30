@@ -57,6 +57,7 @@ import ItemAddonsSection from "@/components/items/ItemAddonsSection";
 import CategoryCombobox from "@/components/ui/CategoryCombobox";
 import { TAX_CATEGORIES } from "@/lib/taxCategories";
 import SuggestTagsButton from "@/components/items/SuggestTagsButton";
+import { listingEditorStatus, listingSaveState } from "@/lib/listingStatus";
 
 const formSchema = z.object({
   title: z.string().min(3).max(100),
@@ -67,12 +68,15 @@ const formSchema = z.object({
   lengthIn: z.coerce.number().min(0.1),
   widthIn: z.coerce.number().min(0.1),
   heightIn: z.coerce.number().min(0.1),
-  quantity: z.coerce.number().int().positive(),
+  quantity: z.coerce.number().int().min(0),
   category: z.string().min(1, { message: "Please select a category" }),
   taxCategory: z.string().default('general'),
   tags: z.string().optional(),
-  status: z.string(),
+  status: z.enum(["active", "inactive", "sold"]),
   keepFullQuality: z.boolean(),
+}).refine((data) => data.status !== "active" || data.quantity > 0, {
+  path: ["quantity"],
+  message: "Published listings must have at least one available.",
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -201,7 +205,7 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
       category: item.category,
       taxCategory: item.tax_category || "general",
       tags: item.tags || "",
-      status: item.status,
+      status: listingEditorStatus(item.status),
       keepFullQuality: item.keep_full_quality ?? false,
     },
   });
@@ -423,10 +427,10 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
           length_in: data.freeShipping ? null : data.lengthIn,
           width_in: data.freeShipping ? null : data.widthIn,
           height_in: data.freeShipping ? null : data.heightIn,
-          quantity: data.quantity, category: data.category,
+          ...listingSaveState(data.status, data.quantity, item.status),
+          category: data.category,
           tax_category: data.taxCategory,
           tags: data.tags || null,
-          status: data.status === "sold_out" && data.quantity > 0 ? "active" : data.status,
           image_url: resolvedImages[0].url,
           video_url: finalVideoUrl,
           keep_full_quality: data.keepFullQuality,
@@ -605,7 +609,7 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
           <FormField control={form.control} name="quantity" render={({ field }) => (
             <FormItem>
               <FormLabel>Quantity Available</FormLabel>
-              <FormControl><Input type="number" min="1" step="1" {...field} onFocus={(e) => e.target.select()} onWheel={(e) => e.currentTarget.blur()} /></FormControl>
+              <FormControl><Input type="number" min="0" step="1" {...field} onFocus={(e) => e.target.select()} onWheel={(e) => e.currentTarget.blur()} /></FormControl>
               <FormMessage />
             </FormItem>
           )} />
@@ -731,17 +735,18 @@ const EditItemForm = ({ item, onSuccess, onHasChanges, saveTrigger }: { item: It
             <FormLabel>Listing Status</FormLabel>
             <FormControl>
               <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" {...field}>
-                <option value="active">Active — visible to buyers</option>
-                <option value="inactive">Inactive — hidden from buyers</option>
+                <option value="active">Published — available to buyers</option>
+                <option value="inactive">Unpublished — hidden from buyers</option>
+                <option value="sold">Sold — visible but not available for purchase</option>
               </select>
             </FormControl>
-            <FormDescription>Set to inactive to temporarily hide this listing without deleting it.</FormDescription>
+            <FormDescription>Sold listings remain viewable in Recently Sold. Marking a listing sold sets its available quantity to zero; enter a new quantity to publish it again.</FormDescription>
             <FormMessage />
           </FormItem>
         )} />
 
         {/* Keep full quality — only relevant once a listing has actually sold out */}
-        {form.watch("status") === "sold_out" && form.watch("quantity") === 0 && (
+        {item.status === "sold_out" && form.watch("status") === "sold" && form.watch("quantity") === 0 && (
           <FormField control={form.control} name="keepFullQuality" render={({ field }) => (
             <FormItem className="flex items-start gap-3 rounded-lg border border-gray-200 p-4">
               <FormControl>

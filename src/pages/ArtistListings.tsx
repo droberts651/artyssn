@@ -21,6 +21,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuthStore } from "@/lib/auth";
 import { toast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errorUtils";
+import { republishedListingStatus } from "@/lib/listingStatus";
 
 type DuplicateData = {
   title: string;
@@ -47,6 +48,8 @@ type Item = {
   category: string | null;
   quantity: number;
   status: string | null;
+  sold_off_platform_at: string | null;
+  keep_full_quality: boolean;
   is_featured: boolean | null;
   featured_order: number | null;
   view_count: number | null;
@@ -127,7 +130,7 @@ const ArtistListings = () => {
     try {
       const { data, error } = await supabase
         .from("items")
-        .select("id, title, price, image_url, category, quantity, status, is_featured, featured_order, view_count, created_at, description, free_shipping, weight_oz, length_in, width_in, height_in, tags, video_url")
+        .select("id, title, price, image_url, category, quantity, status, sold_off_platform_at, keep_full_quality, is_featured, featured_order, view_count, created_at, description, free_shipping, weight_oz, length_in, width_in, height_in, tags, video_url")
         .eq("artist_id", user.id)
         .eq("is_addon", false)
         .order("created_at", { ascending: false });
@@ -177,11 +180,8 @@ const ArtistListings = () => {
   };
 
   const handleToggleStatus = async (item: Item) => {
-    // Un-publishing always goes to 'inactive'. Re-publishing restores 'active' unless
-    // stock is at 0, in which case it should show as 'sold_out' — same rule EditItemForm
-    // applies when the status dropdown is saved.
     const newStatus = item.status === "inactive"
-      ? (item.quantity > 0 ? "active" : "sold_out")
+      ? republishedListingStatus(item.quantity, item.sold_off_platform_at)
       : "inactive";
 
     const { error } = await supabase.from("items").update({ status: newStatus }).eq("id", item.id);
@@ -730,6 +730,11 @@ const ArtistListings = () => {
                         {item.status === "inactive" && (
                           <div className="absolute bottom-2 left-2 flex items-center gap-1 bg-gray-800/80 text-white text-xs font-medium px-2 py-1 rounded shadow-sm">
                             <EyeOff size={11} /> Unpublished
+                          </div>
+                        )}
+                        {(item.status === "sold" || item.status === "sold_out") && (
+                          <div className="absolute bottom-2 left-2 bg-gray-800/80 text-white text-xs font-medium px-2 py-1 rounded shadow-sm">
+                            Sold
                           </div>
                         )}
                         {/* Featured star + position badge */}

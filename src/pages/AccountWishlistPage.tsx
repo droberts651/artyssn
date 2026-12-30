@@ -208,7 +208,7 @@ const AccountWishlistPage = () => {
                               </div>
                             )}
                           </Link>
-                          {item.status === "sold_out" && (
+                          {(item.status === "sold_out" || item.status === "sold") && (
                             <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
                               <span className="bg-white text-gray-700 text-xs font-semibold px-3 py-1 rounded-full">
                                 Sold Out
@@ -231,7 +231,7 @@ const AccountWishlistPage = () => {
                             <Button
                               size="sm"
                               className="flex-1 bg-[#2E7D7A] hover:bg-[#2E7D7A]/90 text-white"
-                              disabled={item.status === "sold_out"}
+                              disabled={item.status === "sold_out" || item.status === "sold"}
                               onClick={() => handleAddToCart(item)}
                             >
                               <ShoppingCart size={14} className="mr-1.5" />

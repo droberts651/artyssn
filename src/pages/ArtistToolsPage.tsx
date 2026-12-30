@@ -1049,6 +1049,10 @@ const ListingGuide = () => (
       body="Quantity reflects how many of this exact item you have available. When an order is placed, the quantity decrements automatically. If you make items to order rather than keeping stock, set quantity to 1 and relist after each sale, or use a higher number only if you can genuinely fulfill that many identical orders."
     />
     <TipItem
+      title="Show work sold elsewhere"
+      body="In the listing editor, choose Sold to keep a piece sold outside Artyssn visible in your shop's Sold Work section and the Recently Sold page. It cannot be purchased and its available quantity is set to zero. To offer it again, choose Published and enter the new quantity."
+    />
+    <TipItem
       title="Weight and dimensions — this is what customers pay for shipping"
       body="These fields drive the real carrier rates Artyssn calculates at checkout. Always enter packed dimensions — the box the item ships in, not the bare item — and packed weight including all packaging. Numbers that are too low mean you get undercharged and absorb the gap; too high and customers see inflated rates that hurt conversions. Weigh a representative packed order once and use those numbers as your default. See the Shipping Guide for an estimator to verify rates before you publish."
     />
