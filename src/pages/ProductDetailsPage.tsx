@@ -27,7 +27,21 @@ import { getStoryType } from "@/lib/storyTypes";
 import { AddonItemSummary } from "@/lib/itemFormConstants";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import PriceTag from "@/components/PriceTag";
-import { currentPrice } from "@/lib/sale";
+import { currentPrice, isSaleActive } from "@/lib/sale";
+
+const SaleEndDate = ({ label, percent, endsAt }: {
+  label: string;
+  percent: number | null | undefined;
+  endsAt: string | null | undefined;
+}) => {
+  if (!endsAt || !isSaleActive(percent, endsAt)) return null;
+  const date = new Date(endsAt).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+  return <p className="text-sm font-medium text-red-600 mb-2">{label} ends {date}</p>;
+};
 
 type Product = {
   id: string;
@@ -35,6 +49,9 @@ type Product = {
   description: string;
   price: number;
   sale_price?: number | null;
+  sale_percent?: number | null;
+  sale_ends_at?: string | null;
+  is_addon?: boolean;
   free_shipping: boolean;
   category: string;
   tags: string | null;
@@ -50,6 +67,8 @@ type Product = {
       store_name: string | null;
       on_break: boolean;
       slug: string | null;
+      store_sale_percent?: number | null;
+      store_sale_ends_at?: string | null;
     } | null;
   } | null;
 };
@@ -189,6 +208,9 @@ const ProductDetailsPage = () => {
             description,
             price,
             sale_price,
+            sale_percent,
+            sale_ends_at,
+            is_addon,
             free_shipping,
             category,
             tags,
@@ -202,7 +224,9 @@ const ProductDetailsPage = () => {
               artist_accounts (
                 store_name,
                 on_break,
-                slug
+                slug,
+                store_sale_percent,
+                store_sale_ends_at
               )
             )
           `)
@@ -756,6 +780,23 @@ const ProductDetailsPage = () => {
               <p className="text-2xl font-semibold text-[#4A90A4] mb-2">
                 <PriceTag item={product} />
               </p>
+              {/* sale_price equals price for sold items, which hides the dates there. */}
+              {currentPrice(product) < product.price && (
+                <>
+                  <SaleEndDate
+                    label={`${product.sale_percent}% off`}
+                    percent={product.sale_percent}
+                    endsAt={product.sale_ends_at}
+                  />
+                  {!product.is_addon && (
+                    <SaleEndDate
+                      label={`Store-wide ${product.profiles?.artist_accounts?.store_sale_percent}% off`}
+                      percent={product.profiles?.artist_accounts?.store_sale_percent}
+                      endsAt={product.profiles?.artist_accounts?.store_sale_ends_at}
+                    />
+                  )}
+                </>
+              )}
               {product.free_shipping ? (
                 <p className="text-sm text-green-600 font-medium mb-6">Free shipping</p>
               ) : (
